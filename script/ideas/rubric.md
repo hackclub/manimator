@@ -87,12 +87,23 @@ Scored once over the 500, not per card:
 
 ## Score and cut
 
-- Question score = Q1 + Q2 + Q3 + Q4 + Q5 + Q6 (out of 30). Each what-if = W1 + … + W5 (out of 25).
-- Keep a question at 24+ with all three what-ifs at 18+. Rewrite a what-if that scores below 18, don't drop the
+- Question score = 2 × Q1 + Q2 + Q3 + Q4 + Q5 + Q6 (out of 35). Q1 counts twice: relatable beats mathy, and without
+  it a well-animated textbook idea scores close to a real-life one. Each what-if = W1 + … + W5 (out of 25).
+- Keep a question at 28+ with all three what-ifs at 18+. Rewrite a what-if that scores below 18, don't drop the
   question for it.
-- Calibration check before scoring the 500: the eight shipped questions should land 24+, and a sample of
-  db/seeds/ideas.json (the old Euclid / Purplemath pool) should fail G1 or land under 15. If not, fix the anchors
-  first.
+- Calibration (2026-11-25): the eight shipped questions land 28–34, the old Euclid / Purplemath pool 10–19. Run it
+  again whenever the anchors change.
+
+## Rules for whoever writes them
+
+What the first six new questions showed:
+- Start from a ritual or a moment they already have (Secret Santa, shuffling a deck, toast falling, unlocking a
+  phone, picking a checkout line), never from a math topic.
+- The best what-ifs flip the answer or change what you count: 8 perfect shuffles put the deck back in order; fewer
+  smudges make a PIN harder to guess. A what-if that only turns the number up or down ("10 lanes instead of 3") is
+  the weak kind; one per question at most.
+- If the answer depends on how you model it (queues, real physics), say the model in the card and check the claim
+  against a source before it ships.
 
 Scorers write one JSON object per card:
 
