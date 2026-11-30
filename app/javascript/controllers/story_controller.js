@@ -950,7 +950,7 @@ export default class extends Controller {
     }
     this.loadPrizes()
     const featured = this.prizesValue.filter(p => p.featured), rest = this.prizesValue.filter(p => !p.featured)
-    this.curve = { start: this.clock, focus: this.answers.prize ?? featured[featured.length > 2 ? 2 : 0].id, all: false }
+    this.curve = { start: this.clock, focus: this.answers.prize ?? featured[Math.floor(featured.length / 2)].id, all: false }
     this.showCurve = true
     this.want = { field: .25, epi: 0 }
     let shown = []
@@ -963,7 +963,7 @@ export default class extends Controller {
       const all = this.curve.all
       shown = this.prizesValue.filter(p => all || p.featured || p.id === this.answers.prize)
       const choices = shown.map(p => ({ label: p.name, sub: hours(p.hours), image: p.image, value: p.id }))
-      if (!all) choices.push({ label: `${rest.length} more`, sub: "shirts, a mug, a tie…", peek: rest.slice(0, 3).map(p => p.image), value: MORE })
+      if (!all) choices.push({ label: `${rest.length} more`, sub: "shirts, a tie, a notebook…", peek: rest.slice(0, 3).map(p => p.image), value: MORE })
       prizeId = await this.say("int", all ? "The whole shelf. Pick the one you want." : "Every hour you put into your video fills in more of this, and each prize stands at the hours it takes. At 1 hour, we make a postcard of your frame, and it's mailed free with whatever prize you earn. Pick the one prize you're working toward.",
         { choices, back: true })
       if (prizeId !== MORE) break
@@ -1669,9 +1669,15 @@ export default class extends Controller {
   // How long the replay of a prize's hours takes, in seconds.
   replayTime(prize) { return Math.max(REPLAY_LEAST, prize.hours * REPLAY_HOUR) }
 
-  // The curve's frame, in stage units: x is time, in hours, out to the biggest prize.
+  // The curve's frame, in stage units: x is time, in hours, out to the biggest prize standing on it. When that changes
+  // (you look at or pick a bigger one from the whole shelf), the axis eases out to it rather than jumping.
   curveFrame() {
-    const H = Math.max(...this.prizesValue.map(p => p.hours))
+    const target = Math.max(...this.onStage().map(p => p.hours), this.postcard()?.hours ?? 1)
+    if (this.axisHours === undefined || this.axisAt === undefined) this.axisHours = target
+    else if (this.clock !== this.axisAt) this.axisHours += (target - this.axisHours) * Math.min(1, (this.clock - this.axisAt) * 5)
+    if (Math.abs(target - this.axisHours) < .01) this.axisHours = target
+    this.axisAt = this.clock
+    const H = this.axisHours
     const x0 = -5.6, x1 = 5.6, base = -.15
     return { H, base, x0, x1, X: h => x0 + (x1 - x0) * h / H, Y: h => base + .95 + .3 * Math.sin(h / H * 8.5 + .6) }
   }
@@ -1712,7 +1718,7 @@ export default class extends Controller {
     // stands. The ones counted so far turn yellow.
     const stands = new Set(shown.map(p => p.hours))
     ctx.font = `${.17 * s}px ${this.mono}`; ctx.textAlign = "center"; ctx.textBaseline = "top"
-    for (let h = 1; h <= H; h++) {
+    for (let h = 1; h <= H + 1e-6; h++) {
       const [LX, LY] = this.px(X(h), base), [, TY] = this.px(0, stands.has(h) ? Y(h) + .1 : base + .09)
       ctx.strokeStyle = stands.has(h) ? "rgba(236,233,226,.14)" : "rgba(236,233,226,.3)"; ctx.lineWidth = 1
       if (stands.has(h)) ctx.setLineDash([4, 6])

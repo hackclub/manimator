@@ -24,7 +24,7 @@ class OnboardingHelperTest < ActionView::TestCase
       assert_operator prize[:hours], :>=, 1, prize[:id]
       assert_not prize.key?(:videos), prize[:id]
     end
-    assert_equal({ "postcard" => 1, "fourier-socks" => 5, "pi-plushie" => 7, "hoodie" => 10 },
+    assert_equal({ "postcard" => 1, "fourier-socks" => 5, "torus-mug" => 6, "pi-plushie" => 7, "pause-shirt" => 9, "hoodie" => 10 },
       OnboardingHelper::PRIZES.select { |prize| prize[:featured] }.to_h { |prize| [ prize[:id], prize[:hours] ] })
     assert_equal OnboardingHelper::PRIZES.map { |prize| prize[:hours] }.sort, OnboardingHelper::PRIZES.map { |prize| prize[:hours] }
   end
