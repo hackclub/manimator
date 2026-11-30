@@ -15,7 +15,7 @@ groups:
     recipes:
       - id: circle
         title: Draw a circle
-        uses: Circle Dot Ellipse Arc Annulus Create
+        uses: Circle Dot Ellipse Arc Annulus Sector AnnularSector Create
         code: |
           circle = Circle(radius=[[1.5:0.5:3.5]], color=[[BLUE|YELLOW|GREEN|RED|PURPLE]])  #!
           self.play(Create(circle))
@@ -45,6 +45,16 @@ groups:
             code: |
               ring = Annulus(inner_radius=[[1.0:0.2:1.8]], outer_radius=2, color=BLUE)  #!
               self.play(FadeIn(ring))
+              self.wait()
+          - say: Sector
+            code: |
+              slice = Sector(radius=2, angle=PI * [[0.5:0.1:2.0]], color=BLUE)  #!
+              self.play(FadeIn(slice))
+              self.wait()
+          - say: AnnularSector
+            code: |
+              band = AnnularSector(inner_radius=[[1.0:0.2:1.8]], outer_radius=2, angle=PI * [[1.0:0.1:2.0]], color=TEAL)  #!
+              self.play(FadeIn(band))
               self.wait()
 
       - id: square
@@ -144,8 +154,8 @@ groups:
               self.wait()
 
       - id: brace
-        title: Mark a shape with a brace or a box
-        uses: Brace SurroundingRectangle BackgroundRectangle put_at_tip
+        title: Mark a shape with a brace, a box or a cross
+        uses: Brace SurroundingRectangle BackgroundRectangle Cross put_at_tip
         code: |
           box = Rectangle(width=[[4.0:1.0:8.0]], height=2, color=BLUE)
           brace = Brace(box, [[DOWN|UP|LEFT|RIGHT]])  #!
@@ -168,6 +178,41 @@ groups:
               words = Text("readable", font_size=56)
               back = BackgroundRectangle(words, fill_opacity=[[0.75:0.00:1.00]], buff=0.2)  #!
               self.add(plane, back, words)
+              self.wait()
+          - say: Cross
+            code: |
+              words = Text("2 + 2 = 5", font_size=56)
+              cross = Cross(words, stroke_width=[[6:2:16]])  #!
+              self.add(words)
+              self.play(Create(cross))
+              self.wait()
+
+      - id: angle
+        title: Mark an angle
+        uses: Angle RightAngle
+        code: |
+          a = Line(LEFT * 2, RIGHT * 3)
+          b = Line(LEFT * 2, LEFT * 2 + 3 * np.array([np.cos([[40:10:170]] * DEGREES), np.sin([[40:10:170]] * DEGREES), 0]))
+          angle = Angle(a, b, radius=[[0.8:0.3:1.5]], color=YELLOW)  #!
+          self.add(a, b)
+          self.play(Create(angle))
+          self.wait()
+        tries:
+          - say: RightAngle
+            code: |
+              a = Line(ORIGIN, RIGHT * 3)
+              b = Line(ORIGIN, UP * 2)
+              corner = RightAngle(a, b, length=[[0.4:0.1:1.0]], color=YELLOW)  #!
+              self.add(a, b)
+              self.play(Create(corner))
+              self.wait()
+          - say: the other side
+            code: |
+              a = Line(LEFT * 2, RIGHT * 3)
+              b = Line(LEFT * 2, LEFT * 2 + UP * 2 + RIGHT * 2)
+              angle = Angle(a, b, radius=0.8, other_angle=True, color=YELLOW)  #!
+              self.add(a, b)
+              self.play(Create(angle))
               self.wait()
 
   - title: Text and numbers
@@ -239,6 +284,33 @@ groups:
               x = Variable(0, "x")  #!
               self.add(x)
               self.play(x.tracker.animate.set_value([[5.0:-9.0:9.0]]), run_time=2)  #!
+              self.wait()
+
+      - id: table
+        title: Make a table
+        uses: Table MathTable IntegerTable DecimalTable get_cell add_highlighted_cell
+        code: |
+          table = Table([["1", "2"], ["3", "4"]],
+                        row_labels=[Text("a"), Text("b")], col_labels=[Text("x"), Text("y")])  #!
+          self.play(table.create())  #!
+          self.wait()
+        tries:
+          - say: IntegerTable
+            code: |
+              table = IntegerTable([[1, 2, 3], [4, 5, 6]], include_outer_lines=True, h_buff=[[1.3:0.5:2.5]])  #!
+              self.play(table.create())
+              self.wait()
+          - say: highlight a cell
+            code: |
+              table = IntegerTable([[1, 2, 3], [4, 5, 6]], include_outer_lines=True)
+              table.add_highlighted_cell(([[1:1:2]], [[2:1:3]]), color=[[YELLOW|GREEN|RED]])  #!
+              self.add(table)
+              self.wait()
+          - say: colour a column
+            code: |
+              table = IntegerTable([[1, 2, 3], [4, 5, 6]])
+              table.get_columns()[[[0:0:2]]].set_color(YELLOW)  #!
+              self.add(table)
               self.wait()
 
   - title: Position and style
@@ -559,11 +631,11 @@ groups:
 
       - id: target
         title: Move a shape to a target you set up
-        uses: MoveToTarget target copy
+        uses: MoveToTarget generate_target target
         code: |
           square = Square(color=BLUE, fill_opacity=0.5)
           self.add(square)
-          square.target = square.copy()  #!
+          square.generate_target()  #!
           square.target.shift(RIGHT * [[3.0:-5.0:5.0]]).scale([[0.5:0.2:2.0]]).set_color(YELLOW)  #!
           self.play(MoveToTarget(square))  #!
           self.wait()
@@ -580,7 +652,7 @@ groups:
 
       - id: attention
         title: Draw attention to something
-        uses: Indicate Wiggle Circumscribe
+        uses: Indicate Wiggle Circumscribe Flash
         code: |
           words = Text("this part", font_size=64)
           self.add(words)
@@ -598,6 +670,12 @@ groups:
               words = Text("this part", font_size=64)
               self.add(words)
               self.play(Circumscribe(words, color=[[YELLOW|RED|GREEN]], buff=[[0.1:0.0:1.0]]), run_time=2)  #!
+              self.wait()
+          - say: Flash
+            code: |
+              dot = Dot(radius=0.15, color=YELLOW)
+              self.add(dot)
+              self.play(Flash(dot, line_length=[[0.4:0.1:1.0]], num_lines=[[12:4:24]], flash_radius=0.3))  #!
               self.wait()
 
       - id: timing
@@ -715,6 +793,24 @@ groups:
               square.clear_updaters()  #!
               self.wait(2)
 
+      - id: traced-path
+        title: Leave a trail behind a moving shape
+        uses: TracedPath
+        code: |
+          dot = Dot(LEFT * 4, radius=0.15, color=YELLOW)
+          trail = TracedPath(dot.get_center, stroke_color=YELLOW, stroke_width=[[4:1:12]])  #!
+          self.add(trail, dot)
+          self.play(dot.animate(path_arc=[[2.0:-3.0:3.0]]).shift(RIGHT * 8), run_time=2)
+          self.wait()
+        tries:
+          - say: a trail that fades
+            code: |
+              dot = Dot(RIGHT * 3, radius=0.15, color=YELLOW)
+              trail = TracedPath(dot.get_center, stroke_color=YELLOW, dissipating_time=[[0.5:0.1:2.0]])  #!
+              self.add(trail, dot)
+              self.play(Rotate(dot, TAU * 2, about_point=ORIGIN), run_time=4, rate_func=linear)
+              self.wait()
+
       - id: own-function
         title: Animate with your own function
         uses: UpdateFromFunc UpdateFromAlphaFunc
@@ -793,6 +889,25 @@ groups:
               area = always_redraw(lambda: axes.get_area(curve, x_range=[0, x.get_value()], color=BLUE, opacity=0.6))  #!
               self.add(axes, curve, area)
               self.play(x.animate.set_value([[3.5:0.5:4.0]]), run_time=3)
+              self.wait()
+
+      - id: riemann
+        title: Draw rectangles under a curve
+        uses: get_riemann_rectangles dx
+        code: |
+          axes = Axes(x_range=[0, 4, 1], y_range=[0, 4, 1], x_length=7, y_length=4.5)
+          curve = axes.plot(lambda x: 0.25 * x ** 2, color=YELLOW)
+          bars = axes.get_riemann_rectangles(curve, x_range=[0, 4], dx=[[0.5:0.1:1.0]], fill_opacity=0.7)  #!
+          self.add(axes, curve)
+          self.play(Create(bars))
+          self.wait()
+        tries:
+          - say: sample on the right
+            code: |
+              axes = Axes(x_range=[0, 4, 1], y_range=[0, 4, 1], x_length=7, y_length=4.5)
+              curve = axes.plot(lambda x: 0.25 * x ** 2, color=YELLOW)
+              bars = axes.get_riemann_rectangles(curve, x_range=[0, 4], dx=0.5, input_sample_type="[[right|center|left]]", color=[BLUE, GREEN])  #!
+              self.add(axes, bars, curve)
               self.wait()
 
       - id: plane
@@ -928,7 +1043,7 @@ groups:
 
       - id: fourier
         title: Circles that draw a square wave
-        uses: Fourier ValueTracker always_redraw ParametricFunction DashedLine
+        uses: Fourier ValueTracker always_redraw ParametricFunction TracedPath DashedLine
         first: whole effect
         code: |
           count = [[4:1:7]]
@@ -975,40 +1090,27 @@ groups:
           - say: the path the dot takes
             code: |
               t = ValueTracker(0)
-
-              def tip(s):
-                  big = 1.5 * np.array([np.cos(s), np.sin(s), 0])
-                  small = 0.5 * np.array([np.cos([[3:1:9]] * s), np.sin([[3:1:9]] * s), 0])
-                  return big + small
-
-              dot = always_redraw(lambda: Dot(tip(t.get_value()), color=YELLOW))
-              trail = always_redraw(lambda: ParametricFunction(tip, t_range=[0, max(t.get_value(), 0.02)]))  #!
-              self.add(trail, dot)
+              big = Circle(radius=1.5, color=BLUE)
+              small = always_redraw(lambda: Circle(radius=0.5, color=BLUE).move_to(big.point_at_angle(t.get_value())))
+              dot = always_redraw(lambda: Dot(small.point_at_angle([[3:1:9]] * t.get_value()), color=YELLOW))
+              trail = TracedPath(dot.get_center, stroke_color=YELLOW)  #!
+              self.add(big, small, trail, dot)
               self.play(t.animate.set_value(TAU), run_time=5, rate_func=linear)
 
       - id: rectangles
         title: Rectangles under a curve
-        uses: Riemann Polygon Axes ValueTracker Integer
+        uses: Riemann get_riemann_rectangles Axes ValueTracker always_redraw Integer
         first: whole effect
         code: |
           axes = Axes(x_range=[0, 4, 1], y_range=[0, 4, 1], x_length=7, y_length=4.5)
           curve = axes.plot(lambda x: 0.25 * x ** 2, color=YELLOW)
           n = ValueTracker(4)
-
-          def bar(a, b):
-              top = 0.25 * a ** 2
-              return Polygon(axes.c2p(a, 0), axes.c2p(b, 0), axes.c2p(b, top), axes.c2p(a, top),
-                             color=BLUE, fill_opacity=0.6, stroke_width=1)
-
-          def bars():
-              count = int(n.get_value())
-              return VGroup(*[bar(4 * k / count, 4 * (k + 1) / count) for k in range(count)])
-
-          rectangles = always_redraw(bars)
+          bars = always_redraw(lambda: axes.get_riemann_rectangles(
+              curve, x_range=[0, 4], dx=4 / int(n.get_value()), fill_opacity=0.7))
           counter = always_redraw(lambda: Integer(n.get_value(), font_size=64).to_corner(UL))
 
           self.play(Create(axes), Create(curve))
-          self.add(rectangles, counter)
+          self.add(bars, counter)
           self.play(n.animate.set_value([[48:8:80]]), run_time=5)
           self.wait()
         tries:
@@ -1019,29 +1121,11 @@ groups:
               self.play(Create(axes))
               self.play(Create(curve))
               self.wait()
-          - say: one rectangle
-            code: |
-              axes = Axes(x_range=[0, 4, 1], y_range=[0, 4, 1], x_length=7, y_length=4.5)
-              curve = axes.plot(lambda x: 0.25 * x ** 2, color=YELLOW)
-              a = [[2.0:0.0:3.0]]
-              top = 0.25 * a ** 2
-              bar = Polygon(axes.c2p(a, 0), axes.c2p(a + 1, 0), axes.c2p(a + 1, top), axes.c2p(a, top),
-                            color=BLUE, fill_opacity=0.6)  #!
-              self.add(axes, curve)
-              self.play(FadeIn(bar, shift=UP))
-              self.wait()
           - say: a row of rectangles
             code: |
               axes = Axes(x_range=[0, 4, 1], y_range=[0, 4, 1], x_length=7, y_length=4.5)
               curve = axes.plot(lambda x: 0.25 * x ** 2, color=YELLOW)
-              count = [[8:2:40]]
-
-              def bar(a, b):
-                  top = 0.25 * a ** 2
-                  return Polygon(axes.c2p(a, 0), axes.c2p(b, 0), axes.c2p(b, top), axes.c2p(a, top),
-                                 color=BLUE, fill_opacity=0.6, stroke_width=1)
-
-              bars = VGroup(*[bar(4 * k / count, 4 * (k + 1) / count) for k in range(count)])  #!
+              bars = axes.get_riemann_rectangles(curve, x_range=[0, 4], dx=4 / [[8:2:40]], fill_opacity=0.7)  #!
               self.add(axes, curve)
               self.play(LaggedStart(*[FadeIn(b, shift=UP) for b in bars], lag_ratio=0.1))
               self.wait()

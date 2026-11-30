@@ -78,7 +78,7 @@ def main():
             if worst > 0.3:
                 problems.append(f"[{label}] text runs {worst:.2f} off the frame at {when / 30:.1f} s")
             worst, when = overflow(frames, text=False)
-            if worst > 1.0 and not path.startswith("field-dots"):
+            if worst > 0.5 and not path.startswith("field-dots"):
                 problems.append(f"[{label}] a shape runs {worst:.2f} off the frame at {when / 30:.1f} s")
         if slowest > SLOW:
             problems.append(f"takes {slowest:.1f} s to bake")

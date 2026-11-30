@@ -407,6 +407,8 @@ class Mobject:
         for k, v in self.__dict__.items():
             if k == "updaters":
                 new.updaters = list(v)
+            elif callable(v) and not isinstance(v, Mobject):
+                setattr(new, k, v)
             elif isinstance(v, np.ndarray):
                 setattr(new, k, v.copy())
             else:
@@ -748,6 +750,24 @@ class Mobject:
                 continue
             out.append(partial_bezier(curves[i], ta, tb))
         self.points = np.vstack(out) if out else curves[0].copy()
+        return self
+
+    def generate_target(self):
+        self.target = self.copy()
+        return self.target
+
+    def save_state(self):
+        self.saved_state = self.copy()
+        return self
+
+    def restore(self):
+        if getattr(self, "saved_state", None) is None:
+            raise Exception("Trying to restore without having saved")
+        return self.become(self.saved_state)
+
+    def set(self, **kwargs):
+        for k, v in kwargs.items():
+            setattr(self, k, v)
         return self
 
     @property
@@ -1125,6 +1145,106 @@ class FunctionGraph(ParametricFunction):
         super().__init__(lambda t: [t, function(t), 0], t_range=x_range, color=color, **kwargs)
 
 
+class AnnularSector(VMobject):
+    def __init__(self, inner_radius=1, outer_radius=2, angle=TAU / 4, start_angle=0, fill_opacity=1, stroke_width=0,
+                 color=WHITE, arc_center=ORIGIN, **kwargs):
+        super().__init__(color=color, fill_opacity=fill_opacity, stroke_width=stroke_width, **kwargs)
+        outer = _arc_points(outer_radius, start_angle, angle)
+        inner = _arc_points(inner_radius, start_angle + angle, -angle)
+        self.points = np.vstack([outer, _line_curve(outer[-1], inner[0]), inner, _line_curve(inner[-1], outer[0])])
+        self.shift(arc_center)
+
+
+class Sector(AnnularSector):
+    def __init__(self, radius=1, outer_radius=None, inner_radius=0, **kwargs):
+        super().__init__(inner_radius=inner_radius, outer_radius=radius if outer_radius is None else outer_radius,
+                         **kwargs)
+
+
+class Cross(VGroup):
+    def __init__(self, mobject=None, stroke_color=RED, stroke_width=6, scale_factor=1.0, **kwargs):
+        super().__init__(Line(UL, DR, color=stroke_color, stroke_width=stroke_width),
+                         Line(UR, DL, color=stroke_color, stroke_width=stroke_width))
+        if mobject is not None:
+            self.stretch(max(mobject.get_width(), 1e-6) / 2, 0).stretch(max(mobject.get_height(), 1e-6) / 2, 1)
+            self.move_to(mobject)
+        self.scale(scale_factor)
+
+
+def line_intersection(line1, line2):
+    """Where two lines, each given as two points, cross."""
+    (p1, p2), (p3, p4) = [[_vec(p) for p in line] for line in (line1, line2)]
+    d1, d2 = p2 - p1, p4 - p3
+    den = d1[0] * d2[1] - d1[1] * d2[0]
+    if abs(den) < 1e-12:
+        raise ValueError("The lines are parallel, so they never cross.")
+    t = ((p3[0] - p1[0]) * d2[1] - (p3[1] - p1[1]) * d2[0]) / den
+    return p1 + t * d1
+
+
+class Angle(VMobject):
+    """The arc between two lines, from line1 round to line2 (counterclockwise, unless other_angle=True)."""
+
+    def __init__(self, line1, line2, radius=None, quadrant=(1, 1), other_angle=False, dot=False, dot_radius=None,
+                 dot_distance=0.55, dot_color=WHITE, elbow=False, color=WHITE, **kwargs):
+        super().__init__(color=color, **kwargs)
+        inter = line_intersection([line1.get_start(), line1.get_end()], [line2.get_start(), line2.get_end()])
+        if radius is None:
+            dist1 = np.linalg.norm((line1.get_end() if quadrant[0] == 1 else line1.get_start()) - inter)
+            dist2 = np.linalg.norm((line2.get_end() if quadrant[1] == 1 else line2.get_start()) - inter)
+            radius = 0.4 if min(dist1, dist2) > 0.6 else (2 / 3) * min(dist1, dist2)
+        u1 = line1.get_unit_vector() * quadrant[0]
+        u2 = line2.get_unit_vector() * quadrant[1]
+        a1, a2 = math.atan2(u1[1], u1[0]), math.atan2(u2[1], u2[0])
+        if elbow:
+            self.set_points_as_corners([inter + u1 * radius, inter + (u1 + u2) * radius, inter + u2 * radius])
+            self.angle_value = PI / 2
+        else:
+            sweep = (a2 - a1) % TAU
+            if other_angle:
+                sweep -= TAU
+            self.points = _arc_points(radius, a1, sweep) + inter
+            self.angle_value = sweep
+            if dot:
+                mid = a1 + sweep / 2
+                r = radius / 10 if dot_radius is None else dot_radius
+                self.add(Dot(inter + dot_distance * radius * np.array([math.cos(mid), math.sin(mid), 0]), radius=r,
+                             color=dot_color))
+
+    def get_value(self, degrees=False):
+        return self.angle_value / DEGREES if degrees else self.angle_value
+
+
+class RightAngle(Angle):
+    def __init__(self, line1, line2, length=None, **kwargs):
+        super().__init__(line1, line2, radius=length, elbow=True, **kwargs)
+
+
+class TracedPath(VMobject):
+    """The path a moving point leaves behind: TracedPath(dot.get_center). With dissipating_time, only the last that
+    many seconds of it."""
+
+    def __init__(self, traced_point_func, stroke_width=2, stroke_color=WHITE, dissipating_time=None, **kwargs):
+        super().__init__(stroke_color=stroke_color, stroke_width=stroke_width, **kwargs)
+        self.traced_point_func = traced_point_func
+        self.dissipating_time = dissipating_time
+        self._trail = [(0.0, _vec(traced_point_func()))]
+        self._clock = 0.0
+        self.add_updater(lambda m, dt: m._trace(dt))
+
+    def _trace(self, dt):
+        self._clock += dt
+        p = _vec(self.traced_point_func())
+        if np.linalg.norm(p - self._trail[-1][1]) > 1e-6:
+            self._trail.append((self._clock, p))
+        if self.dissipating_time:
+            self._trail = [(t, q) for t, q in self._trail if self._clock - t <= self.dissipating_time] or self._trail[-1:]
+        if len(self._trail) > 1:
+            self.set_points_as_corners([q for _, q in self._trail])
+        else:
+            self.points = np.zeros((0, 3))
+
+
 # --- text ------------------------------------------------------------------
 
 _NARROW = set("iljtfI.,:;'!|() ")
@@ -1384,6 +1504,25 @@ class Axes(VGroup):
         yl.next_to(self.y_axis.get_end(), UL, buff=0.1)
         return VGroup(xl, yl)
 
+    def get_riemann_rectangles(self, graph, x_range=None, dx=0.1, input_sample_type="left", stroke_width=1,
+                               stroke_color=BLACK, fill_opacity=1, color=(BLUE, GREEN), **kwargs):
+        x0, x1 = (x_range or self.x_range)[:2]
+        colors = list(color) if isinstance(color, (list, tuple)) else [color]
+        xs = np.arange(x0, x1 - 1e-9, dx)
+        shades = color_gradient(colors, len(xs)) if len(colors) > 1 else colors * len(xs)
+        rects = VGroup()
+        for x, shade in zip(xs, shades):
+            right = min(x + dx, x1)
+            sample = {"left": x, "right": right, "center": (x + right) / 2}.get(input_sample_type)
+            if sample is None:
+                raise ValueError("input_sample_type is 'left', 'right' or 'center'")
+            y = graph.underlying_function(sample)
+            rect = Polygon(self.c2p(x, 0), self.c2p(x, y), self.c2p(right, y), self.c2p(right, 0), color=shade,
+                           fill_opacity=fill_opacity, stroke_width=stroke_width)
+            rect.set_stroke(stroke_color)
+            rects.add(rect)
+        return rects
+
     def get_area(self, graph, x_range=None, color=BLUE, opacity=0.3, **kwargs):
         x0, x1 = x_range or self.x_range[:2]
         xs = np.linspace(x0, x1, 60)
@@ -1393,7 +1532,8 @@ class Axes(VGroup):
 
 
 class NumberPlane(Axes):
-    def __init__(self, x_range=(-8, 8, 1), y_range=(-4.5, 4.5, 1), x_length=None, y_length=None, **kwargs):
+    def __init__(self, x_range=(-FRAME_X_RADIUS, FRAME_X_RADIUS, 1), y_range=(-FRAME_Y_RADIUS, FRAME_Y_RADIUS, 1),
+                 x_length=None, y_length=None, **kwargs):
         x_length = x_length or (x_range[1] - x_range[0])
         y_length = y_length or (y_range[1] - y_range[0])
         super().__init__(x_range, y_range, x_length, y_length, tips=False, color=WHITE, **kwargs)
@@ -1453,6 +1593,126 @@ class NumberLine(Line):
         return a + (b - a) * (x - self.x_min) / (self.x_max - self.x_min)
 
     number_to_point = n2p
+
+
+# --- tables -------------------------------------------------------------------
+
+class Table(VGroup):
+    """A grid of entries with lines between them. Rows and columns count from 1, as in manim: get_cell((1, 2)) is
+    the first row's second cell, and the labels' row and column count too."""
+
+    def __init__(self, table, row_labels=None, col_labels=None, top_left_entry=None, v_buff=0.8, h_buff=1.3,
+                 include_outer_lines=False, element_to_mobject=None, element_to_mobject_config=None, line_config=None,
+                 **kwargs):
+        super().__init__()
+        make = element_to_mobject or self._entry
+        config = element_to_mobject_config or {}
+        rows = [[e if isinstance(e, Mobject) else make(e, **config) for e in row] for row in table]
+        if row_labels is not None:
+            rows = [[label] + row for label, row in zip(row_labels, rows)]
+        if col_labels is not None:
+            head = list(col_labels)
+            if row_labels is not None:
+                head = [top_left_entry if top_left_entry is not None else VectorizedPoint()] + head
+            rows = [head] + rows
+        self.row_labels, self.col_labels, self.top_left_entry = row_labels, col_labels, top_left_entry
+        self.mob_table = rows
+        self.v_buff, self.h_buff = v_buff, h_buff
+        widths = [max(row[c].get_width() for row in rows) for c in range(len(rows[0]))]
+        heights = [max(m.get_height() for m in row) for row in rows]
+        self._xs = np.concatenate([[0], np.cumsum([w + h_buff for w in widths])])
+        self._ys = -np.concatenate([[0], np.cumsum([h + v_buff for h in heights])])
+        self.elements = VGroup()
+        for r, row in enumerate(rows):
+            for c, m in enumerate(row):
+                m.move_to([(self._xs[c] + self._xs[c + 1]) / 2, (self._ys[r] + self._ys[r + 1]) / 2, 0])
+                self.elements.add(m)
+        line = dict(stroke_width=2, color=WHITE, **(line_config or {}))
+        inner = slice(None) if include_outer_lines else slice(1, -1)
+        self.horizontal_lines = VGroup(*[Line([self._xs[0], y, 0], [self._xs[-1], y, 0], **line) for y in self._ys[inner]])
+        self.vertical_lines = VGroup(*[Line([x, self._ys[0], 0], [x, self._ys[-1], 0], **line) for x in self._xs[inner]])
+        # Where the cells' corners are, as points that move with the table, so get_cell still fits after a scale or shift
+        self._corners = VGroup(*[VectorizedPoint([x, y, 0]) for y in self._ys for x in self._xs])
+        self.add(self.elements, self.horizontal_lines, self.vertical_lines, self._corners)
+        self.center()
+
+    @staticmethod
+    def _entry(value, **config):
+        return Text(str(value), **{"font_size": 36, **config})
+
+    def get_rows(self):
+        return VGroup(*[VGroup(*row) for row in self.mob_table])
+
+    def get_columns(self):
+        return VGroup(*[VGroup(*[row[c] for row in self.mob_table]) for c in range(len(self.mob_table[0]))])
+
+    def get_entries(self, pos=None):
+        return self.elements if pos is None else self.mob_table[pos[0] - 1][pos[1] - 1]
+
+    def get_entries_without_labels(self, pos=None):
+        r0, c0 = int(self.col_labels is not None), int(self.row_labels is not None)
+        if pos is not None:
+            return self.mob_table[pos[0] - 1 + r0][pos[1] - 1 + c0]
+        return VGroup(*[m for row in self.mob_table[r0:] for m in row[c0:]])
+
+    def get_row_labels(self):
+        return VGroup(*self.row_labels) if self.row_labels is not None else VGroup()
+
+    def get_col_labels(self):
+        return VGroup(*self.col_labels) if self.col_labels is not None else VGroup()
+
+    def get_horizontal_lines(self):
+        return self.horizontal_lines
+
+    def get_vertical_lines(self):
+        return self.vertical_lines
+
+    def get_cell(self, pos=(1, 1), **kwargs):
+        r, c = pos[0] - 1, pos[1] - 1
+        n = len(self._xs)
+        corner = lambda i, j: self._corners[i * n + j].points[0]
+        return Polygon(corner(r, c), corner(r, c + 1), corner(r + 1, c + 1), corner(r + 1, c),
+                       **{"color": WHITE, "stroke_width": 2, **kwargs})
+
+    def get_highlighted_cell(self, pos=(1, 1), color=YELLOW, **kwargs):
+        return self.get_cell(pos, color=color, fill_opacity=0.5, stroke_width=0, **kwargs)
+
+    def add_highlighted_cell(self, pos=(1, 1), color=YELLOW, **kwargs):
+        cell = self.get_highlighted_cell(pos, color=color, **kwargs)
+        self.submobjects.insert(0, cell)
+        return self
+
+    def set_column_colors(self, *colors):
+        for column, color in zip(self.get_columns(), colors):
+            column.set_color(color)
+        return self
+
+    def set_row_colors(self, *colors):
+        for row, color in zip(self.get_rows(), colors):
+            row.set_color(color)
+        return self
+
+    def create(self, lag_ratio=1, **kwargs):
+        return AnimationGroup(Create(VGroup(self.vertical_lines, self.horizontal_lines)), Write(self.elements),
+                              lag_ratio=lag_ratio)
+
+
+class MathTable(Table):
+    @staticmethod
+    def _entry(value, **config):
+        return MathTex(str(value), **{"font_size": 36, **config})
+
+
+class IntegerTable(Table):
+    @staticmethod
+    def _entry(value, **config):
+        return Integer(value, **{"font_size": 36, **config})
+
+
+class DecimalTable(Table):
+    @staticmethod
+    def _entry(value, **config):
+        return DecimalNumber(value, **{"font_size": 36, "num_decimal_places": 1, **config})
 
 
 # ---------------------------------------------------------------------------
@@ -1790,6 +2050,39 @@ class Circumscribe(Animation):
     def interpolate_mobject(self, alpha):
         a, b = max(0, 2 * alpha - 1), min(1, 2 * alpha)
         self.mobject.pointwise_become_partial(self.starting_mobject, smooth(a), smooth(b))
+
+
+class Flash(Animation):
+    """Short lines that shoot out from a point (or from a mobject's centre) and vanish."""
+    introducer = True
+
+    def __init__(self, point, line_length=0.2, num_lines=12, flash_radius=0.1, line_stroke_width=3, color=YELLOW,
+                 time_width=1, run_time=1.0, **kwargs):
+        center = point.get_center() if isinstance(point, Mobject) else _vec(point)
+        lines = VGroup()
+        for angle in np.arange(0, TAU, TAU / num_lines):
+            u = np.array([math.cos(angle), math.sin(angle), 0])
+            lines.add(Line(center + u * flash_radius, center + u * (flash_radius + line_length), color=color,
+                           stroke_width=line_stroke_width))
+        lines._src = point._src if isinstance(point, Mobject) else _user_line()
+        for line in lines:
+            line._src = lines._src
+        self.time_width = time_width
+        super().__init__(lines, run_time=run_time, **kwargs)
+        self.remover = True
+
+    def interpolate_submobject(self, m, s, alpha):
+        if len(s.points) == 0:
+            return
+        upper = alpha * (1 + self.time_width)
+        lower = upper - self.time_width
+        m.pointwise_become_partial(s, min(max(lower, 0), 1), min(max(upper, 0), 1))
+        m.stroke_rgba[3] = s.stroke_rgba[3] * (1 if 0 < alpha < 1 else 0)
+
+
+class Restore(Transform):
+    def __init__(self, mobject, **kwargs):
+        super().__init__(mobject, mobject.saved_state, **kwargs)
 
 
 class MoveAlongPath(Animation):
