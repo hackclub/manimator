@@ -67,7 +67,8 @@ function el(tag, className, text) {
 export default class extends Controller {
   static targets = ["code", "error", "wrap", "stage", "tooltip", "play", "time", "total", "chapter", "status", "reset",
     "scene", "fps", "timeline", "laneNames", "lanes", "ruler", "waits", "playhead",
-    "sceneName", "examples", "resume", "resumeMeta", "thumb", "saved", "others", "exportButton"]
+    "sceneName", "examples", "resume", "resumeMeta", "thumb", "saved", "others", "exportButton",
+    "shipButton", "devApprove", "shipDialog", "shipNote", "shipProgress", "shipGo"]
   static values = { worker: String, manim: String, scenesUrl: String, scene: Object, scenes: Array }
 
   async connect() {
@@ -88,8 +89,16 @@ export default class extends Controller {
     this.playClock = { t: 0, frame: 0 }
     this.hoverLine = null
     // The scene being edited ({ id: null } until its first save makes it), and your others, newest first
-    this.scene = { id: this.sceneValue.id ?? null }
+    this.scene = { id: this.sceneValue.id ?? null, status: this.sceneValue.status ?? "making", seconds: this.sceneValue.seconds ?? 0 }
     this.scenes = this.scenesValue
+    this.minShipSeconds = this.sceneValue.min_ship_seconds ?? 3 * 3600
+    // The open video's time, as each heartbeat counts it (heartbeat_controller)
+    this.onTick = ({ detail }) => {
+      if (detail.scene_seconds == null) return
+      this.scene.seconds = detail.scene_seconds
+      this.showShip()
+    }
+    window.addEventListener("heartbeat:tick", this.onTick)
     this.editedAt = this.sceneValue.edited_at ? Date.parse(this.sceneValue.edited_at) : null
     this.cursorLine = this.sceneValue.cursor_line ?? null
     this.unsaved = false
@@ -157,6 +166,7 @@ export default class extends Controller {
       try { this.editor.foldParts(JSON.parse(openParts)) } catch { /* not a list: leave it unfolded */ }
     }
     this.requestRun(this.editor.code)
+    this.showShip()
     this.renderHome()
     // Code from before scenes were saved here becomes your first scene
     if (local != null) this.edited()
@@ -187,6 +197,7 @@ export default class extends Controller {
     clearTimeout(this.errorTimer)
     this.resizeObserver.disconnect()
     window.removeEventListener("pagehide", this.onPageHide)
+    window.removeEventListener("heartbeat:tick", this.onTick)
     this.save({ keepalive: true })
     this.worker?.terminate()
     this.editor?.destroy()
@@ -618,11 +629,12 @@ export default class extends Controller {
   }
 
   switchTo(scene) {
-    this.scene = { id: scene.id ?? null }
+    this.scene = { id: scene.id ?? null, status: scene.status ?? "making", seconds: scene.seconds ?? 0 }
     this.cursorMoved = false
     this.showSceneInUrl()
     this.renderOthers()
     this.setSaved("saved", "green")
+    this.showShip()
     // So whatever shows this video's time (heartbeat_controller) catches up now
     this.dispatch("switched", { detail: { id: this.scene.id } })
   }
@@ -663,6 +675,91 @@ export default class extends Controller {
   }
 
   // ---------------------------------------------------------------------------
+  // Shipping: once a video has its hours, export it and send it for review (ShipsController). Shipped, it's locked.
+  // ---------------------------------------------------------------------------
+
+  showShip() {
+    const { id, status, seconds } = this.scene
+    const button = this.shipButtonTarget
+    this.editor?.setLocked(status !== "making")
+    button.hidden = !id
+    if (this.hasDevApproveTarget) this.devApproveTarget.hidden = status !== "in_review"
+    if (status !== "making") this.setSaved("locked", "green")
+    if (status === "approved") return this.setShip("Approved ✓", true)
+    if (status === "in_review") return this.setShip("Shipped · in review", true)
+    const left = this.minShipSeconds - seconds
+    if (left > 0) return this.setShip(`Ship · ${duration(left)} to go`, true, `A video needs ${duration(this.minShipSeconds)} on it to ship`)
+    this.setShip("Ship", false)
+  }
+
+  setShip(text, disabled, title = "") {
+    const button = this.shipButtonTarget
+    button.textContent = text
+    button.disabled = disabled
+    button.title = title
+    button.dataset.status = this.scene.status
+  }
+
+  openShip() {
+    if (this.shipButtonTarget.disabled) return
+    this.shipProgressTarget.textContent = ""
+    this.shipGoTarget.disabled = false
+    this.shipDialogTarget.showModal()
+    this.shipNoteTarget.focus()
+  }
+
+  closeShip() {
+    if (!this.shipping) this.shipDialogTarget.close()
+  }
+
+  async ship() {
+    if (this.shipping || this.exporting) return
+    const scene = this.scene
+    const note = this.shipNoteTarget.value.trim()
+    if (!note) return this.shipNoteTarget.focus()
+    this.shipping = true
+    this.shipGoTarget.disabled = true
+    const progress = text => { this.shipProgressTarget.textContent = text }
+    try {
+      await this.save()
+      const code = this.editor.code
+      let video = this.exported?.code === code && this.exported.sceneId === scene.id ? this.exported.blob : null
+      if (!video) {
+        const { exportVideo } = await import("editor/exporter")
+        ;({ blob: video } = await exportVideo({ code, workerUrl: this.workerValue, manimUrl: this.manimValue, fps: Number(this.fpsTarget.value), onProgress: progress }))
+      }
+      progress(`uploading ${(video.size / 1e6).toFixed(1)} MB`)
+      const form = new FormData()
+      form.append("video", video, `${this.sceneName || "video"}.mp4`)
+      form.append("note", note)
+      const response = await fetch(`${this.scenesUrlValue}/${scene.id}/ship`, {
+        method: "POST", body: form,
+        headers: { Accept: "application/json", "X-CSRF-Token": document.querySelector("meta[name=csrf-token]")?.content },
+      })
+      const body = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(body.error ?? `couldn't ship (${response.status})`)
+      Object.assign(scene, { status: body.status, seconds: body.seconds })
+      this.shipping = false
+      this.shipDialogTarget.close()
+      if (scene === this.scene) this.showShip()
+      this.dispatch("shipped", { detail: { id: scene.id } })
+    } catch (error) {
+      progress(error.message)
+      this.shipGoTarget.disabled = false
+    } finally {
+      this.shipping = false
+    }
+  }
+
+  // Development only, until review is built: approves the open video (DevController#approve)
+  async devApprove() {
+    const response = await fetch(`/dev/approve/${this.scene.id}`, {
+      method: "POST", headers: { "X-CSRF-Token": document.querySelector("meta[name=csrf-token]")?.content },
+    })
+    if (response.ok) { this.scene.status = "approved"; this.showShip() }
+  }
+
+  // ---------------------------------------------------------------------------
   // Saving: every edit, once typing stops, to the server (ScenesController)
   // ---------------------------------------------------------------------------
 
@@ -678,6 +775,8 @@ export default class extends Controller {
   save({ keepalive = false } = {}) {
     clearTimeout(this.saveTimer)
     if (!this.editor || !(this.unsaved || (this.cursorMoved && this.scene.id))) return this.saving
+    // A shipped video stays as it shipped
+    if (this.scene.status !== "making") { this.unsaved = this.cursorMoved = false; return this.saving }
     const scene = this.scene
     const body = JSON.stringify({ scene: { code: this.editor.code, cursor_line: this.cursorLine } })
     this.unsaved = this.cursorMoved = false
@@ -692,7 +791,7 @@ export default class extends Controller {
       if (!scene.id) {
         scene.id = saved.id
         forget(OLD_KEYS)
-        if (scene === this.scene) this.dispatch("switched", { detail: { id: scene.id } })
+        if (scene === this.scene) { this.dispatch("switched", { detail: { id: scene.id } }); this.showShip() }
       }
       this.scenes = [saved, ...this.scenes.filter(s => s.id !== saved.id)]
       if (scene === this.scene) {
@@ -831,4 +930,10 @@ export default class extends Controller {
   jump() {
     if (this.hoverLine) this.editor?.revealLine(this.hoverLine)
   }
+}
+
+// "2h 05m", or "40m" under an hour
+function duration(seconds) {
+  const minutes = Math.ceil(seconds / 60)
+  return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`
 }

@@ -24,7 +24,10 @@ Rails.application.routes.draw do
     post :claim, on: :member
   end
   resource :editor, only: :show
-  resources :scenes, only: %i[show create update]
+  resources :scenes, only: %i[show create update] do
+    # Shipping a video: its MP4 and a line about it (ShipsController)
+    resource :ship, only: :create
+  end
   # A scene's latest frame as a JPEG, by signed id, for Slack to fetch (FramesController)
   get "frames/:id" => "frames#show", as: :frame
   resource :heartbeat, only: %i[show create]
@@ -46,5 +49,6 @@ Rails.application.routes.draw do
   # Shortcuts for working on the app locally, never routed anywhere else (DevController).
   if Rails.env.development?
     get "dev/sign_in(/:id)" => "dev#sign_in", as: :dev_sign_in
+    post "dev/approve/:id" => "dev#approve", as: :dev_approve
   end
 end

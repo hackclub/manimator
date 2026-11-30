@@ -315,3 +315,23 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .coach__chip::before { content: "+ "; color: var(--yellow); }
 .coach__chip:hover { border-color: var(--yellow); color: var(--yellow); transform: translateY(-2px) rotate(-1.5deg); }
 .coach__chip:active { transform: scale(.96); }
+
+/* Shipping a video: the button in the bar, and the dialog that exports and sends it */
+.app__ship { height: 30px; padding: 0 14px; border-radius: 8px; border: 0; background: var(--green); color: var(--bg); font: 600 13px var(--mono); white-space: nowrap; cursor: pointer; }
+.app__ship:disabled { background: transparent; border: 1px solid var(--line-hover); color: var(--ink-muted); cursor: default; }
+.app__ship[data-status="approved"] { border-color: var(--green); color: var(--green); }
+.app__ship--dev { background: transparent; border: 1px dashed var(--ink-faint); color: var(--ink-faint); font-weight: 400; }
+.app[data-view="home"] .app__ship { display: none; }
+.ship { width: min(460px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line-hover); border-radius: 14px; background: var(--bg-raised); color: var(--ink); }
+.ship::backdrop { background: rgb(0 0 0 / .55); }
+.ship__form { display: flex; flex-direction: column; gap: 12px; padding: 22px; }
+.ship__title { margin: 0; font-size: 20px; }
+.ship__rule { margin: 0; color: var(--ink-muted); font-size: 14px; line-height: 1.5; }
+.ship__label { font-size: 14px; }
+.ship__note { height: 38px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line-hover); background: var(--bg); color: var(--ink); font: 14px var(--sans, inherit); }
+.ship__progress { margin: 0; min-height: 1.2em; }
+.ship__actions { display: flex; justify-content: flex-end; gap: 10px; }
+.ship__cancel, .ship__go { height: 34px; padding: 0 14px; border-radius: 8px; font: 13px var(--mono); cursor: pointer; }
+.ship__cancel { border: 1px solid var(--line-hover); background: transparent; color: var(--ink); }
+.ship__go { border: 0; background: var(--green); color: var(--bg); font-weight: 600; }
+.ship__go:disabled { opacity: .6; cursor: progress; }

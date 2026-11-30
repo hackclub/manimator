@@ -13,9 +13,9 @@ class HeartbeatsController < ApplicationController
   end
 
   private
-    # The video open in the editor, if it's yours.
+    # The video open in the editor, if it's yours and still being made (a shipped one gets no more time).
     def scene
-      current_user.scenes.find_by(id: params[:scene_id]) if params[:scene_id].present?
+      current_user.scenes.making.find_by(id: params[:scene_id]) if params[:scene_id].present?
     end
 
     def person_days

@@ -2,7 +2,7 @@ import { basicSetup, EditorView } from "codemirror"
 import { python } from "@codemirror/lang-python"
 import { codeFolding, foldEffect, foldService, HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language"
 import { tags as t } from "@lezer/highlight"
-import { EditorState, StateEffect, StateField } from "@codemirror/state"
+import { Annotation, EditorState, StateEffect, StateField } from "@codemirror/state"
 import { Decoration, keymap, ViewPlugin } from "@codemirror/view"
 import { PART, partsOf } from "editor/parts"
 import { indentWithTab } from "@codemirror/commands"
@@ -159,7 +159,12 @@ const partFolding = [
   }, { decorations: v => v.decorations }),
 ]
 
+// A whole new file (setDoc): the only change a locked editor takes
+const wholeFile = Annotation.define()
+
 export function createEditor(parent, doc, hooks) {
+  // A shipped video's code stays as it shipped: no typing, no scrubbing a number, no dragging a clip
+  let locked = false
   const view = new EditorView({
     parent,
     state: EditorState.create({
@@ -175,6 +180,7 @@ export function createEditor(parent, doc, hooks) {
         syntaxHighlighting(highlight),
         marksField,
         partFolding,
+        EditorState.transactionFilter.of(tr => (locked && tr.docChanged && !tr.annotation(wholeFile) ? [] : tr)),
         numberScrubber(hooks.onScrub),
         EditorView.updateListener.of((u) => {
           if (u.docChanged) hooks.onChange(u.state.doc.toString())
@@ -262,7 +268,11 @@ export function createEditor(parent, doc, hooks) {
       if (effects.length) view.dispatch({ effects })
     },
     setDoc(text) {
-      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } })
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, annotations: wholeFile.of(true) })
+    },
+    setLocked(on) {
+      locked = on
+      view.contentDOM.setAttribute("aria-readonly", String(on))
     },
     destroy() {
       view.destroy()

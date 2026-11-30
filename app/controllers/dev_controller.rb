@@ -1,4 +1,5 @@
-# Local shortcuts, routed in development only: signing in without Hack Club Auth running.
+# Local shortcuts, routed in development only: signing in without Hack Club Auth running, and approving a shipped
+# video until review is built.
 class DevController < ApplicationController
   before_action { head :not_found unless Rails.env.development? }
 
@@ -8,5 +9,10 @@ class DevController < ApplicationController
     reset_session
     session[:user_id] = user.id
     redirect_to editor_path
+  end
+
+  def approve
+    current_user.scenes.find(params[:id]).approve!
+    redirect_to editor_path(scene: params[:id], view: "code")
   end
 end
