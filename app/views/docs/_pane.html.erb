@@ -1,54 +1,10 @@
-<% @docs_pane = params[:docs].to_i.then { |n| DocsHelper::PANES.key?(n) ? n : 1 } %>
-<% sections = docs_groups + [ [ "Effects", docs_effects ] ] %>
-<div class="docs docs--pane docs--pane<%= @docs_pane %>" data-controller="docs-filter docs-ladder" data-action="docs-live:baked->docs-ladder#baked">
-  <div class="pane__top">
+<div class="docs docs--pane" data-controller="docs-filter">
+  <div class="docs__top">
     <span class="board__title">Docs</span>
-    <% if @docs_pane < 3 %>
-      <input type="search" class="pane__filter" placeholder="Filter: circle, move, number…" aria-label="Filter the recipes" data-docs-filter-target="input" data-action="input->docs-filter#filter">
-    <% else %>
-      <span class="app__spacer"></span>
-    <% end %>
-    <nav class="docs__takes" aria-label="Layouts of this pane">
-      <% DocsHelper::PANES.each do |n, tries| %>
-        <%= link_to n, editor_path(docs: n, view: "docs"), class: "docs__take", title: tries, aria: { current: (n == @docs_pane ? "page" : nil) }, data: { turbo: false } %>
-      <% end %>
-    </nav>
+    <input type="search" class="docs__filter" placeholder="Filter: circle, Arrow, next_to…" aria-label="Filter the recipes" data-docs-filter-target="input" data-action="input->docs-filter#filter">
   </div>
-
-  <div class="pane__scroll">
-    <% if @docs_pane == 3 %>
-      <% ladder = docs_scenes["ladder"] %>
-      <p class="pane__about">One scene in six steps, from a circle to a sine wave. Select a step. The highlighted lines are the ones it adds.</p>
-      <%= docs_live code: ladder["rungs"].first["code"], name: ladder["name"], recipe: "ladder", loop_new: true, layout: "pane",
-            insert: "Dot and sine wave", html: { data: { docs_ladder_target: "live" } } %>
-      <%= render "docs/steps", ladder: %>
-    <% else %>
-      <p class="pane__about">Drag a <span class="knob knob--demo">yellow</span> number or click a yellow word to change an example. “Add to my scene” puts its lines at the end of your scene.</p>
-      <% sections.each do |title, recipes| %>
-        <section class="pane__group" data-docs-filter-target="group">
-          <h2><%= title %></h2>
-          <% recipes.each do |recipe| %>
-            <% words = [ recipe["title"], recipe["does"], title ].join(" ").downcase %>
-            <% if @docs_pane == 2 %>
-              <details class="pane__recipe" name="docs-recipe" data-docs-filter-target="item" data-words="<%= words %>">
-                <summary><b><%= recipe["title"] %></b><span><%= docs_copy recipe["does"] %></span></summary>
-                <%= docs_live code: recipe["code"], name: recipe["name"], recipe: recipe["id"], layout: "pane", insert: recipe["title"],
-                      chips: recipe["tries"], first: "original" %>
-                <% if recipe["note"] %><p class="pane__note"><%= docs_copy recipe["note"] %></p><% end %>
-              </details>
-            <% else %>
-              <article class="pane__recipe" data-docs-filter-target="item" data-words="<%= words %>">
-                <h3><%= recipe["title"] %></h3>
-                <p><%= docs_copy recipe["does"] %></p>
-                <%= docs_live code: recipe["code"], name: recipe["name"], recipe: recipe["id"], layout: "pane", insert: recipe["title"],
-                      chips: recipe["tries"], first: "original" %>
-                <% if recipe["note"] %><p class="pane__note"><%= docs_copy recipe["note"] %></p><% end %>
-              </article>
-            <% end %>
-          <% end %>
-        </section>
-      <% end %>
-      <p class="pane__none" hidden data-docs-filter-target="none">No recipe matches. Try “circle”, “move” or “number”.</p>
-    <% end %>
+  <div class="docs__scroll">
+    <p class="docs__about">Drag a <span class="knob knob--demo">yellow</span> number or click a yellow word to change an example. “Add to my scene” puts its lines at the end of your scene.</p>
+    <%= render "docs/list", layout: "pane", insert: true %>
   </div>
 </div>

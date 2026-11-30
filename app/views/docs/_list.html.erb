@@ -1,0 +1,14 @@
+<% docs_groups.each do |group| %>
+  <section class="docs__group" data-docs-filter-target="group">
+    <h2><%= group["title"] %></h2>
+    <% group["recipes"].each do |recipe| %>
+      <details class="docs__recipe" id="<%= recipe["id"] %>" name="docs-recipe" data-docs-filter-target="item"
+               data-words="<%= [ recipe["title"], recipe["uses"], recipe["does"], group["title"], *recipe["tries"]&.map { |t| t["say"] } ].compact.join(" ").downcase %>">
+        <summary><b><%= recipe["title"] %></b><code><%= recipe["uses"] %></code></summary>
+        <% if recipe["does"] %><p><%= docs_copy recipe["does"] %></p><% end %>
+        <%= docs_live recipe, layout:, insert: %>
+      </details>
+    <% end %>
+  </section>
+<% end %>
+<p class="docs__none" hidden data-docs-filter-target="none">No recipe matches.</p>

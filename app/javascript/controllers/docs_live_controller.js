@@ -2,25 +2,24 @@ import { Controller } from "@hotwired/stimulus"
 import { Renderer } from "editor/renderer"
 import { highlightLine } from "editor/highlight"
 import { bake, forget, whenReady } from "docs/engine"
-import { parse, source, head, headLines, shown, lineText } from "docs/code"
+import { parse, source, headLines, shown, lineText } from "docs/code"
 import { capture } from "analytics"
 
 const HOLD = 1.1 // seconds the last frame stays up before the scene plays again
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 
-// A live example on a docs page: a scene from config/docs.yml, baked on our manim in the page's shared Python worker
+// A live example in the docs: a scene from config/docs.yml, baked on our manim in the page's shared Python worker
 // (docs/engine) and drawn by the editor's renderer. Its numbers drag and its yellow words click, and it re-bakes as
-// they change. Pointing at a line lights up what that line draws. On the public pages "Open in the editor" saves it as
+// they change. Pointing at a line lights up what that line draws. On the public page "Open in the editor" saves it as
 // a scene of yours; in the editor's docs pane "Add to my scene" adds its lines to the scene you have open.
 export default class extends Controller {
   static targets = ["canvas", "wrap", "code", "wait", "error", "length", "try"]
-  static values = { code: String, name: String, title: String, full: Boolean, loopNew: Boolean, scenesUrl: String, editorUrl: String, page: String, recipe: String }
+  static values = { code: String, name: String, title: String, scenesUrl: String, editorUrl: String, recipe: String }
 
   connect() {
     this.renderer = new Renderer(this.canvasTarget)
     this.store = null
     this.clock = 0
-    this.loopStart = 0
     this.playing = !calm()
     this.visible = false
     this.near = false
@@ -56,7 +55,7 @@ export default class extends Controller {
     forget(this)
   }
 
-  // The code changed from outside (a "now try" chip, the next rung, another piece of an effect)
+  // Another version of the scene was picked (swap)
   codeValueChanged() {
     this.lines = parse(this.codeValue)
     this.renderCode()
@@ -74,11 +73,9 @@ export default class extends Controller {
   renderCode() {
     const pre = this.codeTarget
     pre.replaceChildren()
-    if (this.fullValue) head(this.nameValue).forEach(text => pre.append(this.row(text, null, "live__line--head")))
     this.lines.forEach((line, i) => {
-      const row = this.row(null, i + headLines + 1, line.key ? "live__line--key" : "")
+      const row = this.row(i + headLines + 1, line.key ? "live__line--key" : "")
       if (!line.pieces.length) row.append("\u200b")
-      else if (this.fullValue) row.append("        ")
       for (const piece of line.pieces) row.append(typeof piece === "string" ? highlightLine(piece) : this.knob(piece))
       pre.append(row)
     })
@@ -87,11 +84,10 @@ export default class extends Controller {
     if (key && pre.scrollHeight > pre.clientHeight) pre.scrollTop = key.offsetTop - pre.offsetTop - pre.clientHeight / 3
   }
 
-  row(text, lineNo, extra) {
+  row(lineNo, extra) {
     const row = document.createElement("div")
     row.className = `live__line ${extra}`
-    if (lineNo) row.dataset.line = lineNo
-    if (text != null) row.append(text ? highlightLine(text) : "​")
+    row.dataset.line = lineNo
     return row
   }
 
@@ -178,13 +174,11 @@ export default class extends Controller {
         this.store = store
         this.errorTarget.hidden = true
         if (this.hasWaitTarget) this.waitTarget.hidden = true
-        this.loopStart = this.loopNewValue ? this.newStart(store) : 0
         const seconds = store.length / store.fps
-        if (first || this.restart) this.clock = this.playing ? this.loopStart : seconds
+        if (first || this.restart) this.clock = this.playing ? 0 : seconds
         this.restart = false
         if (this.hasLengthTarget) this.lengthTarget.textContent = `${seconds.toFixed(seconds < 10 ? 1 : 0)} s`
         this.dirty = true
-        this.dispatch("baked", { detail: { seconds, lines: this.lines.filter(l => l.pieces.length).length } })
       },
       error: message => {
         this.errorTarget.textContent = message
@@ -192,14 +186,6 @@ export default class extends Controller {
         if (this.hasWaitTarget) this.waitTarget.hidden = true
       },
     })
-  }
-
-  // Where the marked lines start playing, in seconds: the first play() or wait() at or after the first of them.
-  newStart(store) {
-    const at = this.lines.findIndex(l => l.key)
-    if (at < 0) return 0
-    const section = store.sections.find(s => s.line >= at + headLines + 1)
-    return section ? Math.max(0, section.start / store.fps - .4) : 0
   }
 
   tick(now) {
@@ -210,7 +196,7 @@ export default class extends Controller {
     if (this.playing) {
       if (this.last != null) this.clock += Math.min(.1, (now - this.last) / 1000)
       this.last = now
-      if (this.clock > seconds + HOLD) this.clock = this.loopStart
+      if (this.clock > seconds + HOLD) this.clock = 0
     }
     const frame = Math.min(store.length - 1, Math.max(0, Math.floor(this.clock * store.fps)))
     if (frame === this.frame && !this.dirty) return
@@ -236,7 +222,7 @@ export default class extends Controller {
   // Into the editor
   // ---------------------------------------------------------------------------
 
-  get where() { return { page: this.pageValue, recipe: this.recipeValue } }
+  get where() { return { recipe: this.recipeValue } }
 
   // In the editor's docs pane: hands the example's lines, as they are now, to the editor, which adds them to the end
   // of your scene as a part named after the recipe (editor_controller#addRecipe).

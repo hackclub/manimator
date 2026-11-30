@@ -1,0 +1,17 @@
+<% content_for :title, "Docs · Manimator" %>
+<% content_for :head do %>
+  <meta name="docs-worker" content="<%= asset_path "workers/python_worker.js" %>">
+  <meta name="docs-manim" content="<%= asset_path "manim.py" %>">
+<% end %>
+<div class="docs docs--page" data-controller="docs-filter">
+  <header class="docs__top">
+    <%= link_to "Manimator", root_path, class: "docs__brand" %>
+    <span class="docs__crumb">/ docs</span>
+    <input type="search" class="docs__filter" placeholder="Filter: circle, Arrow, next_to…" aria-label="Filter the recipes" data-docs-filter-target="input" data-action="input->docs-filter#filter">
+    <%= link_to "Open the editor", editor_path, class: "docs__editor" %>
+  </header>
+  <main class="docs__scroll">
+    <p class="docs__about">Drag a <span class="knob knob--demo">yellow</span> number or click a yellow word to change an example. “Open in the editor” saves it as a new scene of yours.</p>
+    <%= render "docs/list", layout: "side", insert: false %>
+  </main>
+</div>

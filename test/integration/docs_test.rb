@@ -1,44 +1,37 @@
 require "test_helper"
 
 class DocsTest < ActionDispatch::IntegrationTest
-  test "every take is its own page, and /docs is the newest" do
-    DocsController::TAKES.each_key do |take|
-      get docs_path(take:)
-      assert_response :ok
-      assert_select "a.docs__take[aria-current=page]", text: take.to_s
-    end
+  test "the public page lists every recipe, live, with a way into the editor" do
     get docs_path
-    assert_select "a.docs__take[aria-current=page]", text: DocsController::TAKES.keys.max.to_s
-    get docs_path(take: 99)
-    assert_response :not_found
+    assert_response :ok
+    recipes = DocsHelper.groups.sum { |group| group["recipes"].size }
+    assert_select "details.docs__recipe [data-controller~=docs-live][data-docs-live-code-value]", count: recipes
+    assert_select "[data-action~='docs-live#open']", count: recipes
+    assert_select "meta[name=docs-worker]"
+    assert_select "meta[name=docs-manim]"
   end
 
-  test "every take plays live examples from config/docs.yml and has a way into the editor" do
-    DocsController::TAKES.each_key do |take|
-      get docs_path(take:)
-      assert_select "[data-controller~=docs-live][data-docs-live-code-value]", minimum: 1
-      assert_select "[data-action~='docs-live#open']", minimum: 1
-      assert_select "meta[name=docs-worker]"
-      assert_select "meta[name=docs-manim]"
-    end
+  test "the editor has the docs as a pane, with a way to add a recipe to your scene" do
+    get editor_path
+    assert_response :ok
+    assert_select ".app__rail-item[data-view=docs]"
+    assert_select ".app__pane--docs .docs--pane [data-action~='docs-live#insert']", minimum: 30
   end
 
-  test "the editor has the docs as a pane, in each of its layouts, with a way to add a recipe to your scene" do
-    DocsHelper::PANES.each_key do |pane|
-      get editor_path(docs: pane)
-      assert_response :ok
-      assert_select ".app__rail-item[data-view=docs]"
-      assert_select ".app__pane--docs .docs--pane#{pane} [data-action~='docs-live#insert']", minimum: 1
+  test "every recipe has an id of its own, a title and what it uses, and at most one sentence" do
+    recipes = DocsHelper.groups.flat_map { |group| group["recipes"] }
+    assert_equal recipes.size, recipes.map { |r| r["id"] }.uniq.size
+    recipes.each do |recipe|
+      assert recipe["title"].present? && recipe["uses"].present? && recipe["code"].present?, recipe["id"]
+      assert_operator recipe["does"].to_s.scan(/[.?!](\s|\z)/).size, :<=, 1, recipe["id"]
     end
   end
 
   test "every scene names what you can change the same way" do
-    scenes = DocsHelper.scenes
-    codes = scenes["recipes"].values.flat_map { |r| [ r["code"], *r["tries"].map { |t| t["code"] } ] } +
-      scenes["ladder"]["rungs"].map { |r| r["code"] } + scenes["effects"].values.flat_map { |e| [ e["whole"], *e["parts"].map { |p| p["code"] } ] }
-    assert_operator codes.size, :>, 30
+    codes = DocsHelper.groups.flat_map { |g| g["recipes"] }.flat_map { |r| [ r["code"], *r["tries"]&.map { |t| t["code"] } ] }
+    assert_operator codes.size, :>, 100
     codes.each do |code|
-      code.scan(/\[\[(.+?)\]\]/).flatten.each do |knob|
+      code.scan(/\[\[([^\[\]]+)\]\]/).flatten.each do |knob|
         next assert_operator(knob.split("|").size, :>, 1, knob) unless knob.include?(":")
         start, least, most = knob.split(":").map { |n| Float(n) }
         assert least <= start && start <= most, "#{knob} starts outside its range"

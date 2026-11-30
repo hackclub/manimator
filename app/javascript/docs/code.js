@@ -2,7 +2,7 @@
 //   [[1.5:0.5:3.5]]  a number to drag: start, least, most
 //   [[BLUE|RED]]     a word to click through
 //   ...  #!          the line the recipe is about
-const KNOB = /\[\[(.+?)\]\]/g
+const KNOB = /\[\[([^[\]]+)\]\]/g
 const KEY = /\s+#!$/
 const HEAD = name => ["from manim import *", "", "", `class ${name}(Scene):`, "    def construct(self):"]
 const INDENT = "        "
@@ -44,4 +44,3 @@ export function source(name, lines) {
   const body = lines.map(l => { const t = lineText(l); return t ? INDENT + t : "" })
   return [...HEAD(name), ...body].join("\n") + "\n"
 }
-export const head = name => HEAD(name)
