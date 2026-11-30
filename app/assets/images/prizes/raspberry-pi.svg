@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">
+  <!-- A Raspberry Pi 5 kit: the board, a case and a power supply. -->
+  <rect width="600" height="600" fill="#1b1d21"/>
+  <g transform="rotate(-4 300 300)">
+    <rect x="90" y="150" width="420" height="290" rx="20" fill="#2f7d4f"/>
+    <circle cx="125" cy="185" r="12" fill="#1b1d21"/><circle cx="475" cy="185" r="12" fill="#1b1d21"/>
+    <circle cx="125" cy="405" r="12" fill="#1b1d21"/><circle cx="475" cy="405" r="12" fill="#1b1d21"/>
+    <g fill="#d7c76a"><rect x="150" y="166" width="300" height="18" rx="3"/></g>
+    <rect x="230" y="240" width="120" height="120" rx="8" fill="#c9c3b3"/>
+    <text x="290" y="315" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="64" fill="#1b1d21">π</text>
+    <rect x="380" y="240" width="70" height="50" rx="5" fill="#0e0f11"/>
+    <rect x="380" y="306" width="70" height="50" rx="5" fill="#0e0f11"/>
+    <rect x="490" y="250" width="40" height="44" rx="4" fill="#bdbdbd"/>
+    <rect x="490" y="314" width="40" height="44" rx="4" fill="#bdbdbd"/>
+    <rect x="140" y="250" width="60" height="40" rx="4" fill="#0e0f11"/>
+    <rect x="140" y="410" width="44" height="22" rx="4" fill="#bdbdbd"/><rect x="200" y="410" width="44" height="22" rx="4" fill="#bdbdbd"/>
+  </g>
+</svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">
+  <!-- Stickers of your frame: a sheet of die-cut stickers made from your video. -->
+  <rect width="600" height="600" fill="#1b1d21"/>
+  <g transform="rotate(4 300 300)">
+    <rect x="110" y="90" width="380" height="420" rx="16" fill="#f3efe4"/>
+    <circle cx="210" cy="200" r="70" fill="#0e0f11" stroke="#fff" stroke-width="8"/>
+    <path d="M165 225 L195 180 L220 205 L250 160" stroke="#58C4DD" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="310" y="135" width="130" height="130" rx="18" fill="#0e0f11" stroke="#fff" stroke-width="8"/>
+    <circle cx="375" cy="200" r="34" fill="none" stroke="#F4D345" stroke-width="10"/>
+    <rect x="150" y="310" width="300" height="160" rx="22" fill="#0e0f11" stroke="#fff" stroke-width="8"/>
+    <path d="M180 430 Q230 320 290 400 T420 360" stroke="#83C167" stroke-width="10" fill="none" stroke-linecap="round"/>
+    <text x="410" y="455" font-family="Georgia, serif" font-style="italic" font-size="48" fill="#FC6255">π</text>
+  </g>
+</svg>
