@@ -239,26 +239,43 @@ groups:
 
       - id: equation
         title: Write an equation
-        uses: MathTex Tex
-        does: "Fractions and `\\sin` do not render yet."
+        uses: MathTex Tex LaTeX frac sqrt sum int set_color_by_tex tex_to_color_map
         code: |
           equation = MathTex(r"a^2 + b^2 = c^2", font_size=[[96:40:160]])  #!
           self.play(Write(equation))
           self.wait()
         tries:
-          - say: Greek letters and symbols
+          - say: fractions and roots
             code: |
-              equation = MathTex(r"e^{i\pi} + 1 = 0", font_size=[[96:40:160]])  #!
+              equation = MathTex(r"x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}", font_size=[[72:40:110]])  #!
               self.play(Write(equation))
               self.wait()
-          - say: subscripts
+          - say: sums and integrals
             code: |
-              equation = MathTex(r"x_1 + x_2 \leq \infty", font_size=[[96:40:140]])  #!
+              equation = MathTex(r"\sum_{n=1}^{\infty} \frac{1}{n^2} = \frac{\pi^2}{6}", font_size=[[72:40:110]])  #!
+              self.play(Write(equation))
+              integral = MathTex(r"\int_0^1 x^2 \, dx = \frac{1}{3}", font_size=72).to_edge(DOWN)  #!
+              self.play(Write(integral))
+              self.wait()
+          - say: Greek letters and functions
+            code: |
+              equation = MathTex(r"\sin^2\theta + \cos^2\theta = 1", font_size=[[96:40:120]])  #!
+              self.play(Write(equation))
+              self.wait()
+          - say: colour one part
+            code: |
+              equation = MathTex("a^2", "+", "b^2", "=", "c^2", font_size=96)  #!
+              equation[[[4:0:4]]].set_color([[YELLOW|RED|GREEN]])  #!
+              self.play(Write(equation))
+              self.wait()
+          - say: colour by what it says
+            code: |
+              equation = MathTex(r"e^{i\pi} + 1 = 0", font_size=96, tex_to_color_map={r"\pi": [[YELLOW|RED|GREEN]]})  #!
               self.play(Write(equation))
               self.wait()
           - say: Tex
             code: |
-              line = Tex(r"area = \pi r^2", font_size=[[64:32:96]])  #!
+              line = Tex(r"The area is $\pi r^2$", font_size=[[64:32:96]])  #!
               self.play(Write(line))
               self.wait()
 
@@ -299,6 +316,11 @@ groups:
           - say: IntegerTable
             code: |
               table = IntegerTable([[1, 2, 3], [4, 5, 6]], include_outer_lines=True, h_buff=[[1.3:0.5:2.5]])  #!
+              self.play(table.create())
+              self.wait()
+          - say: MathTable
+            code: |
+              table = MathTable([["x", "x^2"], ["2", "4"], [r"\pi", r"\pi^2"]], include_outer_lines=True, v_buff=[[0.8:0.3:1.5]])  #!
               self.play(table.create())
               self.wait()
           - say: highlight a cell
@@ -627,7 +649,7 @@ groups:
               first = MathTex(r"a^2 + b^2", font_size=96)
               second = MathTex(r"c^2", font_size=96)
               self.add(first)
-              self.play(FadeTransform(first, second))  #!
+              self.play(Transform(first, second))  #!
               self.wait()
 
       - id: target

@@ -21,6 +21,10 @@ import numpy as np
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "app", "assets", "python"))
 import manim  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "script", "tex"))
+import node_tex  # noqa: E402
+
+node_tex.install(manim)  # real LaTeX, as in the browser, when node is here to lay it out
 
 W, H = 14.2, 8.0
 HEADER = 15  # see the layout notes at the top of manim.py

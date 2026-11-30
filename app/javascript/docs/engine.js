@@ -12,17 +12,17 @@ const watchers = new Set()
 
 function urls() {
   const meta = name => document.querySelector(`meta[name="${name}"]`)?.content
-  return { worker: meta("docs-worker"), manim: meta("docs-manim") }
+  return { worker: meta("docs-worker"), manim: meta("docs-manim"), tex: meta("docs-tex") }
 }
 
 function start() {
-  const { worker: src, manim } = urls()
+  const { worker: src, manim, tex } = urls()
   // The same way the editor starts it: a blob that imports the worker, so it loads wherever assets are served from
   const blob = URL.createObjectURL(new Blob([`import ${JSON.stringify(new URL(src, location.href).href)}`], { type: "text/javascript" }))
   worker = new Worker(blob, { type: "module" })
   URL.revokeObjectURL(blob)
   worker.onmessage = e => heard(e.data)
-  worker.postMessage({ type: "init", interrupt: null, manimUrl: new URL(manim, location.href).href })
+  worker.postMessage({ type: "init", interrupt: null, manimUrl: new URL(manim, location.href).href, texUrl: tex && new URL(tex, location.href).href })
 }
 
 function next() {

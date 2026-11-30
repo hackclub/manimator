@@ -1338,18 +1338,146 @@ def _tex_to_unicode(s):
     return s.replace("{", "").replace("}", "")
 
 
+# LaTeX as outlines. The host hands manim a function that lays TeX out: in the browser the Python worker's
+# (MathJax, vendor/javascript/tex_paths.js), in the checkers node's (script/tex/node_tex.py). It takes TeX and returns
+# JSON: the glyphs and rules in reading order, each a flat list of cubic béziers in ems with y up, or {"error": why}.
+# Without one, equations fall back to plain text with Unicode symbols, which is all they used to be.
+_tex_renderer = None
+_tex_cache = {}
+
+
+def _set_tex_renderer(fn):
+    global _tex_renderer
+    _tex_renderer = fn
+    _tex_cache.clear()
+
+
+class _NoGlyph(Exception):
+    """The TeX is fine but the font has no outline for one of its characters."""
+
+
+def _tex_shapes(tex):
+    """The shapes of a TeX expression as (n, 3) point arrays, or None when there's nothing to lay TeX out with.
+    Raises ValueError with TeX's own message when the expression is wrong."""
+    if _tex_renderer is None:
+        return None
+    if tex not in _tex_cache:
+        try:
+            out = json.loads(str(_tex_renderer(tex)))
+        except Exception as e:  # the renderer itself broke: carry on as if there were none
+            out = {"error": f"no glyph ({e})"}
+        if isinstance(out, dict):
+            _tex_cache[tex] = out["error"]
+        else:
+            _tex_cache[tex] = [np.column_stack([np.array(flat, dtype=float).reshape(-1, 2), np.zeros(len(flat) // 2)])
+                               for flat in out]
+        if len(_tex_cache) > 2000:
+            _tex_cache.pop(next(iter(_tex_cache)))
+    got = _tex_cache[tex]
+    if isinstance(got, str):
+        raise _NoGlyph(got) if got.startswith("no glyph") else ValueError(f"LaTeX error: {got} in {tex!r}")
+    return got
+
+
+def _glyph(points, rgb, opacity=1.0):
+    g = VMobject(stroke_width=0, fill_opacity=opacity)
+    g.fill_rgba[:3] = rgb
+    g.stroke_rgba[:3] = rgb
+    g.points = points
+    return g
+
+
 class MathTex(Text):
-    def __init__(self, *tex_strings, font_size=DEFAULT_FONT_SIZE, **kwargs):
-        self.tex_string = " ".join(tex_strings)
-        super().__init__(_tex_to_unicode(self.tex_string), font_size=font_size, **kwargs)
+    """An equation in LaTeX's maths mode. Each string you pass is a part: eq[0] is the first, and eq[0][0] its first
+    glyph, as in manim. tex_to_color_map and substrings_to_isolate split strings into more parts."""
+    _text_mode = False
+
+    def __init__(self, *tex_strings, font_size=DEFAULT_FONT_SIZE, color=WHITE, arg_separator=" ",
+                 substrings_to_isolate=None, tex_to_color_map=None, **kwargs):
+        isolate = list(substrings_to_isolate or []) + list(tex_to_color_map or {})
+        self.tex_strings = self._break_up([str(t) for t in tex_strings], isolate)
+        self.arg_separator = arg_separator
+        self.tex_string = arg_separator.join(self.tex_strings)
+        plain = _tex_to_unicode(self.tex_string.replace("$", "") if self._text_mode else self.tex_string)
+        super().__init__(plain, font_size=font_size, color=color, **kwargs)
+        try:
+            whole = _tex_shapes(self._tex(self.tex_string))
+        except _NoGlyph:
+            whole = None
+        if whole is None:
+            return
+        em = font_size / DEFAULT_FONT_SIZE * 0.72
+        rgb = color_to_rgb(color)
+        glyphs = [_glyph(sh * em, rgb) for sh in whole]
+        parts, at = [], 0
+        for i, part in enumerate(self.tex_strings):
+            last = i == len(self.tex_strings) - 1
+            try:
+                count = len(glyphs) - at if last else len(_tex_shapes(self._tex(part)) or [])
+            except (ValueError, _NoGlyph):  # a part that isn't TeX on its own, like half of a \frac: no glyphs of its own
+                count = 0
+            group = VGroup(*glyphs[at:at + count])
+            group.tex_string = part
+            parts.append(group)
+            at += count
+        self.text = None
+        self.drawable = False
+        self.points = np.zeros((0, 3))
+        self.submobjects = parts
+        self.center()
+        if tex_to_color_map:
+            self.set_color_by_tex_to_color_map(tex_to_color_map)
 
     def _font_kind(self):
         return 1
 
+    def _tex(self, source):
+        return source
 
-class Tex(Text):
-    def __init__(self, *tex_strings, **kwargs):
-        super().__init__(_tex_to_unicode(" ".join(tex_strings)), **kwargs)
+    @staticmethod
+    def _break_up(strings, isolate):
+        if not isolate:
+            return strings
+        import re
+        pattern = "(" + "|".join(re.escape(t) for t in sorted(isolate, key=len, reverse=True)) + ")"
+        return [piece for s in strings for piece in re.split(pattern, s) if piece.strip()]
+
+    def get_parts_by_tex(self, tex, substring=True, case_sensitive=True):
+        def matches(part):
+            a, b = (tex, part.tex_string) if case_sensitive else (tex.lower(), part.tex_string.lower())
+            return a in b if substring else a == b
+        return VGroup(*[p for p in self.submobjects if hasattr(p, "tex_string") and matches(p)])
+
+    def get_part_by_tex(self, tex, **kwargs):
+        parts = self.get_parts_by_tex(tex, **kwargs)
+        return parts[0] if len(parts) else None
+
+    def set_color_by_tex(self, tex, color, **kwargs):
+        if self.text is not None:
+            return self
+        for part in self.get_parts_by_tex(tex, **kwargs):
+            part.set_color(color)
+        return self
+
+    def set_color_by_tex_to_color_map(self, tex_to_color_map, **kwargs):
+        for tex, color in tex_to_color_map.items():
+            self.set_color_by_tex(tex, color, **kwargs)
+        return self
+
+
+class Tex(MathTex):
+    """Text set by LaTeX, with maths between $ signs."""
+    _text_mode = True
+
+    def _font_kind(self):
+        return 0
+
+    def _tex(self, source):
+        pieces = source.split("$")
+        return "".join(piece if i % 2 else (r"\text{" + piece + "}" if piece else "") for i, piece in enumerate(pieces))
+
+
+SingleStringMathTex = MathTex
 
 
 class DecimalNumber(Text):
@@ -1816,6 +1944,25 @@ class Write(ShowPartial):
         if lag_ratio is None:
             lag_ratio = min(4.0 / max(n, 1), 0.2) if n > 1 else 0
         super().__init__(mobject, run_time=run_time, lag_ratio=lag_ratio, **kwargs)
+
+    def interpolate_submobject(self, m, s, alpha):
+        if s.text is not None or s.fill_rgba[3] <= 0 or len(s.points) == 0:
+            return super().interpolate_submobject(m, s, alpha)
+        # A filled shape, a glyph of an equation above all: its outline is drawn, then it fills (DrawBorderThenFill)
+        outlined = s.stroke_width > 0 and s.stroke_rgba[3] > 0
+        pen = s.stroke_rgba[:3] if outlined else s.fill_rgba[:3]
+        width = s.stroke_width if outlined else 1.5
+        if alpha < 0.5:
+            m.pointwise_become_partial(s, 0, alpha * 2)
+            m.fill_rgba[3] = 0
+            m.stroke_rgba = np.append(pen, 1.0)
+            m.stroke_width = width
+        else:
+            fill = alpha * 2 - 1
+            m.points = s.points.copy()
+            m.fill_rgba[3] = s.fill_rgba[3] * fill
+            m.stroke_rgba = np.append(pen, interpolate(1.0, s.stroke_rgba[3] if outlined else 0.0, fill))
+            m.stroke_width = width if outlined or fill < 1 else s.stroke_width
 
 
 class Unwrite(Write):

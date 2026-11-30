@@ -8,17 +8,33 @@ let runScene = null
 let pyodide = null
 let booted = null
 
-async function boot(manimUrl) {
+// LaTeX: MathJax, built to run without a DOM (vendor/javascript/tex_paths.js, 1.6 MB, 0.6 MB over the wire), loads
+// alongside Pyodide. manim.py asks it for an equation's outlines while it bakes, so it has to answer at once:
+// (tex) -> JSON of the glyphs, or of { error } with TeX's message. If it fails to load, equations stay plain text.
+async function loadTex(texUrl) {
+  if (!texUrl) return null
+  try {
+    const { texToPaths } = await import(texUrl)
+    return (tex) => {
+      try { return JSON.stringify(texToPaths(tex)) } catch (e) { return JSON.stringify({ error: String(e?.message ?? e) }) }
+    }
+  } catch { return null }
+}
+
+async function boot(manimUrl, texUrl) {
   const t0 = performance.now()
-  const [{ loadPyodide }, manimSource] = await Promise.all([
+  const [{ loadPyodide }, manimSource, tex] = await Promise.all([
     import(`${PYODIDE_URL}pyodide.mjs`),
     fetch(manimUrl).then((r) => r.text()),
+    loadTex(texUrl),
   ])
   pyodide = await loadPyodide({ indexURL: PYODIDE_URL })
   await pyodide.loadPackage("numpy")
   pyodide.FS.writeFile("/home/pyodide/manim.py", manimSource)
   pyodide.runPython("import sys; sys.path.insert(0, '/home/pyodide'); import manim")
-  runScene = pyodide.pyimport("manim")._run_user_scene
+  const manim = pyodide.pyimport("manim")
+  if (tex) manim._set_tex_renderer(tex)
+  runScene = manim._run_user_scene
   if (interrupt) pyodide.setInterruptBuffer(interrupt)
   self.postMessage({ type: "ready", ms: performance.now() - t0 })
 }
@@ -70,7 +86,7 @@ self.onmessage = async (e) => {
   const msg = e.data
   if (msg.type === "init") {
     interrupt = msg.interrupt ? new Int32Array(msg.interrupt) : null
-    booted = boot(msg.manimUrl).catch((err) => {
+    booted = boot(msg.manimUrl, msg.texUrl).catch((err) => {
       self.postMessage({ type: "error", id: -1, message: `Failed to load Python: ${err}`, line: null, traceback: "" })
     })
     return

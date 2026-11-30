@@ -68,7 +68,7 @@ export default class extends Controller {
   static targets = ["code", "error", "wrap", "stage", "tooltip", "play", "time", "total", "chapter", "status", "reset",
     "scene", "fps", "timeline", "laneNames", "lanes", "ruler", "waits", "playhead",
     "sceneName", "examples", "resume", "resumeMeta", "thumb", "saved", "others"]
-  static values = { worker: String, manim: String, scenesUrl: String, scene: Object, scenes: Array }
+  static values = { worker: String, manim: String, tex: String, scenesUrl: String, scene: Object, scenes: Array }
 
   async connect() {
     // Playback state
@@ -427,7 +427,7 @@ export default class extends Controller {
     this.worker = new Worker(blob, { type: "module" })
     URL.revokeObjectURL(blob)
     this.worker.onmessage = e => this.onWorkerMessage(e.data)
-    this.worker.postMessage({ type: "init", interrupt: this.interrupt?.buffer ?? null, manimUrl: new URL(this.manimValue, location.href).href })
+    this.worker.postMessage({ type: "init", interrupt: this.interrupt?.buffer ?? null, manimUrl: new URL(this.manimValue, location.href).href, texUrl: this.texValue && new URL(this.texValue, location.href).href })
     this.setStatus("loading Python…", "busy")
   }
 
