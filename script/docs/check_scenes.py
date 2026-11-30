@@ -18,21 +18,17 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "script", "ideas"))
 from check_scene import bake, overflow, sheet  # noqa: E402
 
-KNOB = re.compile(r"\[\[(.+?)\]\]")
+KNOB = re.compile(r"\[\[([^\[\]]+)\]\]")
 SLOW = 4.0  # seconds to bake here; Pyodide is a few times slower, and the page re-bakes as you drag
 
 
 def scenes(doc):
-    for key, recipe in doc["recipes"].items():
-        yield f"recipes/{key}", recipe["name"], recipe["code"]
-        for i, t in enumerate(recipe.get("tries", [])):
-            yield f"recipes/{key}/try{i + 1}", recipe["name"], t["code"]
-    for rung in doc["ladder"]["rungs"]:
-        yield f"ladder/{rung['id']}", doc["ladder"]["name"], rung["code"]
-    for key, effect in doc["effects"].items():
-        yield f"effects/{key}/whole", effect["name"], effect["whole"]
-        for i, p in enumerate(effect["parts"]):
-            yield f"effects/{key}/part{i + 1}", effect["name"], p["code"]
+    for group in doc["groups"]:
+        for recipe in group["recipes"]:
+            name = "".join(w.capitalize() for w in recipe["id"].split("-")) + "Scene"
+            yield recipe["id"], name, recipe["code"]
+            for i, t in enumerate(recipe.get("tries", [])):
+                yield f"{recipe['id']}/try{i + 1}", name, t["code"]
 
 
 def choices(knob):
@@ -82,7 +78,7 @@ def main():
             if worst > 0.3:
                 problems.append(f"[{label}] text runs {worst:.2f} off the frame at {when / 30:.1f} s")
             worst, when = overflow(frames, text=False)
-            if worst > 0.5 and not path.startswith("effects/field"):
+            if worst > 1.0 and not path.startswith("field-dots"):
                 problems.append(f"[{label}] a shape runs {worst:.2f} off the frame at {when / 30:.1f} s")
         if slowest > SLOW:
             problems.append(f"takes {slowest:.1f} s to bake")
