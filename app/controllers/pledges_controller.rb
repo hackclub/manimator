@@ -1,5 +1,8 @@
 # Keeps what someone signed at the end of onboarding (Pledge), for nudges.
 class PledgesController < ApplicationController
+  # Booking your next sit-down is the editor's (goal_controller.js), so it's signed in only, like the editor.
+  before_action :require_sign_in, only: :update
+
   def create
     pledge = Pledge.new(pledge_params.merge(visitor_id:, user: current_user, signed_at: Time.current))
     pledge.days_per_week = 2 if pledge.build_time == "weekends"
@@ -10,7 +13,7 @@ class PledgesController < ApplicationController
 
   # When you'll next sit down, which ∞ asks once your first day's done (goal_controller.js). π messages you then.
   def update
-    pledge = (signed_in? ? current_user.pledges : Pledge.where(visitor_id:, user_id: nil)).order(:signed_at).last
+    pledge = current_user.pledges.order(:signed_at).last
     return head(:not_found) unless pledge
     at = Time.zone.iso8601(params.expect(pledge: [ :next_session_at ])[:next_session_at].to_s)
     return head(:unprocessable_content) unless at.between?(Time.current, 2.weeks.from_now)

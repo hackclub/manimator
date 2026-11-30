@@ -1,24 +1,25 @@
 # The editor's heartbeat: while you're working it beats every 30 seconds, and each beat adds to your time today
-# (Activity.beat!). Asking (GET) says where you stand without counting anything. For whoever's signed in, or the
-# visitor until they do.
+# (Activity.beat!). Asking (GET) says where you stand without counting anything. Signed in only, like the editor.
 class HeartbeatsController < ApplicationController
+  before_action :require_sign_in
+
   def show
     render json: standing(person_days.find_by(activity_date: today))
   end
 
   def create
-    current_user&.remember_timezone(params[:timezone])
-    render json: standing(Activity.beat!(user: current_user, visitor_id:, timezone:))
+    current_user.remember_timezone(params[:timezone])
+    render json: standing(Activity.beat!(user: current_user, timezone:))
   end
 
   private
     def person_days
-      Activity.of(user: current_user, visitor_id:)
+      Activity.of(user: current_user)
     end
 
-    # Yours as we remember it once you've signed in, otherwise whatever the browser says.
+    # Yours as we remember it, otherwise whatever the browser says.
     def timezone
-      current_user&.timezone.presence || params[:timezone]
+      current_user.timezone.presence || params[:timezone]
     end
 
     def today
@@ -41,7 +42,7 @@ class HeartbeatsController < ApplicationController
         completed: day.completed?,
         first_day: day.first_day?,
         # Counted again each time, so a streak that lapsed while you were away doesn't linger.
-        streak: current_user ? current_user.recalculate_streak! : person_days.streak(today),
+        streak: current_user.recalculate_streak!,
         total_seconds: person_days.total_seconds,
         week: week,
         postcard_seconds: Activity::POSTCARD_SECONDS

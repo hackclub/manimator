@@ -90,16 +90,14 @@ class ScenesTest < ActionDispatch::IntegrationTest
     assert_match(/data-editor-scene-value="[^"]*&quot;id&quot;:#{id},[^"]*OrbitScene/, response.body)
   end
 
-  test "signing in takes a visitor's scenes along" do
-    OmniAuth.config.test_mode = true
-    OmniAuth.config.mock_auth[:hackclub] = OmniAuth::AuthHash.new(provider: "hackclub", uid: "ident!xyz", info: { first_name: "Emmy" }, extra: { raw_info: {} })
-    post scenes_path, params: { scene: { code: CODE } }, as: :json
-    post "/auth/hackclub"
-    follow_redirect!
-    assert_equal User.find_by!(hca_id: "ident!xyz"), Scene.last.user
-    get scene_path(Scene.last), headers: json_headers
-    assert_response :ok
-  ensure
-    OmniAuth.config.test_mode = false
+  test "signed out, the editor's scene calls are a 401 and make nothing" do
+    scene = User.create!(hca_id: "ident!someone").scenes.create!(code: CODE)
+    post scenes_path, params: { scene: { code: CODE } }, headers: json_headers, as: :json
+    assert_response :unauthorized
+    get scene_path(scene), headers: json_headers
+    assert_response :unauthorized
+    patch scene_path(scene), params: { scene: { code: "x" } }, as: :json
+    assert_response :unauthorized
+    assert_equal [ CODE ], Scene.pluck(:code)
   end
 end

@@ -17,9 +17,10 @@ class ApplicationController < ActionController::Base
       current_user.present?
     end
 
-    # The scenes that are yours: by account once you've signed in, by visitor id until then.
-    def scenes
-      signed_in? ? current_user.scenes : Scene.where(visitor_id:, user_id: nil)
+    # For what only the editor asks for, all JSON: signed out, a 401. (The editor itself sends you to onboarding,
+    # which signs you in.)
+    def require_sign_in
+      head :unauthorized unless signed_in?
     end
 
     # The email we already have for someone not signed in yet (π asked for it, or Hack Club Auth's whoami told us),

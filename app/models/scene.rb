@@ -1,5 +1,5 @@
-# One manim file someone's working on in the editor. It's theirs by user once they've signed in, and by visitor id
-# (ApplicationController#visitor_id) until then; signing in takes a visitor's scenes along (User#adopt!).
+# One manim file someone's working on in the editor, which is signed in only, so it's theirs by user. (Scenes from
+# when the editor worked signed out have a visitor id instead, until signing in takes them along: User#adopt!.)
 class Scene < ApplicationRecord
   belongs_to :user, optional: true
 
