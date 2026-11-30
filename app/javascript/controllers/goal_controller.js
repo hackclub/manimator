@@ -152,8 +152,8 @@ export default class extends Controller {
       : "A π sticker is yours. We’ll post it to the address Hack Club has for you."
     const left = Math.max(1, Math.ceil((tick.postcard_seconds - tick.total_seconds) / 60))
     this.captionTarget.textContent = made
-      ? "Your postcard is made. It’s mailed free with whatever prize you earn. On its own, it’s your prize for one video."
-      : `Your frame, in pencil for now. At one hour it’s made into your postcard: ${left} ${left === 1 ? "minute" : "minutes"} to go.`
+      ? "Your postcard is made. It’s mailed free with whatever prize you earn, or on its own when you ship."
+      : `Your frame, in pencil for now. At 1 hour it’s made into your postcard: ${left} ${left === 1 ? "minute" : "minutes"} to go.`
 
     const asking = !hour && tick.first_day && this.hasNextTarget && this.slotValue
     if (this.hasNextTarget) this.nextTarget.hidden = !asking

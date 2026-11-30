@@ -530,7 +530,7 @@ export default class extends Controller {
     const shown = [0, 1, 2].map(i => QUESTIONS[(this.offset + i) % QUESTIONS.length])
     shown.forEach(q => { q.plain ??= q.clip() })
     this.perform(shown[0].plain, false)
-    await this.say("Let's make a video that settles an argument for good. It's about three hours of tinkering. Which argument? Pick one, or type your own.", "speaking")
+    await this.say("Let's make a video that settles an argument for good. It takes about 3–5 hours of tinkering. Which argument? Pick one, or type your own.", "speaking")
     this.cards(shown.map(q => ({ clip: q.plain, title: q.title, pick: () => this.deal(q, Math.floor(Math.random() * q.twists.length)) })),
       `<div class="pick__row"><form class="pick__ask"><input class="pick__input" maxlength="80" autocomplete="off" placeholder="or type your own argument"><button class="pick__chip" disabled>Use mine ▸</button></form>
        <button type="button" class="pick__chip" data-do="more">Show me more</button></div>`)
