@@ -154,6 +154,9 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 }
 .tl__select:hover { border-color: var(--ink); }
 .tl__select option { background: var(--bg); }
+.tl__export { height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--blue); background: transparent; color: var(--blue); font: 13px var(--mono); white-space: nowrap; cursor: pointer; }
+.tl__export:hover:not(:disabled) { background: var(--blue); color: var(--bg); }
+.tl__export:disabled { cursor: progress; border-color: var(--line-hover); color: var(--ink-muted); }
 
 .tl__body { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: start; padding: 0 20px 16px 0; }
 .tl__names { display: flex; flex-direction: column; gap: 4px; padding: 24px 0 0 20px; font-size: 13px; }

@@ -67,7 +67,7 @@ function el(tag, className, text) {
 export default class extends Controller {
   static targets = ["code", "error", "wrap", "stage", "tooltip", "play", "time", "total", "chapter", "status", "reset",
     "scene", "fps", "timeline", "laneNames", "lanes", "ruler", "waits", "playhead",
-    "sceneName", "examples", "resume", "resumeMeta", "thumb", "saved", "others"]
+    "sceneName", "examples", "resume", "resumeMeta", "thumb", "saved", "others", "exportButton"]
   static values = { worker: String, manim: String, scenesUrl: String, scene: Object, scenes: Array }
 
   async connect() {
@@ -625,6 +625,41 @@ export default class extends Controller {
     this.setSaved("saved", "green")
     // So whatever shows this video's time (heartbeat_controller) catches up now
     this.dispatch("switched", { detail: { id: this.scene.id } })
+  }
+
+  // ---------------------------------------------------------------------------
+  // Export: the whole video, every scene in order, as an MP4 (editor/exporter)
+  // ---------------------------------------------------------------------------
+
+  async exportVideo() {
+    if (this.exporting || !this.editor) return
+    this.exporting = true
+    const button = this.exportButtonTarget
+    const code = this.editor.code
+    const scene = this.scene
+    button.disabled = true
+    try {
+      const { exportVideo } = await import("editor/exporter")
+      const { blob, seconds } = await exportVideo({
+        code, workerUrl: this.workerValue, manimUrl: this.manimValue, fps: Number(this.fpsTarget.value),
+        onProgress: text => { button.textContent = text },
+      })
+      // Kept for shipping: what was exported, from which code
+      this.exported = { blob, seconds, code, sceneId: scene.id }
+      this.dispatch("exported", { detail: this.exported })
+      const link = document.createElement("a")
+      link.href = URL.createObjectURL(blob)
+      link.download = `${this.sceneName || "video"}.mp4`
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
+      button.textContent = `Exported ${seconds.toFixed(1)}s`
+    } catch (error) {
+      button.textContent = "Export MP4"
+      this.showError(`Export failed: ${error.message}`, null, "")
+    } finally {
+      button.disabled = false
+      this.exporting = false
+    }
   }
 
   // ---------------------------------------------------------------------------
