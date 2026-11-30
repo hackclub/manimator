@@ -14,7 +14,7 @@ const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 // a scene of yours; in the editor's docs pane "Add to my scene" adds its lines to the scene you have open.
 export default class extends Controller {
   static targets = ["canvas", "wrap", "code", "wait", "error", "length", "try"]
-  static values = { code: String, name: String, title: String, scenesUrl: String, editorUrl: String, recipe: String }
+  static values = { code: String, name: String, base: String, title: String, scenesUrl: String, editorUrl: String, recipe: String }
 
   connect() {
     this.renderer = new Renderer(this.canvasTarget)
@@ -64,7 +64,7 @@ export default class extends Controller {
     if (this.near) this.bake()
   }
 
-  get source() { return source(this.nameValue, this.lines) }
+  get source() { return source(this.nameValue, this.lines, this.baseValue) }
 
   // ---------------------------------------------------------------------------
   // The code, with its knobs

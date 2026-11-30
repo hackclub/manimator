@@ -332,7 +332,7 @@ def _lane(mob, frame):
     for k, v in local.items():
         if isinstance(v, Mobject) and any(x is mob for x in v.get_family()):
             return k, v
-    return type(mob).__name__, mob
+    return mob.name, mob
 
 
 def _targets(anim):
@@ -2218,9 +2218,42 @@ def _to_animation(a):
 # Scene
 # ---------------------------------------------------------------------------
 
+class _CameraFrame(Mobject):
+    """What the camera sees, as a rectangle you can scale, move and animate (self.camera.frame). It starts as the
+    whole frame. It's never drawn: Scene._capture reads where it is and how wide, and places everything to match."""
+
+    def __init__(self):
+        super().__init__()
+        w, h = FRAME_X_RADIUS, FRAME_Y_RADIUS
+        self.points = np.array([[-w, h, 0], [w, h, 0], [w, -h, 0], [-w, -h, 0]], dtype=float)
+        self.name = "camera"
+
+
 class _Camera:
     def __init__(self):
         self.background_color = config.background_color
+        self.frame = _CameraFrame()
+
+    @property
+    def frame_width(self):
+        return self.frame.get_width()
+
+    @property
+    def frame_height(self):
+        return self.frame.get_height()
+
+    @property
+    def frame_center(self):
+        return self.frame.get_center()
+
+    def auto_zoom(self, mobjects, margin=0, only_mobjects_in_frame=False, animate=True):
+        """Moves and resizes the frame to fit the mobjects, as an animation unless animate=False."""
+        group = VGroup(*(mobjects if isinstance(mobjects, (list, tuple)) else [mobjects]))
+        lo, hi = group._bbox()
+        w, h = hi[0] - lo[0] + margin, hi[1] - lo[1] + margin
+        width = max(w, h * FRAME_WIDTH / FRAME_HEIGHT, 1e-6)
+        target = self.frame.animate if animate else self.frame
+        return target.move_to((lo + hi) / 2).set(width=width)
 
 
 class _Interrupted(Exception):
@@ -2382,13 +2415,17 @@ class Scene:
         mob = anim.mobject
         if mob is None or isinstance(anim, Wait):
             return
-        if id(mob) not in self._all_family_ids():
+        if id(mob) not in self._all_family_ids() and mob is not self.camera.frame:
             self.add(mob)
         if anim.introducer:
             anim.interpolate(0)
 
     def _update(self, dt, skip_ids):
         self.time += dt
+        frame = self.camera.frame
+        if frame.updaters and id(frame) not in skip_ids and frame not in self.mobjects:
+            for fn, wants_dt in list(frame.updaters):
+                frame._run_updater(fn, wants_dt, dt)
         for top in list(self.mobjects):
             for m in top.get_family():
                 if m.updaters and id(m) not in skip_ids:
@@ -2407,6 +2444,11 @@ class Scene:
     def _capture(self):
         parts = []
         seen = set()
+        # Where the camera is: everything is placed as the frame sees it, so the page draws frames the same as ever
+        frame = self.camera.frame
+        center = frame.get_center()[:2]
+        zoom = FRAME_WIDTH / max(frame.get_width(), 1e-6)
+        moved = abs(zoom - 1) > 1e-9 or np.abs(center).max() > 1e-9
         for top in self.mobjects:
             for m in top.get_family():
                 if id(m) in seen or not m.drawable or len(m.points) == 0:
@@ -2420,8 +2462,8 @@ class Scene:
                     if (m.stroke_rgba[3] <= 0 or m.stroke_width <= 0) and m.fill_rgba[3] <= 0:
                         continue
                     kind, sidx = 0, 0
-                pts = m.points[:, :2]
-                hdr = np.array([kind, m._src, len(pts), *m.stroke_rgba, m.stroke_width, *m.fill_rgba,
+                pts = (m.points[:, :2] - center) * zoom if moved else m.points[:, :2]
+                hdr = np.array([kind, m._src, len(pts), *m.stroke_rgba, m.stroke_width * (zoom if moved else 1), *m.fill_rgba,
                                 sidx, m.reveal, m.font], dtype=np.float32)
                 parts.append(hdr)
                 parts.append(pts.astype(np.float32).ravel())
@@ -2468,11 +2510,13 @@ class Scene:
 
 
 class MovingCameraScene(Scene):
-    pass
+    """manim's scene with a camera you can move: self.camera.frame. Here every Scene has one, so this is only the
+    name manim needs."""
 
 
-class ZoomedScene(Scene):
-    pass
+class ZoomedScene(MovingCameraScene):
+    """Not manim's zoomed inset (a second, magnified picture of part of the scene): frames here are drawn once, with
+    nothing to clip a second copy to. The name is kept so scenes that only move the camera still run."""
 
 
 # ---------------------------------------------------------------------------

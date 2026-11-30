@@ -1,6 +1,6 @@
 <%= tag.div class: [ "live", "live--#{layout}" ],
       data: { controller: "docs-live", docs_live_code_value: recipe["code"], docs_live_name_value: docs_scene_name(recipe),
-              docs_live_recipe_value: recipe["id"], docs_live_title_value: recipe["title"],
+              docs_live_recipe_value: recipe["id"], docs_live_base_value: recipe["scene"], docs_live_title_value: recipe["title"],
               docs_live_scenes_url_value: scenes_path, docs_live_editor_url_value: editor_path } do %>
   <div class="live__stage" data-docs-live-target="wrap">
     <canvas data-docs-live-target="canvas" aria-label="The scene, playing"></canvas>

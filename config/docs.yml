@@ -6,7 +6,8 @@
 #   [[BLUE|RED]]      a word you can click through
 #   ...  #!           the line the recipe is about
 #
-# A recipe has an id, a title (what you want to do), `uses` (every class and method it shows, so the filter finds
+# A recipe has an id, a title (what you want to do), `scene` when its class has to be something other than Scene,
+# `uses` (every class and method it shows, so the filter finds
 # them), at most one sentence in `does`, its `code`, and `tries`: other versions to swap in (`first` names the one it
 # starts as). script/docs/check_scenes.py bakes every scene here, with every number at its start, least and most.
 
@@ -727,6 +728,51 @@ groups:
               circle = Circle(color=BLUE).shift(LEFT * 2)
               square = Square(color=YELLOW).shift(RIGHT * 2)
               self.play(AnimationGroup(Create(circle), Create(square), lag_ratio=[[0.5:0.0:1.0]]))  #!
+              self.wait()
+
+      - id: camera
+        title: Zoom and pan the camera
+        uses: MovingCameraScene camera.frame scale move_to set save_state Restore auto_zoom
+        does: "In manim the scene's class has to be `MovingCameraScene`."
+        scene: MovingCameraScene
+        code: |
+          plane = NumberPlane()
+          dot = Dot(RIGHT * 3 + UP, radius=0.1, color=YELLOW)
+          self.add(plane, dot)
+          self.play(self.camera.frame.animate.scale([[0.4:0.2:2.0]]).move_to(dot))  #!
+          self.wait()
+        tries:
+          - say: set the width
+            code: |
+              plane = NumberPlane()
+              self.add(plane, Dot(radius=0.1, color=YELLOW))
+              self.play(self.camera.frame.animate.set(width=[[6.0:2.0:28.0]]))  #!
+              self.wait()
+          - say: zoom in and come back
+            code: |
+              plane = NumberPlane()
+              dot = Dot(LEFT * 3 + DOWN, radius=0.1, color=YELLOW)
+              self.add(plane, dot)
+              self.camera.frame.save_state()  #!
+              self.play(self.camera.frame.animate.scale([[0.3:0.2:1.0]]).move_to(dot))
+              self.play(Restore(self.camera.frame))  #!
+              self.wait()
+          - say: follow a moving shape
+            code: |
+              plane = NumberPlane()
+              dot = Dot(LEFT * 4, radius=0.1, color=YELLOW)
+              self.add(plane, dot)
+              self.camera.frame.scale(0.5).move_to(dot)
+              self.camera.frame.add_updater(lambda frame: frame.move_to(dot))  #!
+              self.play(dot.animate.shift(RIGHT * [[8.0:1.0:10.0]]), run_time=3)
+              self.wait()
+          - say: fit some shapes
+            code: |
+              plane = NumberPlane()
+              a = Dot(LEFT * 2 + UP, radius=0.1, color=YELLOW)
+              b = Dot(LEFT * [[0.5:-4.0:1.5]] + UP * 2, radius=0.1, color=RED)
+              self.add(plane, a, b)
+              self.play(self.camera.auto_zoom([a, b], margin=[[1.0:0.2:4.0]]))  #!
               self.wait()
 
   - title: Drive with a number

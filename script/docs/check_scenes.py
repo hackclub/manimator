@@ -26,6 +26,7 @@ def scenes(doc):
     for group in doc["groups"]:
         for recipe in group["recipes"]:
             name = "".join(w.capitalize() for w in recipe["id"].split("-")) + "Scene"
+            name = (name, recipe.get("scene", "Scene"))
             yield recipe["id"], name, recipe["code"]
             for i, t in enumerate(recipe.get("tries", [])):
                 yield f"{recipe['id']}/try{i + 1}", name, t["code"]
@@ -51,7 +52,8 @@ def source(name, code, values):
     body = KNOB.sub(lambda m: next(values), code)
     body = "\n".join(re.sub(r"\s+#!$", "", line) for line in body.rstrip().split("\n"))
     indented = "\n".join("        " + line if line else "" for line in body.split("\n"))
-    return f"from manim import *\n\n\nclass {name}(Scene):\n    def construct(self):\n{indented}\n"
+    name, base = name
+    return f"from manim import *\n\n\nclass {name}({base}):\n    def construct(self):\n{indented}\n"
 
 
 def main():
@@ -78,7 +80,7 @@ def main():
             if worst > 0.3:
                 problems.append(f"[{label}] text runs {worst:.2f} off the frame at {when / 30:.1f} s")
             worst, when = overflow(frames, text=False)
-            if worst > 0.5 and not path.startswith("field-dots"):
+            if worst > 0.5 and not path.startswith(("field-dots", "camera")):
                 problems.append(f"[{label}] a shape runs {worst:.2f} off the frame at {when / 30:.1f} s")
         if slowest > SLOW:
             problems.append(f"takes {slowest:.1f} s to bake")

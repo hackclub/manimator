@@ -4,7 +4,7 @@
 //   ...  #!          the line the recipe is about
 const KNOB = /\[\[([^[\]]+)\]\]/g
 const KEY = /\s+#!$/
-const HEAD = name => ["from manim import *", "", "", `class ${name}(Scene):`, "    def construct(self):"]
+const HEAD = (name, base) => ["from manim import *", "", "", `class ${name}(${base || "Scene"}):`, "    def construct(self):"]
 const INDENT = "        "
 
 function knob(text) {
@@ -40,7 +40,7 @@ export const lineText = line => line.pieces.map(p => (typeof p === "string" ? p 
 
 // The whole file the engine runs and the editor opens. A body line n (from 0) is line n + headLines + 1 of it.
 export const headLines = 5
-export function source(name, lines) {
+export function source(name, lines, base) {
   const body = lines.map(l => { const t = lineText(l); return t ? INDENT + t : "" })
-  return [...HEAD(name), ...body].join("\n") + "\n"
+  return [...HEAD(name, base), ...body].join("\n") + "\n"
 }
