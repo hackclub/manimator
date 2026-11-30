@@ -18,8 +18,8 @@ module Nudge::Copy
       "Your first day takes fifteen minutes and earns you a π sticker. You have %{left_today} to go. Open %{idea}, change one color, and see how it looks.",
       "Fifteen minutes makes a first day, and a π sticker. You're %{left_today} away. Pick any number in %{idea} and make it bigger."
     ],
-    # An hour in the editor: the postcard exists. Mailed free with whatever prize they earn; on its own, it's the
-    # prize for 1 hour, mailed when their video ships.
+    # An hour in the editor: the postcard exists. Mailed free with whatever prize they earn; on its own, it's
+    # mailed when their video ships.
     "postcard" => [
       "That's an hour on %{idea}. Your postcard is made, with your last frame on it. It gets mailed free with your %{prize}.",
       "An hour on %{idea}, and your postcard is made: your last frame, printed. It's mailed free with whatever prize you earn, or on its own when you ship."

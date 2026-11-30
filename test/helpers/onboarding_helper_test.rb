@@ -1,7 +1,7 @@
 require "test_helper"
 
 class OnboardingHelperTest < ActionView::TestCase
-  test "the postcard is made at 1 hour and, on its own, is the prize for 1 hour" do
+  test "the postcard is made at 1 hour and costs 1 hour" do
     postcard = OnboardingHelper::PRIZES.find { |prize| prize[:id] == "postcard" }
 
     assert_equal OnboardingHelper::PRIZES.first, postcard
@@ -29,12 +29,12 @@ class OnboardingHelperTest < ActionView::TestCase
     assert_equal OnboardingHelper::PRIZES.map { |prize| prize[:hours] }.sort, OnboardingHelper::PRIZES.map { |prize| prize[:hours] }
   end
 
-  test "the rule is said whole: made at 1 hour, mailed with any prize, 1 hour on its own, and never a count of videos" do
+  test "the rule is said whole: made at 1 hour, mailed with any prize, on its own once your video ships, never a count of videos" do
     rule = OnboardingHelper::POSTCARD_RULE
 
     assert_includes rule, "made at 1 hour"
     assert_includes rule, "whatever prize you earn"
-    assert_includes rule, "your prize for 1 hour"
-    assert_no_match(/video/, rule)
+    assert_includes rule, "mailed once your video ships"
+    assert_no_match(/\d+ videos|one video/, rule)
   end
 end

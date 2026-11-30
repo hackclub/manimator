@@ -1,11 +1,11 @@
 module OnboardingHelper
   # The postcard: a print of a frame of your video. It's made at 1 hour of work and mailed free with whatever prize
-  # you earn, so an hour in you already own something. On its own, it's the prize for 1 hour. That rule is said
+  # you earn, so an hour in you already own something. On its own, it's mailed once your video ships. That rule is said
   # before anyone starts (POSTCARD_RULE), never revealed afterwards.
   POSTCARD = { id: "postcard", name: "Postcard of your frame", kind: "postcard", price: nil, made_at_hours: 1,
     hours: 1, with_every_prize: true, featured: true, image: "prizes/postcard.svg" }.freeze
   POSTCARD_RULE = "A postcard of your frame is made at 1 hour. It’s mailed free with whatever prize you earn. " \
-    "On its own, it’s your prize for 1 hour.".freeze
+    "On its own, it’s mailed once your video ships.".freeze
 
   # What you can earn: the postcard, and everything in the 3Blue1Brown store at DFTBA
   # (store.dftba.com/collections/3blue1brown), cheapest first. Each is priced in hours: you pick one, and it's yours
