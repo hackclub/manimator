@@ -1,0 +1,458 @@
+# The scenes behind the docs pages (/docs/1, /docs/2, /docs/3). Each `code` is the inside of construct(): the page
+# wraps it in a Scene and bakes it on our own manim, so everything here has to run on app/assets/python/manim.py.
+#
+#   [[1.5:0.5:3.5]]   a number you can drag on the page: start, least, most (it steps by the start's decimals)
+#   [[BLUE|RED]]      a word you can click through
+#   ...  #!           the line the recipe is about
+#
+# script/docs/check_scenes.py bakes every scene here, with every number at its start, least and most.
+
+# /docs/1, recipes by task: one scene each, and a few variations.
+recipes:
+  circle:
+    group: Draw
+    title: Make a circle
+    does: "`Circle(...)` makes the shape. `self.play(Create(circle))` draws it."
+    note: "Every scene starts with the same five lines: the import, the class and `def construct`. The examples leave them out."
+    name: CircleScene
+    code: |
+      circle = Circle(radius=[[1.5:0.5:3.5]], color=[[BLUE|YELLOW|GREEN|RED|PURPLE]])  #!
+      self.play(Create(circle))
+      self.wait()
+    tries:
+      - say: filled
+        code: |
+          circle = Circle(radius=1.5, color=BLUE, fill_opacity=[[0.5:0.0:1.0]])  #!
+          self.play(Create(circle))
+          self.wait()
+      - say: a square
+        code: |
+          square = Square(side_length=[[2.5:0.5:6.0]], color=GREEN)  #!
+          self.play(Create(square))
+          self.wait()
+      - say: a star
+        code: |
+          star = Star(n=[[5:3:12]], outer_radius=2, color=YELLOW, fill_opacity=0.5)  #!
+          self.play(Create(star))
+          self.wait()
+
+  move:
+    group: Animate
+    title: Move a shape
+    does: "`.animate` turns a change into an animation. `shift` moves the shape by the amount you give."
+    note: "`RIGHT * 3` is three units to the right. The frame is about 14 units wide and 8 tall. `LEFT`, `UP` and `DOWN` work the same way."
+    name: MoveScene
+    code: |
+      circle = Circle(color=BLUE, fill_opacity=0.5)
+      self.play(Create(circle))
+      self.play(circle.animate.shift(RIGHT * [[3:-5:5]]))  #!
+      self.wait()
+    tries:
+      - say: move up
+        code: |
+          circle = Circle(color=BLUE, fill_opacity=0.5)
+          self.play(Create(circle))
+          self.play(circle.animate.shift(UP * [[2.0:-2.5:2.5]]))  #!
+          self.wait()
+      - say: move and scale
+        code: |
+          circle = Circle(color=BLUE, fill_opacity=0.5)
+          self.play(Create(circle))
+          self.play(circle.animate.shift(RIGHT * 3).scale([[2.0:0.2:3.0]]))  #!
+          self.wait()
+      - say: set the duration
+        code: |
+          circle = Circle(color=BLUE, fill_opacity=0.5)
+          self.play(Create(circle))
+          self.play(circle.animate.shift(RIGHT * 3), run_time=[[3.0:0.5:6.0]])  #!
+          self.wait()
+      - say: change the easing
+        code: |
+          circle = Circle(color=BLUE, fill_opacity=0.5)
+          self.play(Create(circle))
+          self.play(circle.animate.shift(DOWN * 2), rate_func=[[ease_out_bounce|there_and_back|linear|smooth]])  #!
+          self.wait()
+
+  transform:
+    group: Animate
+    title: Turn one shape into another
+    does: "`Transform(circle, square)` changes the circle into the shape and colour of the square."
+    note: "The square is never added to the scene. The shape on screen is still `circle`."
+    name: MorphScene
+    code: |
+      circle = Circle(color=BLUE, fill_opacity=0.5)
+      square = Square(side_length=[[2.5:1.0:5.0]], color=[[YELLOW|GREEN|RED|PURPLE]], fill_opacity=0.5)
+      self.play(Create(circle))
+      self.play(Transform(circle, square))  #!
+      self.wait()
+    tries:
+      - say: into a star
+        code: |
+          circle = Circle(color=BLUE, fill_opacity=0.5)
+          star = Star(n=[[5:3:12]], outer_radius=2, color=YELLOW, fill_opacity=0.5)  #!
+          self.play(Create(circle))
+          self.play(Transform(circle, star))
+          self.wait()
+      - say: morph and return
+        code: |
+          circle = Circle(color=BLUE, fill_opacity=0.5)
+          square = Square(side_length=2.5, color=YELLOW, fill_opacity=0.5)
+          self.play(Create(circle))
+          self.play(Transform(circle, square), rate_func=there_and_back, run_time=[[2.0:0.5:5.0]])  #!
+          self.wait()
+      - say: then rotate
+        code: |
+          circle = Circle(color=BLUE, fill_opacity=0.5)
+          square = Square(side_length=2.5, color=YELLOW, fill_opacity=0.5)
+          self.play(Create(circle))
+          self.play(Transform(circle, square))
+          self.play(Rotate(circle, PI / [[2:1:8]]))  #!
+          self.wait()
+
+  equation:
+    group: Draw
+    title: Write an equation
+    does: "`MathTex` takes an equation as text. `Write` draws it from left to right."
+    note: "`^` makes a power. The `r` before the quotes lets you type symbols such as `\\pi`. Fractions and long formulas do not render properly yet."
+    name: EquationScene
+    code: |
+      equation = MathTex(r"a^2 + b^2 = c^2", font_size=[[96:40:160]])  #!
+      self.play(Write(equation))
+      self.wait()
+    tries:
+      - say: plain text
+        code: |
+          words = Text("Hello, Hack Club!", font_size=[[64:24:96]])  #!
+          self.play(Write(words))
+          self.wait()
+      - say: add a box
+        code: |
+          equation = MathTex(r"a^2 + b^2 = c^2", font_size=96)
+          self.play(Write(equation))
+          box = SurroundingRectangle(equation, color=YELLOW, buff=[[0.3:0.1:1.0]])  #!
+          self.play(Create(box))  #!
+          self.wait()
+      - say: scale and move to an edge
+        code: |
+          equation = MathTex(r"a^2 + b^2 = c^2", font_size=96)
+          self.play(Write(equation))
+          self.play(equation.animate.scale([[0.5:0.3:1.0]]).to_edge([[UP|DOWN|LEFT|RIGHT]]))  #!
+          self.wait()
+
+  number:
+    group: Drive with a number
+    title: Make a number control a shape
+    does: "A `ValueTracker` holds a number that can change. `always_redraw` rebuilds a shape on every frame, so the shape follows the number."
+    note: "The animation is on the number: `r.animate.set_value(3.0)`. The circle is not animated directly."
+    name: NumberScene
+    code: |
+      r = ValueTracker(0.5)  #!
+      circle = always_redraw(lambda: Circle(radius=r.get_value(), color=BLUE))  #!
+      self.add(circle)
+      self.play(r.animate.set_value([[3.0:0.5:3.5]]), run_time=3)  #!
+      self.wait()
+    tries:
+      - say: show the value
+        code: |
+          r = ValueTracker(0.5)
+          circle = always_redraw(lambda: Circle(radius=r.get_value(), color=BLUE))
+          label = always_redraw(lambda: DecimalNumber(r.get_value(), font_size=[[64:32:96]]).to_corner(UL))  #!
+          self.add(circle, label)
+          self.play(r.animate.set_value(3.0), run_time=3)
+          self.wait()
+      - say: drive a position
+        code: |
+          x = ValueTracker(-5)
+          dot = always_redraw(lambda: Dot(RIGHT * x.get_value(), radius=0.25, color=YELLOW))  #!
+          self.add(dot)
+          self.play(x.animate.set_value([[5.0:-5.0:6.0]]), run_time=3)
+          self.wait()
+      - say: go out and return
+        code: |
+          r = ValueTracker(0.5)
+          circle = always_redraw(lambda: Circle(radius=r.get_value(), color=BLUE))
+          self.add(circle)
+          self.play(r.animate.set_value(3.0), run_time=[[3.0:1.0:6.0]], rate_func=there_and_back)  #!
+          self.wait()
+
+  area:
+    group: Drive with a number
+    title: Fill the area under a curve
+    does: "`axes.get_area` fills under a curve between two x values. A `ValueTracker` moves the right-hand edge."
+    note: "This combines `Axes`, `plot`, `ValueTracker` and `always_redraw`."
+    name: AreaScene
+    code: |
+      axes = Axes(x_range=[0, 4, 1], y_range=[0, 4, 1], x_length=7, y_length=4.5)
+      curve = axes.plot(lambda x: 0.25 * x ** 2, color=YELLOW)
+      x = ValueTracker(0.5)
+      area = always_redraw(lambda: axes.get_area(curve, x_range=[0, x.get_value()], color=BLUE, opacity=0.6))  #!
+      self.play(Create(axes), Create(curve))
+      self.add(area)
+      self.play(x.animate.set_value([[3.5:0.5:4.0]]), run_time=3)
+      self.wait()
+    tries:
+      - say: show the area as a number
+        code: |
+          axes = Axes(x_range=[0, 4, 1], y_range=[0, 4, 1], x_length=7, y_length=4.5)
+          curve = axes.plot(lambda x: 0.25 * x ** 2, color=YELLOW)
+          x = ValueTracker(0.5)
+          area = always_redraw(lambda: axes.get_area(curve, x_range=[0, x.get_value()], color=BLUE, opacity=0.6))
+          total = always_redraw(lambda: DecimalNumber(x.get_value() ** 3 / 12, font_size=64).to_corner(UL))  #!
+          self.play(Create(axes), Create(curve))
+          self.add(area, total)
+          self.play(x.animate.set_value([[3.5:0.5:4.0]]), run_time=3)
+          self.wait()
+      - say: another curve
+        code: |
+          axes = Axes(x_range=[0, 4, 1], y_range=[0, 4, 1], x_length=7, y_length=4.5)
+          curve = axes.plot(lambda x: 2 + np.sin([[3:1:6]] * x), color=YELLOW)  #!
+          x = ValueTracker(0.5)
+          area = always_redraw(lambda: axes.get_area(curve, x_range=[0, x.get_value()], color=BLUE, opacity=0.6))
+          self.play(Create(axes), Create(curve))
+          self.add(area)
+          self.play(x.animate.set_value(3.5), run_time=3)
+          self.wait()
+
+# /docs/2, one scene built in steps: every rung is the whole scene so far, with the new lines marked.
+ladder:
+  name: WaveScene
+  rungs:
+    - id: circle
+      title: Draw a circle
+      does: "`Circle(...)` makes the shape. `self.play(Create(circle))` draws it."
+      code: |
+        circle = Circle(radius=1.5, color=[[BLUE|GREEN|PURPLE|RED]])  #!
+        self.play(Create(circle))  #!
+        self.wait()
+    - id: move
+      title: Move it
+      does: "`circle.animate.shift(LEFT * 4)` moves it four units to the left."
+      code: |
+        circle = Circle(radius=1.5, color=BLUE)
+        self.play(Create(circle))
+        self.play(circle.animate.shift(LEFT * [[4.0:2.0:5.0]]))  #!
+        self.wait()
+    - id: dot
+      title: Add a dot
+      does: "`point_at_angle(0)` is the point on the circle’s right edge. `FadeIn` fades the dot in there."
+      code: |
+        circle = Circle(radius=1.5, color=BLUE)
+        self.play(Create(circle))
+        self.play(circle.animate.shift(LEFT * 4))
+        dot = Dot(circle.point_at_angle(0), radius=[[0.12:0.05:0.40]], color=YELLOW)  #!
+        self.play(FadeIn(dot))  #!
+        self.wait()
+    - id: lap
+      title: Move the dot round the circle
+      does: "`angle` is a `ValueTracker`. The updater puts the dot at that angle on every frame. Animating `angle` from 0 to `TAU` takes the dot round once."
+      code: |
+        circle = Circle(radius=1.5, color=BLUE)
+        self.play(Create(circle))
+        self.play(circle.animate.shift(LEFT * 4))
+        dot = Dot(circle.point_at_angle(0), radius=0.12, color=YELLOW)
+        self.play(FadeIn(dot))
+        angle = ValueTracker(0)  #!
+        dot.add_updater(lambda d: d.move_to(circle.point_at_angle(angle.get_value())))  #!
+        self.play(angle.animate.set_value(TAU), run_time=[[4.0:1.0:8.0]], rate_func=linear)  #!
+        self.wait()
+    - id: words
+      title: Add text
+      does: "`Text` makes plain text. `to_edge(UP)` puts it at the top of the frame."
+      code: |
+        circle = Circle(radius=1.5, color=BLUE)
+        self.play(Create(circle))
+        self.play(circle.animate.shift(LEFT * 4))
+        dot = Dot(circle.point_at_angle(0), radius=0.12, color=YELLOW)
+        self.play(FadeIn(dot))
+        angle = ValueTracker(0)
+        dot.add_updater(lambda d: d.move_to(circle.point_at_angle(angle.get_value())))
+        self.play(angle.animate.set_value(TAU), run_time=4, rate_func=linear)
+        question = Text("How high is the dot?", font_size=[[44:28:64]]).to_edge(UP)  #!
+        self.play(Write(question))  #!
+        self.wait()
+    - id: wave
+      title: Trace the dot’s height
+      does: "`angle` is set back to 0 and animated again. `wave` is redrawn on each frame up to the current angle. `link` joins the dot to the end of the wave."
+      code: |
+        circle = Circle(radius=1.5, color=BLUE)
+        self.play(Create(circle))
+        self.play(circle.animate.shift(LEFT * 4))
+        dot = Dot(circle.point_at_angle(0), radius=0.12, color=YELLOW)
+        self.play(FadeIn(dot))
+        angle = ValueTracker(0)
+        dot.add_updater(lambda d: d.move_to(circle.point_at_angle(angle.get_value())))
+        self.play(angle.animate.set_value(TAU), run_time=4, rate_func=linear)
+        question = Text("How high is the dot?", font_size=44).to_edge(UP)
+        self.play(Write(question))
+        angle.set_value(0)
+        wave = always_redraw(lambda: FunctionGraph(lambda x: 1.5 * np.sin(x), x_range=[0, max(angle.get_value(), 0.01)]).shift(LEFT))  #!
+        link = always_redraw(lambda: Line(dot.get_center(), wave.get_end(), color=GRAY, stroke_width=2))  #!
+        self.add(wave, link)  #!
+        self.play(angle.animate.set_value(TAU), run_time=[[5.0:2.0:8.0]], rate_func=linear)
+        self.wait()
+
+# /docs/3, effects from 3Blue1Brown videos: each one whole, and the parts it's made of.
+effects:
+  fourier:
+    title: Circles that draw a square wave
+    does: "Each circle is centred on the edge of the one before it, and is smaller and faster. The yellow line plots the height of the last point over time. `count` sets the number of circles."
+    name: FourierScene
+    whole: |
+      count = [[4:1:7]]
+      t = ValueTracker(0)
+
+      def arm(k, s):
+          speed = 2 * k + 1
+          return 1.5 / speed * np.array([np.cos(speed * s), np.sin(speed * s), 0])
+
+      def tip(k, s):
+          return LEFT * 3.5 + sum(arm(j, s) for j in range(k))
+
+      def now():
+          return t.get_value()
+
+      circles = always_redraw(lambda: VGroup(*[
+          Circle(radius=1.5 / (2 * k + 1), color=BLUE, stroke_width=2).move_to(tip(k, now()))
+          for k in range(count)]))
+      arms = always_redraw(lambda: VGroup(*[
+          Line(tip(k, now()), tip(k + 1, now()), stroke_width=2) for k in range(count)]))
+      wave = always_redraw(lambda: ParametricFunction(
+          lambda s: [0.5 + (now() - s) * [[0.9:0.4:1.0]], tip(count, s)[1], 0],
+          t_range=[max(now() - 6, 0), max(now(), 0.02)]))
+      link = always_redraw(lambda: DashedLine(tip(count, now()), [0.5, tip(count, now())[1], 0], color=GRAY))
+
+      self.add(circles, arms, wave, link)
+      self.play(t.animate.set_value(TAU), run_time=8, rate_func=linear)
+    parts:
+      - say: a dot moving round a circle
+        code: |
+          t = ValueTracker(0)  #!
+          circle = Circle(radius=1.5, color=BLUE)
+          dot = always_redraw(lambda: Dot(circle.point_at_angle(t.get_value()), color=YELLOW))  #!
+          self.add(circle, dot)
+          self.play(t.animate.set_value(TAU), run_time=[[4.0:1.0:8.0]], rate_func=linear)
+      - say: a second circle centred on the dot
+        code: |
+          t = ValueTracker(0)
+          big = Circle(radius=1.5, color=BLUE)
+          small = always_redraw(lambda: Circle(radius=[[0.5:0.2:1.0]], color=BLUE).move_to(big.point_at_angle(t.get_value())))  #!
+          dot = always_redraw(lambda: Dot(small.point_at_angle([[3:1:9]] * t.get_value()), color=YELLOW))  #!
+          self.add(big, small, dot)
+          self.play(t.animate.set_value(TAU), run_time=4, rate_func=linear)
+      - say: the path the dot takes
+        code: |
+          t = ValueTracker(0)
+
+          def tip(s):
+              big = 1.5 * np.array([np.cos(s), np.sin(s), 0])
+              small = 0.5 * np.array([np.cos([[3:1:9]] * s), np.sin([[3:1:9]] * s), 0])
+              return big + small
+
+          dot = always_redraw(lambda: Dot(tip(t.get_value()), color=YELLOW))
+          trail = always_redraw(lambda: ParametricFunction(tip, t_range=[0, max(t.get_value(), 0.02)]))  #!
+          self.add(trail, dot)
+          self.play(t.animate.set_value(TAU), run_time=5, rate_func=linear)
+
+  area:
+    title: Rectangles under a curve
+    does: "The area under the curve is split into rectangles. `n` is the number of rectangles, and it is animated upward from 4."
+    name: RectanglesScene
+    whole: |
+      axes = Axes(x_range=[0, 4, 1], y_range=[0, 4, 1], x_length=7, y_length=4.5)
+      curve = axes.plot(lambda x: 0.25 * x ** 2, color=YELLOW)
+      n = ValueTracker(4)
+
+      def bar(a, b):
+          top = 0.25 * a ** 2
+          return Polygon(axes.c2p(a, 0), axes.c2p(b, 0), axes.c2p(b, top), axes.c2p(a, top),
+                         color=BLUE, fill_opacity=0.6, stroke_width=1)
+
+      def bars():
+          count = int(n.get_value())
+          return VGroup(*[bar(4 * k / count, 4 * (k + 1) / count) for k in range(count)])
+
+      rectangles = always_redraw(bars)
+      counter = always_redraw(lambda: Integer(n.get_value(), font_size=64).to_corner(UL))
+
+      self.play(Create(axes), Create(curve))
+      self.add(rectangles, counter)
+      self.play(n.animate.set_value([[48:8:80]]), run_time=5)
+      self.wait()
+    parts:
+      - say: axes and a curve
+        code: |
+          axes = Axes(x_range=[0, 4, 1], y_range=[0, 4, 1], x_length=7, y_length=4.5)  #!
+          curve = axes.plot(lambda x: [[0.25:0.05:0.25]] * x ** 2, color=YELLOW)  #!
+          self.play(Create(axes))
+          self.play(Create(curve))
+          self.wait()
+      - say: one rectangle
+        code: |
+          axes = Axes(x_range=[0, 4, 1], y_range=[0, 4, 1], x_length=7, y_length=4.5)
+          curve = axes.plot(lambda x: 0.25 * x ** 2, color=YELLOW)
+          a = [[2.0:0.0:3.0]]
+          top = 0.25 * a ** 2
+          bar = Polygon(axes.c2p(a, 0), axes.c2p(a + 1, 0), axes.c2p(a + 1, top), axes.c2p(a, top),
+                        color=BLUE, fill_opacity=0.6)  #!
+          self.add(axes, curve)
+          self.play(FadeIn(bar, shift=UP))
+          self.wait()
+      - say: a row of rectangles
+        code: |
+          axes = Axes(x_range=[0, 4, 1], y_range=[0, 4, 1], x_length=7, y_length=4.5)
+          curve = axes.plot(lambda x: 0.25 * x ** 2, color=YELLOW)
+          count = [[8:2:40]]
+
+          def bar(a, b):
+              top = 0.25 * a ** 2
+              return Polygon(axes.c2p(a, 0), axes.c2p(b, 0), axes.c2p(b, top), axes.c2p(a, top),
+                             color=BLUE, fill_opacity=0.6, stroke_width=1)
+
+          bars = VGroup(*[bar(4 * k / count, 4 * (k + 1) / count) for k in range(count)])  #!
+          self.add(axes, curve)
+          self.play(LaggedStart(*[FadeIn(b, shift=UP) for b in bars], lag_ratio=0.1))
+          self.wait()
+
+  field:
+    title: A vector field with moving dots
+    does: "`wind` returns a direction for any point. `ArrowVectorField` draws an arrow at each grid point. Each dot has an updater that moves it along the field."
+    name: FieldScene
+    whole: |
+      def wind(p):
+          return np.array([-p[1] - [[0.3:0.0:1.0]] * p[0], p[0] - [[0.3:0.0:1.0]] * p[1], 0]) * 0.5
+
+      field = ArrowVectorField(wind, x_range=[-7, 7, 1], y_range=[-4, 4, 1])
+      np.random.seed(3)
+      dots = VGroup(*[
+          Dot([np.random.uniform(-6, 6), np.random.uniform(-3.5, 3.5), 0], radius=0.08, color=YELLOW)
+          for _ in range([[30:5:60]])])
+      for dot in dots:
+          dot.add_updater(lambda d, dt: d.shift(wind(d.get_center()) * dt))
+
+      self.play(FadeIn(field))
+      self.add(dots)
+      self.wait(6)
+    parts:
+      - say: one arrow
+        code: |
+          arrow = Arrow(ORIGIN, RIGHT * [[2.0:-3.0:3.0]] + UP * [[1.0:-2.0:2.0]], buff=0, color=YELLOW)  #!
+          self.play(GrowArrow(arrow))
+          self.wait()
+      - say: a field from one function
+        code: |
+          def wind(p):  #!
+              return np.array([-p[1], p[0], 0]) * [[0.5:0.1:1.5]]  #!
+
+          field = ArrowVectorField(wind, x_range=[-7, 7, 1], y_range=[-4, 4, 1])  #!
+          self.play(FadeIn(field))
+          self.wait()
+      - say: a dot that follows the field
+        code: |
+          def wind(p):
+              return np.array([-p[1], p[0], 0]) * 0.5
+
+          field = ArrowVectorField(wind, x_range=[-7, 7, 1], y_range=[-4, 4, 1])
+          dot = Dot(RIGHT * [[3.0:0.5:3.5]], radius=0.15, color=YELLOW)
+          dot.add_updater(lambda d, dt: d.shift(wind(d.get_center()) * dt))  #!
+          self.add(field, dot)
+          self.wait(6)
