@@ -24,6 +24,8 @@ Rails.application.routes.draw do
     post :claim, on: :member
   end
   resource :editor, only: :show
+  # Takes on the docs page, to compare: /docs is the newest, /docs/1 the first (DocsController).
+  get "docs(/:take)" => "docs#show", as: :docs, constraints: { take: /\d+/ }
   resources :scenes, only: %i[show create update]
   # A scene's latest frame as a JPEG, by signed id, for Slack to fetch (FramesController)
   get "frames/:id" => "frames#show", as: :frame

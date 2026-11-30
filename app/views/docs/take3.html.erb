@@ -1,0 +1,24 @@
+<% content_for :title, "Effects, in parts · Manimator docs" %>
+<% effects = docs_effects %>
+<div class="docs docs--show">
+  <%= render "bar" %>
+
+  <main class="show">
+    <header class="docs__intro">
+      <h1>Effects, in parts</h1>
+      <p>Three effects from 3Blue1Brown videos. Each is shown whole, then as the parts it is built from. Select a part to see its code. The <span class="knob knob--demo">yellow</span> values can be changed.</p>
+      <nav class="show__jump" aria-label="Effects">
+        <% effects.each do |effect| %><a href="#<%= effect["id"] %>"><%= effect["title"] %></a><% end %>
+      </nav>
+    </header>
+
+    <% effects.each do |effect| %>
+      <article id="<%= effect["id"] %>" class="show__effect">
+        <h2><a href="#<%= effect["id"] %>"><%= effect["title"] %></a></h2>
+        <p><%= docs_copy effect["does"] %></p>
+        <%= docs_live code: effect["code"], name: effect["name"], recipe: effect["id"], layout: "wide",
+              chips: effect["tries"], first: "whole effect", chips_label: "Parts" %>
+      </article>
+    <% end %>
+  </main>
+</div>

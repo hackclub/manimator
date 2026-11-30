@@ -1,0 +1,20 @@
+<% content_for :title, "One scene, step by step · Manimator docs" %>
+<% ladder = docs_scenes["ladder"] %>
+<div class="docs docs--ladder" data-controller="docs-ladder" data-action="docs-live:baked->docs-ladder#baked">
+  <%= render "bar" %>
+
+  <div class="ladder">
+    <div class="ladder__steps">
+      <header class="docs__intro">
+        <h1>One scene, step by step</h1>
+        <p>Six steps, from a circle to a sine wave. Select a step to see the scene at that point. The highlighted lines are the ones that step adds. The <span class="knob knob--demo">yellow</span> values can be changed.</p>
+      </header>
+      <%= render "steps", ladder: %>
+    </div>
+
+    <div class="ladder__stage">
+      <%= docs_live code: ladder["rungs"].first["code"], name: ladder["name"], recipe: "ladder", loop_new: true, layout: "stack",
+            html: { data: { docs_ladder_target: "live" } } %>
+    </div>
+  </div>
+</div>

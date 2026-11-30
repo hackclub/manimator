@@ -1,0 +1,35 @@
+<% content_for :title, "Recipes · Manimator docs" %>
+<% groups = docs_groups; order = groups.flat_map(&:last) %>
+<div class="docs docs--book">
+  <%= render "bar" %>
+
+  <div class="book">
+    <nav class="book__index" aria-label="Recipes">
+      <% groups.each do |title, recipes| %>
+        <h2><%= title %></h2>
+        <% recipes.each do |recipe| %>
+          <a href="#<%= recipe["id"] %>"><%= recipe["title"] %></a>
+        <% end %>
+      <% end %>
+    </nav>
+
+    <main class="book__recipes">
+      <header class="docs__intro">
+        <h1>Recipes</h1>
+        <p>Each example runs on this page. Drag a <span class="knob knob--demo">yellow</span> number or click a yellow word to change it. Point at a line to outline what it draws. “Open in the editor” saves the example as a new scene of yours.</p>
+      </header>
+
+      <% order.each_with_index do |recipe, i| %>
+        <% upcoming = order[i + 1] %>
+        <article id="<%= recipe["id"] %>" class="book__recipe">
+          <h2><a href="#<%= recipe["id"] %>"><%= recipe["title"] %></a></h2>
+          <p><%= docs_copy recipe["does"] %></p>
+          <%= docs_live code: recipe["code"], name: recipe["name"], recipe: recipe["id"], full: i.zero?,
+                chips: recipe["tries"], first: "original", chips_label: "Variations" %>
+          <p><%= docs_copy recipe["note"] %></p>
+          <% if upcoming %><p class="book__next">Next: <a href="#<%= upcoming["id"] %>"><%= upcoming["title"] %></a></p><% end %>
+        </article>
+      <% end %>
+    </main>
+  </div>
+</div>

@@ -1,0 +1,11 @@
+<ol class="ladder__list">
+  <% ladder["rungs"].each_with_index do |rung, i| %>
+    <li>
+      <button type="button" class="ladder__step" aria-pressed="<%= i.zero? %>" data-docs-ladder-target="rung" data-action="docs-ladder#pick" data-code="<%= rung["code"] %>">
+        <b><%= rung["title"] %></b>
+        <span><%= docs_copy rung["does"] %></span>
+      </button>
+    </li>
+  <% end %>
+</ol>
+<p class="ladder__tally">This step: <span data-docs-ladder-target="lines">3</span> lines, <span data-docs-ladder-target="seconds">2</span> seconds of animation.</p>

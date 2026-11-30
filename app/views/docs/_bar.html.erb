@@ -1,0 +1,16 @@
+<% content_for :head do %>
+  <meta name="docs-worker" content="<%= asset_path "workers/python_worker.js" %>">
+  <meta name="docs-manim" content="<%= asset_path "manim.py" %>">
+<% end %>
+<header class="docs__bar">
+  <%= link_to "Manimator", root_path, class: "docs__brand" %>
+  <span class="docs__slash">/</span>
+  <span class="docs__crumb">docs</span>
+  <nav class="docs__takes" aria-label="Takes on the docs page">
+    <span class="docs__takes-note wide-only">take</span>
+    <% DocsController::TAKES.each do |n, tries| %>
+      <%= link_to n, docs_path(take: n), class: "docs__take", title: tries, aria: { current: (n == @take ? "page" : nil) } %>
+    <% end %>
+  </nav>
+  <%= link_to "Open the editor", editor_path, class: "docs__editor" %>
+</header>
