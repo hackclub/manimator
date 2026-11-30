@@ -24,9 +24,6 @@
     <%# Your real streak and time, filled in by each heartbeat (heartbeat_controller) %>
     <div class="app__streak wide-only"><span><span data-heartbeat-target="streak">0</span>-day streak</span></div>
     <div class="app__total wide-only"><span data-heartbeat-target="total">0m</span><span class="c-faint">total</span></div>
-    <% unless signed_in? %>
-      <%= button_to "Sign in with Hack Club", "/auth/hackclub", params: { origin: editor_path, login_hint: known_email }.compact, class: "btn-sm", form: { class: "app__sign-in", data: { turbo: false } } %>
-    <% end %>
   </header>
 
   <div class="app__main">
@@ -38,12 +35,8 @@
         </button>
       <% end %>
       <div class="app__spacer"></div>
-      <% if signed_in? %>
-        <%= button_to logout_path, method: :delete, class: "app__me", title: "Signed in as #{current_user.display_name}. Sign out", form: { class: "app__me-form", data: { turbo: false, posthog_reset: true } } do %>
-          <%= avatar current_user.initial, current_user.avatar_color %>
-        <% end %>
-      <% else %>
-        <%= avatar "?", "muted" %>
+      <%= button_to logout_path, method: :delete, class: "app__me", title: "Signed in as #{current_user.display_name}. Sign out", form: { class: "app__me-form", data: { turbo: false, posthog_reset: true } } do %>
+        <%= avatar current_user.initial, current_user.avatar_color %>
       <% end %>
     </nav>
 

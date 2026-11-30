@@ -26,8 +26,9 @@ class SessionsTest < ActionDispatch::IntegrationTest
     assert_equal user, Pledge.last.user
 
     follow_redirect!
-    assert_select "form[action='/logout']"
+    assert_select "form[action='/logout'] .avatar", "A"
     assert_select "form[action='/auth/hackclub']", count: 0
+    assert_select ".avatar--muted", count: 0
   end
 
   test "signing in again updates the user, not a second one" do

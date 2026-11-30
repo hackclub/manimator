@@ -46,8 +46,8 @@ function clock(date) {
 
 export default class extends Controller {
   static targets = ["dial", "arc", "hand", "minutes", "theta", "shade", "card", "pi", "bubble", "postcard", "picture",
-    "caption", "next", "question", "times", "signIn", "start", "sticker", "stickerLine"]
-  static values = { poses: Object, scenesUrl: String, pledgeUrl: String, slot: String, frame: String, signedIn: Boolean, needsAddress: Boolean }
+    "caption", "next", "question", "times", "start", "sticker", "stickerLine"]
+  static values = { poses: Object, scenesUrl: String, pledgeUrl: String, slot: String, frame: String, needsAddress: Boolean }
 
   connect() {
     this.last = null // the tick before this one
@@ -147,8 +147,7 @@ export default class extends Controller {
     if (firstMade) this.inking = setTimeout(() => this.postcardTarget.classList.add("goal__postcard--made"), 900)
     // Day one earns the sticker (Sticker): we post it once we know who they are and where they live
     this.stickerTarget.hidden = hour || !tick.first_day
-    this.stickerLineTarget.textContent = !this.signedInValue ? "A π sticker is yours. Sign in so we know where to post it."
-      : this.needsAddressValue ? "A π sticker is yours. Add your address at auth.hackclub.com, sign in here again, and we’ll post it."
+    this.stickerLineTarget.textContent = this.needsAddressValue ? "A π sticker is yours. Add your address at auth.hackclub.com, sign in here again, and we’ll post it."
       : "A π sticker is yours. We’ll post it to the address Hack Club has for you."
     const left = Math.max(1, Math.ceil((tick.postcard_seconds - tick.total_seconds) / 60))
     this.captionTarget.textContent = made
@@ -248,10 +247,8 @@ export default class extends Controller {
     buttons.forEach(b => { b.disabled = true })
     try {
       await this.send(this.pledgeUrlValue, { pledge: { next_session_at: date.toISOString() } })
-      this.questionTarget.textContent = `${button.textContent} it is. ${this.signedInValue ? "π will message you then."
-        : "Sign in so π knows where to message you."}`
+      this.questionTarget.textContent = `${button.textContent} it is. π will message you then.`
       this.timesTarget.hidden = true
-      if (this.hasSignInTarget) this.signInTarget.hidden = false
       capture("editor_next_session_booked", { days_out: Math.round((date - Date.now()) / 86_400_000) })
     } catch {
       buttons.forEach(b => { b.disabled = false })

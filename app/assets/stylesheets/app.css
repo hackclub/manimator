@@ -42,7 +42,6 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .app .avatar--teal { --c: var(--teal); }
 .app .avatar--green { --c: var(--green); }
 .app .avatar--red { --c: var(--red); }
-.app .avatar--muted { --c: var(--line-strong); color: var(--ink-muted); }
 .app .bubble--plain { padding: 12px 16px; font-size: 18px; line-height: 1.4; }
 .app .bubble--plain::after { display: none; }
 .app .btn-sm, .app .btn-md, .app .btn-xs {
@@ -65,7 +64,6 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .app__week { display: flex; gap: 3px; }
 .app__day { width: 9px; height: 9px; border-radius: 2px; border: 1px solid var(--yellow); }
 .app__day--done { background: var(--yellow); }
-.app__sign-in { display: contents; }
 .app__me { padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
 .app__me:hover .avatar { outline: 2px solid var(--ink); outline-offset: 2px; }
 .app__total { display: flex; align-items: center; gap: 8px; margin-left: 8px; font: 14px var(--mono); }
