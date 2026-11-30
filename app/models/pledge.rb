@@ -14,8 +14,10 @@ class Pledge < ApplicationRecord
   DAYS = [ 2, 3, 5, 7 ].freeze
   SESSIONS = { 30 => "half an hour", 60 => "an hour", 90 => "an hour and a half" }.freeze
 
-  # A first video is at least this much work, which is what the finish date counts.
-  HOURS_PER_VIDEO = 3
+  # A video needs this many hours of work before it can ship.
+  MIN_HOURS_TO_SHIP = 3
+  # About how long a good video takes, for picturing how far off a prize is. Never what a prize costs: that's in hours.
+  HOURS_A_VIDEO = (3..5)
 
   belongs_to :idea_record, class_name: "Idea", optional: true
   belongs_to :user, optional: true

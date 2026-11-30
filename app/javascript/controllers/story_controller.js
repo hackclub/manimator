@@ -32,7 +32,8 @@ const CHOICE_ARM_MS = 450
 const PI_FEET = .79
 const ACTOR = 1.35 // a character's height, in units
 const EPI_LOOP = 7  // seconds for ∫'s circles to draw π once
-const REPLAY_VIDEO = .9 // seconds the prize replay spends on each video
+const REPLAY_HOUR = .32 // seconds the prize replay spends on each hour
+const REPLAY_LEAST = 1.2 // and the least a whole replay takes, so the postcard's one hour isn't over in a blink
 const MORE = Symbol("more") // the prize step's "show me the rest" card, and the idea step's "show me the other four"
 const STAGE_BG = "#0b0c0e"
 // The portal to Hack Club Auth that π opens before signing in: its centre and radius on the stage, in units.
@@ -61,7 +62,8 @@ const manimRamp = u => {
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`
 // π's number for a question's what-if: the one the sketch is drawn with and the scene's code starts from.
 const guess = (q, n) => { const [mode, , , , , , own] = q.whatifs[n]; return (own?.code ?? q.code)[1](mode) }
-const videos = n => n === 1 ? "your first video" : `${n} videos`
+// What a prize costs: "1 hour", "7 hours".
+const hours = n => n === 1 ? "1 hour" : `${n} hours`
 
 // The friends, in the editor rail's order. How they look comes from FriendsHelper (the rail's markup is cloned for
 // the stage and the dialogue); here is how they sound, where their feet are, and what they're called.
@@ -142,7 +144,7 @@ const CIRCLES = epicycles(PI_PATH)
 export default class extends Controller {
   static targets = ["canvas", "front", "bar", "rail", "code", "timeline", "cast", "dialog", "portrait", "name", "text", "choices", "next", "skip", "back", "signIn", "loginHint", "world"]
   static values = { poses: Object, authImages: Object, authBuildUrl: String, prizes: Array, slots: Object, days: Array, sessions: Object,
-    pledgeUrl: String, scenesUrl: String, editorUrl: String, visitUrl: String, hours: Number,
+    pledgeUrl: String, scenesUrl: String, editorUrl: String, visitUrl: String, minShipHours: Number, videoHours: Array,
     signedIn: Boolean, name: String, whoamiUrl: String, alert: String, progress: Object, emailArm: String }
 
   connect() {
@@ -918,15 +920,17 @@ export default class extends Controller {
       { choices: Object.entries(this.sessionsValue).map(([m, label]) => ({ label, value: m })), back: true })
     if (minutes === BACK) return BACK
     this.answers.minutes = Number(minutes)
-    this.answers.shipBy = this.shipBy()
-    await this.say("inf", `At that pace your video is done by ${shortDate(this.answers.shipBy)}. I'll check in ${this.answers.when === "weekends" ? "on weekends" : `around ${clockTime(this.slotsValue[this.answers.when])}`}.`)
+    this.answers.shipBy = this.shipDate()
+    const [least, most] = this.videoHoursValue, [soon, late] = [least, most].map(h => shortDate(this.shipBy(h)))
+    await this.say("inf", `A video takes about ${least}–${most} hours. At that pace, that's ${soon === late ? soon : `between ${soon} and ${late}`}. I'll check in ${this.answers.when === "weekends" ? "on weekends" : `around ${clockTime(this.slotsValue[this.answers.when])}`}.`)
   }
 
-  // Σ and the board: the one prize you're working toward. ∫ draws the area under your curve on the stage, split into
-  // videos, with the prizes standing on the video lines they take. Hovering a prize fills the area up to it; picking
-  // one replays it a video at a time, then pours it into the prize and empties, since your next prize starts over.
-  // The postcard is the one thing on top: it's made an hour into video 1 and mailed with whatever you pick, so a
-  // small card stands at that hour and every fill passes it. ∫ says so before you pick, never after.
+  // Σ and the board: the one prize you're working toward. ∫ draws the area under your curve on the stage, along an
+  // axis of hours, with each prize standing at the hours it takes. Hovering a prize fills the area up to it; picking
+  // one replays it an hour at a time, then pours it into the prize and empties, since those hours are spent on it
+  // (minutes past a prize carry over to the next). The postcard is the one thing on top: it's made at 1 hour and
+  // mailed with whatever you pick, so a small card stands at that hour and every fill passes it. ∫ says so before
+  // you pick, never after.
   async askPrize() {
     this.step("prize")
     if (!this.actors.sig) {
@@ -949,9 +953,9 @@ export default class extends Controller {
     for (;;) {
       const all = this.curve.all
       shown = this.prizesValue.filter(p => all || p.featured || p.id === this.answers.prize)
-      const choices = shown.map(p => ({ label: p.name, sub: p.with_every_prize ? `on its own, ${videos(p.videos)}` : videos(p.videos), image: p.image, value: p.id }))
+      const choices = shown.map(p => ({ label: p.name, sub: hours(p.hours), image: p.image, value: p.id }))
       if (!all) choices.push({ label: `${rest.length} more`, sub: "shirts, a mug, a tie…", peek: rest.slice(0, 3).map(p => p.image), value: MORE })
-      prizeId = await this.say("int", all ? "The whole shelf. Pick the one you want." : "Every video you ship fills in a piece of this. One hour in, we make a postcard of your frame, and it's mailed free with whatever prize you earn. Pick the one prize you're working toward.",
+      prizeId = await this.say("int", all ? "The whole shelf. Pick the one you want." : "Every hour you put into your video fills in more of this, and each prize stands at the hours it takes. At 1 hour, we make a postcard of your frame, and it's mailed free with whatever prize you earn. Pick the one prize you're working toward.",
         { choices, back: true })
       if (prizeId !== MORE) break
       this.curve.all = true
@@ -961,12 +965,13 @@ export default class extends Controller {
     if (prizeId === BACK) { this.showCurve = false; this.want = { field: 1, epi: 0 }; return BACK }
     this.answers.prize = prizeId
     const prize = this.prizesValue.find(p => p.id === prizeId)
-    Object.assign(this.curve, { focus: prizeId, pickedAt: this.clock, shipped: 0, popped: false, cardAt: undefined, drainAt: undefined })
+    Object.assign(this.curve, { focus: prizeId, pickedAt: this.clock, counted: 0, popped: false, cardAt: undefined, drainAt: undefined })
     this.scene.fill = 0
-    const by = shortDate(this.shipBy(prize.videos * this.hoursValue))
-    await this.say("int", prize.with_every_prize ? `Just the postcard, then. It's made one hour in, and on its own it's your prize for one video. Ship by ${by} and it's in the mail.`
-      : `The ${prize.name}: ${videos(prize.videos)}, so ${by} at your pace. Your postcard is mailed with it, free. Your hours go to this one, and your next prize starts from zero.`,
-      { until: this.clock + prize.videos * REPLAY_VIDEO + 1 })
+    this.answers.shipBy = this.shipDate()
+    const by = shortDate(this.answers.shipBy)
+    await this.say("int", prize.with_every_prize ? `Just the postcard, then. It's made at ${hours(prize.hours)}, and it's mailed once your video ships. A video needs at least ${hours(this.minShipHoursValue)} to ship, so that's ${by} at your pace.`
+      : `The ${prize.name} is ${hours(prize.hours)}. At your pace, that's ${by}. Your postcard is mailed with it, free. Any minutes past ${hours(prize.hours)} carry over to your next prize.`,
+      { until: this.clock + this.replayTime(prize) + 1 })
     this.curve.drainAt = this.clock
     await this.pause(900)
     this.showCurve = false
@@ -982,8 +987,11 @@ export default class extends Controller {
   async askSign() {
     this.step("sign")
     const prize = this.prizesValue.find(p => p.id === this.answers.prize)
-    const reward = prize.with_every_prize ? `Then the ${prize.name.toLowerCase()} is yours.` : `Every video counts toward the ${prize.name}, and your postcard comes with it.`
-    await this.say("pi", `So: "${this.answers.idea}". Your first video by ${shortDate(this.answers.shipBy)}. ${reward}`, { pose: "speaking" })
+    this.answers.shipBy = this.shipDate()
+    const by = shortDate(this.answers.shipBy)
+    const plan = prize.with_every_prize ? `Ship it by ${by}, and the postcard of your frame is in the mail.`
+      : `${hours(prize.hours)} on it gets you the ${prize.name}, and at your pace that's ${by}. Your postcard comes with it.`
+    await this.say("pi", `So: "${this.answers.idea}". ${plan}`, { pose: "speaking" })
     this.trap()
     const name = this.nameValue || this.whoName
     const held = this.signedInValue
@@ -1255,8 +1263,15 @@ export default class extends Controller {
     await this.finish()
   }
 
-  // When your sessions add up to this many hours (a first video by default), at the pace you picked.
-  shipBy(hours = this.hoursValue) {
+  // The day your prize's hours are done, at the pace you picked. A video needs a few hours before it can ship, so
+  // nothing ships sooner than that: not the postcard, at 1 hour, and not before you've picked a prize.
+  shipDate() {
+    const prize = this.prizesValue.find(p => p.id === this.answers.prize)
+    return this.shipBy(Math.max(prize?.hours ?? 0, this.minShipHoursValue))
+  }
+
+  // When your sessions add up to this many hours, at the pace you picked.
+  shipBy(hours) {
     const date = new Date()
     date.setDate(date.getDate() + this.sessionDay(this.sessions(hours)))
     return date
@@ -1626,26 +1641,29 @@ export default class extends Controller {
     ctx.globalAlpha = 1
   }
 
-  // How much of the area is filled, in hours: up to the prize you're looking at, or, once you've picked, a video at a
-  // time (each one ticks off as it ships), then back to nothing.
+  // How much of the area is filled, in hours: up to the prize you're looking at, or, once you've picked, an hour at a
+  // time (each one ticks as it's counted), then back to nothing.
   fillTarget() {
-    const c = this.curve, hpv = this.hoursValue, prize = this.prizesValue.find(p => p.id === c.focus)
+    const c = this.curve, prize = this.prizesValue.find(p => p.id === c.focus)
     if (!prize) return 0
     if (c.drainAt !== undefined) return 0
-    if (c.pickedAt === undefined) return prize.videos * hpv
-    const v = Math.min(prize.videos, (this.clock - c.pickedAt) / REPLAY_VIDEO), done = Math.floor(v + 1e-6)
-    if (done > c.shipped) { c.shipped = done; sfx.tick(Math.min(done, 7)) }
+    if (c.pickedAt === undefined) return prize.hours
+    const h = Math.min(prize.hours, (this.clock - c.pickedAt) / this.replayTime(prize) * prize.hours), done = Math.floor(h + 1e-6)
+    if (done > c.counted) { c.counted = done; sfx.tick(Math.min(done, 7)) }
     const card = this.postcard()
-    if (card && c.cardAt === undefined && v * hpv >= card.made_at_hours) { c.cardAt = this.clock; this.burst(...this.cardSpot(card), 14) }
-    if (done >= prize.videos && !c.popped) { c.popped = true; c.popAt = this.clock; this.burst(...this.pinAt(prize), 50); sfx.land() }
-    return (Math.floor(v) + smooth(v % 1)) * hpv
+    if (card && c.cardAt === undefined && h >= card.made_at_hours) { c.cardAt = this.clock; this.burst(...this.cardSpot(card), 14) }
+    if (h >= prize.hours && !c.popped) { c.popped = true; c.popAt = this.clock; this.burst(...this.pinAt(prize), 50); sfx.land() }
+    return Math.floor(h) + smooth(h % 1)
   }
 
-  // The curve's frame, in stage units: x is time (hours), split into videos.
+  // How long the replay of a prize's hours takes, in seconds.
+  replayTime(prize) { return Math.max(REPLAY_LEAST, prize.hours * REPLAY_HOUR) }
+
+  // The curve's frame, in stage units: x is time, in hours, out to the biggest prize.
   curveFrame() {
-    const hpv = this.hoursValue, most = Math.max(...this.prizesValue.map(p => p.videos)), H = most * hpv
+    const H = Math.max(...this.prizesValue.map(p => p.hours))
     const x0 = -5.6, x1 = 5.6, base = -.15
-    return { hpv, most, base, x0, x1, X: h => x0 + (x1 - x0) * h / H, Y: h => base + .95 + .3 * Math.sin(h / H * 8.5 + .6) }
+    return { H, base, x0, x1, X: h => x0 + (x1 - x0) * h / H, Y: h => base + .95 + .3 * Math.sin(h / H * 8.5 + .6) }
   }
 
   // The postcard, and where its small card stands: just above the curve, at the hour it's made.
@@ -1656,38 +1674,43 @@ export default class extends Controller {
   }
 
   // The prizes standing on the curve: the featured ones, plus whichever you're looking at or picked. The whole shelf
-  // lives in the dialog; on the stage it would just be a pile.
+  // lives in the dialog; on the stage it would just be a pile. The postcard isn't one of them: its card is already
+  // standing at its hour.
   onStage() {
     const c = this.curve
-    return this.prizesValue.filter(p => p.featured || p.id === c.focus || p.id === this.answers.prize)
+    return this.prizesValue.filter(p => !p.with_every_prize && (p.featured || p.id === c.focus || p.id === this.answers.prize))
   }
 
-  // Where a prize's photo stands: above its video line, fanned out from the others that share it.
+  // Where a prize's photo stands: above its hours, fanned out from the others that take as long.
   pinAt(prize) {
-    const { hpv, X, Y } = this.curveFrame(), c = this.curve
-    const mates = this.onStage().filter(p => p.videos === prize.videos)
+    if (prize.with_every_prize) return this.cardSpot(prize)
+    const { X, Y } = this.curveFrame()
+    const mates = this.onStage().filter(p => p.hours === prize.hours)
     const k = Math.max(0, mates.indexOf(prize)), spread = Math.min(.8, 1.4 / Math.max(1, mates.length - 1))
-    return [X(prize.videos * hpv) + (k - (mates.length - 1) / 2) * spread, Y(prize.videos * hpv) + .62]
+    return [X(prize.hours) + (k - (mates.length - 1) / 2) * spread, Y(prize.hours) + .62]
   }
 
   drawCurve(alpha) {
-    const ctx = this.ctx, s = this.s, c = this.curve, { hpv, most, base, x0, x1, X, Y } = this.curveFrame()
+    const ctx = this.ctx, s = this.s, c = this.curve, { H, base, x0, x1, X, Y } = this.curveFrame()
     const focus = this.prizesValue.find(p => p.id === c.focus), fill = this.scene.fill ?? 0
-    const grow = smooth(clamp((this.clock - c.start) / 1.1, 0, 1)), H = most * hpv
+    const grow = smooth(clamp((this.clock - c.start) / 1.1, 0, 1)), shown = this.onStage()
     ctx.save()
     ctx.globalAlpha = alpha
     ctx.lineCap = "round"
 
-    // The video lines, faint, and their names under the axis. Shipped ones turn yellow.
-    ctx.font = `${.19 * s}px ${this.mono}`; ctx.textAlign = "center"; ctx.textBaseline = "top"
-    for (let v = 1; v <= most; v++) {
-      const [LX, LY] = this.px(X(v * hpv), base), [, TY] = this.px(0, Y(v * hpv) + .1)
-      ctx.strokeStyle = "rgba(236,233,226,.14)"; ctx.lineWidth = 1; ctx.setLineDash([4, 6])
+    // The hours along the axis: a tick and a number each, and a faint dashed line up to the curve wherever a prize
+    // stands. The ones counted so far turn yellow.
+    const stands = new Set(shown.map(p => p.hours))
+    ctx.font = `${.17 * s}px ${this.mono}`; ctx.textAlign = "center"; ctx.textBaseline = "top"
+    for (let h = 1; h <= H; h++) {
+      const [LX, LY] = this.px(X(h), base), [, TY] = this.px(0, stands.has(h) ? Y(h) + .1 : base + .09)
+      ctx.strokeStyle = stands.has(h) ? "rgba(236,233,226,.14)" : "rgba(236,233,226,.3)"; ctx.lineWidth = 1
+      if (stands.has(h)) ctx.setLineDash([4, 6])
       ctx.beginPath(); ctx.moveTo(LX, LY); ctx.lineTo(LX, TY); ctx.stroke(); ctx.setLineDash([])
-      const shipped = c.pickedAt !== undefined && c.drainAt === undefined && v <= (c.shipped ?? 0)
-      ctx.fillStyle = shipped ? "#F4D345" : v <= (focus?.videos ?? 0) ? "#a9aeb5" : "#4b5058"
+      const counted = c.pickedAt !== undefined && c.drainAt === undefined && h <= (c.counted ?? 0)
+      ctx.fillStyle = counted ? "#F4D345" : h <= (focus?.hours ?? 0) ? "#a9aeb5" : "#4b5058"
       ctx.globalAlpha = alpha * grow
-      ctx.fillText(shipped ? `video ${v} ✓` : `video ${v}`, this.px(X((v - .5) * hpv), 0)[0], LY + .14 * s)
+      ctx.fillText(`${h}h`, LX, LY + .14 * s)
       ctx.globalAlpha = alpha
     }
 
@@ -1709,14 +1732,14 @@ export default class extends Controller {
     for (let h = 0; h <= H * grow; h += H / 240) { const [PX, PY] = this.px(X(h), Y(h)); h ? ctx.lineTo(PX, PY) : ctx.moveTo(PX, PY) }
     ctx.stroke()
 
-    // The postcard's hour, inside video 1: a small card on a stem, lit once the fill has passed it. It stays lit when
-    // the area empties, since the postcard is yours whatever comes next.
+    // The postcard's hour: a small card on a stem, lit once the fill has passed it, and bigger when it's the prize
+    // you're looking at. It stays lit when the area empties, since the postcard is yours whatever comes next.
     const card = this.postcard()
     if (card) {
       const made = card.made_at_hours, got = c.cardAt !== undefined || (c.pickedAt === undefined && fill >= made)
       const [CX, CY] = this.px(...this.cardSpot(card)), [, SY] = this.px(0, Y(made)), img = this.prizeImages[card.id]
       const pop = c.cardAt !== undefined ? 1 + .3 * Math.exp(-(this.clock - c.cardAt) * 5) * Math.sin((this.clock - c.cardAt) * 18) : 1
-      const w = .34 * s * pop * grow, h = w * .68
+      const on = card.id === c.focus, w = (on ? .5 : .34) * s * pop * grow, h = w * .68
       ctx.globalAlpha = alpha * grow * (got ? 1 : .5)
       ctx.strokeStyle = got ? "#F4D345" : "#4b5058"; ctx.lineWidth = 1.5
       ctx.beginPath(); ctx.moveTo(CX, SY); ctx.lineTo(CX, CY + h / 2); ctx.stroke()
@@ -1727,12 +1750,11 @@ export default class extends Controller {
       ctx.restore()
       ctx.font = `${.15 * s}px ${this.mono}`; ctx.textAlign = "center"; ctx.textBaseline = "bottom"
       ctx.fillStyle = got ? "#F4D345" : "#a9aeb5"
-      ctx.fillText(made === 1 ? "1 hour" : `${made} hours`, CX, CY - h / 2 - .08 * s)
+      ctx.fillText(hours(made), CX, CY - h / 2 - .08 * s)
       ctx.globalAlpha = alpha
     }
 
-    // The prizes, standing on their video lines. The one you're looking at is big; the rest wait.
-    const shown = this.onStage()
+    // The prizes, standing at their hours. The one you're looking at is big; the rest wait.
     const order = [...shown.filter(p => p.id !== c.focus), ...shown.filter(p => p.id === c.focus)]
     for (const p of order) {
       const on = p.id === c.focus, [PX, PY] = this.px(...this.pinAt(p)), img = this.prizeImages[p.id]

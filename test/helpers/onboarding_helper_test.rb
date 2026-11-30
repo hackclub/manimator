@@ -17,11 +17,15 @@ class OnboardingHelperTest < ActionView::TestCase
     assert others.all? { |prize| prize[:hours] > OnboardingHelper::POSTCARD[:made_at_hours] }
   end
 
-  test "every prize says its id, name, hours and videos, and its videos cover its hours" do
+  test "every prize is priced in whole hours, and none in videos" do
     OnboardingHelper::PRIZES.each do |prize|
-      assert prize.values_at(:id, :name, :hours, :videos, :image).all?(&:present?), prize[:id]
-      assert_operator prize[:videos] * Pledge::HOURS_PER_VIDEO, :>=, prize[:hours], prize[:id]
+      assert prize.values_at(:id, :name, :hours, :image).all?(&:present?), prize[:id]
+      assert_kind_of Integer, prize[:hours], prize[:id]
+      assert_operator prize[:hours], :>=, 1, prize[:id]
+      assert_not prize.key?(:videos), prize[:id]
     end
+    assert_equal({ "postcard" => 1, "fourier-socks" => 5, "pi-plushie" => 7, "hoodie" => 10 },
+      OnboardingHelper::PRIZES.select { |prize| prize[:featured] }.to_h { |prize| [ prize[:id], prize[:hours] ] })
     assert_equal OnboardingHelper::PRIZES.map { |prize| prize[:hours] }.sort, OnboardingHelper::PRIZES.map { |prize| prize[:hours] }
   end
 

@@ -8,10 +8,10 @@ module OnboardingHelper
     "On its own, it’s your prize for 1 hour.".freeze
 
   # What you can earn: the postcard, and everything in the 3Blue1Brown store at DFTBA
-  # (store.dftba.com/collections/3blue1brown), cheapest first. You pick one, and it's yours once that many hours of
-  # your work have shipped; the postcard comes with it. A prize costs about $3 an hour of work when it's cheap, $3.50
-  # in the middle and $4 when it's big, plus shipping. Onboarding shows the featured ones first, one per number of
-  # videos, and the rest behind "more".
+  # (store.dftba.com/collections/3blue1brown), cheapest first. Each is priced in hours: you pick one, and it's yours
+  # once that many hours of your work have shipped; the postcard comes with it, and minutes past a prize carry over
+  # to the next. A prize costs us about $3 an hour of work when it's cheap, $3.50 in the middle and $4 when it's big,
+  # plus shipping. Onboarding shows the featured ones first, spread along the hours, and the rest behind "more".
   PRIZES = [
     POSTCARD,
     { id: "fourier-socks", name: "Fourier Series Socks", kind: "socks", price: 15, hours: 5, featured: true },
@@ -31,8 +31,7 @@ module OnboardingHelper
     { id: "crewneck", name: "Logo Crewneck", kind: "sweatshirt", price: 49.9, hours: 12 },
     { id: "pi-bundle", name: "The Full Pi Bundle", kind: "bundle", price: 52.62, hours: 13 },
     { id: "logo-hoodie", name: "Logo Hoodie", kind: "hoodie", price: 55, hours: 14 }
-  ].map { |prize| { image: "prizes/#{prize[:id]}.jpg", featured: false }.merge(prize) }
-   .map { |prize| prize.merge(videos: [ (prize[:hours].to_f / Pledge::HOURS_PER_VIDEO).ceil, 1 ].max) }.freeze
+  ].map { |prize| { image: "prizes/#{prize[:id]}.jpg", featured: false }.merge(prize) }.freeze
 
   # Through the portal to Hack Club at the end of the story (story_controller#throughPortal), laid out the way
   # hackclub.com's hero is: real photos as tilted prints round the portal, Hack Club's own stickers, then prizes people
