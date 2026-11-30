@@ -400,6 +400,15 @@ export default class extends Controller {
     this.resetTarget.hidden = true
   }
 
+  // A recipe from the docs pane (docs_live_controller#insert): its lines go at the end of construct() as a named part,
+  // and the code comes back into view with them selected.
+  addRecipe({ detail: { name, lines } }) {
+    if (!this.editor) return
+    this.element.querySelector('.app__rail-item[data-view="code"]')?.click()
+    this.editor.addToConstruct([`# ── ${name}`, ...lines])
+    this.editor.view.focus()
+  }
+
   pickLine({ params: { line } }) {
     this.editor?.revealLine(line)
   }

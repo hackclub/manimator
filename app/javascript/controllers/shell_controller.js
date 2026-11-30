@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
 const VIEW_KEY = "manimator:view"
-const VIEWS = ["home", "code", "buddy", "board", "examples"]
+const VIEWS = ["home", "code", "buddy", "board", "examples", "docs"]
 
 // The app shell: the rail switches between home and the editor's side panels.
 export default class extends Controller {

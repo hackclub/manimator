@@ -2,16 +2,18 @@
 <% content_for :head do %>
   <%# The isolation headers only apply on a full page load, not a Turbo visit %>
   <meta name="turbo-visit-control" content="reload">
+  <meta name="docs-worker" content="<%= asset_path "workers/python_worker.js" %>">
+  <meta name="docs-manim" content="<%= asset_path "manim.py" %>">
 <% end %>
 <%# After the layout's import map: a module fetch that starts before it gets the map ignored %>
 <%= javascript_importmap_module_preload_tags entry_point: "editor" %>
 <%# ?view= opens on a tool (the story onboarding hands over to code), so the first paint is already right. %>
-<% view_now = params[:view].presence_in(%w[home code buddy board examples]) || "home" %>
+<% view_now = params[:view].presence_in(%w[home code buddy board examples docs]) || "home" %>
 <div class="app" data-controller="shell editor coach heartbeat" data-heartbeat-url-value="<%= heartbeat_path %>" data-view="<%= view_now %>" data-coach-poses-value="<%= pi_pose_urls %>"
      data-editor-worker-value="<%= asset_path "workers/python_worker.js" %>" data-editor-manim-value="<%= asset_path "manim.py" %>"
      data-editor-scenes-url-value="<%= scenes_path %>" data-editor-scene-value="<%= @scene&.to_json || "{}" %>"
      data-editor-scenes-value="<%= @scenes.map { |s| { id: s.id, name: s.name, edited_at: s.edited_at.iso8601 } }.to_json %>"
-     data-action="keydown@window->editor#key shell:changed->editor#viewChanged editor:ready->coach#ready">
+     data-action="keydown@window->editor#key shell:changed->editor#viewChanged editor:ready->coach#ready docs-live:insert->editor#addRecipe">
   <header class="app__bar">
     <%= link_to "Manimator", root_path, class: "app__brand" %>
     <span class="app__slash">/</span>
@@ -32,7 +34,7 @@
   <div class="app__main">
     <nav class="app__rail">
       <%# Each tool is one of π's friends (FriendsHelper), the ones you meet in the story onboarding. %>
-      <% %w[home code buddy board examples].each do |view| %>
+      <% %w[home code buddy board examples docs].each do |view| %>
         <button class="app__rail-item <%= "app__rail-item--on" if view == view_now %>" data-view="<%= view %>" data-action="shell#show" data-shell-view-param="<%= view %>">
           <span class="app__glyph"><%= friend_glyph(view) %></span><span class="app__rail-label"><%= view %></span>
         </button>
@@ -85,6 +87,10 @@
       <div class="app__pane app__pane--examples">
         <div class="row-between"><span class="board__title">Examples</span><span class="mono-xs c-faint">replaces the code in the editor</span></div>
         <div class="examples" data-editor-target="examples"></div>
+      </div>
+
+      <div class="app__pane app__pane--docs">
+        <%= render "docs/pane" %>
       </div>
     </section>
 
