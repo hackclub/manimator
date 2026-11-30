@@ -651,6 +651,20 @@ groups:
               self.add(first)
               self.play(Transform(first, second))  #!
               self.wait()
+          - say: text into a shape
+            code: |
+              words = Text("circle", font_size=[[96:48:144]])
+              circle = Circle(radius=2, color=BLUE, fill_opacity=0.5)
+              self.add(words)
+              self.play(Transform(words, circle), run_time=2)  #!
+              self.wait()
+          - say: one word into another
+            code: |
+              first = Text("manim", font_size=96)
+              second = Text("animation", font_size=96, color=[[YELLOW|BLUE|GREEN]])
+              self.add(first)
+              self.play(ReplacementTransform(first, second), run_time=2)  #!
+              self.wait()
 
       - id: target
         title: Move a shape to a target you set up

@@ -840,7 +840,19 @@ def _add_n_more_submobjects(m, n):
     m.submobjects = new
 
 
+def _null_point_align(m1, m2):
+    """As manim does: when one side is a group with no points of its own and the other a single shape, the shape
+    becomes a group holding itself, so each member of the group morphs into (a copy of) it."""
+    for a, b in ((m1, m2), (m2, m1)):
+        if len(a.points) == 0 and a.submobjects and len(b.points) > 0 and b.text is None and not b.submobjects:
+            inner = b.copy()
+            inner.updaters = []
+            b.points = np.zeros((0, 3))
+            b.submobjects = [inner]
+
+
 def align_data(m1, m2):
+    _null_point_align(m1, m2)
     _align_submobjects(m1, m2)
     _align_points(m1, m2)
     for a, b in zip(m1.submobjects, m2.submobjects):
@@ -1338,7 +1350,7 @@ def _tex_to_unicode(s):
     return s.replace("{", "").replace("}", "")
 
 
-# LaTeX as outlines. The host hands manim a function that lays TeX out: in the browser the Python worker's
+# LaTeX and text as outlines. The host hands manim a function that lays TeX out: in the browser the Python worker's
 # (MathJax, vendor/javascript/tex_paths.js), in the checkers node's (script/tex/node_tex.py). It takes TeX and returns
 # JSON: the glyphs and rules in reading order, each a flat list of cubic béziers in ems with y up, or {"error": why}.
 # Without one, equations fall back to plain text with Unicode symbols, which is all they used to be.
@@ -1385,6 +1397,71 @@ def _glyph(points, rgb, opacity=1.0):
     g.stroke_rgba[:3] = rgb
     g.points = points
     return g
+
+
+_TEXT_ESCAPES = {"\\": r"\backslash ", "{": r"\{", "}": r"\}", "$": r"\$", "&": r"\&", "#": r"\#", "%": r"\%", "_": r"\_",
+                 "^": r"\hat{}", "~": r"\sim "}
+
+
+def _text_as_tex(line):
+    return r"\text{" + "".join(_TEXT_ESCAPES.get(ch, ch) for ch in line) + "}"
+
+
+def _outline_text(mob):
+    """Turns a piece of text (drawn by the page, in its own font) into a group of glyph outlines the same size and in
+    the same place, so it can morph like any other shape. Returns False, changing nothing, if it can't."""
+    if mob.text is None or len(mob.points) != 4:
+        return False
+    lines = mob.text.split("\n")
+    try:
+        shapes = [_tex_shapes(_text_as_tex(line)) if line.strip() else [] for line in lines]
+    except (ValueError, _NoGlyph):
+        return False
+    if any(sh is None for sh in shapes) or not any(shapes):
+        return False
+    ul, ur, dl = mob.points[0], mob.points[1], mob.points[3]
+    right, down = ur - ul, dl - ul
+    h = np.linalg.norm(down)
+    w = np.linalg.norm(right)
+    if h < 1e-9 or w < 1e-9:
+        return False
+    em = 1 / (1 + 1.25 * (len(lines) - 1))  # of the box's height
+    widths = [max((sh[:, 0].max() for sh in line), default=0) - min((sh[:, 0].min() for sh in line), default=0)
+              for line in shapes]
+    widest = max(widths) or 1
+    glyphs = []
+    for i, (line, width) in enumerate(zip(shapes, widths)):
+        if not line:
+            continue
+        x0 = min(sh[:, 0].min() for sh in line)
+        middle = em / 2 + i * em * 1.25  # down from the top, as the page centres each line
+        for sh in line:
+            # across: centred, and stretched so the widest line fills the box; down: an em is a line's height
+            u = 0.5 + (sh[:, 0] - x0 - width / 2) / widest
+            v = middle - (sh[:, 1] - 0.25) * em
+            glyphs.append(_glyph(ul + np.outer(u, right) + np.outer(v, down), mob.fill_rgba[:3], mob.fill_rgba[3]))
+    for g in glyphs:
+        g._src = mob._src
+    mob.text = None
+    mob.drawable = False
+    mob.points = np.zeros((0, 3))
+    mob.submobjects = glyphs
+    return True
+
+
+def _same_text(m1, m2):
+    """Whether two mobjects hold the same text in the same places, so one can move to the other as it is."""
+    f1, f2 = m1.get_family(), m2.get_family()
+    return len(f1) == len(f2) and all(a.text == b.text for a, b in zip(f1, f2))
+
+
+def _outline_for_morph(m1, m2):
+    """Before one mobject morphs into another: any text that's about to change shape becomes outlines."""
+    if _tex_renderer is None or _same_text(m1, m2):
+        return
+    for m in m1.get_family() + m2.get_family():
+        if m.text is not None:
+            _outline_text(m)
 
 
 class MathTex(Text):
@@ -1990,6 +2067,7 @@ class Transform(Animation):
 
     def begin(self):
         self.target_copy = self.create_target().copy()
+        _outline_for_morph(self.mobject, self.target_copy)
         align_data(self.mobject, self.target_copy)
         self.starting_mobject = self.mobject.copy()
 
