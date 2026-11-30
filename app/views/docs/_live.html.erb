@@ -1,0 +1,31 @@
+<%= tag.div class: [ "live", "live--#{layout}", html[:class] ], **html.except(:class, :data),
+      data: { controller: "docs-live", docs_live_code_value: code, docs_live_name_value: name, docs_live_recipe_value: recipe,
+              docs_live_page_value: (insert ? "pane#{@docs_pane}" : "take#{@take}"), docs_live_full_value: full, docs_live_loop_new_value: loop_new,
+              docs_live_title_value: insert, docs_live_scenes_url_value: scenes_path, docs_live_editor_url_value: editor_path, **html.fetch(:data, {}) } do %>
+  <div class="live__stage" data-docs-live-target="wrap">
+    <canvas data-docs-live-target="canvas" aria-label="The scene, playing"></canvas>
+    <p class="live__wait" data-docs-live-target="wait">Loading Python. This takes a few seconds the first time.</p>
+    <p class="live__error" data-docs-live-target="error" hidden></p>
+  </div>
+  <div class="live__side">
+    <pre class="live__code" data-docs-live-target="code" data-action="pointermove->docs-live#point pointerleave->docs-live#unpoint"></pre>
+    <div class="live__bar">
+      <button type="button" class="live__again" data-action="docs-live#replay">replay</button>
+      <span class="live__length" data-docs-live-target="length"></span>
+      <% if insert %>
+        <button type="button" class="live__open" data-action="docs-live#insert">Add to my scene</button>
+      <% else %>
+        <button type="button" class="live__open" data-action="docs-live#open">Open in the editor</button>
+      <% end %>
+    </div>
+  </div>
+  <% if chips.any? %>
+    <div class="live__tries">
+      <% if chips_label %><span class="live__tries-label"><%= chips_label %></span><% end %>
+      <% if first %><button type="button" class="chip" aria-pressed="true" data-docs-live-target="try" data-action="docs-live#swap"><%= first %></button><% end %>
+      <% chips.each do |chip| %>
+        <button type="button" class="chip" aria-pressed="false" data-docs-live-target="try" data-action="docs-live#swap" data-docs-live-code-param="<%= chip["code"] %>"><%= chip["say"] %></button>
+      <% end %>
+    </div>
+  <% end %>
+<% end %>
