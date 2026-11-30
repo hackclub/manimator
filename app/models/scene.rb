@@ -2,6 +2,7 @@
 # when the editor worked signed out have a visitor id instead, until signing in takes them along: User#adopt!.)
 class Scene < ApplicationRecord
   belongs_to :user, optional: true
+  has_many :heartbeats, dependent: :nullify
 
   # A whole file, but not a novel: keeps a runaway paste from filling the database.
   MAX_CODE = 200.kilobytes
@@ -22,7 +23,12 @@ class Scene < ApplicationRecord
 
   # What the editor needs to switch to it.
   def as_json(*)
-    { id:, name:, code:, cursor_line:, edited_at: edited_at.iso8601 }
+    { id:, name:, code:, cursor_line:, edited_at: edited_at.iso8601, seconds: }
+  end
+
+  # All the time worked on it: the seconds its heartbeats added.
+  def seconds
+    heartbeats.sum(:seconds)
   end
 
   # The frame as the bytes of a JPEG file.

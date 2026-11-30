@@ -4,7 +4,7 @@ require "support/goal_test_helper"
 class HeartbeatsTest < ActionDispatch::IntegrationTest
   include GoalTestHelper
 
-  KEYS = %w[today_seconds goal_seconds completed first_day streak total_seconds week postcard_seconds].freeze
+  KEYS = %w[today_seconds goal_seconds completed first_day streak total_seconds week postcard_seconds scene_seconds].freeze
   NOON = Time.utc(2026, 11, 10, 12)
 
   setup { travel_to NOON }
@@ -14,8 +14,8 @@ class HeartbeatsTest < ActionDispatch::IntegrationTest
     %w[w t f s s m t].each_with_index.map { |day, i| { "day" => day, "done" => done.include?(Date.new(2026, 11, 4 + i)) } }
   end
 
-  def beat(timezone: "UTC")
-    post heartbeat_path, params: { timezone: }, as: :json
+  def beat(timezone: "UTC", **params)
+    post heartbeat_path, params: { timezone:, **params }, as: :json
     assert_response :ok
     response.parsed_body
   end
@@ -34,7 +34,7 @@ class HeartbeatsTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal KEYS, response.parsed_body.keys
     assert_equal({ "today_seconds" => 0, "goal_seconds" => first_day_goal, "completed" => false, "first_day" => true, "streak" => 0,
-                   "total_seconds" => 0, "week" => week, "postcard_seconds" => 3600 }, response.parsed_body)
+                   "total_seconds" => 0, "week" => week, "postcard_seconds" => 3600, "scene_seconds" => nil }, response.parsed_body)
     assert_equal 0, Activity.count
 
     beat
@@ -47,6 +47,37 @@ class HeartbeatsTest < ActionDispatch::IntegrationTest
     get heartbeat_path, params: { timezone: "UTC" }
     assert_equal [ 60, 60 ], response.parsed_body.values_at("today_seconds", "total_seconds")
     assert_equal [ user.id, 60 ], Activity.sole.then { |day| [ day.user_id, day.seconds ] }
+  end
+
+  test "each beat is kept on the video you had open, and a video's time is what its beats added" do
+    user = sign_in
+    video = user.scenes.create!(code: "class Orbit(Scene):\n  pass")
+    other = user.scenes.create!(code: "class Other(Scene):\n  pass")
+
+    assert_equal 0, beat(scene_id: video.id)["scene_seconds"]
+    travel 30.seconds
+    assert_equal 30, beat(scene_id: video.id)["scene_seconds"]
+    travel 30.seconds
+    body = beat(scene_id: other.id)
+    assert_equal [ 30, 60 ], body.values_at("scene_seconds", "today_seconds")
+    travel 30.seconds
+    assert_nil beat["scene_seconds"]
+
+    assert_equal [ 30, 30 ], [ video.seconds, other.seconds ]
+    assert_equal 90, Activity.sole.seconds
+    assert_equal [ 0, 30, 30, 30 ], user.heartbeats.order(:time).pluck(:seconds)
+    get heartbeat_path, params: { timezone: "UTC", scene_id: video.id }
+    assert_equal 30, response.parsed_body["scene_seconds"]
+  end
+
+  test "someone else's video gets none of your time" do
+    theirs = User.create!(hca_id: "ident!them").scenes.create!(code: "class Theirs(Scene):\n  pass")
+    sign_in
+    beat(scene_id: theirs.id)
+    travel 30.seconds
+    assert_nil beat(scene_id: theirs.id)["scene_seconds"]
+    assert_equal 0, theirs.seconds
+    assert_equal [ nil ], Heartbeat.distinct.pluck(:scene_id)
   end
 
   test "a duration from the browser is ignored" do
@@ -67,11 +98,12 @@ class HeartbeatsTest < ActionDispatch::IntegrationTest
     get heartbeat_path
     assert_equal({ "today_seconds" => almost, "goal_seconds" => daily_goal, "completed" => false, "first_day" => false, "streak" => 1,
                    "total_seconds" => first_day_goal + almost, "week" => week(Date.new(2026, 11, 9)),
-                   "postcard_seconds" => 3600 }, response.parsed_body)
+                   "postcard_seconds" => 3600, "scene_seconds" => nil }, response.parsed_body)
 
     assert_equal({ "today_seconds" => almost + 30, "goal_seconds" => daily_goal, "completed" => true, "first_day" => false, "streak" => 2,
                    "total_seconds" => first_day_goal + almost + 30,
-                   "week" => week(Date.new(2026, 11, 9), Date.new(2026, 11, 10)), "postcard_seconds" => 3600 }, beat)
+                   "week" => week(Date.new(2026, 11, 9), Date.new(2026, 11, 10)), "postcard_seconds" => 3600,
+                   "scene_seconds" => nil }, beat)
     assert_equal 2, user.reload.current_streak
   end
 

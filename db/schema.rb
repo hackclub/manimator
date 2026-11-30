@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_20_100400) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -25,6 +25,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_100400) do
     t.index ["user_id", "activity_date"], name: "index_activities_on_user_id_and_activity_date", unique: true, where: "(user_id IS NOT NULL)"
     t.index ["user_id"], name: "index_activities_on_user_id"
     t.index ["visitor_id", "activity_date"], name: "index_activities_on_visitor_id_and_activity_date", unique: true, where: "(user_id IS NULL)"
+  end
+
+  create_table "heartbeats", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "scene_id"
+    t.datetime "time", null: false
+    t.integer "seconds", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["scene_id"], name: "index_heartbeats_on_scene_id"
+    t.index ["user_id", "time"], name: "index_heartbeats_on_user_id_and_time"
+    t.index ["user_id"], name: "index_heartbeats_on_user_id"
   end
 
   create_table "ideas", force: :cascade do |t|
@@ -331,6 +343,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_100400) do
   end
 
   add_foreign_key "activities", "users"
+  add_foreign_key "heartbeats", "scenes", on_delete: :nullify
+  add_foreign_key "heartbeats", "users"
   add_foreign_key "nudges", "users"
   add_foreign_key "onboarding_visits", "users"
   add_foreign_key "pledges", "ideas", column: "idea_record_id"

@@ -9,10 +9,15 @@ class HeartbeatsController < ApplicationController
 
   def create
     current_user.remember_timezone(params[:timezone])
-    render json: standing(Activity.beat!(user: current_user, timezone:))
+    render json: standing(Activity.beat!(user: current_user, scene:, timezone:))
   end
 
   private
+    # The video open in the editor, if it's yours.
+    def scene
+      current_user.scenes.find_by(id: params[:scene_id]) if params[:scene_id].present?
+    end
+
     def person_days
       Activity.of(user: current_user)
     end
@@ -32,7 +37,7 @@ class HeartbeatsController < ApplicationController
       (today - 6..today).map { |date| { day: date.strftime("%a").first.downcase, done: done.include?(date) } }
     end
 
-    # What the editor shows: today against its goal, your streak and all your time. Today with nothing on it yet
+    # What the editor shows: today against its goal, your streak, all your time, and the time on the video asked about. Today with nothing on it yet
     # still has a goal.
     def standing(day)
       day ||= person_days.new(activity_date: today)
@@ -45,7 +50,8 @@ class HeartbeatsController < ApplicationController
         streak: current_user.recalculate_streak!,
         total_seconds: person_days.total_seconds,
         week: week,
-        postcard_seconds: Activity::POSTCARD_SECONDS
+        postcard_seconds: Activity::POSTCARD_SECONDS,
+        scene_seconds: scene&.seconds
       }
     end
 end

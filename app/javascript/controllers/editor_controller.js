@@ -623,6 +623,8 @@ export default class extends Controller {
     this.showSceneInUrl()
     this.renderOthers()
     this.setSaved("saved", "green")
+    // So whatever shows this video's time (heartbeat_controller) catches up now
+    this.dispatch("switched", { detail: { id: this.scene.id } })
   }
 
   // ---------------------------------------------------------------------------
@@ -655,6 +657,7 @@ export default class extends Controller {
       if (!scene.id) {
         scene.id = saved.id
         forget(OLD_KEYS)
+        if (scene === this.scene) this.dispatch("switched", { detail: { id: scene.id } })
       }
       this.scenes = [saved, ...this.scenes.filter(s => s.id !== saved.id)]
       if (scene === this.scene) {
