@@ -11,7 +11,7 @@ const SIGNS = ["keydown", "pointermove", "pointerdown", "wheel", "scroll"]
 // heartbeat:tick, for anything that shows it, and the bar's streak and total are filled in here.
 export default class extends Controller {
   static values = { url: { type: String, default: "/heartbeat" } }
-  static targets = ["streak", "total"]
+  static targets = ["streak", "total", "week"]
 
   connect() {
     this.activeAt = 0
@@ -61,11 +61,22 @@ export default class extends Controller {
     } catch {}
   }
 
-  // Your streak in days and all your time ("2h 05m", or "40m" under an hour), wherever the page shows them
-  show({ streak, total_seconds }) {
+  // Your streak in days, all your time ("2h 05m", or "40m" under an hour) and your last seven days, wherever the page
+  // shows them
+  show({ streak, total_seconds, week = [] }) {
     const minutes = Math.floor(total_seconds / 60)
     const total = minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`
     this.streakTargets.forEach(target => { target.textContent = streak })
     this.totalTargets.forEach(target => { target.textContent = total })
+    this.weekTargets.forEach(target => {
+      target.querySelectorAll(".home__weekday").forEach(day => day.remove())
+      for (const { day, done } of week) {
+        const el = document.createElement("div")
+        el.className = "home__weekday"
+        el.innerHTML = `<span class="home__pip${done ? " home__pip--done" : ""}"></span><span class="mono-xs c-faint"></span>`
+        el.lastChild.textContent = day
+        target.append(el)
+      }
+    })
   }
 }

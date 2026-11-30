@@ -25,6 +25,12 @@ class HeartbeatsController < ApplicationController
       Activity.date_for(Time.current, timezone)
     end
 
+    # The last seven days, today last: each day's first letter and whether it reached its goal.
+    def week
+      done = person_days.completed_dates.to_set
+      (today - 6..today).map { |date| { day: date.strftime("%a").first.downcase, done: done.include?(date) } }
+    end
+
     # What the editor shows: today against its goal, your streak and all your time. Today with nothing on it yet
     # still has a goal.
     def standing(day)
@@ -37,6 +43,7 @@ class HeartbeatsController < ApplicationController
         # Counted again each time, so a streak that lapsed while you were away doesn't linger.
         streak: current_user ? current_user.recalculate_streak! : person_days.streak(today),
         total_seconds: person_days.total_seconds,
+        week: week,
         postcard_seconds: Activity::POSTCARD_SECONDS
       }
     end

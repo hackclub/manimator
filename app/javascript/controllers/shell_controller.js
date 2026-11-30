@@ -5,7 +5,7 @@ const VIEWS = ["home", "code", "buddy", "board", "examples"]
 
 // The app shell: the rail switches between home and the editor's side panels.
 export default class extends Controller {
-  static targets = ["date", "nudge", "tab"]
+  static targets = ["date"]
 
   connect() {
     let view = "home"
@@ -26,13 +26,5 @@ export default class extends Controller {
     for (const el of this.element.querySelectorAll(".app__rail-item")) el.classList.toggle("app__rail-item--on", el.dataset.view === view)
     try { localStorage.setItem(VIEW_KEY, view) } catch { /* storage unavailable */ }
     this.dispatch("changed", { detail: { view } })
-  }
-
-  nudge() {
-    this.nudgeTargets.forEach(el => { el.textContent = "nudged ✓"; el.disabled = true })
-  }
-
-  pickTab(e) {
-    this.tabTargets.forEach(el => el.classList.toggle("board__tab--on", el === e.currentTarget))
   }
 }

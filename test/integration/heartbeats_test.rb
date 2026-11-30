@@ -4,10 +4,15 @@ require "support/goal_test_helper"
 class HeartbeatsTest < ActionDispatch::IntegrationTest
   include GoalTestHelper
 
-  KEYS = %w[today_seconds goal_seconds completed first_day streak total_seconds postcard_seconds].freeze
+  KEYS = %w[today_seconds goal_seconds completed first_day streak total_seconds week postcard_seconds].freeze
   NOON = Time.utc(2026, 11, 10, 12)
 
   setup { travel_to NOON }
+
+  # The seven days up to Tuesday the 10th, with the ones that reached their goal
+  def week(*done)
+    %w[w t f s s m t].each_with_index.map { |day, i| { "day" => day, "done" => done.include?(Date.new(2026, 11, 4 + i)) } }
+  end
 
   def beat(timezone: "UTC")
     post heartbeat_path, params: { timezone: }, as: :json
@@ -30,7 +35,7 @@ class HeartbeatsTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal KEYS, response.parsed_body.keys
     assert_equal({ "today_seconds" => 0, "goal_seconds" => first_day_goal, "completed" => false, "first_day" => true, "streak" => 0,
-                   "total_seconds" => 0, "postcard_seconds" => 3600 }, response.parsed_body)
+                   "total_seconds" => 0, "week" => week, "postcard_seconds" => 3600 }, response.parsed_body)
     assert_equal 0, Activity.count
 
     beat
@@ -61,10 +66,12 @@ class HeartbeatsTest < ActionDispatch::IntegrationTest
 
     get heartbeat_path
     assert_equal({ "today_seconds" => almost, "goal_seconds" => daily_goal, "completed" => false, "first_day" => false, "streak" => 1,
-                   "total_seconds" => first_day_goal + almost, "postcard_seconds" => 3600 }, response.parsed_body)
+                   "total_seconds" => first_day_goal + almost, "week" => week(Date.new(2026, 11, 9)),
+                   "postcard_seconds" => 3600 }, response.parsed_body)
 
     assert_equal({ "today_seconds" => almost + 30, "goal_seconds" => daily_goal, "completed" => true, "first_day" => false, "streak" => 2,
-                   "total_seconds" => first_day_goal + almost + 30, "postcard_seconds" => 3600 }, beat)
+                   "total_seconds" => first_day_goal + almost + 30,
+                   "week" => week(Date.new(2026, 11, 9), Date.new(2026, 11, 10)), "postcard_seconds" => 3600 }, beat)
     assert_equal 2, user.reload.current_streak
   end
 

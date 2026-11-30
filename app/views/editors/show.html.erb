@@ -5,8 +5,6 @@
 <% end %>
 <%# After the layout's import map: a module fetch that starts before it gets the map ignored %>
 <%= javascript_importmap_module_preload_tags entry_point: "editor" %>
-<% p = placeholder %>
-
 <%# ?view= opens on a tool (the story onboarding hands over to code), so the first paint is already right. %>
 <% view_now = params[:view].presence_in(%w[home code buddy board examples]) || "home" %>
 <div class="app" data-controller="shell editor coach heartbeat" data-heartbeat-url-value="<%= heartbeat_path %>" data-view="<%= view_now %>" data-coach-poses-value="<%= pi_pose_urls %>"
@@ -29,7 +27,6 @@
     <% unless signed_in? %>
       <%= button_to "Sign in with Hack Club", "/auth/hackclub", params: { origin: editor_path, login_hint: known_email }.compact, class: "btn-sm", form: { class: "app__sign-in", data: { turbo: false } } %>
     <% end %>
-    <button class="app__ship" title="Shipping opens soon">Ship →</button>
   </header>
 
   <div class="app__main">
@@ -38,7 +35,6 @@
       <% %w[home code buddy board examples].each do |view| %>
         <button class="app__rail-item <%= "app__rail-item--on" if view == view_now %>" data-view="<%= view %>" data-action="shell#show" data-shell-view-param="<%= view %>">
           <span class="app__glyph"><%= friend_glyph(view) %></span><span class="app__rail-label"><%= view %></span>
-          <% if view == "buddy" %><span class="app__rail-dot"></span><% end %>
         </button>
       <% end %>
       <div class="app__spacer"></div>
@@ -71,41 +67,19 @@
         <div class="app__hint">⌥/alt + drag a number to scrub it · click the canvas to jump to code</div>
       </div>
 
+      <%# Buddies and the board aren't built yet: their friends say so rather than show made-up people. %>
       <div class="app__pane app__pane--buddy">
-        <div class="buddy__head">
-          <span class="avatar-pair"><%= avatar p[:me][:initial], p[:me][:color], size: "lg" %><%= avatar p[:buddy][:initial], p[:buddy][:color], size: "lg" %></span>
-          <div class="stack"><span class="buddy__title">You + <%= p[:buddy][:handle] %></span><span class="mono-sm c-faint">buddy pair since <%= p[:buddy][:since] %></span></div>
-        </div>
-        <div class="panel buddy__streak">
-          <div class="row-between"><span class="mono-xs c-faint">buddy streak</span><span class="buddy__days"><%= p[:streak] %> days</span></div>
-          <div class="buddy__grid">
-            <span></span><% p[:week].each_with_index do |d, i| %><span class="buddy__dow <%= "buddy__dow--today" if i == p[:week].size - 1 %>"><%= d %></span><% end %>
-            <span>you</span><% p[:week].each_index do |i| %><span class="buddy__cell buddy__cell--me <%= "buddy__cell--done" if i < p[:streak] %>"></span><% end %>
-            <span><%= p[:buddy][:handle].delete("@") %></span><% p[:week].each_index do %><span class="buddy__cell buddy__cell--them"></span><% end %>
-          </div>
-          <div class="buddy__copy"><%= p[:buddy][:handle] %> already animated today. Animate today and the streak goes to <%= p[:streak] + 1 %>.</div>
-        </div>
-        <div class="mono-sm c-muted buddy__live"><span class="dot dot--green"></span><span><%= p[:buddy][:handle] %> is working on <span class="c-ink"><%= p[:buddy][:working_on] %></span> · <%= p[:buddy][:working_ago] %></span></div>
-        <div class="stack stack--8">
-          <span class="mono-xs c-faint">note on <%= p[:buddy][:note_scene] %> · <%= p[:buddy][:note_at] %>s</span>
-          <div class="bubble bubble--plain"><%= p[:buddy][:note] %></div>
-          <a class="mono-sm" href="#" data-action="editor#seek:prevent shell#show" data-editor-seconds-param="<%= p[:buddy][:note_at] %>" data-shell-view-param="code">jump to <%= p[:buddy][:note_at] %>s</a>
-        </div>
-        <div class="row-10">
-          <button class="btn-sm" disabled>Watch their scene</button>
-          <button class="btn-sm" data-shell-target="nudge" data-action="shell#nudge">nudge</button>
+        <div class="soon">
+          <span class="soon__friend"><%= friend_glyph "buddy" %></span>
+          <p class="bubble bubble--plain">No buddy yet. Once more people are animating, I'll pair you with someone who works when you do.</p>
         </div>
       </div>
 
       <div class="app__pane app__pane--board">
-        <div class="row-between"><span class="board__title">Leaderboard</span><span class="mono-xs c-faint">hours in the editor</span></div>
-        <div class="board__tabs">
-          <% [ "this week", "all time", "buddies" ].each_with_index do |scope, i| %>
-            <button class="board__tab <%= "board__tab--on" if i.zero? %>" data-shell-target="tab" data-action="shell#pickTab"><%= scope %></button>
-          <% end %>
+        <div class="soon">
+          <span class="soon__friend"><%= friend_glyph "board" %></span>
+          <p class="bubble bubble--plain">Nothing to add up yet. The board opens once there's more than one of you on it.</p>
         </div>
-        <%= render "board", rows: p[:board], size: "lg" %>
-        <div class="mono-sm c-faint"><%= p[:board_gap] %></div>
       </div>
 
       <div class="app__pane app__pane--examples">
@@ -170,29 +144,8 @@
       <aside class="home__side">
         <div class="panel home__streak">
           <div class="row-base"><span class="home__big" data-heartbeat-target="streak">0</span><span class="home__unit">day streak</span><div class="app__spacer"></div><span class="mono-sm c-faint"><span data-heartbeat-target="total">0m</span> total</span></div>
-          <div class="home__week">
-            <div class="home__week-line"></div>
-            <% p[:week].each_with_index do |d, i| %>
-              <div class="home__weekday"><span class="home__pip"></span><span class="mono-xs c-faint"><%= d %></span></div>
-            <% end %>
-          </div>
-        </div>
-        <div class="panel">
-          <div class="row-12">
-            <span class="avatar-pair"><%= avatar p[:me][:initial], p[:me][:color] %><%= avatar p[:buddy][:initial], p[:buddy][:color] %></span>
-            <div class="stack"><span class="home__buddy">You + <%= p[:buddy][:handle] %></span><span class="mono-xs c-faint">buddy streak · <%= p[:streak] %> days</span></div>
-          </div>
-          <div class="bubble bubble--plain bubble--sm"><%= p[:buddy][:note] %></div>
-          <div class="row-12 mono-sm">
-            <a href="#" data-action="editor#seek:prevent shell#show" data-editor-seconds-param="<%= p[:buddy][:note_at] %>" data-shell-view-param="code">jump to <%= p[:buddy][:note_at] %>s</a>
-            <span class="c-faint">on <%= p[:buddy][:note_scene] %></span>
-            <div class="app__spacer"></div>
-            <button class="btn-xs" data-shell-target="nudge" data-action="shell#nudge">nudge</button>
-          </div>
-        </div>
-        <div class="panel panel--tight">
-          <div class="row-between"><span class="home__board">Leaderboard</span><span class="mono-xs c-faint">this week · hours</span></div>
-          <%= render "board", rows: p[:board], size: "sm" %>
+          <%# The last seven days, today last, filled in by each heartbeat (heartbeat_controller) %>
+          <div class="home__week" data-heartbeat-target="week"><div class="home__week-line"></div></div>
         </div>
       </aside>
     </section>
