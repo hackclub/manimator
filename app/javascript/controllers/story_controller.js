@@ -1643,11 +1643,11 @@ export default class extends Controller {
   }
 
   // How much of the area is filled, in hours: up to the prize you're looking at, or, once you've picked, an hour at a
-  // time (each one ticks as it's counted), then back to nothing.
+  // time (each one ticks as it's counted), and then it stays full: those hours carry on toward what's next.
   fillTarget() {
     const c = this.curve, prize = this.prizesValue.find(p => p.id === c.focus)
     if (!prize) return 0
-    if (c.drainAt !== undefined) return 0
+    if (c.drainAt !== undefined) return prize.hours
     if (c.pickedAt === undefined) return prize.hours
     const h = Math.min(prize.hours, (this.clock - c.pickedAt) / this.replayTime(prize) * prize.hours), done = Math.floor(h + 1e-6)
     if (done > c.counted) { c.counted = done; sfx.tick(Math.min(done, 7)) }
@@ -1708,7 +1708,7 @@ export default class extends Controller {
       ctx.strokeStyle = stands.has(h) ? "rgba(236,233,226,.14)" : "rgba(236,233,226,.3)"; ctx.lineWidth = 1
       if (stands.has(h)) ctx.setLineDash([4, 6])
       ctx.beginPath(); ctx.moveTo(LX, LY); ctx.lineTo(LX, TY); ctx.stroke(); ctx.setLineDash([])
-      const counted = c.pickedAt !== undefined && c.drainAt === undefined && h <= (c.counted ?? 0)
+      const counted = c.pickedAt !== undefined && h <= (c.counted ?? 0)
       ctx.fillStyle = counted ? "#F4D345" : h <= (focus?.hours ?? 0) ? "#a9aeb5" : "#4b5058"
       ctx.globalAlpha = alpha * grow
       ctx.fillText(`${h}h`, LX, LY + .14 * s)
