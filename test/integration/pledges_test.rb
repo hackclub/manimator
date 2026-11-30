@@ -37,7 +37,6 @@ class PledgesTest < ActionDispatch::IntegrationTest
 
   test "someone who hasn't pledged has nothing to book on, and can't book on anyone else's" do
     other = Pledge.create!(PLEDGE.merge(visitor_id: "someone-else", signed_at: Time.current))
-    get editor_path
     patch pledge_path, params: { pledge: { next_session_at: 1.day.from_now.iso8601 } }, as: :json
     assert_response :not_found
     assert_nil other.reload.next_session_at

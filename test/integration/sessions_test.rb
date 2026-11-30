@@ -13,7 +13,7 @@ class SessionsTest < ActionDispatch::IntegrationTest
   teardown { OmniAuth.config.test_mode = false }
 
   test "signing in makes a user, takes along their pledge, and opens the editor" do
-    get editor_path # gets a visitor id
+    get onboarding_path # gets a visitor id
     post pledge_path, params: { pledge: { name: "Ada", idea: "Why π", build_time: "evening", days_per_week: 3, session_minutes: 60 } }
     assert_response :created
 
@@ -41,7 +41,7 @@ class SessionsTest < ActionDispatch::IntegrationTest
     delete logout_path
     assert_redirected_to root_path
     get editor_path
-    assert_select "form[action='/auth/hackclub']"
+    assert_redirected_to onboarding_path
   end
 
   test "the story's pledge sends you to Hack Club Auth and back to /start" do
@@ -77,12 +77,10 @@ class SessionsTest < ActionDispatch::IntegrationTest
     patch visit_path, params: { visit: { email: "ada@example.com", email_source: "asked" } }, as: :json
     get onboarding_path
     assert_select "input[name=login_hint][value='ada@example.com']"
-    get editor_path
-    assert_select "form[action='/auth/hackclub'] input[name=login_hint][value='ada@example.com']"
 
     post "/auth/hackclub"
     follow_redirect!
-    get editor_path
-    assert_select "input[name=login_hint]", count: 0
+    get onboarding_path
+    assert_select("input[name=login_hint]") { |input| assert_predicate input.first["value"], :blank? }
   end
 end

@@ -20,16 +20,6 @@ class HeartbeatsTest < ActionDispatch::IntegrationTest
     response.parsed_body
   end
 
-  def sign_in(uid: "ident!ada")
-    OmniAuth.config.test_mode = true
-    OmniAuth.config.mock_auth[:hackclub] = OmniAuth::AuthHash.new(provider: "hackclub", uid:, info: { first_name: "Ada" }, extra: { raw_info: {} })
-    post "/auth/hackclub"
-    follow_redirect!
-    User.find_by!(hca_id: uid)
-  ensure
-    OmniAuth.config.test_mode = false
-  end
-
   test "a visitor's beats add up, and asking counts nothing" do
     get heartbeat_path, params: { timezone: "UTC" }
     assert_response :ok
@@ -101,6 +91,7 @@ class HeartbeatsTest < ActionDispatch::IntegrationTest
   end
 
   test "the editor carries the heartbeat" do
+    sign_in
     get editor_path
     assert_select "[data-controller~=heartbeat][data-heartbeat-url-value='/heartbeat']"
   end

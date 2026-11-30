@@ -1,4 +1,8 @@
 class EditorsController < ApplicationController
+  # Everyone starts with onboarding, which signs them in with Hack Club and hands them over here, so signed out you're
+  # sent there. Someone who's done it already gets the story back where they left off (OnboardingVisit#progress).
+  before_action { redirect_to onboarding_path unless signed_in? }
+
   # Cross-origin isolation enables SharedArrayBuffer, which lets the page interrupt
   # a running Python bake the instant the code changes.
   before_action do
