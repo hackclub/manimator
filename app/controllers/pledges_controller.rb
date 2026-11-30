@@ -26,6 +26,6 @@ class PledgesController < ApplicationController
   private
 
   def pledge_params
-    params.expect(pledge: [ :name, :idea, :idea_record_id, :for_whom, :prize, :build_time, :days_per_week, :session_minutes, :timezone, :ship_by ])
+    params.expect(pledge: [ :name, :idea, :idea_record_id, :for_whom, :prize, :build_time, :days_per_week, :session_minutes, :timezone ])
   end
 end

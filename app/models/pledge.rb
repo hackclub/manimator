@@ -27,4 +27,30 @@ class Pledge < ApplicationRecord
   validates :build_time, inclusion: { in: SLOTS.keys }
   validates :days_per_week, inclusion: { in: DAYS }
   validates :session_minutes, inclusion: { in: SESSIONS.keys }
+
+  before_validation :set_ship_by, on: :create
+
+  # The day this many hours are done at a pace: a session of session_minutes on days_per_week days a week, the first
+  # one on `from`. The story shows people the same sum as they pick (story_controller#shipBy).
+  def self.ship_by(hours:, days_per_week:, session_minutes:, from: Date.current)
+    sessions = (hours * 60.0 / session_minutes).ceil
+    from + [ sessions - 1, (sessions * 7.0 / days_per_week).ceil ].max
+  end
+
+  # The hours of work before this pledge's prize can ship: the prize's price, and never less than a video needs
+  # (the postcard is 1 hour, and so is having picked nothing).
+  def hours_to_ship
+    prize_hours = OnboardingHelper::PRIZES.find { |prize| prize[:id] == self.prize }&.dig(:hours)
+    [ prize_hours.to_i, MIN_HOURS_TO_SHIP ].max
+  end
+
+  private
+    # From the prize's hours and the schedule they picked, counted from today where they are.
+    def set_ship_by
+      return unless DAYS.include?(days_per_week) && SESSIONS.key?(session_minutes)
+
+      zone = ActiveSupport::TimeZone[timezone.to_s] || ActiveSupport::TimeZone["UTC"]
+      from = (signed_at || Time.current).in_time_zone(zone).to_date
+      self.ship_by = self.class.ship_by(hours: hours_to_ship, days_per_week:, session_minutes:, from:)
+    end
 end

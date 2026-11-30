@@ -1264,7 +1264,8 @@ export default class extends Controller {
   }
 
   // The day your prize's hours are done, at the pace you picked. A video needs a few hours before it can ship, so
-  // nothing ships sooner than that: not the postcard, at 1 hour, and not before you've picked a prize.
+  // nothing ships sooner than that: not the postcard, at 1 hour, and not before you've picked a prize. The pledge
+  // works out the same date for itself when it's signed (Pledge#set_ship_by).
   shipDate() {
     const prize = this.prizesValue.find(p => p.id === this.answers.prize)
     return this.shipBy(Math.max(prize?.hours ?? 0, this.minShipHoursValue))
@@ -1288,7 +1289,7 @@ export default class extends Controller {
     try {
       await this.post(this.pledgeUrlValue, { pledge: {
         idea: a.idea, prize: a.prize, build_time: a.when, days_per_week: a.days,
-        session_minutes: a.minutes, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, ship_by: a.shipBy.toISOString().slice(0, 10),
+        session_minutes: a.minutes, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       } })
     } catch { /* offline */ }
     capture("onboarding_pledge_signed", { variant: "story", idea: a.idea, question: a.question, whatif: a.whatif, prize: a.prize, when: a.when, days: a.days, minutes: a.minutes })
