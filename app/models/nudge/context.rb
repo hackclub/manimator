@@ -150,6 +150,7 @@ class Nudge::Context
       hours: (hours(seconds_total) if seconds_total >= 3600),
       prize: prize&.dig(:name),
       prize_hours: (hours(prize[:hours] * 3600) if prize),
+      prize_left: (hours(prize[:hours] * 3600 - seconds_total, :ceil) if prize && seconds_total < prize[:hours] * 3600),
       streak: (streak if streak >= 2),
       streak_next: (streak + 1 if streak >= 2),
       **cheer_vars
@@ -175,10 +176,10 @@ class Nudge::Context
       "#{count} #{"minute".pluralize(count)}"
     end
 
-    # "1 hour", "2.5 hours".
-    def hours(seconds)
-      count = (seconds / 3600.0).floor(1)
-      count = count.to_i if count == count.to_i
-      "#{count} #{"hour".pluralize(count)}"
+    # "1 hour", "7 hours", "2h 10m": whole hours in words, hours and minutes when there are both. Rounded like
+    # minutes are: down for what's done, up (:ceil) for what's left.
+    def hours(seconds, rounding = :floor)
+      whole, rest = (seconds / 60.0).public_send(rounding).divmod(60)
+      rest.zero? ? "#{whole} #{"hour".pluralize(whole)}" : "#{whole}h #{rest}m"
     end
 end

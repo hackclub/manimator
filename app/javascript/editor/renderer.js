@@ -33,6 +33,14 @@ export class Renderer {
     this.scale = this.canvas.width / FRAME_WIDTH
   }
 
+  // An exact size in pixels, for a canvas that's never on screen (an export)
+  resizePixels(width, height) {
+    this.dpr = 1
+    this.canvas.width = width
+    this.canvas.height = height
+    this.scale = width / FRAME_WIDTH
+  }
+
   toUnits() {
     const s = this.scale
     this.ctx.setTransform(s, 0, 0, -s, this.canvas.width / 2, this.canvas.height / 2)

@@ -1,0 +1,87 @@
+require "test_helper"
+
+class ShipsTest < ActionDispatch::IntegrationTest
+  NOON = Time.utc(2026, 11, 10, 12)
+
+  setup { travel_to NOON }
+
+  def video_file = fixture_file_upload("video.mp4", "video/mp4")
+
+  # Seconds of work on a video, as its heartbeats
+  def worked(scene, seconds)
+    scene.heartbeats.create!(user: scene.user, time: Time.current, seconds:)
+  end
+
+  def ship(scene, **params)
+    post scene_ship_path(scene), params: { video: video_file, note: "How a Fourier series draws a square", **params }
+    response.parsed_body
+  end
+
+  test "under three hours, a video can't ship" do
+    user = sign_in
+    scene = user.scenes.create!(code: "class Orbit(Scene):\n  pass")
+    worked(scene, 3.hours - 1)
+
+    assert_equal "A video needs 3 hours on it to ship.", ship(scene)["error"]
+    assert_response :unprocessable_content
+    assert_not scene.reload.shipped?
+    assert_not scene.video.attached?
+  end
+
+  test "at three hours it ships with its MP4 and a line, and waits for review" do
+    user = sign_in
+    scene = user.scenes.create!(code: "class Orbit(Scene):\n  pass")
+    worked(scene, 3.hours + 125)
+
+    body = ship(scene)
+    assert_response :created
+    assert_equal [ "in_review", 3.hours + 125 ], body.values_at("status", "seconds")
+    scene.reload
+    assert_equal [ NOON, "How a Fourier series draws a square" ], [ scene.shipped_at, scene.ship_note ]
+    assert_equal "video/mp4", scene.video.content_type
+  end
+
+  test "shipping needs the MP4" do
+    user = sign_in
+    scene = user.scenes.create!(code: "class Orbit(Scene):\n  pass")
+    worked(scene, 3.hours)
+
+    post scene_ship_path(scene), params: { note: "no video" }
+    assert_equal "Export the video first: shipping needs its MP4.", response.parsed_body["error"]
+    post scene_ship_path(scene), params: { video: fixture_file_upload("video.mp4", "image/png"), note: "not a video" }
+    assert_equal "That isn't an MP4.", response.parsed_body["error"]
+    assert_not scene.reload.shipped?
+  end
+
+  test "a shipped video is locked: its code stays, it gets no more time, and it can't ship again" do
+    user = sign_in
+    scene = user.scenes.create!(code: "class Orbit(Scene):\n  pass")
+    worked(scene, 3.hours)
+    ship(scene)
+
+    patch scene_path(scene), params: { scene: { code: "class Changed(Scene):\n  pass" } }, as: :json
+    assert_response :unprocessable_content
+    assert_equal "class Orbit(Scene):\n  pass", scene.reload.code
+
+    post heartbeat_path, params: { timezone: "UTC", scene_id: scene.id }, as: :json
+    travel 30.seconds
+    post heartbeat_path, params: { timezone: "UTC", scene_id: scene.id }, as: :json
+    assert_nil response.parsed_body["scene_seconds"]
+    assert_equal 3.hours, scene.reload.seconds
+
+    assert_equal "It's already shipped.", ship(scene)["error"]
+  end
+
+  test "someone else's video can't be shipped" do
+    theirs = User.create!(hca_id: "ident!them").scenes.create!(code: "class Theirs(Scene):\n  pass")
+    sign_in
+    post scene_ship_path(theirs), params: { video: video_file, note: "mine now" }
+    assert_response :not_found
+  end
+
+  test "signed out, shipping is a 401" do
+    scene = User.create!(hca_id: "ident!them").scenes.create!(code: "class Theirs(Scene):\n  pass")
+    post scene_ship_path(scene), params: { video: video_file }, as: :json
+    assert_response :unauthorized
+  end
+end

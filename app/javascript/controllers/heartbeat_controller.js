@@ -11,7 +11,7 @@ const SIGNS = ["keydown", "pointermove", "pointerdown", "wheel", "scroll"]
 // heartbeat:tick, for anything that shows it, and the bar's streak and total are filled in here.
 export default class extends Controller {
   static values = { url: { type: String, default: "/heartbeat" } }
-  static targets = ["streak", "total", "week"]
+  static targets = ["streak", "total", "week", "video"]
 
   connect() {
     this.activeAt = 0
@@ -36,15 +36,23 @@ export default class extends Controller {
     try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "" } catch { return "" }
   }
 
+  // The video you're working on: the one open in the editor, while the code is showing
+  get sceneId() {
+    if (this.element.dataset.view !== "code") return null
+    return this.application.getControllerForElementAndIdentifier(this.element, "editor")?.scene?.id ?? null
+  }
+
   // Where you stand, without counting anything
   ask() {
-    return this.tick(fetch(`${this.urlValue}?timezone=${encodeURIComponent(this.timezone)}`, { headers: { Accept: "application/json" } }))
+    const params = new URLSearchParams({ timezone: this.timezone })
+    if (this.sceneId) params.set("scene_id", this.sceneId)
+    return this.tick(fetch(`${this.urlValue}?${params}`, { headers: { Accept: "application/json" } }))
   }
 
   beat({ opening = false } = {}) {
     if (!opening && !this.working) return
     return this.tick(fetch(this.urlValue, {
-      method: "POST", body: JSON.stringify({ timezone: this.timezone }),
+      method: "POST", body: JSON.stringify({ timezone: this.timezone, scene_id: this.sceneId }),
       headers: { "Content-Type": "application/json", Accept: "application/json",
         "X-CSRF-Token": document.querySelector("meta[name=csrf-token]")?.content },
     }))
@@ -61,13 +69,14 @@ export default class extends Controller {
     } catch {}
   }
 
-  // Your streak in days, all your time ("2h 05m", or "40m" under an hour) and your last seven days, wherever the page
-  // shows them
-  show({ streak, total_seconds, week = [] }) {
-    const minutes = Math.floor(total_seconds / 60)
-    const total = minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`
+  // Your streak in days, all your time, the time on the open video and your last seven days, wherever the page shows them
+  show({ streak, total_seconds, scene_seconds, week = [] }) {
     this.streakTargets.forEach(target => { target.textContent = streak })
-    this.totalTargets.forEach(target => { target.textContent = total })
+    this.totalTargets.forEach(target => { target.textContent = duration(total_seconds) })
+    // The time on the video you have open, or nothing when there isn't one
+    this.videoTargets.forEach(target => {
+      target.textContent = scene_seconds == null ? "" : `${duration(scene_seconds)} on this video`
+    })
     this.weekTargets.forEach(target => {
       target.querySelectorAll(".home__weekday").forEach(day => day.remove())
       for (const { day, done } of week) {
@@ -79,4 +88,10 @@ export default class extends Controller {
       }
     })
   }
+}
+
+// "2h 05m", or "40m" under an hour
+function duration(seconds) {
+  const minutes = Math.floor(seconds / 60)
+  return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`
 }

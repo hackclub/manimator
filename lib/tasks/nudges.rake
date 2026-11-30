@@ -8,9 +8,9 @@ namespace :nudges do
   task :test, [ :slack_id ] => :environment do |_, args|
     user = User.find_by!(slack_id: args.fetch(:slack_id))
     context = Nudge::Context.new(user)
-    vars = { idea: "“why e^(iπ) = −1”", local_time: "7pm", goal: "20 minutes", left_today: "6 minutes", hours: "3.5 hours",
-             prize: "Chunky Pi Plushie", prize_hours: "7 hours", streak: 4, streak_next: 5, minutes: "22 minutes",
-             day: "today", next_day: "tomorrow", total: "3.5 hours" }
+    vars = { idea: "“why e^(iπ) = −1”", local_time: "7pm", goal: "20 minutes", left_today: "6 minutes", hours: "3h 30m",
+             prize: "Chunky Pi Plushie", prize_hours: "7 hours", prize_left: "3h 30m", streak: 4, streak_next: 5, minutes: "22 minutes",
+             day: "today", next_day: "tomorrow", total: "3h 30m" }
 
     Nudge::Copy::ARMS.each_key do |arm|
       nudge = user.nudges.new(kind: "test", arm:)

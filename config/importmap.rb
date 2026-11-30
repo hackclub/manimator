@@ -32,3 +32,4 @@ pin "@marijn/find-cluster-break", to: "@marijn--find-cluster-break.js", preload:
 pin "crelt", preload: "editor" # @1.0.7
 pin "style-mod", preload: "editor" # @4.1.4
 pin "w3c-keyname", preload: "editor" # @2.2.8
+pin "mp4-muxer", preload: "editor" # @5.2.2

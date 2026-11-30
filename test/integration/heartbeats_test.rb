@@ -4,7 +4,7 @@ require "support/goal_test_helper"
 class HeartbeatsTest < ActionDispatch::IntegrationTest
   include GoalTestHelper
 
-  KEYS = %w[today_seconds goal_seconds completed first_day streak total_seconds week postcard_seconds].freeze
+  KEYS = %w[today_seconds goal_seconds completed first_day streak total_seconds week postcard_seconds scene_seconds].freeze
   NOON = Time.utc(2026, 11, 10, 12)
 
   setup { travel_to NOON }
@@ -14,28 +14,27 @@ class HeartbeatsTest < ActionDispatch::IntegrationTest
     %w[w t f s s m t].each_with_index.map { |day, i| { "day" => day, "done" => done.include?(Date.new(2026, 11, 4 + i)) } }
   end
 
-  def beat(timezone: "UTC")
-    post heartbeat_path, params: { timezone: }, as: :json
+  def beat(timezone: "UTC", **params)
+    post heartbeat_path, params: { timezone:, **params }, as: :json
     assert_response :ok
     response.parsed_body
   end
 
-  def sign_in(uid: "ident!ada")
-    OmniAuth.config.test_mode = true
-    OmniAuth.config.mock_auth[:hackclub] = OmniAuth::AuthHash.new(provider: "hackclub", uid:, info: { first_name: "Ada" }, extra: { raw_info: {} })
-    post "/auth/hackclub"
-    follow_redirect!
-    User.find_by!(hca_id: uid)
-  ensure
-    OmniAuth.config.test_mode = false
+  test "signed out, there's no heartbeat: asking or beating is a 401 and counts nothing" do
+    get heartbeat_path, params: { timezone: "UTC" }, headers: { "Accept" => "application/json" }
+    assert_response :unauthorized
+    post heartbeat_path, params: { timezone: "UTC" }, as: :json
+    assert_response :unauthorized
+    assert_equal 0, Activity.count
   end
 
-  test "a visitor's beats add up, and asking counts nothing" do
+  test "your beats add up, and asking counts nothing" do
+    user = sign_in
     get heartbeat_path, params: { timezone: "UTC" }
     assert_response :ok
     assert_equal KEYS, response.parsed_body.keys
     assert_equal({ "today_seconds" => 0, "goal_seconds" => first_day_goal, "completed" => false, "first_day" => true, "streak" => 0,
-                   "total_seconds" => 0, "week" => week, "postcard_seconds" => 3600 }, response.parsed_body)
+                   "total_seconds" => 0, "week" => week, "postcard_seconds" => 3600, "scene_seconds" => nil }, response.parsed_body)
     assert_equal 0, Activity.count
 
     beat
@@ -47,10 +46,42 @@ class HeartbeatsTest < ActionDispatch::IntegrationTest
     travel 30.seconds
     get heartbeat_path, params: { timezone: "UTC" }
     assert_equal [ 60, 60 ], response.parsed_body.values_at("today_seconds", "total_seconds")
-    assert_equal [ nil, 60 ], Activity.sole.then { |day| [ day.user_id, day.seconds ] }
+    assert_equal [ user.id, 60 ], Activity.sole.then { |day| [ day.user_id, day.seconds ] }
+  end
+
+  test "each beat is kept on the video you had open, and a video's time is what its beats added" do
+    user = sign_in
+    video = user.scenes.create!(code: "class Orbit(Scene):\n  pass")
+    other = user.scenes.create!(code: "class Other(Scene):\n  pass")
+
+    assert_equal 0, beat(scene_id: video.id)["scene_seconds"]
+    travel 30.seconds
+    assert_equal 30, beat(scene_id: video.id)["scene_seconds"]
+    travel 30.seconds
+    body = beat(scene_id: other.id)
+    assert_equal [ 30, 60 ], body.values_at("scene_seconds", "today_seconds")
+    travel 30.seconds
+    assert_nil beat["scene_seconds"]
+
+    assert_equal [ 30, 30 ], [ video.seconds, other.seconds ]
+    assert_equal 90, Activity.sole.seconds
+    assert_equal [ 0, 30, 30, 30 ], user.heartbeats.order(:time).pluck(:seconds)
+    get heartbeat_path, params: { timezone: "UTC", scene_id: video.id }
+    assert_equal 30, response.parsed_body["scene_seconds"]
+  end
+
+  test "someone else's video gets none of your time" do
+    theirs = User.create!(hca_id: "ident!them").scenes.create!(code: "class Theirs(Scene):\n  pass")
+    sign_in
+    beat(scene_id: theirs.id)
+    travel 30.seconds
+    assert_nil beat(scene_id: theirs.id)["scene_seconds"]
+    assert_equal 0, theirs.seconds
+    assert_equal [ nil ], Heartbeat.distinct.pluck(:scene_id)
   end
 
   test "a duration from the browser is ignored" do
+    sign_in
     beat
     travel 30.seconds
     post heartbeat_path, params: { timezone: "UTC", seconds: 5000, today_seconds: 5000, heartbeat: { seconds: 5000 } }, as: :json
@@ -67,11 +98,12 @@ class HeartbeatsTest < ActionDispatch::IntegrationTest
     get heartbeat_path
     assert_equal({ "today_seconds" => almost, "goal_seconds" => daily_goal, "completed" => false, "first_day" => false, "streak" => 1,
                    "total_seconds" => first_day_goal + almost, "week" => week(Date.new(2026, 11, 9)),
-                   "postcard_seconds" => 3600 }, response.parsed_body)
+                   "postcard_seconds" => 3600, "scene_seconds" => nil }, response.parsed_body)
 
     assert_equal({ "today_seconds" => almost + 30, "goal_seconds" => daily_goal, "completed" => true, "first_day" => false, "streak" => 2,
                    "total_seconds" => first_day_goal + almost + 30,
-                   "week" => week(Date.new(2026, 11, 9), Date.new(2026, 11, 10)), "postcard_seconds" => 3600 }, beat)
+                   "week" => week(Date.new(2026, 11, 9), Date.new(2026, 11, 10)), "postcard_seconds" => 3600,
+                   "scene_seconds" => nil }, beat)
     assert_equal 2, user.reload.current_streak
   end
 
@@ -85,22 +117,15 @@ class HeartbeatsTest < ActionDispatch::IntegrationTest
     assert_equal "America/New_York", user.reload.timezone
   end
 
-  test "a visitor's timezone that isn't one counts as UTC" do
+  test "a timezone that isn't one, with none remembered, counts as UTC" do
+    user = sign_in
     beat(timezone: "Nowhere/Real")
+    assert_nil user.reload.timezone
     assert_equal Date.new(2026, 11, 10), Activity.sole.activity_date
   end
 
-  test "signing in takes the visitor's time along" do
-    beat
-    travel 30.seconds
-    beat
-    user = sign_in
-    assert_equal 30, user.seconds_total
-    get heartbeat_path
-    assert_equal 30, response.parsed_body["today_seconds"]
-  end
-
   test "the editor carries the heartbeat" do
+    sign_in
     get editor_path
     assert_select "[data-controller~=heartbeat][data-heartbeat-url-value='/heartbeat']"
   end

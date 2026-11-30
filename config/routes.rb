@@ -26,7 +26,10 @@ Rails.application.routes.draw do
   resource :editor, only: :show
   # The docs as a public page; in the editor they're the √ pane (DocsController).
   get "docs" => "docs#show", as: :docs
-  resources :scenes, only: %i[show create update]
+  resources :scenes, only: %i[show create update] do
+    # Shipping a video: its MP4 and a line about it (ShipsController)
+    resource :ship, only: :create
+  end
   # A scene's latest frame as a JPEG, by signed id, for Slack to fetch (FramesController)
   get "frames/:id" => "frames#show", as: :frame
   resource :heartbeat, only: %i[show create]
@@ -44,4 +47,10 @@ Rails.application.routes.draw do
   get "auth/:provider/callback" => "sessions#create", as: :auth_callback
   get "auth/failure" => "sessions#failure", as: :auth_failure
   delete "logout" => "sessions#destroy", as: :logout
+
+  # Shortcuts for working on the app locally, never routed anywhere else (DevController).
+  if Rails.env.development?
+    get "dev/sign_in(/:id)" => "dev#sign_in", as: :dev_sign_in
+    post "dev/approve/:id" => "dev#approve", as: :dev_approve
+  end
 end

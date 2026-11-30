@@ -42,7 +42,6 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .app .avatar--teal { --c: var(--teal); }
 .app .avatar--green { --c: var(--green); }
 .app .avatar--red { --c: var(--red); }
-.app .avatar--muted { --c: var(--line-strong); color: var(--ink-muted); }
 .app .bubble--plain { padding: 12px 16px; font-size: 18px; line-height: 1.4; }
 .app .bubble--plain::after { display: none; }
 .app .btn-sm, .app .btn-md, .app .btn-xs {
@@ -65,11 +64,10 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .app__week { display: flex; gap: 3px; }
 .app__day { width: 9px; height: 9px; border-radius: 2px; border: 1px solid var(--yellow); }
 .app__day--done { background: var(--yellow); }
-.app__sign-in { display: contents; }
 .app__me { padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
 .app__me:hover .avatar { outline: 2px solid var(--ink); outline-offset: 2px; }
 .app__total { display: flex; align-items: center; gap: 8px; margin-left: 8px; font: 14px var(--mono); }
-.app[data-view="home"] .app__crumb--scene, .app[data-view="home"] .app__saved, .app:not([data-view="home"]) .app__crumb--home { display: none; }
+.app[data-view="home"] .app__crumb--scene, .app[data-view="home"] .app__saved, .app[data-view="home"] .app__video-time, .app:not([data-view="home"]) .app__crumb--home { display: none; }
 
 /* Layout */
 .app__main {
@@ -157,6 +155,9 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 }
 .tl__select:hover { border-color: var(--ink); }
 .tl__select option { background: var(--bg); }
+.tl__export { height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--blue); background: transparent; color: var(--blue); font: 13px var(--mono); white-space: nowrap; cursor: pointer; }
+.tl__export:hover:not(:disabled) { background: var(--blue); color: var(--bg); }
+.tl__export:disabled { cursor: progress; border-color: var(--line-hover); color: var(--ink-muted); }
 
 .tl__body { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: start; padding: 0 20px 16px 0; }
 .tl__names { display: flex; flex-direction: column; gap: 4px; padding: 24px 0 0 20px; font-size: 13px; }
@@ -315,3 +316,23 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .coach__chip::before { content: "+ "; color: var(--yellow); }
 .coach__chip:hover { border-color: var(--yellow); color: var(--yellow); transform: translateY(-2px) rotate(-1.5deg); }
 .coach__chip:active { transform: scale(.96); }
+
+/* Shipping a video: the button in the bar, and the dialog that exports and sends it */
+.app__ship { height: 30px; padding: 0 14px; border-radius: 8px; border: 0; background: var(--green); color: var(--bg); font: 600 13px var(--mono); white-space: nowrap; cursor: pointer; }
+.app__ship:disabled { background: transparent; border: 1px solid var(--line-hover); color: var(--ink-muted); cursor: default; }
+.app__ship[data-status="approved"] { border-color: var(--green); color: var(--green); }
+.app__ship--dev { background: transparent; border: 1px dashed var(--ink-faint); color: var(--ink-faint); font-weight: 400; }
+.app[data-view="home"] .app__ship { display: none; }
+.ship { width: min(460px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line-hover); border-radius: 14px; background: var(--bg-raised); color: var(--ink); }
+.ship::backdrop { background: rgb(0 0 0 / .55); }
+.ship__form { display: flex; flex-direction: column; gap: 12px; padding: 22px; }
+.ship__title { margin: 0; font-size: 20px; }
+.ship__rule { margin: 0; color: var(--ink-muted); font-size: 14px; line-height: 1.5; }
+.ship__label { font-size: 14px; }
+.ship__note { height: 38px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line-hover); background: var(--bg); color: var(--ink); font: 14px var(--sans, inherit); }
+.ship__progress { margin: 0; min-height: 1.2em; }
+.ship__actions { display: flex; justify-content: flex-end; gap: 10px; }
+.ship__cancel, .ship__go { height: 34px; padding: 0 14px; border-radius: 8px; font: 13px var(--mono); cursor: pointer; }
+.ship__cancel { border: 1px solid var(--line-hover); background: transparent; color: var(--ink); }
+.ship__go { border: 0; background: var(--green); color: var(--bg); font-weight: 600; }
+.ship__go:disabled { opacity: .6; cursor: progress; }

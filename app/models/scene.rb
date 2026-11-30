@@ -1,7 +1,18 @@
-# One manim file someone's working on in the editor. It's theirs by user once they've signed in, and by visitor id
-# (ApplicationController#visitor_id) until then; signing in takes a visitor's scenes along (User#adopt!).
+# A video: one manim file someone's working on in the editor, with every Scene class in it played in order. It's
+# signed in only, so it's theirs by user. (Ones from when the editor worked signed out have a visitor id instead, until
+# signing in takes them along: User#adopt!.)
+#
+# Making it, it's open: its time is what its heartbeats add up to. Once it has MIN_SHIP_SECONDS on it, it can be
+# shipped with its MP4 and a line about it (#ship!). Shipped, it's locked: the code stays as shipped, no more time
+# goes on it, and it waits for review. Approved, its shipped time counts toward your prize.
 class Scene < ApplicationRecord
   belongs_to :user, optional: true
+  has_many :heartbeats, dependent: :nullify
+  has_one_attached :video
+
+  MIN_SHIP_SECONDS = Pledge::MIN_HOURS_TO_SHIP.hours.to_i
+  MAX_VIDEO = 500.megabytes
+  MAX_NOTE = 500
 
   # A whole file, but not a novel: keeps a runaway paste from filling the database.
   MAX_CODE = 200.kilobytes
@@ -11,6 +22,8 @@ class Scene < ApplicationRecord
   MAX_FRAME = 400.kilobytes
 
   validates :code, length: { maximum: MAX_CODE }
+  validates :ship_note, length: { maximum: MAX_NOTE }
+  validate :stays_as_shipped, if: -> { shipped_at_was.present? }
   validate :has_owner
   validate :frame_is_a_small_jpeg, if: :frame_changed?
 
@@ -19,10 +32,51 @@ class Scene < ApplicationRecord
   before_save { self.frame_at = frame.present? ? Time.current : nil if frame_changed? }
 
   scope :recent, -> { order(edited_at: :desc) }
+  scope :making, -> { where(shipped_at: nil) }
+  scope :approved, -> { where.not(approved_at: nil) }
+
+  class NotShippable < StandardError; end
 
   # What the editor needs to switch to it.
   def as_json(*)
-    { id:, name:, code:, cursor_line:, edited_at: edited_at.iso8601 }
+    { id:, name:, code:, cursor_line:, edited_at: edited_at.iso8601, seconds:, status:, min_ship_seconds: MIN_SHIP_SECONDS,
+      ship_note: }
+  end
+
+  # All the time worked on it: the seconds its heartbeats added, or what it had when it shipped.
+  def seconds
+    shipped_seconds || heartbeats.sum(:seconds)
+  end
+
+  def shipped? = shipped_at.present?
+  def approved? = approved_at.present?
+
+  # "making", "in_review" or "approved"
+  def status
+    return "approved" if approved?
+    shipped? ? "in_review" : "making"
+  end
+
+  # Why it can't be shipped yet, or nil if it can.
+  def ship_blocker(seconds = self.seconds)
+    return "It's already shipped." if shipped?
+    "A video needs #{Pledge::MIN_HOURS_TO_SHIP} hours on it to ship." if seconds < MIN_SHIP_SECONDS
+  end
+
+  # Ships it with its MP4 and a line about it, and locks it. Raises NotShippable when it can't go yet.
+  def ship!(video:, note:)
+    with_lock do
+      total = seconds
+      blocker = ship_blocker(total) || video_problem(video)
+      raise NotShippable, blocker if blocker
+      self.video.attach(video)
+      update!(shipped_at: Time.current, shipped_seconds: total, ship_note: note.to_s.strip.first(MAX_NOTE))
+    end
+  end
+
+  def approve!
+    raise NotShippable, "It isn't shipped." unless shipped?
+    update!(approved_at: Time.current)
   end
 
   # The frame as the bytes of a JPEG file.
@@ -44,6 +98,17 @@ class Scene < ApplicationRecord
       errors.add(:frame, "isn't a JPEG") unless jpeg && jpeg.start_with?("\xFF\xD8\xFF".b)
     rescue ArgumentError
       errors.add(:frame, "isn't a JPEG")
+    end
+
+    def video_problem(video)
+      return "Export the video first: shipping needs its MP4." unless video.respond_to?(:content_type)
+      return "That isn't an MP4." unless video.content_type == "video/mp4"
+      "That video is too big." if video.size > MAX_VIDEO
+    end
+
+    # Shipped is final: the code, and so the video, stay as they were shipped.
+    def stays_as_shipped
+      errors.add(:base, "is shipped, so it can't change") if code_changed? || frame_changed? || shipped_at_changed? || shipped_seconds_changed?
     end
 
     def has_owner

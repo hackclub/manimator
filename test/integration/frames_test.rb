@@ -6,7 +6,7 @@ class FramesTest < ActionDispatch::IntegrationTest
   FRAME = Scene::FRAME_PREFIX + Base64.strict_encode64(JPEG)
 
   def my_scene
-    get editor_path
+    sign_in
     post scenes_path, params: { scene: { code: CODE } }, as: :json
     Scene.find(response.parsed_body["id"])
   end
@@ -36,8 +36,8 @@ class FramesTest < ActionDispatch::IntegrationTest
   end
 
   test "someone else's scene doesn't take a frame" do
-    other = Scene.create!(visitor_id: "someone-else", code: CODE)
-    get editor_path
+    other = User.create!(hca_id: "ident!someone").scenes.create!(code: CODE)
+    sign_in
     patch scene_path(other), params: { scene: { frame: FRAME } }, as: :json
     assert_response :not_found
   end

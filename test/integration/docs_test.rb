@@ -12,6 +12,7 @@ class DocsTest < ActionDispatch::IntegrationTest
   end
 
   test "the editor has the docs as a pane, with a way to add a recipe to your scene" do
+    sign_in
     get editor_path
     assert_response :ok
     assert_select ".app__rail-item[data-view=docs]"

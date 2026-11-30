@@ -47,9 +47,10 @@ class Activity < ApplicationRecord
     end
 
     # One heartbeat from the editor: adds the time since their last one to today (see MAX_GAP and STOPPED_AFTER) and
-    # returns today's row. The time is counted here, never taken from the browser. When it carries a signed-in
-    # person's day past its goal, their streak is counted again and π hears about it (Nudge.day_completed).
-    def beat!(user: nil, visitor_id: nil, timezone: nil, now: Time.current)
+    # returns today's row. The time is counted here, never taken from the browser. A signed-in person's beat is kept
+    # too (Heartbeat), on the video they had open, which is how a video's time adds up. When it carries their day past
+    # its goal, their streak is counted again and π hears about it (Nudge.day_completed).
+    def beat!(user: nil, visitor_id: nil, scene: nil, timezone: nil, now: Time.current)
       days = of(user:, visitor_id:)
       date = date_for(now, timezone)
       day = days.find_by(activity_date: date) || days.create_or_find_by!(activity_date: date)
@@ -63,9 +64,11 @@ class Activity < ApplicationRecord
         next if gap.negative?
 
         completed_before = day.completed?
-        day.seconds += [ gap, MAX_GAP ].min.round if gap <= STOPPED_AFTER
+        counted = gap <= STOPPED_AFTER ? [ gap, MAX_GAP ].min.round : 0
+        day.seconds += counted
         day.last_beat_at = now
         day.save!
+        Heartbeat.create!(user:, scene:, time: now, seconds: counted) if user
         just_completed = day.completed? && !completed_before
       end
 

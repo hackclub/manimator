@@ -1,13 +1,12 @@
 require "test_helper"
 
 class OnboardingHelperTest < ActionView::TestCase
-  test "the postcard is made at one hour and, on its own, is the prize for one video" do
+  test "the postcard is made at 1 hour and costs 1 hour" do
     postcard = OnboardingHelper::PRIZES.find { |prize| prize[:id] == "postcard" }
 
     assert_equal OnboardingHelper::PRIZES.first, postcard
     assert_equal 1, postcard[:made_at_hours]
-    assert_equal Pledge::HOURS_PER_VIDEO, postcard[:hours]
-    assert_equal 1, postcard[:videos]
+    assert_equal 1, postcard[:hours]
     assert postcard[:with_every_prize]
   end
 
@@ -18,19 +17,24 @@ class OnboardingHelperTest < ActionView::TestCase
     assert others.all? { |prize| prize[:hours] > OnboardingHelper::POSTCARD[:made_at_hours] }
   end
 
-  test "every prize says its id, name, hours and videos, and its videos cover its hours" do
+  test "every prize is priced in whole hours, and none in videos" do
     OnboardingHelper::PRIZES.each do |prize|
-      assert prize.values_at(:id, :name, :hours, :videos, :image).all?(&:present?), prize[:id]
-      assert_operator prize[:videos] * Pledge::HOURS_PER_VIDEO, :>=, prize[:hours], prize[:id]
+      assert prize.values_at(:id, :name, :hours, :image).all?(&:present?), prize[:id]
+      assert_kind_of Integer, prize[:hours], prize[:id]
+      assert_operator prize[:hours], :>=, 1, prize[:id]
+      assert_not prize.key?(:videos), prize[:id]
     end
+    assert_equal({ "postcard" => 1, "fourier-socks" => 5, "pi-plushie" => 7, "hoodie" => 10 },
+      OnboardingHelper::PRIZES.select { |prize| prize[:featured] }.to_h { |prize| [ prize[:id], prize[:hours] ] })
     assert_equal OnboardingHelper::PRIZES.map { |prize| prize[:hours] }.sort, OnboardingHelper::PRIZES.map { |prize| prize[:hours] }
   end
 
-  test "the rule is said whole: made at one hour, mailed with any prize, one video on its own" do
+  test "the rule is said whole: made at 1 hour, mailed with any prize, on its own once your video ships, never a count of videos" do
     rule = OnboardingHelper::POSTCARD_RULE
 
-    assert_includes rule, "one hour"
+    assert_includes rule, "made at 1 hour"
     assert_includes rule, "whatever prize you earn"
-    assert_includes rule, "one video"
+    assert_includes rule, "mailed once your video ships"
+    assert_no_match(/\d+ videos|one video/, rule)
   end
 end

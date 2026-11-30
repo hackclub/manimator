@@ -1,17 +1,17 @@
 module OnboardingHelper
-  # The postcard: a print of a frame of your video. It's made at one hour of work and mailed free with whatever prize
-  # you earn, so an hour in you already own something. On its own, it's your prize for one video. That rule is said
+  # The postcard: a print of a frame of your video. It's made at 1 hour of work and mailed free with whatever prize
+  # you earn, so an hour in you already own something. On its own, it's mailed once your video ships. That rule is said
   # before anyone starts (POSTCARD_RULE), never revealed afterwards.
   POSTCARD = { id: "postcard", name: "Postcard of your frame", kind: "postcard", price: nil, made_at_hours: 1,
-    hours: Pledge::HOURS_PER_VIDEO, with_every_prize: true, featured: true, image: "prizes/postcard.svg" }.freeze
-  POSTCARD_RULE = "A postcard of your frame is made at one hour. It’s mailed free with whatever prize you earn. " \
-    "On its own, it’s your prize for one video.".freeze
+    hours: 1, with_every_prize: true, featured: true, image: "prizes/postcard.svg" }.freeze
+  POSTCARD_RULE = "A postcard of your frame is made at 1 hour. It’s mailed free with whatever prize you earn. " \
+    "On its own, it’s mailed once your video ships.".freeze
 
   # What you can earn: the postcard, and everything in the 3Blue1Brown store at DFTBA
-  # (store.dftba.com/collections/3blue1brown), cheapest first. You pick one, and it's yours once that many hours of
-  # your work have shipped; the postcard comes with it. A prize costs about $3 an hour of work when it's cheap, $3.50
-  # in the middle and $4 when it's big, plus shipping. Onboarding shows the featured ones first, one per number of
-  # videos, and the rest behind "more".
+  # (store.dftba.com/collections/3blue1brown), cheapest first. Each is priced in hours: you pick one, and it's yours
+  # once that many hours of your work have shipped; the postcard comes with it, and minutes past a prize carry over
+  # to the next. A prize costs us about $3 an hour of work when it's cheap, $3.50 in the middle and $4 when it's big,
+  # plus shipping. Onboarding shows the featured ones first, spread along the hours, and the rest behind "more".
   PRIZES = [
     POSTCARD,
     { id: "fourier-socks", name: "Fourier Series Socks", kind: "socks", price: 15, hours: 5, featured: true },
@@ -31,8 +31,7 @@ module OnboardingHelper
     { id: "crewneck", name: "Logo Crewneck", kind: "sweatshirt", price: 49.9, hours: 12 },
     { id: "pi-bundle", name: "The Full Pi Bundle", kind: "bundle", price: 52.62, hours: 13 },
     { id: "logo-hoodie", name: "Logo Hoodie", kind: "hoodie", price: 55, hours: 14 }
-  ].map { |prize| { image: "prizes/#{prize[:id]}.jpg", featured: false }.merge(prize) }
-   .map { |prize| prize.merge(videos: [ (prize[:hours].to_f / Pledge::HOURS_PER_VIDEO).ceil, 1 ].max) }.freeze
+  ].map { |prize| { image: "prizes/#{prize[:id]}.jpg", featured: false }.merge(prize) }.freeze
 
   # Through the portal to Hack Club at the end of the story (story_controller#throughPortal), laid out the way
   # hackclub.com's hero is: real photos as tilted prints round the portal, Hack Club's own stickers, then prizes people

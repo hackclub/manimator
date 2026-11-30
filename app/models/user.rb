@@ -4,6 +4,7 @@ class User < ApplicationRecord
   has_many :pledges, dependent: :nullify
   has_many :scenes, dependent: :destroy
   has_many :activities, dependent: :destroy
+  has_many :heartbeats, dependent: :delete_all
   has_many :nudges, dependent: :destroy
   has_many :onboarding_visits, dependent: :nullify
 

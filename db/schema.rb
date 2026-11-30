@@ -10,9 +10,37 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_20_100400) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_190100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "active_storage_attachments", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "record_type", null: false
+    t.bigint "record_id", null: false
+    t.bigint "blob_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["blob_id"], name: "index_active_storage_attachments_on_blob_id"
+    t.index ["record_type", "record_id", "name", "blob_id"], name: "index_active_storage_attachments_uniqueness", unique: true
+  end
+
+  create_table "active_storage_blobs", force: :cascade do |t|
+    t.string "key", null: false
+    t.string "filename", null: false
+    t.string "content_type"
+    t.text "metadata"
+    t.string "service_name", null: false
+    t.bigint "byte_size", null: false
+    t.string "checksum"
+    t.datetime "created_at", null: false
+    t.index ["key"], name: "index_active_storage_blobs_on_key", unique: true
+  end
+
+  create_table "active_storage_variant_records", force: :cascade do |t|
+    t.bigint "blob_id", null: false
+    t.string "variation_digest", null: false
+    t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
+  end
 
   create_table "activities", force: :cascade do |t|
     t.bigint "user_id"
@@ -25,6 +53,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_100400) do
     t.index ["user_id", "activity_date"], name: "index_activities_on_user_id_and_activity_date", unique: true, where: "(user_id IS NOT NULL)"
     t.index ["user_id"], name: "index_activities_on_user_id"
     t.index ["visitor_id", "activity_date"], name: "index_activities_on_visitor_id_and_activity_date", unique: true, where: "(user_id IS NULL)"
+  end
+
+  create_table "heartbeats", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "scene_id"
+    t.datetime "time", null: false
+    t.integer "seconds", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["scene_id"], name: "index_heartbeats_on_scene_id"
+    t.index ["user_id", "time"], name: "index_heartbeats_on_user_id_and_time"
+    t.index ["user_id"], name: "index_heartbeats_on_user_id"
   end
 
   create_table "ideas", force: :cascade do |t|
@@ -136,6 +176,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_100400) do
     t.datetime "updated_at", null: false
     t.text "frame"
     t.datetime "frame_at"
+    t.datetime "shipped_at"
+    t.integer "shipped_seconds"
+    t.text "ship_note"
+    t.datetime "approved_at"
     t.index ["user_id", "edited_at"], name: "index_scenes_on_user_id_and_edited_at"
     t.index ["user_id"], name: "index_scenes_on_user_id"
     t.index ["visitor_id"], name: "index_scenes_on_visitor_id"
@@ -330,7 +374,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_100400) do
     t.index ["hca_id"], name: "index_users_on_hca_id", unique: true
   end
 
+  add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "activities", "users"
+  add_foreign_key "heartbeats", "scenes", on_delete: :nullify
+  add_foreign_key "heartbeats", "users"
   add_foreign_key "nudges", "users"
   add_foreign_key "onboarding_visits", "users"
   add_foreign_key "pledges", "ideas", column: "idea_record_id"

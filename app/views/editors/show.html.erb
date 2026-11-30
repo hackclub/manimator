@@ -14,22 +14,38 @@
      data-editor-worker-value="<%= asset_path "workers/python_worker.js" %>" data-editor-manim-value="<%= asset_path "manim.py" %>" data-editor-tex-value="<%= asset_path "tex_paths.js" %>"
      data-editor-scenes-url-value="<%= scenes_path %>" data-editor-scene-value="<%= @scene&.to_json || "{}" %>"
      data-editor-scenes-value="<%= @scenes.map { |s| { id: s.id, name: s.name, edited_at: s.edited_at.iso8601 } }.to_json %>"
-     data-action="keydown@window->editor#key shell:changed->editor#viewChanged editor:ready->coach#ready docs-live:insert->editor#addRecipe">
+     data-action="keydown@window->editor#key shell:changed->editor#viewChanged editor:ready->coach#ready editor:switched->heartbeat#ask shell:changed->heartbeat#ask docs-live:insert->editor#addRecipe">
+  <dialog class="ship" data-editor-target="shipDialog">
+    <form class="ship__form" method="dialog" data-action="submit->editor#ship:prevent">
+      <h2 class="ship__title">Ship your video</h2>
+      <p class="ship__rule">Shipping exports every scene in your file to one MP4 and sends it for review. After that the video is locked: start your next one for more hours.</p>
+      <label class="ship__label" for="ship-note">What's your video about? One line.</label>
+      <input class="ship__note" id="ship-note" name="note" maxlength="500" required autocomplete="off" data-editor-target="shipNote">
+      <p class="ship__progress mono-sm c-faint" data-editor-target="shipProgress"></p>
+      <div class="ship__actions">
+        <button type="button" class="ship__cancel" data-action="editor#closeShip">Not yet</button>
+        <button type="submit" class="ship__go" data-editor-target="shipGo">Export and ship</button>
+      </div>
+    </form>
+  </dialog>
+
   <header class="app__bar">
     <%= link_to "Manimator", root_path, class: "app__brand" %>
     <span class="app__slash">/</span>
     <span class="app__crumb app__crumb--home">home</span>
     <span class="app__crumb app__crumb--scene" data-editor-target="sceneName">scene</span>
     <span class="badge badge--green app__saved" data-editor-target="saved">saved</span>
+    <span class="app__video-time mono-sm c-faint" data-heartbeat-target="video"></span>
+    <button class="app__ship" hidden data-editor-target="shipButton" data-action="editor#openShip">Ship</button>
+    <% if Rails.env.development? %>
+      <button class="app__ship app__ship--dev" hidden data-editor-target="devApprove" data-action="editor#devApprove">approve (dev)</button>
+    <% end %>
     <div class="app__spacer"></div>
     <%# Today's goal, as a turn of the circle around π, and what closing it gets you (goal_controller) %>
     <%= render "goal" %>
     <%# Your real streak and time, filled in by each heartbeat (heartbeat_controller) %>
     <div class="app__streak wide-only"><span><span data-heartbeat-target="streak">0</span>-day streak</span></div>
     <div class="app__total wide-only"><span data-heartbeat-target="total">0m</span><span class="c-faint">total</span></div>
-    <% unless signed_in? %>
-      <%= button_to "Sign in with Hack Club", "/auth/hackclub", params: { origin: editor_path, login_hint: known_email }.compact, class: "btn-sm", form: { class: "app__sign-in", data: { turbo: false } } %>
-    <% end %>
   </header>
 
   <div class="app__main">
@@ -41,12 +57,8 @@
         </button>
       <% end %>
       <div class="app__spacer"></div>
-      <% if signed_in? %>
-        <%= button_to logout_path, method: :delete, class: "app__me", title: "Signed in as #{current_user.display_name}. Sign out", form: { class: "app__me-form", data: { turbo: false, posthog_reset: true } } do %>
-          <%= avatar current_user.initial, current_user.avatar_color %>
-        <% end %>
-      <% else %>
-        <%= avatar "?", "muted" %>
+      <%= button_to logout_path, method: :delete, class: "app__me", title: "Signed in as #{current_user.display_name}. Sign out", form: { class: "app__me-form", data: { turbo: false, posthog_reset: true } } do %>
+        <%= avatar current_user.initial, current_user.avatar_color %>
       <% end %>
     </nav>
 
@@ -110,6 +122,7 @@
         <a href="#" class="tl__reset" hidden data-editor-target="reset" data-action="editor#resetTiming:prevent">reset timing</a>
         <span class="tl__hint wide-only">drag a clip's right edge to change run_time</span>
         <select class="tl__select" aria-label="Scene to render" hidden data-editor-target="scene" data-action="editor#pickScene"></select>
+        <button class="tl__export" data-editor-target="exportButton" data-action="editor#exportVideo">Export MP4</button>
         <select class="tl__select" aria-label="Frames per second" data-editor-target="fps" data-action="editor#changeFps"><option value="15">15 fps</option><option value="30" selected>30 fps</option><option value="60">60 fps</option></select>
       </div>
       <div class="tl__body">

@@ -111,6 +111,9 @@ class NudgeTest < ActiveSupport::TestCase
     nudge = deliver
     assert_equal "halfway", nudge.arm
     assert_match(/halfway to your Chunky Pi Plushie/, nudge.text)
+    assert_match(/3h 40m/, nudge.text)
+    assert_no_match(/3\.6 hours/, nudge.text)
+    assert_equal [ "3h 40m", "7 hours", "3h 20m" ], Nudge::Context.new(@user, at(10)).vars.values_at(:hours, :prize_hours, :prize_left)
 
     work(11, 5)
     assert_nil deliver(at(11)), "not the postcard after halfway"
@@ -129,6 +132,13 @@ class NudgeTest < ActiveSupport::TestCase
     nudge = deliver
     assert_equal "postcard", nudge.arm
     assert_no_match(/with your/, nudge.text)
+    assert_match(/on its own when you ship/, nudge.text)
+  end
+
+  test "milestones are told in hours, never in a count of videos" do
+    Nudge::Copy::ARMS.values_at("postcard", "halfway", "done").flatten.each do |text|
+      assert_no_match(/\b(one|a|\d+|first) videos?\b|per video/i, text)
+    end
   end
 
   test "a streak of two days gets saved at their slot, not every day" do
@@ -341,7 +351,7 @@ class NudgeTest < ActiveSupport::TestCase
 
   test "every arm has a wording that needs nothing special, and nothing calls a video short" do
     always = %i[idea local_time goal left_today]
-    needs = { "halfway" => %i[hours prize prize_hours], "done" => %i[hours prize prize_hours], "streak_saver" => %i[streak streak_next],
+    needs = { "halfway" => %i[hours prize prize_hours prize_left], "done" => %i[hours prize prize_hours], "streak_saver" => %i[streak streak_next],
               "cheer" => %i[minutes day next_day] }
 
     Nudge::Copy::ARMS.each do |arm, variants|
