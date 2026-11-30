@@ -35,8 +35,12 @@ const EPI_LOOP = 7  // seconds for ∫'s circles to draw π once
 const REPLAY_HOUR = .32 // seconds the prize replay spends on each hour
 const REPLAY_LEAST = 1.2 // and the least a whole replay takes, so the postcard's one hour isn't over in a blink
 const REPLAY_MOST = 5 // and the most, so a big prize far down the axis doesn't keep you waiting
-const NEAR_HOURS = 10 // the prize chart gives the first ten hours most of its width; past them the axis breaks
-const NEAR_SHARE = .58 // of the width, when there's anything past the break, so the big ones look as far off as they are
+const TICKED_HOURS = 10 // the replay ticks for each of the first hours; past them they go by too fast to hear each one
+// The prize chart's hours axis is logarithmic and its curve is y = eˣ, so the area under it is exactly the hours: the
+// first ones spread out, the big prizes are in sight, and the curve shoots up toward them.
+const AXIS_FROM = .8 // hours where the axis starts, just left of the postcard's 1 hour
+const AXIS_MARKS = [1, 2, 3, 4, 5, 7, 10, 20, 30, 50, 75]
+const RISE = 2.5 // how tall the curve gets at the biggest prize, in stage units
 const PIN_R = .32 // a prize's photo on the chart, in stage units (the one you're looking at is bigger)
 // What size of project each stretch of hours is, said under the axis. Prizes are counted in hours; these are only a
 // picture of what that much work makes.
@@ -1669,7 +1673,7 @@ export default class extends Controller {
     if (c.pickedAt === undefined) return prize.hours
     const h = Math.min(prize.hours, (this.clock - c.pickedAt) / this.replayTime(prize) * prize.hours), done = Math.floor(h + 1e-6)
     // A tick for each of the first hours; past the break they go by too fast to hear each one
-    if (done > c.counted) { c.counted = done; if (done <= NEAR_HOURS) sfx.tick(Math.min(done, 7)) }
+    if (done > c.counted) { c.counted = done; if (done <= TICKED_HOURS) sfx.tick(Math.min(done, 7)) }
     const card = this.postcard()
     if (card && c.cardAt === undefined && h >= card.made_at_hours) { c.cardAt = this.clock; this.burst(...this.cardSpot(card), 14) }
     if (h >= prize.hours && !c.popped) { c.popped = true; c.popAt = this.clock; this.burst(...this.pinAt(prize), 50); sfx.land() }
@@ -1679,33 +1683,24 @@ export default class extends Controller {
   // How long the replay of a prize's hours takes, in seconds.
   replayTime(prize) { return clamp(prize.hours * REPLAY_HOUR, REPLAY_LEAST, REPLAY_MOST) }
 
-  // The curve's frame, in stage units. x is time in hours: the first ten hours are evenly spaced over most of the
-  // width, then the axis breaks, and each bigger prize standing on the curve (the calculator, the iPad) gets its own
-  // spot past the break, evenly spaced, so a 75-hour prize is in sight without crushing the first hours. With nothing
-  // past ten hours, the axis just ends at the biggest prize. When the prizes on it change (you look at one from the
-  // whole shelf), every spot eases to its new place rather than jumping.
+  // The curve's frame, in stage units. x is ln(hours), from AXIS_FROM to a little past the biggest prize standing on
+  // the curve, and the curve is y = eˣ, which is just the hours, scaled: so the area under it, from the start up to
+  // any hour, is that many hours. When the biggest prize changes (you look at one from the whole shelf), the axis
+  // eases out to it rather than jumping.
   curveFrame() {
-    const stage = this.onStage().map(p => p.hours), cardHours = this.postcard()?.hours ?? 1
-    const far = [...new Set(stage.filter(h => h > NEAR_HOURS))].sort((a, b) => a - b)
-    const near = far.length ? NEAR_HOURS : Math.max(...stage, cardHours)
-    const x0 = -5.6, x1 = 5.6, base = -.15
-    const targets = { near, split: far.length ? x0 + (x1 - x0) * NEAR_SHARE : x1 }
-    far.forEach((h, i) => { targets[h] = targets.split + .9 + (x1 - targets.split - .9) * (far.length === 1 ? 1 : i / (far.length - 1)) })
-    const eased = this.axis ??= { ...targets }, k = this.axisAt === undefined ? 1 : Math.min(1, (this.clock - this.axisAt) * 5)
-    for (const key of Object.keys(targets)) eased[key] = eased[key] === undefined ? targets[key] : eased[key] + (targets[key] - eased[key]) * k
-    for (const key of Object.keys(eased)) if (!(key in targets)) delete eased[key]
+    const target = Math.max(...this.onStage().map(p => p.hours), this.postcard()?.hours ?? 1) * 1.08
+    if (this.axisTop === undefined || this.axisAt === undefined) this.axisTop = target
+    else if (this.clock !== this.axisAt) this.axisTop += (target - this.axisTop) * Math.min(1, (this.clock - this.axisAt) * 5)
     this.axisAt = this.clock
-    const anchors = [[0, x0], [eased.near, eased.split], ...far.map(h => [h, eased[h]])]
-    const X = h => {
-      for (let i = 1; i < anchors.length; i++) {
-        const [h0, a0] = anchors[i - 1], [h1, a1] = anchors[i]
-        if (h <= h1 || i === anchors.length - 1) return a0 + (a1 - a0) * clamp((h - h0) / (h1 - h0 || 1), 0, 1)
-      }
-      return x0
+    const top = this.axisTop, x0 = -5.6, x1 = 5.6, base = -.15, u0 = Math.log(AXIS_FROM), u1 = Math.log(top)
+    const X = h => x0 + (x1 - x0) * clamp((Math.log(Math.max(h, AXIS_FROM)) - u0) / (u1 - u0), 0, 1)
+    const Y = h => base + .1 + RISE * clamp((h - AXIS_FROM) / (top - AXIS_FROM), 0, 1)
+    // Hours from a to b, evenly spaced along the axis (so in ln), for drawing the curve and the area
+    const along = (a, b, n = 240) => {
+      const la = Math.log(Math.max(a, AXIS_FROM)), lb = Math.log(Math.max(b, AXIS_FROM))
+      return Array.from({ length: n + 1 }, (_, i) => Math.exp(la + (lb - la) * i / n))
     }
-    // The curve only climbs: more hours never look like less
-    const Y = h => base + .3 + 1.5 * Math.pow(clamp((X(h) - x0) / (x1 - x0), 0, 1), .7)
-    return { H: far.length ? far[far.length - 1] : near, near: eased.near, far, split: far.length ? eased.split : null, base, x0, x1, X, Y }
+    return { H: top / 1.08, top, base, x0, x1, X, Y, along }
   }
 
   // The postcard, and where its small card stands: just above the curve, at the hour it's made.
@@ -1744,19 +1739,18 @@ export default class extends Controller {
   }
 
   drawCurve(alpha) {
-    const ctx = this.ctx, s = this.s, c = this.curve, { H, near, far, split, base, x0, x1, X, Y } = this.curveFrame()
+    const ctx = this.ctx, s = this.s, c = this.curve, { top, base, x0, x1, X, Y, along } = this.curveFrame()
     const focus = this.prizesValue.find(p => p.id === c.focus), fill = this.scene.fill ?? 0
     const grow = smooth(clamp((this.clock - c.start) / 1.1, 0, 1)), shown = this.onStage()
     ctx.save()
     ctx.globalAlpha = alpha
     ctx.lineCap = "round"
 
-    // The hours along the axis: a tick and a number for each of the first ten, then one for each prize past the break,
-    // and a faint dashed line up to the curve wherever a prize stands. The ones counted so far turn yellow.
+    // The hours along the axis, at the round numbers a log axis uses, and a faint dashed line up to the curve wherever
+    // a prize stands. The ones counted so far turn yellow.
     const stands = new Set(shown.map(p => p.hours))
     ctx.font = `${.17 * s}px ${this.mono}`; ctx.textAlign = "center"; ctx.textBaseline = "top"
-    const marks = [...Array.from({ length: Math.floor(near + 1e-6) }, (_, i) => i + 1), ...far]
-    for (const h of marks) {
+    for (const h of AXIS_MARKS.filter(h => h <= top)) {
       const [LX, LY] = this.px(X(h), base), [, TY] = this.px(0, stands.has(h) ? Y(h) + .1 : base + .09)
       ctx.strokeStyle = stands.has(h) ? "rgba(236,233,226,.14)" : "rgba(236,233,226,.3)"; ctx.lineWidth = 1
       if (stands.has(h)) ctx.setLineDash([4, 6])
@@ -1771,38 +1765,38 @@ export default class extends Controller {
     // What size of project each stretch is, in small italics under the hours
     ctx.font = `italic ${.15 * s}px ${this.serif}`; ctx.fillStyle = "#80868e"; ctx.globalAlpha = alpha * grow
     for (const [h, size] of PROJECT_SIZES) {
-      if (h > H + 1e-6) continue
+      if (h > top) continue
       const [LX, LY] = this.px(X(h), base)
-      ctx.textAlign = h === H ? "right" : "center"
-      ctx.fillText(size, h === H ? LX + .2 * s : LX, LY + .42 * s)
+      const last = h === Math.max(...PROJECT_SIZES.map(([hh]) => hh).filter(hh => hh <= top))
+      ctx.textAlign = last && h > 10 ? "right" : "center"
+      ctx.fillText(size, last && h > 10 ? LX + .2 * s : LX, LY + .42 * s)
     }
     ctx.textAlign = "center"; ctx.globalAlpha = alpha
 
     // The area under the curve, filled up to now.
     if (fill > .01) {
       ctx.beginPath(); ctx.moveTo(...this.px(X(0), base))
-      for (let h = 0; h <= fill; h += H / 600) ctx.lineTo(...this.px(X(h), Y(h)))
+      for (const h of along(AXIS_FROM, fill)) ctx.lineTo(...this.px(X(h), Y(h)))
       ctx.lineTo(...this.px(X(fill), Y(fill))); ctx.lineTo(...this.px(X(fill), base)); ctx.closePath()
       ctx.fillStyle = "rgba(244,211,69,.3)"; ctx.fill()
       ctx.strokeStyle = "#F4D345"; ctx.lineWidth = 2.5
       ctx.beginPath(); ctx.moveTo(...this.px(X(fill), base)); ctx.lineTo(...this.px(X(fill), Y(fill))); ctx.stroke()
     }
 
-    // The axis and the curve, drawn on the way manim's Create does. Where the axis breaks, it has a gap with two
-    // slashes across it, the way a graph shows it's skipping ahead.
+    // The axis and the curve, drawn on the way manim's Create does, and the curve's name by its top end.
     ctx.strokeStyle = "rgba(236,233,226,.8)"; ctx.lineWidth = 1.5
-    const axisEnd = x0 - .15 + (x1 - x0 + .3) * grow, gap = split === null ? null : [split + .3, split + .55]
-    ctx.beginPath(); ctx.moveTo(...this.px(x0 - .15, base))
-    if (gap && axisEnd > gap[0]) {
-      ctx.lineTo(...this.px(gap[0], base))
-      if (axisEnd > gap[1]) { ctx.moveTo(...this.px(gap[1], base)); ctx.lineTo(...this.px(axisEnd, base)) }
-      for (const gx of gap) { ctx.moveTo(...this.px(gx - .07, base - .12)); ctx.lineTo(...this.px(gx + .07, base + .12)) }
-    } else ctx.lineTo(...this.px(axisEnd, base))
-    ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(...this.px(x0 - .15, base)); ctx.lineTo(...this.px(x0 - .15 + (x1 - x0 + .3) * grow, base)); ctx.stroke()
     ctx.strokeStyle = "#58C4DD"; ctx.lineWidth = 3
     ctx.beginPath()
-    for (let h = 0; h <= H * grow; h += H / 600) { const [PX, PY] = this.px(X(h), Y(h)); h ? ctx.lineTo(PX, PY) : ctx.moveTo(PX, PY) }
+    along(AXIS_FROM, top).forEach((h, i, all) => {
+      if (i > all.length * grow) return
+      const [PX, PY] = this.px(X(h), Y(h)); i ? ctx.lineTo(PX, PY) : ctx.moveTo(PX, PY)
+    })
     ctx.stroke()
+    ctx.font = `italic ${.24 * s}px ${this.serif}`; ctx.fillStyle = "#58C4DD"; ctx.textAlign = "right"; ctx.textBaseline = "middle"
+    ctx.globalAlpha = alpha * grow
+    ctx.fillText("y = eˣ", ...this.px(x1 - 1.1, Y(top) - .1))
+    ctx.globalAlpha = alpha
 
     // The postcard's hour: a small card on a stem, lit once the fill has passed it, and bigger when it's the prize
     // you're looking at. It stays lit when the area empties, since the postcard is yours whatever comes next.
