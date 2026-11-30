@@ -19,17 +19,17 @@ module Nudge::Copy
       "Fifteen minutes makes a first day, and a π sticker. You're %{left_today} away. Pick any number in %{idea} and make it bigger."
     ],
     # An hour in the editor: the postcard exists. Mailed free with whatever prize they earn; on its own, it's the
-    # prize for one video.
+    # prize for 1 hour, mailed when their video ships.
     "postcard" => [
       "That's an hour on %{idea}. Your postcard is made, with your last frame on it. It gets mailed free with your %{prize}.",
-      "An hour on %{idea}, and your postcard is made: your last frame, printed. It's mailed free with any prize you earn, or on its own for one video."
+      "An hour on %{idea}, and your postcard is made: your last frame, printed. It's mailed free with whatever prize you earn, or on its own when you ship."
     ],
     "halfway" => [
       "%{hours} on %{idea}. That's halfway to your %{prize}.",
-      "You're halfway to your %{prize}: %{hours} of %{prize_hours}."
+      "You're halfway to your %{prize}: %{hours} in, %{prize_left} to go."
     ],
     "done" => [
-      "%{hours} on %{idea}. That's all the time your %{prize} takes. Ship what you've made and it's yours.",
+      "%{hours} on %{idea}. That covers the %{prize_hours} your %{prize} takes. Ship what you've made and it's yours.",
       "You've put in the %{prize_hours} for your %{prize}. What's left is shipping it."
     ],
     # A streak of two days or more, and today's goal not met yet.
