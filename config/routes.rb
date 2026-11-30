@@ -42,4 +42,9 @@ Rails.application.routes.draw do
   get "auth/:provider/callback" => "sessions#create", as: :auth_callback
   get "auth/failure" => "sessions#failure", as: :auth_failure
   delete "logout" => "sessions#destroy", as: :logout
+
+  # Shortcuts for working on the app locally, never routed anywhere else (DevController).
+  if Rails.env.development?
+    get "dev/sign_in(/:id)" => "dev#sign_in", as: :dev_sign_in
+  end
 end
