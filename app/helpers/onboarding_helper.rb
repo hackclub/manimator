@@ -13,8 +13,9 @@ module OnboardingHelper
   # have shipped; the postcard comes with it, and minutes past a prize carry over to the next. We take in about $8.50 an
   # hour of work. The cheap things are subsidised, $5 to $6.25 an hour, so your first video (3 hours at least) already
   # earns something real; the merch costs us $3 to $4 an hour and the big things $4 to $5. Shipping is on top. The big
-  # things' prices are rough (Nov 2026) and get checked before we order. Onboarding shows the featured ones first,
-  # spread along the hours, and the rest behind "more". (The Torus Mug is left out while it's sold out: $19, it would
+  # things' prices are rough (Nov 2026) and get checked before we order. Onboarding's cards show the featured ones
+  # first and the rest behind "more"; its chart shows the featured ones plus a few more (chart: true), so there's
+  # something at every step of the hours. (The Torus Mug is left out while it's sold out: $19, it would
   # be 4 hours.)
   PRIZES = [
     POSTCARD,
@@ -23,7 +24,7 @@ module OnboardingHelper
     { id: "vector-socks", name: "Vector Field Socks", kind: "socks", price: 15, hours: 3 },
     { id: "notebook", name: "Mathematical Quotebook", kind: "notebook", price: 20, hours: 4 },
     { id: "pi-plushie", name: "Chunky Pi Plushie", kind: "plushie", price: 25, hours: 4, featured: true },
-    { id: "mystery-shirt", name: "Mystery Shirt", kind: "shirt", price: 23.2, hours: 7 },
+    { id: "mystery-shirt", name: "Mystery Shirt", kind: "shirt", price: 23.2, hours: 7, chart: true },
     { id: "pi-pins", name: "Pi Pin Pack", kind: "pins", price: 25, hours: 7 },
     { id: "knot-tie", name: "Knot Theory Tie", kind: "tie", price: 31.41, hours: 9 },
     { id: "pause-shirt", name: "Pause and Ponder Shirt", kind: "shirt", price: 32, hours: 9 },
@@ -36,8 +37,8 @@ module OnboardingHelper
     { id: "pi-bundle", name: "The Full Pi Bundle", kind: "bundle", price: 52.62, hours: 13 },
     { id: "logo-hoodie", name: "Logo Hoodie", kind: "hoodie", price: 55, hours: 14 },
     { id: "calculator", name: "Graphing calculator", kind: "calculator", price: 100, hours: 20, featured: true, image: "prizes/calculator.svg" },
-    { id: "raspberry-pi", name: "Raspberry Pi 5 kit", kind: "computer", price: 100, hours: 20, image: "prizes/raspberry-pi.svg" },
-    { id: "drawing-tablet", name: "Drawing tablet", kind: "tablet", price: 130, hours: 30, image: "prizes/tablet.svg" },
+    { id: "raspberry-pi", name: "Raspberry Pi 5 kit", kind: "computer", price: 100, hours: 20, chart: true, image: "prizes/raspberry-pi.svg" },
+    { id: "drawing-tablet", name: "Drawing tablet", kind: "tablet", price: 130, hours: 30, featured: true, image: "prizes/tablet.svg" },
     { id: "ipad", name: "iPad", kind: "tablet", price: 350, hours: 75, featured: true, image: "prizes/ipad.svg" }
 ].map { |prize| { image: "prizes/#{prize[:id]}.jpg", featured: false }.merge(prize) }.freeze
 

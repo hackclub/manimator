@@ -36,7 +36,11 @@ const REPLAY_HOUR = .32 // seconds the prize replay spends on each hour
 const REPLAY_LEAST = 1.2 // and the least a whole replay takes, so the postcard's one hour isn't over in a blink
 const REPLAY_MOST = 5 // and the most, so a big prize far down the axis doesn't keep you waiting
 const NEAR_HOURS = 10 // the prize chart gives the first ten hours most of its width; past them the axis breaks
-const NEAR_SHARE = .7 // of the width, when there's anything past the break
+const NEAR_SHARE = .58 // of the width, when there's anything past the break, so the big ones look as far off as they are
+const PIN_R = .32 // a prize's photo on the chart, in stage units (the one you're looking at is bigger)
+// What size of project each stretch of hours is, said under the axis. Prizes are counted in hours; these are only a
+// picture of what that much work makes.
+const PROJECT_SIZES = [[3, "one video"], [20, "a series"], [75, "explorable-sized"]]
 const MORE = Symbol("more") // the prize step's "show me the rest" card, and the idea step's "show me the other four"
 const STAGE_BG = "#0b0c0e"
 // The portal to Hack Club Auth that π opens before signing in: its centre and radius on the stage, in units.
@@ -953,7 +957,9 @@ export default class extends Controller {
     }
     this.loadPrizes()
     const featured = this.prizesValue.filter(p => p.featured), rest = this.prizesValue.filter(p => !p.featured)
-    this.curve = { start: this.clock, focus: this.answers.prize ?? featured[Math.floor(featured.length / 2)].id, all: false }
+    // It opens on the first prize past what a video needs to ship (the plushie): close, and more than the minimum
+    const first = featured.find(p => p.hours > this.minShipHoursValue) ?? featured[0]
+    this.curve = { start: this.clock, focus: this.answers.prize ?? first.id, all: false }
     this.showCurve = true
     this.want = { field: .25, epi: 0 }
     let shown = []
@@ -967,7 +973,7 @@ export default class extends Controller {
       shown = this.prizesValue.filter(p => all || p.featured || p.id === this.answers.prize)
       const choices = shown.map(p => ({ label: p.name, sub: hours(p.hours), image: p.image, value: p.id }))
       if (!all) choices.push({ label: `${rest.length} more`, sub: "shirts, a tie, a notebook…", peek: rest.slice(0, 3).map(p => p.image), value: MORE })
-      prizeId = await this.say("int", all ? "The whole shelf. Pick the one you want." : "Every hour you put into your video fills in more of this, and each prize stands at the hours it takes. At 1 hour, we make a postcard of your frame, and it's mailed free with whatever prize you earn. Pick the one prize you're working toward.",
+      prizeId = await this.say("int", all ? "The whole shelf. Pick the one you want." : `Every hour you work fills in more of this. One video is ${hours(this.minShipHoursValue)} at least, and a series, or something as big as an explorable explanation, gets you to the big prizes. Pick the one you're working toward.`,
         { choices, back: true })
       if (prizeId !== MORE) break
       this.curve.all = true
@@ -982,7 +988,7 @@ export default class extends Controller {
     this.answers.shipBy = this.shipDate()
     const by = shortDate(this.answers.shipBy)
     await this.say("int", prize.with_every_prize ? `Just the postcard, then. It's made at ${hours(prize.hours)}, and it's mailed once your video ships. A video needs at least ${hours(this.minShipHoursValue)} to ship, so that's ${by} at your pace.`
-      : `The ${prize.name} is ${hours(prize.hours)}. At your pace, that's ${by}. Your postcard is mailed with it, free. Any minutes past ${hours(prize.hours)} carry over to your next prize.`,
+      : `The ${prize.name} is ${hours(prize.hours)}. At your pace, that's ${by}. At 1 hour we make a postcard of your frame, and it's mailed with your prize, free. Any minutes past ${hours(prize.hours)} carry over to your next prize.`,
       { until: this.clock + this.replayTime(prize) + 1 })
     this.curve.drainAt = this.clock
     await this.pause(900)
@@ -1697,7 +1703,8 @@ export default class extends Controller {
       }
       return x0
     }
-    const Y = h => base + .95 + .3 * Math.sin((X(h) - x0) / (x1 - x0) * 8.5 + .6)
+    // The curve only climbs: more hours never look like less
+    const Y = h => base + .3 + 1.5 * Math.pow(clamp((X(h) - x0) / (x1 - x0), 0, 1), .7)
     return { H: far.length ? far[far.length - 1] : near, near: eased.near, far, split: far.length ? eased.split : null, base, x0, x1, X, Y }
   }
 
@@ -1708,21 +1715,32 @@ export default class extends Controller {
     return [X(card.made_at_hours), Y(card.made_at_hours) + .34]
   }
 
-  // The prizes standing on the curve: the featured ones, plus whichever you're looking at or picked. The whole shelf
-  // lives in the dialog; on the stage it would just be a pile. The postcard isn't one of them: its card is already
-  // standing at its hour.
+  // The prizes standing on the curve: the featured ones and a few more (chart: true) so every stretch of hours has
+  // something, plus whichever you're looking at or picked. The whole shelf lives in the dialog. The postcard isn't
+  // one of them: its card is already standing at its hour.
   onStage() {
     const c = this.curve
-    return this.prizesValue.filter(p => !p.with_every_prize && (p.featured || p.id === c.focus || p.id === this.answers.prize))
+    return this.prizesValue.filter(p => !p.with_every_prize && (p.featured || p.chart || p.id === c.focus || p.id === this.answers.prize))
   }
 
-  // Where a prize's photo stands: above its hours, fanned out from the others that take as long.
+  // Where a prize's photo stands: above its hours. Ones that take as long sit side by side, and one that would
+  // overlap a neighbour moves up a row, so they never pile up. Worked out once a frame for all of them.
   pinAt(prize) {
     if (prize.with_every_prize) return this.cardSpot(prize)
-    const { X, Y } = this.curveFrame()
-    const mates = this.onStage().filter(p => p.hours === prize.hours)
-    const k = Math.max(0, mates.findIndex(p => p.id === prize.id)), spread = Math.min(.8, 1.4 / Math.max(1, mates.length - 1))
-    return [X(prize.hours) + (k - (mates.length - 1) / 2) * spread, Y(prize.hours) + .62]
+    if (this.pinsAt !== this.clock) {
+      const { X, Y } = this.curveFrame(), shown = this.onStage().sort((a, b) => a.hours - b.hours), rows = []
+      this.pins = {}
+      for (const p of shown) {
+        const mates = shown.filter(q => q.hours === p.hours), k = mates.findIndex(q => q.id === p.id)
+        const x = X(p.hours) + (k - (mates.length - 1) / 2) * PIN_R * 2.3
+        let row = 0
+        while (row < 3 && (rows[row] ?? []).some(px => Math.abs(px - x) < PIN_R * 2.2)) row++
+        ;(rows[row] ??= []).push(x)
+        this.pins[p.id] = [x, Y(p.hours) + .62 + row * PIN_R * 2.4]
+      }
+      this.pinsAt = this.clock
+    }
+    return this.pins[prize.id] ?? [0, 0]
   }
 
   drawCurve(alpha) {
@@ -1749,6 +1767,16 @@ export default class extends Controller {
       ctx.fillText(`${h}h`, LX, LY + .14 * s)
       ctx.globalAlpha = alpha
     }
+
+    // What size of project each stretch is, in small italics under the hours
+    ctx.font = `italic ${.15 * s}px ${this.serif}`; ctx.fillStyle = "#80868e"; ctx.globalAlpha = alpha * grow
+    for (const [h, size] of PROJECT_SIZES) {
+      if (h > H + 1e-6) continue
+      const [LX, LY] = this.px(X(h), base)
+      ctx.textAlign = h === H ? "right" : "center"
+      ctx.fillText(size, h === H ? LX + .2 * s : LX, LY + .42 * s)
+    }
+    ctx.textAlign = "center"; ctx.globalAlpha = alpha
 
     // The area under the curve, filled up to now.
     if (fill > .01) {
@@ -1803,8 +1831,8 @@ export default class extends Controller {
     for (const p of order) {
       const on = p.id === c.focus, [PX, PY] = this.px(...this.pinAt(p)), img = this.prizeImages[p.id]
       const pop = on && c.popAt !== undefined ? 1 + .25 * Math.exp(-(this.clock - c.popAt) * 4) * Math.sin((this.clock - c.popAt) * 18) : 1
-      const r = (on ? .36 : .22) * s * pop * grow, bob = on ? Math.sin(this.clock * 2.4) * .04 * s : 0
-      ctx.globalAlpha = alpha * (on ? 1 : .5)
+      const r = (on ? PIN_R * 1.5 : PIN_R) * s * pop * grow, bob = on ? Math.sin(this.clock * 2.4) * .04 * s : 0
+      ctx.globalAlpha = alpha
       if (on) { ctx.shadowColor = "rgba(244,211,69,.55)"; ctx.shadowBlur = c.popped ? 28 : 14 }
       ctx.fillStyle = "#f3efe4"; ctx.beginPath(); ctx.arc(PX, PY - bob, r, 0, Math.PI * 2); ctx.fill()
       ctx.shadowBlur = 0
