@@ -110,7 +110,7 @@ class NudgeTest < ActiveSupport::TestCase
 
     nudge = deliver
     assert_equal "halfway", nudge.arm
-    assert_match(/halfway to your Chunky Pi Plushie/, nudge.text)
+    assert_match(/halfway to your Mystery Shirt/, nudge.text)
     assert_match(/3h 40m/, nudge.text)
     assert_no_match(/3\.6 hours/, nudge.text)
     assert_equal [ "3h 40m", "7 hours", "3h 20m" ], Nudge::Context.new(@user, at(10)).vars.values_at(:hours, :prize_hours, :prize_left)

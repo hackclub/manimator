@@ -8,18 +8,19 @@ module OnboardingHelper
     "On its own, it’s mailed once your video ships.".freeze
 
   # What you can earn: the postcard, and everything in the 3Blue1Brown store at DFTBA
-  # (store.dftba.com/collections/3blue1brown), cheapest first. Each is priced in hours: you pick one, and it's yours
-  # once that many hours of your work have shipped; the postcard comes with it, and minutes past a prize carry over
-  # to the next. A prize costs us about $3 an hour of work when it's cheap, $3.50 in the middle and $4 when it's big,
-  # plus shipping. Onboarding shows the featured ones first, spread along the hours, and the rest behind "more".
+  # (store.dftba.com/collections/3blue1brown) that's in stock, cheapest first. Each is priced in hours: you pick one,
+  # and it's yours once that many hours of your work have shipped; the postcard comes with it, and minutes past a prize
+  # carry over to the next. We take in about $8.50 an hour of work. The cheap things are subsidised, $5 to $6.25 an hour,
+  # so your first video (3 hours at least) already earns something real; the rest cost us $3 to $4 an hour. Shipping is
+  # on top. Onboarding shows the featured ones first, spread along the hours, and the rest behind "more". (The Torus
+  # Mug is left out while it's sold out: $19, it would be 4 hours.)
   PRIZES = [
     POSTCARD,
-    { id: "fourier-socks", name: "Fourier Series Socks", kind: "socks", price: 15, hours: 5, featured: true },
-    { id: "vector-socks", name: "Vector Field Socks", kind: "socks", price: 15, hours: 5 },
-    { id: "torus-mug", name: "Torus Mug", kind: "mug", price: 19, hours: 6, featured: true },
-    { id: "notebook", name: "Mathematical Quotebook", kind: "notebook", price: 20, hours: 7 },
-    { id: "mystery-shirt", name: "Mystery Shirt", kind: "shirt", price: 23.2, hours: 7 },
-    { id: "pi-plushie", name: "Chunky Pi Plushie", kind: "plushie", price: 25, hours: 7, featured: true },
+    { id: "fourier-socks", name: "Fourier Series Socks", kind: "socks", price: 15, hours: 3, featured: true },
+    { id: "vector-socks", name: "Vector Field Socks", kind: "socks", price: 15, hours: 3 },
+    { id: "notebook", name: "Mathematical Quotebook", kind: "notebook", price: 20, hours: 4 },
+    { id: "pi-plushie", name: "Chunky Pi Plushie", kind: "plushie", price: 25, hours: 4, featured: true },
+    { id: "mystery-shirt", name: "Mystery Shirt", kind: "shirt", price: 23.2, hours: 7, featured: true },
     { id: "pi-pins", name: "Pi Pin Pack", kind: "pins", price: 25, hours: 7 },
     { id: "knot-tie", name: "Knot Theory Tie", kind: "tie", price: 31.41, hours: 9 },
     { id: "pause-shirt", name: "Pause and Ponder Shirt", kind: "shirt", price: 32, hours: 9, featured: true },
@@ -31,7 +32,7 @@ module OnboardingHelper
     { id: "crewneck", name: "Logo Crewneck", kind: "sweatshirt", price: 49.9, hours: 12 },
     { id: "pi-bundle", name: "The Full Pi Bundle", kind: "bundle", price: 52.62, hours: 13 },
     { id: "logo-hoodie", name: "Logo Hoodie", kind: "hoodie", price: 55, hours: 14 }
-  ].map { |prize| { image: "prizes/#{prize[:id]}.jpg", featured: false }.merge(prize) }.freeze
+].map { |prize| { image: "prizes/#{prize[:id]}.jpg", featured: false }.merge(prize) }.freeze
 
   # Through the portal to Hack Club at the end of the story (story_controller#throughPortal), laid out the way
   # hackclub.com's hero is: real photos as tilted prints round the portal, Hack Club's own stickers, then prizes people

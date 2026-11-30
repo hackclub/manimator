@@ -25,7 +25,7 @@ module NudgeTestHelper
 
       @user = User.create!(hca_id: "ident!ada", slack_id: "U0ADA", first_name: "Ada", timezone: "America/New_York")
       @pledge = @user.pledges.create!(visitor_id: "v", idea: "Why e^(iπ) = −1", build_time: "evening", days_per_week: 7,
-                                      session_minutes: 30, prize: "pi-plushie", signed_at: at(9, hour: 12))
+                                      session_minutes: 30, prize: "mystery-shirt", signed_at: at(9, hour: 12))
     end
 
     base.teardown do

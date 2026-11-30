@@ -28,7 +28,8 @@ class PledgeTest < ActiveSupport::TestCase
   end
 
   test "the hours a pledge ships at are its prize's price in hours, never a count of videos" do
-    assert_equal 7, pledge(prize: "pi-plushie").hours_to_ship
+    assert_equal 4, pledge(prize: "pi-plushie").hours_to_ship
+    assert_equal 7, pledge(prize: "mystery-shirt").hours_to_ship
     assert_equal 10, pledge(prize: "hoodie").hours_to_ship
     assert_equal 14, pledge(prize: "logo-hoodie").hours_to_ship
   end
@@ -41,7 +42,7 @@ class PledgeTest < ActiveSupport::TestCase
 
   test "signing works out ship-by from the prize's hours and the schedule, from today where they are" do
     travel_to Time.utc(2026, 12, 1, 3, 0) do # still Nov 30 in New York
-      signed = pledge(prize: "pi-plushie", timezone: "America/New_York")
+      signed = pledge(prize: "mystery-shirt", timezone: "America/New_York")
       signed.save!
       assert_equal Date.new(2026, 11, 30) + 17, signed.ship_by
 
