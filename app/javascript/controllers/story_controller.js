@@ -8,7 +8,7 @@ import { partsOf } from "editor/parts"
 
 // Onboarding (/start, onboarding/story.html.erb), as a story. π drops into a vector field, and as the story goes on you
 // meet friends, each a math symbol, who show you something and bring a tool along: ∫ the examples, { } the code, ∞ your
-// buddy, Σ the board. The editor assembles itself around you as they arrive: the stage gets a frame, the code pane slides
+// buddy, Σ the board, √ the docs. The editor assembles itself around you as they arrive: the stage gets a frame, the code pane slides
 // in, then the timeline, the rail of friends and the top bar. The questions are theirs to ask, as dialogue choices; at
 // the end you sign, which signs you in with Hack Club and keeps a Pledge, and the friends hop into their rail slots as the
 // editor finishes assembling. Every piece is at the editor's own size and the stage ends where the editor's canvas is,
@@ -71,10 +71,11 @@ const FRIENDS = {
   inf: { name: "∞", tool: "buddy", note: 74, color: "#83C167", feet: .84 },
   sig: { name: "Σ", tool: "board", note: 67, color: "#FC6255", feet: .86 },
   int: { name: "∫", tool: "examples", note: 79, color: "#5CD0B3", feet: .97 },
+  root: { name: "√", tool: "docs", note: 71, color: "#F4D345", feet: .9 },
 }
-const RAIL = ["pi", "code", "inf", "sig", "int"]
+const RAIL = ["pi", "code", "inf", "sig", "int", "root"]
 // Where everyone stands once there's a crowd, along the bottom of the stage.
-const SPOT = { pi: -5.3, code: -3.8, sig: -2.3, inf: 3.8, int: 5.3 }
+const SPOT = { pi: -5.3, code: -3.8, sig: -2.3, root: 2.3, inf: 3.8, int: 5.3 }
 
 // A rough π, traced by Fourier epicycles when ∫ shows off.
 const PI_PATH = [[-1.6, .95], [1.6, .95], [1.6, .55], [.9, .55], [.9, -.8], [1.25, -1.05], [1.1, -1.2], [.55, -.95], [.55, .55],
@@ -709,6 +710,14 @@ export default class extends Controller {
     this.showK = false
     this.light(null)
 
+    // √ and the docs: how to draw the next thing.
+    this.step("docs")
+    this.enter("root")
+    await this.pause(1100)
+    this.meet("root")
+    await this.say("root", "I'm √. I keep the docs: how to draw a circle, plot a graph, write an equation, move the camera.")
+    await this.say("root", "In the editor I'm in the rail. Pick a recipe, change its numbers, and add it to your scene.")
+
     await this.questions()
     await this.finish()
   }
@@ -1230,7 +1239,7 @@ export default class extends Controller {
     if (at >= 1 && !this.answers.idea) at = 0
     this.setK(k ?? this.answers.k ?? 1)
     this.want = { field: 1, epi: 0 }
-    const met = ["pi", "code", "int", ...(at >= 1 ? ["inf"] : []), ...(at >= 5 ? ["sig"] : [])]
+    const met = ["pi", "code", "int", "root", ...(at >= 1 ? ["inf"] : []), ...(at >= 5 ? ["sig"] : [])]
     for (const id of met) {
       const a = this.enter(id)
       a.x = a.tx
