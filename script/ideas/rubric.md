@@ -20,6 +20,13 @@ the scene itself. It can't hang on a number nobody can check or a myth that's wr
 **G3. Buildable.** 2D only, in our renderer: shapes, text, simple MathTex, axes, graphs, counters, transforms,
 updaters. No 3D, images, sound or real data files. A beginner can make a first version in about 3 hours.
 
+**G4. Anyone gets it.** Most teenagers understand the question and every what-if on one read, and want to tap it.
+No words only one group knows: game terms, sport rules, slang from one hobby. If a word needs explaining to someone
+who doesn't play, it fails, even when the question is about that hobby.
+- Pass: "Does anyone in my class share a birthday?", "What if you need two of them?"
+- Fail: "Why haven't I got the rare drop yet?" (gamers only), "What if the game has a pity timer?" (the user:
+  "what's a pity timer?")
+
 ## The question (1–5 each)
 
 **Q1. From their life.** A teenager has wondered this, or would the moment they hear it: games, sport, food,
@@ -37,7 +44,7 @@ people want to know.
 **Q3. Your own number.** There's one number from the person's life (their class size, their height, their
 pizza place's large) that goes into π's code and changes what the scene shows. Dragging that number was every
 persona's favourite moment, and it's how the idea becomes theirs.
-- 5: "I guessed 1 in 20. Drag it to the real odds on the thing you're grinding for."
+- 5: "I guessed 25 people. How many is it really, for you?" (everyone knows their class size)
 - 3: a number, but a made-up one nobody has a real value for ("I drew it with a number I made up": "...what?")
 - 1: nothing to change
 

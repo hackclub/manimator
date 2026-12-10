@@ -15,6 +15,8 @@ Read first:
 
 - It starts from a moment in a teenager's life they've already had: a game, a match, a lunch line, a group chat,
   a bus ride, a sleepover. Never from a math topic. If the question only makes sense once you name the math, drop it.
+- Anyone gets it on one read (rubric G4): no game, sport or hobby terms someone outside it wouldn't know, in the
+  question or any what-if. "pity timer", "rare drop", "meta", "offside" all fail.
 - Their gut gets it wrong, or has no answer, so the bet is real.
 - There's one number from their own life that goes into the scene (their class size, their commute, their phone's
   battery %, how many friends are in the group chat).
