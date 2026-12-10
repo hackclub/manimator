@@ -1,0 +1,5259 @@
+[
+ {
+  "slug": "minecraft-circle",
+  "title": "Why is a Minecraft circle a lie?",
+  "name": "The Cursed Circle",
+  "area": "games",
+  "concepts": [
+   "circles",
+   "pythagoras"
+  ],
+  "explain": {
+   "point": "A block goes in when its middle is inside the circle, x² + y² < r², so the edge comes out as stairs with long flat runs at the top, bottom and sides.",
+   "steps": [
+    "ask it: why is a Minecraft circle a lie?",
+    "lay the real circle over the grid of blocks",
+    "fill every block whose middle is inside and watch the stairs appear"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "outline",
+    "whatif": "you only build the outline?",
+    "mystery": "Count the blocks in the ring next to how wide it is. There's a pattern hiding in there.",
+    "search": "minecraft circle generator",
+    "bet": {
+     "q": "Make it twice as wide. Does the ring need twice the blocks, or more?",
+     "sides": [
+      "Twice",
+      "More than twice"
+     ],
+     "answer": null
+    },
+    "next": "double blocks_wide and count the ring again"
+   },
+   {
+    "mode": "wrong",
+    "whatif": "you hunt down the most wrong blocks?",
+    "mystery": "Which blocks sit furthest from the real circle? Could you ever fix them?",
+    "search": "how do pixel circles work",
+    "bet": {
+     "q": "Where do the most wrong blocks hide: on the diagonals, or by the flat sides?",
+     "sides": [
+      "On the diagonals",
+      "By the flat sides"
+     ],
+     "answer": null
+    },
+    "next": "zoom right in on one red block and measure how far it pokes out"
+   },
+   {
+    "mode": "big",
+    "whatif": "you just keep making it bigger?",
+    "mystery": "Does it ever actually turn round, or do the corners only hide?",
+    "search": "when does a pixel circle look round",
+    "bet": {
+     "q": "Keep going bigger. Does it ever turn truly round?",
+     "sides": [
+      "It gets there",
+      "Never. The corners just hide"
+     ],
+     "answer": null
+    },
+    "next": "set blocks_wide to 500 and zoom in on the edge"
+   }
+  ]
+ },
+ {
+  "slug": "losing-streak",
+  "title": "I lost five in a row. Am I bad or unlucky?",
+  "name": "Five in a Row",
+  "area": "games",
+  "concepts": [
+   "chance"
+  ],
+  "explain": {
+   "point": "Even if every game is a coin flip, 20 games give you a losing streak of 5 or more about 1 time in 4.",
+   "steps": [
+    "ask it: am I bad, or unlucky?",
+    "flip a coin for every game of your night",
+    "find the longest losing run and see how often 5 turns up by pure luck"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "good",
+    "whatif": "you actually win 60% of your games?",
+    "mystery": "How much shorter do the losing streaks get when you're good?",
+    "search": "longest losing streak probability",
+    "bet": {
+     "q": "If you win 60%, do the losing streaks get much shorter, or barely?",
+     "sides": [
+      "Much shorter",
+      "Barely"
+     ],
+     "answer": null
+    },
+    "next": "nudge the win chance from 50 to 60 and line the worst streaks up"
+   },
+   {
+    "mode": "long",
+    "whatif": "you play all weekend?",
+    "mystery": "More games, longer streaks. How fast do they grow?",
+    "search": "longest run in n coin flips",
+    "bet": {
+     "q": "Play twice as many games. Does your worst streak double?",
+     "sides": [
+      "It doubles",
+      "It barely grows"
+     ],
+     "answer": null
+    },
+    "next": "double the games, then double them again, and plot the worst streak each time"
+   },
+   {
+    "mode": "win",
+    "whatif": "you count winning streaks?",
+    "mystery": "Is a six-win streak proof you got better, or the same coin?",
+    "search": "hot hand fallacy",
+    "bet": {
+     "q": "Six wins in a row: proof you got better, or the same coin?",
+     "sides": [
+      "I got better",
+      "Same coin"
+     ],
+     "answer": null
+    },
+    "next": "let a fair coin play your night a thousand times and count the six-win streaks"
+   }
+  ]
+ },
+ {
+  "slug": "birthdays",
+  "title": "Does anyone in my class share a birthday?",
+  "name": "Birthday Twins",
+  "area": "school",
+  "concepts": [
+   "chance",
+   "counting"
+  ],
+  "explain": {
+   "point": "25 people make 300 pairs, so the chance two of them share a birthday is 57%.",
+   "steps": [
+    "ask it: does anyone in my class share a birthday?",
+    "draw a line for every pair, far more than people in the room",
+    "add people one at a time and watch the chance pass half at 23"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "grade",
+    "whatif": "it's your whole grade?",
+    "mystery": "How many people until a match is basically certain? It's far fewer than 365.",
+    "search": "birthday paradox",
+    "bet": {
+     "q": "How many people before a shared birthday is nearly certain?",
+     "sides": [
+      "About 60",
+      "More like 300"
+     ],
+     "answer": null
+    },
+    "next": "add one person at a time and watch the chance climb"
+   },
+   {
+    "mode": "mine",
+    "whatif": "it has to be YOUR birthday?",
+    "mystery": "Why is matching yours so much harder than matching anyone's?",
+    "search": "birthday paradox same birthday as me",
+    "bet": {
+     "q": "In a class of 25, is someone sharing YOUR birthday better or worse than a 1 in 10 shot?",
+     "sides": [
+      "Better",
+      "Worse"
+     ],
+     "answer": null
+    },
+    "next": "draw both side by side: lines from you only, and lines between everyone"
+   },
+   {
+    "mode": "month",
+    "whatif": "it only has to be the same month?",
+    "mystery": "How few friends do you need before a same-month match is a safe bet?",
+    "search": "birthday problem months",
+    "bet": {
+     "q": "You and four friends. Two born in the same month: likelier than not?",
+     "sides": [
+      "Likelier than not",
+      "Probably not"
+     ],
+     "answer": null
+    },
+    "next": "add one friend at a time until it tips past half"
+   }
+  ]
+ },
+ {
+  "slug": "pizza",
+  "title": "Is one large pizza more than two smalls?",
+  "name": "Pizza Math",
+  "area": "food",
+  "concepts": [
+   "circles",
+   "area and volume"
+  ],
+  "explain": {
+   "point": "An 18-inch large is 254 square inches, more than two 12-inch smalls at 226 together, because area grows with the width squared.",
+   "steps": [
+    "ask it: is one large more than two smalls?",
+    "draw the large and the two smalls side by side",
+    "fill each with square inches and watch the large win"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "shrink",
+    "whatif": "the large keeps shrinking?",
+    "mystery": "At what size do they tie? It isn't where you'd guess.",
+    "search": "one large pizza vs two small",
+    "bet": {
+     "q": "To match two 12-inch smalls, does the large have to be twice as wide?",
+     "sides": [
+      "Yes, twice as wide",
+      "No, far less"
+     ],
+     "answer": null
+    },
+    "next": "shrink the large an inch at a time, with both amounts as bars next to it"
+   },
+   {
+    "mode": "crust",
+    "whatif": "nobody eats the crust?",
+    "mystery": "Take the same rim off every pizza. Who loses more?",
+    "search": "how much of a pizza is crust",
+    "bet": {
+     "q": "Take the same rim off every pizza. Who loses more?",
+     "sides": [
+      "The one large",
+      "The two smalls"
+     ],
+     "answer": null
+    },
+    "next": "take the same rim off each and show what's left as two bars"
+   },
+   {
+    "mode": "price",
+    "whatif": "you count the money?",
+    "mystery": "What does one bite of each actually cost?",
+    "search": "pizza price per square inch",
+    "bet": {
+     "q": "$19 for the large, $22 for two smalls. Which is more pizza per dollar?",
+     "sides": [
+      "The large",
+      "The two smalls"
+     ],
+     "answer": null
+    },
+    "next": "divide each price by how much pizza it buys and race the two bars"
+   }
+  ]
+ },
+ {
+  "slug": "basketball-angle",
+  "title": "What's the best angle to shoot a basketball?",
+  "name": "Nothing but Net",
+  "area": "sport",
+  "concepts": [
+   "angles",
+   "parabolas"
+  ],
+  "explain": {
+   "point": "From the free-throw line, the throw that needs the gentlest push leaves your hand at about 52°, steeper than 45°, because the rim is above your hand.",
+   "steps": [
+    "ask it: what's the best angle to shoot?",
+    "throw the ball at a few angles and watch each arc",
+    "find the arc that drops in with the softest throw, at about 52°"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "three",
+    "whatif": "you shoot from the three-point line?",
+    "mystery": "Does backing up change the best angle, or only how hard you throw?",
+    "search": "best arc for a three pointer",
+    "bet": {
+     "q": "Back up to the three-point line. Does the best angle change, or only how hard you throw?",
+     "sides": [
+      "The angle changes",
+      "Only the throw"
+     ],
+     "answer": null
+    },
+    "next": "walk the shooter back a step at a time and see which arc still drops in"
+   },
+   {
+    "mode": "tall",
+    "whatif": "you were a foot taller?",
+    "mystery": "Does the best angle move when the shooter grows? Which way?",
+    "search": "does release height change shooting angle",
+    "bet": {
+     "q": "Grow a foot. Does your best angle go up, or down?",
+     "sides": [
+      "Up",
+      "Down"
+     ],
+     "answer": null
+    },
+    "next": "raise the shooter a few inches at a time and watch the best arc"
+   },
+   {
+    "mode": "moon",
+    "whatif": "you played on the Moon?",
+    "mystery": "Weaker gravity: a different angle, or the same angle and a softer throw?",
+    "search": "throwing a ball on the Moon",
+    "bet": {
+     "q": "On the Moon: a different best angle, or the same angle and a softer throw?",
+     "sides": [
+      "Different angle",
+      "Same angle, softer"
+     ],
+     "answer": null
+    },
+    "next": "turn gravity down to a sixth and see if the arcs change shape or only slow down"
+   }
+  ]
+ },
+ {
+  "slug": "book-stack",
+  "title": "How far can a stack of books lean off a table?",
+  "name": "The Leaning Tower",
+  "area": "home",
+  "concepts": [
+   "sequences",
+   "ratios"
+  ],
+  "explain": {
+   "point": "Each book can stick out half as far as the one above it, 1/2 + 1/4 + 1/6 + 1/8, so 4 books put the top one just over a whole book past the edge.",
+   "steps": [
+    "ask it: how far can a stack of books lean?",
+    "slide the top book out until it's about to tip, then the next",
+    "add up the overhangs and see the top book clear the table"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "cards",
+    "whatif": "it's a whole deck of cards?",
+    "mystery": "How far past the edge can 52 cards reach before they go?",
+    "search": "card stacking overhang",
+    "bet": {
+     "q": "A whole deck. Can the top card end up more than two cards past the edge?",
+     "sides": [
+      "Yes",
+      "No way"
+     ],
+     "answer": null
+    },
+    "next": "stack all 52 and measure how far out the top card got"
+   },
+   {
+    "mode": "far",
+    "whatif": "you want the top one two whole books out?",
+    "mystery": "How many books does that take? More than you own?",
+    "search": "how far can a stack overhang a table",
+    "bet": {
+     "q": "Getting the top book two whole books out: fewer than 20 books, or more?",
+     "sides": [
+      "Fewer than 20",
+      "More than 20"
+     ],
+     "answer": null
+    },
+    "next": "keep adding books until the top one is two lengths out, and count them"
+   },
+   {
+    "mode": "plain",
+    "whatif": "you've only got four books?",
+    "mystery": "Four just about does it. What's the trick to where each one sits?",
+    "search": "block stacking problem",
+    "bet": {
+     "q": "With enough books, could the top one lean out as far as you like?",
+     "sides": [
+      "Yes, forever",
+      "No, there's a limit"
+     ],
+     "answer": null
+    },
+    "next": "add books ten at a time and plot how far the top one reaches"
+   }
+  ]
+ },
+ {
+  "slug": "rain-run",
+  "title": "Do you get less wet running in the rain?",
+  "name": "Run or Walk",
+  "area": "weather",
+  "concepts": [
+   "speed",
+   "ratios"
+  ],
+  "explain": {
+   "point": "What you walk into is the same at any speed, but what lands on your head grows the longer you're out, so running keeps you drier.",
+   "steps": [
+    "ask it: do you get less wet running?",
+    "split the rain into what lands on top and what you walk into",
+    "send a walker and a runner and add up both kinds of drops"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "wind",
+    "whatif": "the wind blows it in your face?",
+    "mystery": "Does running still win when the rain comes at you sideways?",
+    "search": "run or walk in the rain with wind",
+    "bet": {
+     "q": "Turn the wind up and up. Is there ever a wind where walking wins?",
+     "sides": [
+      "Yes, if it's strong enough",
+      "No, running always wins"
+     ],
+     "answer": null
+    },
+    "next": "tilt the rain a little at a time and watch the two totals"
+   },
+   {
+    "mode": "hat",
+    "whatif": "you hold a pizza box over your head?",
+    "mystery": "Once your top is covered, is there any point running?",
+    "search": "does an umbrella help when you run",
+    "bet": {
+     "q": "Head covered, and now the rain tilts into your face. Does running help, or hurt?",
+     "sides": [
+      "It helps",
+      "It hurts"
+     ],
+     "answer": null
+    },
+    "next": "cover your head and send three runners at three speeds"
+   },
+   {
+    "mode": "far",
+    "whatif": "it's a whole football field to cover?",
+    "mystery": "Does the gap between running and walking grow the farther you go?",
+    "search": "walk or run in the rain",
+    "bet": {
+     "q": "Across a whole field, does running's lead grow, or stay the same?",
+     "sides": [
+      "It grows",
+      "It stays the same"
+     ],
+     "answer": null
+    },
+    "next": "make the trip longer and longer and plot running against walking"
+   }
+  ]
+ },
+ {
+  "slug": "checkout-line",
+  "title": "Is the other checkout line always faster?",
+  "name": "The Other Line",
+  "area": "shopping",
+  "concepts": [
+   "chance"
+  ],
+  "explain": {
+   "point": "With 3 lanes open, your line is the fastest only 1 time in 3, so another line beats yours 2 times in 3, and no line is cursed.",
+   "steps": [
+    "ask it: is the other line always faster?",
+    "race the lanes again and again and count how often yours wins",
+    "see why: with more lanes, some other line almost always wins"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "snake",
+    "whatif": "everyone waits in one long line for all the tills?",
+    "mystery": "Same shoppers, same tills, just one line. Fairer, sure. But how can one line be quicker than three?",
+    "search": "single queue vs multiple queues",
+    "bet": {
+     "q": "One shared line: only fairer, or shorter on average too?",
+     "sides": [
+      "Only fairer",
+      "Shorter too"
+     ],
+     "answer": 1
+    },
+    "next": "drag lanes from 2 up to 10 and watch which average wait moves"
+   },
+   {
+    "mode": "nextdoor",
+    "whatif": "you only race the line right next to yours?",
+    "mystery": "Watch just one other line and the 'always' melts away. Where did it go?",
+    "search": "why the other line always moves faster",
+    "bet": {
+     "q": "Just the line next door. Does it still beat you 2 times in 3?",
+     "sides": [
+      "Still 2 in 3",
+      "Only about half"
+     ],
+     "answer": 1
+    },
+    "next": "set lanes to 10 and see which of the two counts moves"
+   },
+   {
+    "mode": "road",
+    "whatif": "you're stuck in traffic instead?",
+    "mystery": "On the road, the next lane really is faster for most drivers. Why would the road be different from the shop?",
+    "search": "cars in the next lane really do go faster",
+    "bet": {
+     "q": "Freeze a busy road. Are the drivers spread evenly over the lanes, or piled up in the slow ones?",
+     "sides": [
+      "Spread evenly",
+      "Piled in the slow ones"
+     ],
+     "answer": 1
+    },
+    "next": "drop slowest to 15 km/h and count the drivers again"
+   }
+  ]
+ },
+ {
+  "slug": "count-to-a-million",
+  "title": "How long would it take to count to a million?",
+  "name": "Counting to a Million",
+  "area": "body",
+  "concepts": [
+   "big numbers",
+   "speed"
+  ],
+  "explain": {
+   "point": "At one number a second, nonstop, a million takes about 12 days, and big numbers take so long to say that it's really months.",
+   "steps": [
+    "ask it: how long to count to a million?",
+    "count to ten, then a thousand, at your own speed and watch the clock",
+    "stretch it to a million and see the days pile up"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "long",
+    "whatif": "the numbers get longer to say?",
+    "mystery": "You timed yourself on one, two, three. Most numbers on the way to a million sound like four hundred twelve thousand three hundred eighty-six.",
+    "search": "how long does it take to count to a million out loud",
+    "bet": {
+     "q": "Time it by syllables. Does the real count take about twice as long as your test, or way more?",
+     "sides": [
+      "About twice",
+      "Way more"
+     ],
+     "answer": 1
+    },
+    "next": "hunt for the number below a million with the most syllables and give it its own row of dots"
+   },
+   {
+    "mode": "seven",
+    "whatif": "you only say the numbers with a 7 in them?",
+    "mystery": "Up to 100, you skip almost everything. Keep going to a million and the 7s quietly take over.",
+    "search": "almost all numbers contain a 3",
+    "bet": {
+     "q": "Up to a million, how many numbers have a 7 in them?",
+     "sides": [
+      "About one in ten",
+      "Nearly half"
+     ],
+     "answer": 1
+    },
+    "next": "go up to a billion with 9 ** 9 and see how close to all of them the 7s get"
+   },
+   {
+    "mode": "billion",
+    "whatif": "you count to a billion?",
+    "mystery": "A billion is only three more zeros. How much of your life do three zeros eat?",
+    "search": "a million seconds vs a billion seconds",
+    "bet": {
+     "q": "At one a second, nonstop: is a billion about a year, or longer than you've been alive?",
+     "sides": [
+      "About a year",
+      "Longer than I've been alive"
+     ],
+     "answer": 1
+    },
+    "next": "set age to your real age and work out the year you'd finish"
+   }
+  ]
+ },
+ {
+  "slug": "phone-pin",
+  "title": "How many tries to guess my phone's PIN?",
+  "name": "Guess My PIN",
+  "area": "phones",
+  "concepts": [
+   "counting",
+   "big numbers"
+  ],
+  "explain": {
+   "point": "A 4-digit PIN has 10,000 possibilities, 10 choices for each of the 4 digits, and every extra digit makes it 10 times harder.",
+   "steps": [
+    "ask it: how many tries to guess a PIN?",
+    "fill in the digits one at a time, 10 choices each",
+    "multiply it out and see how fast it grows with each digit"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "smudge",
+    "whatif": "the smudges on your screen give away the digits?",
+    "mystery": "Ten thousand PINs, and your screen just crossed off almost all of them. How many are left?",
+    "search": "smudge attack",
+    "bet": {
+     "q": "The smudges show all 4 of your digits. How many orders are left to try?",
+     "sides": [
+      "A few hundred",
+      "Just 24"
+     ],
+     "answer": 1
+    },
+    "next": "add a fifth digit and see how fast the orders pile up"
+   },
+   {
+    "mode": "three",
+    "whatif": "only three keys have a smudge?",
+    "mystery": "Fewer clues should make it easier. So why does a repeated digit make your PIN harder to guess?",
+    "search": "why a pin with a repeated digit is harder to guess from smudges",
+    "bet": {
+     "q": "Only 3 smudges instead of 4. Easier to guess, or harder?",
+     "sides": [
+      "Easier",
+      "Harder"
+     ],
+     "answer": 1
+    },
+    "next": "set smudges to 2, then 1, and count the tries each time"
+   },
+   {
+    "mode": "lockout",
+    "whatif": "it locks you out for a minute after every 5 wrong tries?",
+    "mystery": "Trying every PIN sounds endless. With a one-minute wait, is it a day, a week, a month?",
+    "search": "brute force attack pin lockout",
+    "bet": {
+     "q": "Locked out a minute every 5 wrong tries. Trying all 10,000 PINs takes about a day, or about a month?",
+     "sides": [
+      "About a day",
+      "About a month"
+     ],
+     "answer": 0
+    },
+    "next": "make the wait double after every lockout and watch the calendar"
+   }
+  ]
+ },
+ {
+  "slug": "secret-santa",
+  "title": "Will someone draw themselves in Secret Santa?",
+  "name": "Secret Santa Chaos",
+  "area": "friends",
+  "concepts": [
+   "chance",
+   "counting"
+  ],
+  "explain": {
+   "point": "In any Secret Santa of 7 or more, there's about a 63% chance someone draws their own name, however big the group.",
+   "steps": [
+    "ask it: will someone draw themselves?",
+    "draw the names again and again and count the bad draws",
+    "add friends and watch the chance settle at 63%"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "redraw",
+    "whatif": "you redraw until nobody gets themselves?",
+    "mystery": "Most draws go wrong, with 5 of you or 50. So how long are you all stuck pulling names out of the hat?",
+    "search": "derangement secret santa",
+    "bet": {
+     "q": "You keep redrawing until it works. How many draws does that take, on average?",
+     "sides": [
+      "About 3",
+      "About 10"
+     ],
+     "answer": 0
+    },
+    "next": "set friends to 40 and see if the average number of draws moves at all"
+   },
+   {
+    "mode": "pairs",
+    "whatif": "two of you end up giving to each other?",
+    "mystery": "You get them a gift, they get you one. How often does a secret swap sneak into a fair draw?",
+    "search": "random permutation cycles",
+    "bet": {
+     "q": "In a fair draw, does a secret swap happen more or less than 1 in 3 times?",
+     "sides": [
+      "Less than 1 in 3",
+      "More than 1 in 3"
+     ],
+     "answer": 1
+    },
+    "next": "count how many swaps each draw has instead of just yes or no"
+   },
+   {
+    "mode": "loop",
+    "whatif": "you follow the gifts round, one friend to the next?",
+    "mystery": "Pass the gift to whoever you drew, and they pass it on. Does it reach everyone before it comes back to you?",
+    "search": "100 prisoners problem",
+    "bet": {
+     "q": "Follow the gifts round. Do they usually pass through all of you before coming back?",
+     "sides": [
+      "Yes, one big loop",
+      "No, it breaks into little loops"
+     ],
+     "answer": 1
+    },
+    "next": "follow the gift from every friend and count how many loops one draw breaks into"
+   }
+  ]
+ },
+ {
+  "slug": "toast",
+  "title": "Why does toast always land butter-down?",
+  "name": "Butter Side Down",
+  "area": "food",
+  "concepts": [
+   "angles",
+   "speed"
+  ],
+  "explain": {
+   "point": "Toast falling off a normal table only has time for about half a turn, so it lands butter-down.",
+   "steps": [
+    "ask it: why does toast land butter-down?",
+    "tip it off the edge and watch it start to spin",
+    "fall to the floor and see it gets about half a turn"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "fast",
+    "whatif": "you knock it off fast?",
+    "mystery": "A gentle nudge lets the edge spin it up. What happens if it's gone before the edge gets a grip?",
+    "search": "tumbling toast murphy's law",
+    "bet": {
+     "q": "Knock it off fast instead of nudging it. Butter-up or butter-down?",
+     "sides": [
+      "Still butter-down",
+      "Butter-up"
+     ],
+     "answer": 1
+    },
+    "next": "push speed down a step at a time and find the slowest knock that still lands butter-up"
+   },
+   {
+    "mode": "tall",
+    "whatif": "you ate at a 3-metre table?",
+    "mystery": "Toast only gets about half a turn before the floor. Give it more time and does it come back round?",
+    "search": "why does toast land butter side down",
+    "bet": {
+     "q": "Off a 3-metre table, does the toast still land butter-down?",
+     "sides": [
+      "Still butter-down",
+      "It comes round, butter-up"
+     ],
+     "answer": 1
+    },
+    "next": "lower table_height 10 cm at a time and find the shortest table that lands butter-up"
+   },
+   {
+    "mode": "giant",
+    "whatif": "you were a giant with giant toast?",
+    "mystery": "A giant's table is ten times taller, so the toast has ages to flip. Or does it?",
+    "search": "tumbling toast fundamental constants",
+    "bet": {
+     "q": "A giant ten times your size drops their toast. Butter-up or butter-down?",
+     "sides": [
+      "Butter-up, it has time to flip",
+      "Butter-down, same as you"
+     ],
+     "answer": 1
+    },
+    "next": "make the giant 2, then 10, then 30 times bigger and write down the turn each time"
+   }
+  ]
+ },
+ {
+  "slug": "cold-half-my-school",
+  "title": "One kid has a cold. When does half my school?",
+  "name": "Slow Then Sudden",
+  "area": "school",
+  "concepts": [
+   "exponential growth",
+   "graphs"
+  ],
+  "explain": {
+   "point": "Starting from one kid, a cold reaches half of an 800-kid school by day 10, yet on day 6 only 62 kids have it.",
+   "steps": [
+    "ask it: one kid has a cold, when does half my school have it?",
+    "double the sick kids each day as dots filling the school",
+    "watch it stay tiny for a week, then flood the school in a few days"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "big",
+    "whatif": "your school were ten times bigger?",
+    "mystery": "Ten times the kids to get through. Does the cold need ten times as long?",
+    "search": "exponential growth doubling time",
+    "bet": {
+     "q": "Ten times the school. Ten times as long to reach half, or just a few days more?",
+     "sides": [
+      "Ten times as long",
+      "A few days more"
+     ],
+     "answer": 1
+    },
+    "next": "multiply school by 10 and count the days again"
+   },
+   {
+    "mode": "new",
+    "whatif": "you count only the new sniffles each day?",
+    "mystery": "The worst day for new colds isn't the day everyone has it. So when is it?",
+    "search": "logistic growth curve",
+    "bet": {
+     "q": "The day with the most new colds: when about half the school has it, or when nearly everyone does?",
+     "sides": [
+      "About half",
+      "Nearly everyone"
+     ],
+     "answer": 0
+    },
+    "next": "draw new colds per day as bars under the curve and mark the tallest one"
+   },
+   {
+    "mode": "rumour",
+    "whatif": "it's a rumour, and you only believe it from two people?",
+    "mystery": "A cold needs one cough. A rumour might need two friends. Is that slower, or a different game?",
+    "search": "complex contagion",
+    "bet": {
+     "q": "One kid starts a rumour that needs two tellers. Does it ever spread?",
+     "sides": [
+      "Yes, just slower",
+      "No, it's stuck at one"
+     ],
+     "answer": 1
+    },
+    "next": "set starters to 2 and see what one extra kid changes"
+   }
+  ]
+ },
+ {
+  "slug": "test-says-im-sick",
+  "title": "The test says I'm sick. Am I?",
+  "name": "Positive, Probably",
+  "area": "body",
+  "concepts": [
+   "chance",
+   "percentages"
+  ],
+  "explain": {
+   "point": "If 2 in 100 kids are ill, a test that says yes is right only about 27% of the time.",
+   "steps": [
+    "ask it: the test says I'm sick, am I?",
+    "test a whole crowd and colour the right yeses and the wrong yeses",
+    "see the wrong yeses from all the well kids outnumber the real ones"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "half",
+    "whatif": "half the school has it?",
+    "mystery": "Same test, same stripe. Why would it mean more when more people are ill?",
+    "search": "positive predictive value",
+    "bet": {
+     "q": "Half the school is ill and your test says yes. Now is it right more than 9 times in 10?",
+     "sides": [
+      "Yes",
+      "No"
+     ],
+     "answer": 0
+    },
+    "next": "drag sick_in_100 up to 50 and watch the two piles of positives"
+   },
+   {
+    "mode": "twice",
+    "whatif": "you test twice and both say yes?",
+    "mystery": "One yes was shaky. How much does a second yes add?",
+    "search": "bayes theorem two positive tests",
+    "bet": {
+     "q": "Two yeses, with 2 in 100 ill. Better than 8 in 10 that you have it, or still a coin flip?",
+     "sides": [
+      "Better than 8 in 10",
+      "Still a coin flip"
+     ],
+     "answer": 0
+    },
+    "next": "run the positives through the test a second time and count who's left"
+   },
+   {
+    "mode": "no",
+    "whatif": "the test says no?",
+    "mystery": "A yes was wrong most of the time. Is a no just as shaky?",
+    "search": "negative predictive value",
+    "bet": {
+     "q": "With 2 in 100 ill, which can you trust more?",
+     "sides": [
+      "A yes",
+      "A no"
+     ],
+     "answer": 1
+    },
+    "next": "colour the negatives instead and count the ill ones hiding in them"
+   }
+  ]
+ },
+ {
+  "slug": "heartbeats-in-a-lifetime",
+  "title": "How many heartbeats do I get in a lifetime?",
+  "name": "Three Billion Beats",
+  "area": "body",
+  "concepts": [
+   "big numbers",
+   "ratios"
+  ],
+  "explain": {
+   "point": "At 70 beats a minute for 80 years, your heart beats about 2.9 billion times.",
+   "steps": [
+    "ask it: how many heartbeats do I get in a lifetime?",
+    "tick a counter through a minute, a day, a year",
+    "jump to 80 years and watch it pass 2.9 billion"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "mouse",
+    "whatif": "you were a mouse, or an elephant?",
+    "mystery": "A mouse heart races and an elephant heart plods. Who gets more beats before the end?",
+    "search": "heartbeats per lifetime mammals",
+    "bet": {
+     "q": "A mouse's heart goes 20 times faster than an elephant's. Does the elephant get 20 times the beats in its life, or less than double?",
+     "sides": [
+      "About 20 times",
+      "Less than double"
+     ],
+     "answer": 1
+    },
+    "next": "swap in pulse 600 for 2 years, then pulse 30 for 60 years, and race the counters"
+   },
+   {
+    "mode": "blood",
+    "whatif": "you count the blood instead of the beats?",
+    "mystery": "Each beat pushes out about a third of a cup. Where does that add up to over a life?",
+    "search": "cardiac output per day litres",
+    "bet": {
+     "q": "All the blood your heart pumps in a lifetime. One swimming pool, or dozens?",
+     "sides": [
+      "About one pool",
+      "Dozens"
+     ],
+     "answer": 1
+    },
+    "next": "multiply every beat by 70 ml and fill pools of 2.5 million litres"
+   },
+   {
+    "mode": "billion",
+    "whatif": "you look for your billionth beat?",
+    "mystery": "Somewhere in your life the counter rolls past 1,000,000,000. Have you had it yet?",
+    "search": "age in heartbeats",
+    "bet": {
+     "q": "Your billionth heartbeat. Before you're 30, or after 60?",
+     "sides": [
+      "Before 30",
+      "After 60"
+     ],
+     "answer": 0
+    },
+    "next": "run the counter by age and stop it when it hits a billion"
+   }
+  ]
+ },
+ {
+  "slug": "life-spent-asleep",
+  "title": "How much of my life have I spent asleep?",
+  "name": "Years in Bed",
+  "area": "body",
+  "concepts": [
+   "ratios",
+   "counting"
+  ],
+  "explain": {
+   "point": "Sleeping 8 hours a night, a 15-year-old has already spent 5 years asleep, a third of their life.",
+   "steps": [
+    "ask it: how much of my life have I spent asleep?",
+    "shade a third of every year of your life dark",
+    "slide the dark parts together into 5 whole years"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "dreams",
+    "whatif": "you only count the dreaming?",
+    "mystery": "You dream for around two hours a night and forget nearly all of it. What does that add up to?",
+    "search": "REM sleep hours per night",
+    "bet": {
+     "q": "By 80, how long have you spent dreaming? Months, or years?",
+     "sides": [
+      "Months",
+      "Years"
+     ],
+     "answer": 1
+    },
+    "next": "shade 2 hours of each night and stack them up to age 80"
+   },
+   {
+    "mode": "six",
+    "whatif": "you slept 6 hours instead of 8, for life?",
+    "mystery": "Two hours a night back. How big is the pile by the time you're old? (Your body may send a bill. This only counts hours.)",
+    "search": "sleep deprivation long term",
+    "bet": {
+     "q": "Sleep 6 instead of 8 until you're 80. Under 2 extra years awake, or over 6?",
+     "sides": [
+      "Under 2",
+      "Over 6"
+     ],
+     "answer": 1
+    },
+    "next": "set hours to 6 and compare the awake bars at 80"
+   },
+   {
+    "mode": "koala",
+    "whatif": "you were a koala?",
+    "mystery": "Koalas sleep about 20 hours a day. How much of a koala's life does it actually see?",
+    "search": "animals sleep hours per day",
+    "bet": {
+     "q": "A 12-year-old koala. Has it been awake for about 2 years, or about 6?",
+     "sides": [
+      "About 2",
+      "About 6"
+     ],
+     "answer": 0
+    },
+    "next": "set hours to 20 and age to 12"
+   }
+  ]
+ },
+ {
+  "slug": "group-chat-always-awake",
+  "title": "Is someone in the group chat always awake?",
+  "name": "The Chat Never Sleeps",
+  "area": "friends",
+  "concepts": [
+   "chance",
+   "averages"
+  ],
+  "explain": {
+   "point": "If 8 friends each sleep 8 hours from somewhere between 9 pm and 3 am, the whole chat is asleep for about 3.3 hours a night.",
+   "steps": [
+    "ask it: is someone in the group chat always awake?",
+    "draw each friend's sleep as a bar on one night's timeline",
+    "find the stretch where every bar overlaps, from the last bedtime to the first wake-up"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "abroad",
+    "whatif": "one of you moves to the other side of the world?",
+    "mystery": "One friend's night is now everyone else's day. What happens to the quiet hours?",
+    "search": "time zones overlap",
+    "bet": {
+     "q": "One friend is 12 hours ahead. Is the chat still fully asleep at some point most nights?",
+     "sides": [
+      "Yes, most nights",
+      "Almost never"
+     ],
+     "answer": 1
+    },
+    "next": "shift one bar by 12 hours and look for a time when every bar is dark"
+   },
+   {
+    "mode": "crowd",
+    "whatif": "the chat grows to 40 people?",
+    "mystery": "More people, more night owls and early birds. Does the quiet stretch shrink away to nothing?",
+    "search": "range of uniform random samples",
+    "bet": {
+     "q": "40 friends. Does the silent stretch shrink to nothing, or stop at about 2 hours?",
+     "sides": [
+      "Shrinks to nothing",
+      "Stops at about 2 hours"
+     ],
+     "answer": 1
+    },
+    "next": "drag friends up to 40 and watch the gap where every bar is dark"
+   },
+   {
+    "mode": "chaos",
+    "whatif": "everyone sleeps at a totally random time of day?",
+    "mystery": "No bedtimes, no pattern. Eight people, each asleep a third of the day. Are they ever all out at once?",
+    "search": "probability points on a circle within an arc",
+    "bet": {
+     "q": "8 friends with random sleep. On a given day, is there likely a moment when all of them are asleep?",
+     "sides": [
+      "Likely",
+      "Almost never"
+     ],
+     "answer": 1
+    },
+    "next": "spin each bar to a random spot on the clock and count the days with a fully dark moment"
+   }
+  ]
+ },
+ {
+  "slug": "dark-when-alarm-goes",
+  "title": "Why is it still dark when my alarm goes off?",
+  "name": "Winter Mornings",
+  "area": "weather",
+  "concepts": [
+   "angles",
+   "graphs"
+  ],
+  "explain": {
+   "point": "At 45 degrees north the shortest day is only 8.6 hours long, so the sun doesn't come up until about 7:43.",
+   "steps": [
+    "ask it: why is it still dark when my alarm goes off?",
+    "tilt the Earth and shade its night side at your latitude",
+    "watch the day shrink to 8.6 hours and sunrise slide past your alarm"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "equator",
+    "whatif": "you lived on the equator?",
+    "mystery": "Up north the days swing from short to long. What's left of that swing at the equator?",
+    "search": "day length by latitude",
+    "bet": {
+     "q": "On the equator, how much longer is the longest day than the shortest?",
+     "sides": [
+      "About 2 hours",
+      "Almost nothing"
+     ],
+     "answer": 1
+    },
+    "next": "set latitude to 0 and plot day length over the year"
+   },
+   {
+    "mode": "fastest",
+    "whatif": "you count how fast the days are changing?",
+    "mystery": "After the shortest day, mornings barely move for weeks. When do the days stretch fastest?",
+    "search": "rate of change of day length equinox",
+    "bet": {
+     "q": "When do the days get longer fastest: just after the shortest day, or around March?",
+     "sides": [
+      "Just after the shortest day",
+      "Around March"
+     ],
+     "answer": 1
+    },
+    "next": "plot how many minutes each day gains and find the tallest point"
+   },
+   {
+    "mode": "arctic",
+    "whatif": "you lived inside the Arctic Circle?",
+    "mystery": "Keep going north and the shortest day keeps shrinking. Does it stop at zero?",
+    "search": "polar night",
+    "bet": {
+     "q": "At 70 degrees north on the shortest day, how long is the sun up?",
+     "sides": [
+      "About 2 hours",
+      "Not at all"
+     ],
+     "answer": 1
+    },
+    "next": "drag latitude from 60 to 70 and watch the day length"
+   }
+  ]
+ },
+ {
+  "slug": "count-on-my-fingers",
+  "title": "How high can I count on my fingers?",
+  "name": "Finger Binary",
+  "area": "school",
+  "concepts": [
+   "counting",
+   "big numbers"
+  ],
+  "explain": {
+   "point": "With each finger either up or down, ten fingers count from 0 to 1023, not just to 10.",
+   "steps": [
+    "ask it: how high can I count on my fingers?",
+    "give each finger a value that doubles: 1, 2, 4, 8 and on",
+    "flip fingers up and down and watch the count reach 1023"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "half",
+    "whatif": "each finger can be down, half up or up?",
+    "mystery": "Two positions got you past a thousand. What does a third position buy?",
+    "search": "ternary numeral system",
+    "bet": {
+     "q": "Three positions per finger on ten fingers. Past 3,000, or past 50,000?",
+     "sides": [
+      "Past 3,000",
+      "Past 50,000"
+     ],
+     "answer": 1
+    },
+    "next": "change positions from 2 to 3 and watch the top number"
+   },
+   {
+    "mode": "joints",
+    "whatif": "you count on your finger joints with your thumb?",
+    "mystery": "Some people tap the three joints of each finger with a thumb. Twelve on one hand. Does that beat up-and-down?",
+    "search": "counting to 12 on finger joints base 60",
+    "bet": {
+     "q": "One hand only. Tapping joints, or fingers up and down: which counts higher?",
+     "sides": [
+      "Joints",
+      "Up and down"
+     ],
+     "answer": 1
+    },
+    "next": "draw one hand both ways and count how many numbers each can show"
+   },
+   {
+    "mode": "class",
+    "whatif": "your whole class lines up and joins in?",
+    "mystery": "Thirty people, three hundred fingers, one giant number. How big?",
+    "search": "powers of two 2^300",
+    "bet": {
+     "q": "30 of you in a row. Can you count past the number of atoms in the universe?",
+     "sides": [
+      "No chance",
+      "Yes"
+     ],
+     "answer": 1
+    },
+    "next": "set fingers to 300 and print the number"
+   }
+  ]
+ },
+ {
+  "slug": "giant-me-stand-up",
+  "title": "Could a giant version of me even stand up?",
+  "name": "Giant Me",
+  "area": "body",
+  "concepts": [
+   "scaling",
+   "area and volume"
+  ],
+  "explain": {
+   "point": "Twice as tall means 8 times the weight on bones only 4 times as thick, so every bone carries double the load.",
+   "steps": [
+    "ask it: could a giant version of me even stand up?",
+    "build a body from cubes and scale it up two times",
+    "count the weight cubes and the bone squares and see the weight win"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "tiny",
+    "whatif": "you were shrunk to the size of an ant?",
+    "mystery": "Going up makes you weak for your weight. So what does going down do?",
+    "search": "square cube law ant strength",
+    "bet": {
+     "q": "Shrunk 100 times smaller. For your weight, are you stronger or weaker than before?",
+     "sides": [
+      "Stronger",
+      "Weaker"
+     ],
+     "answer": 0
+    },
+    "next": "set times_taller to 0.01 and compare the strength bar with the weight bar"
+   },
+   {
+    "mode": "skin",
+    "whatif": "you count your skin instead of your weight?",
+    "mystery": "Skin is how you lose heat. Does a giant have enough of it?",
+    "search": "surface area to volume ratio animals",
+    "bet": {
+     "q": "Twice as tall, same shape. How much more skin?",
+     "sides": [
+      "Twice as much",
+      "Four times as much"
+     ],
+     "answer": 1
+    },
+    "next": "add a third bar for skin and drag times_taller from 1 to 2"
+   },
+   {
+    "mode": "jump",
+    "whatif": "giant you tries to jump?",
+    "mystery": "More muscle, but more to lift. How high does a giant get off the ground?",
+    "search": "why all animals jump the same height",
+    "bet": {
+     "q": "Twice as tall with muscles to match. Do you jump twice as high, or about the same height?",
+     "sides": [
+      "Twice as high",
+      "About the same"
+     ],
+     "answer": 1
+    },
+    "next": "work out jump energy divided by weight for sizes 1, 2 and 5"
+   }
+  ]
+ },
+ {
+  "slug": "taller-than-my-parents",
+  "title": "Will I end up taller than my parents?",
+  "name": "The Pull to the Middle",
+  "area": "home",
+  "concepts": [
+   "averages",
+   "chance"
+  ],
+  "explain": {
+   "point": "Kids of parents 10 cm above average end up only about 7 cm above on average, pulled back toward the middle.",
+   "steps": [
+    "ask it: will I end up taller than my parents?",
+    "drop lots of kids around their parents' height, each with some luck added",
+    "see the pile land closer to the average than the parents"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "short",
+    "whatif": "your parents are both short?",
+    "mystery": "Tall parents tend to have kids a bit less tall. What do short parents tend to have?",
+    "search": "regression toward the mean height Galton",
+    "bet": {
+     "q": "Parents 10 cm below average. Are their kids more likely to be taller than them, or shorter?",
+     "sides": [
+      "Taller",
+      "Shorter"
+     ],
+     "answer": 0
+    },
+    "next": "set parents_extra to -10 and count the dots above the parents' line"
+   },
+   {
+    "mode": "backwards",
+    "whatif": "you start from tall kids and look back at their parents?",
+    "mystery": "If kids slide toward the middle, the parents of tall kids must be giants. Are they?",
+    "search": "regression fallacy",
+    "bet": {
+     "q": "Take kids 10 cm above average. Are their parents, on average, even taller, or closer to the middle?",
+     "sides": [
+      "Even taller",
+      "Closer to the middle"
+     ],
+     "answer": 1
+    },
+    "next": "keep only the kids near +10 and draw their parents' average"
+   },
+   {
+    "mode": "forever",
+    "whatif": "it goes on for ten generations?",
+    "mystery": "Every generation slides toward the middle. So does everyone end up the same height?",
+    "search": "regression to the mean does not reduce variance",
+    "bet": {
+     "q": "After ten generations of sliding toward the middle, is everyone nearly the same height?",
+     "sides": [
+      "Yes, nearly",
+      "No, as spread out as ever"
+     ],
+     "answer": 1
+    },
+    "next": "run ten generations and draw the spread of heights each time"
+   }
+  ]
+ },
+ {
+  "slug": "when-did-i-grow-fastest",
+  "title": "When was I growing fastest?",
+  "name": "The Growth Spurt",
+  "area": "body",
+  "concepts": [
+   "graphs",
+   "speed"
+  ],
+  "explain": {
+   "point": "You grew fastest as a baby: 26 cm in your first year, three times your best teenage year.",
+   "steps": [
+    "ask it: when was I growing fastest?",
+    "plot your height at every birthday from 0 to 19",
+    "draw how much each year added and see the first year tower over the teen spurt"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "percent",
+    "whatif": "you count it as a share of your height?",
+    "mystery": "Centimetres make the teenage spurt look big. What if you ask how much of yourself you added?",
+    "search": "growth rate percent per year",
+    "bet": {
+     "q": "In your biggest teenage year you add about 5% to your height. In your first year?",
+     "sides": [
+      "About 10%",
+      "About 50%"
+     ],
+     "answer": 1
+    },
+    "next": "divide each year's gain by the height at the start of that year"
+   },
+   {
+    "mode": "keep",
+    "whatif": "you kept your best teenage year going until 30?",
+    "mystery": "8 cm a year feels normal at 14. Carry it on. Where does it leave you?",
+    "search": "linear extrapolation tallest person",
+    "bet": {
+     "q": "8 cm a year from 14 to 30. Taller than the tallest person ever measured, at 272 cm?",
+     "sides": [
+      "Yes",
+      "No"
+     ],
+     "answer": 0
+    },
+    "next": "draw a straight line on from 14 at 8 cm a year"
+   },
+   {
+    "mode": "before",
+    "whatif": "you count the nine months before you were born?",
+    "mystery": "The chart starts at birth, at about 50 cm. You grew those 50 cm too. How fast?",
+    "search": "fetal growth rate length",
+    "bet": {
+     "q": "The fastest you ever grew. Your first year, or the nine months before it?",
+     "sides": [
+      "My first year",
+      "The nine months before"
+     ],
+     "answer": 1
+    },
+    "next": "add a point at minus 0.75 years and height 0 and look at the slopes"
+   }
+  ]
+ },
+ {
+  "slug": "size-ten-twice-size-five",
+  "title": "Is a size 10 foot twice as big as a size 5?",
+  "name": "Size Ten",
+  "area": "shopping",
+  "concepts": [
+   "ratios",
+   "percentages"
+  ],
+  "explain": {
+   "point": "A US size 10 is only 19% longer than a size 5; a shoe twice as long would be a size 32.",
+   "steps": [
+    "ask it: is a size 10 foot twice as big as a size 5?",
+    "line up a shoe for each size against a ruler",
+    "see the sizes start counting from a long shoe, not from zero"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "double",
+    "whatif": "you look for the size that really is double?",
+    "mystery": "If 10 isn't twice 5, what is?",
+    "search": "shoe size barleycorn",
+    "bet": {
+     "q": "Which US size is twice as long as a 5? A 10, or something past 30?",
+     "sides": [
+      "A 10",
+      "Past 30"
+     ],
+     "answer": 1
+    },
+    "next": "extend the scale until a bar is twice as long as the size 5 bar"
+   },
+   {
+    "mode": "euro",
+    "whatif": "you use European sizes?",
+    "mystery": "EU sizes run 38, 39, 40. A different scale. Does doubling work there?",
+    "search": "Paris point shoe size",
+    "bet": {
+     "q": "In EU sizes, is a 40 twice as long as a 20?",
+     "sides": [
+      "Yes",
+      "No"
+     ],
+     "answer": 0
+    },
+    "next": "switch the scale to EU and draw the 20 and the 40"
+   },
+   {
+    "mode": "degrees",
+    "whatif": "it's temperature instead of shoes?",
+    "mystery": "Shoe sizes don't start at zero. Neither does the thermometer. So what does 'twice as hot' mean?",
+    "search": "interval scale vs ratio scale",
+    "bet": {
+     "q": "Is 20 degrees C twice as hot as 10 degrees C?",
+     "sides": [
+      "Yes",
+      "No, only a few percent hotter"
+     ],
+     "answer": 1
+    },
+    "next": "redraw both bars from absolute zero, minus 273"
+   }
+  ]
+ },
+ {
+  "slug": "sister-half-my-age",
+  "title": "My sister is half my age. Will she always be?",
+  "name": "Catching Up",
+  "area": "home",
+  "concepts": [
+   "ratios",
+   "graphs"
+  ],
+  "explain": {
+   "point": "If she's 7 when you're 14, the gap stays 7 for ever, but her age as a share of yours climbs to 82.5% by the time you're 40.",
+   "steps": [
+    "ask it: my sister is half my age, will she always be?",
+    "grow two age bars one year at a time",
+    "watch the gap stay put while the share creeps toward 100%"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "gap",
+    "whatif": "you count the gap instead?",
+    "mystery": "One number about you two never changes and one never stops changing. Which is which?",
+    "search": "difference vs ratio",
+    "bet": {
+     "q": "As you both get older, which stays the same: the gap between your ages, or her age as a share of yours?",
+     "sides": [
+      "The gap",
+      "The share"
+     ],
+     "answer": 0
+    },
+    "next": "plot the gap and the share side by side from now until you're 80"
+   },
+   {
+    "mode": "triple",
+    "whatif": "you look for the day you were three times her age?",
+    "mystery": "She's half your age now. Was there ever a day you were exactly triple?",
+    "search": "age word problems algebra",
+    "bet": {
+     "q": "Was there a day when you were exactly three times her age?",
+     "sides": [
+      "Yes, one day",
+      "No, never exactly"
+     ],
+     "answer": 0
+    },
+    "next": "run the two bars backwards and stop when one is three times the other"
+   },
+   {
+    "mode": "dog",
+    "whatif": "it's your dog, in dog years?",
+    "mystery": "A dog born when you're 8 ages seven years for each of yours. Does it stay younger than you?",
+    "search": "dog years to human years",
+    "bet": {
+     "q": "A dog born when you're 8, ageing 7 dog years a year. Does it ever become older than you?",
+     "sides": [
+      "No, it was born later",
+      "Yes, before you're 10"
+     ],
+     "answer": 1
+    },
+    "next": "start a bar at age 8 that grows 7 times as fast and find where it crosses yours"
+   }
+  ]
+ },
+ {
+  "slug": "one-cell-to-me",
+  "title": "How many times did one cell split to make me?",
+  "name": "Forty-Six Splits",
+  "area": "body",
+  "concepts": [
+   "exponential growth",
+   "big numbers"
+  ],
+  "explain": {
+   "point": "Doubling from one cell, it takes only 46 splits to pass the 37 trillion cells in your body.",
+   "steps": [
+    "ask it: how many times did one cell split to make me?",
+    "split one dot into 2, 4, 8 and count the rounds",
+    "watch the count leap past 37 trillion at split 46"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "paper",
+    "whatif": "you fold a sheet of paper that many times?",
+    "mystery": "Folding doubles the layers just like splitting doubles the cells. Where does the stack end up?",
+    "search": "paper folding to the moon",
+    "bet": {
+     "q": "A sheet folded in half 45 times. As tall as a house, or past the Moon?",
+     "sides": [
+      "As tall as a house",
+      "Past the Moon"
+     ],
+     "answer": 1
+    },
+    "next": "start at 0.1 mm and double it 45 times next to a little Earth and Moon"
+   },
+   {
+    "mode": "last",
+    "whatif": "you stop one split early?",
+    "mystery": "You're almost done. One split left. How finished are you?",
+    "search": "last doubling exponential growth lily pad",
+    "bet": {
+     "q": "One split before the end. Are you 98% built, or half built?",
+     "sides": [
+      "98% built",
+      "Half built"
+     ],
+     "answer": 1
+    },
+    "next": "show the count after each split as a share of the final number"
+   },
+   {
+    "mode": "day",
+    "whatif": "every cell split once a day?",
+    "mystery": "If nothing slowed down and nothing died, how old would you be when you were finished?",
+    "search": "cell division rate human development",
+    "bet": {
+     "q": "One split a day, no cell ever dying. Fully built in about 7 weeks, or about 7 years?",
+     "sides": [
+      "About 7 weeks",
+      "About 7 years"
+     ],
+     "answer": 0
+    },
+    "next": "put a calendar under the counter, one day per split"
+   }
+  ]
+ },
+ {
+  "slug": "keep-up-with-tall-friend",
+  "title": "Why can't I keep up with my tall friend?",
+  "name": "Long Legs",
+  "area": "friends",
+  "concepts": [
+   "speed",
+   "ratios"
+  ],
+  "explain": {
+   "point": "Legs swing like pendulums: an 80 cm leg walks easily at about 5 km/h, and legs twice as long go about 1.4 times as fast.",
+   "steps": [
+    "ask it: why can't I keep up with my tall friend?",
+    "swing a short leg and a long leg as pendulums side by side",
+    "compare the strides and see the long legs pull ahead"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "double",
+    "whatif": "your legs were twice as long?",
+    "mystery": "Twice the leg. Twice the speed?",
+    "search": "Froude number walking speed",
+    "bet": {
+     "q": "Legs twice as long. Is your easy walking pace twice as fast?",
+     "sides": [
+      "Yes, twice",
+      "No, about 1.4 times"
+     ],
+     "answer": 1
+    },
+    "next": "set leg to 160 and compare the two walkers after ten seconds"
+   },
+   {
+    "mode": "steps",
+    "whatif": "you count steps a minute instead of speed?",
+    "mystery": "Your tall friend is faster. But whose feet are busier?",
+    "search": "pendulum period leg swing cadence",
+    "bet": {
+     "q": "Does your tall friend take more steps a minute than you, or fewer?",
+     "sides": [
+      "More",
+      "Fewer"
+     ],
+     "answer": 1
+    },
+    "next": "swing two pendulums of the two leg lengths and count swings in a minute"
+   },
+   {
+    "mode": "moon",
+    "whatif": "you both go for a walk on the Moon?",
+    "mystery": "A leg swings like a pendulum, and a pendulum needs gravity. What happens to your stride up there?",
+    "search": "why astronauts hop on the moon",
+    "bet": {
+     "q": "On the Moon, is your easy walking pace faster, or slower?",
+     "sides": [
+      "Faster, you're lighter",
+      "Slower"
+     ],
+     "answer": 1
+    },
+    "next": "set gravity to 1.62 and watch the pendulum and the walker"
+   }
+  ]
+ },
+ {
+  "slug": "cut-across-the-field",
+  "title": "How much time does cutting across the field save?",
+  "name": "The Shortcut",
+  "area": "school",
+  "concepts": [
+   "pythagoras",
+   "percentages"
+  ],
+  "explain": {
+   "point": "On a 100 m by 60 m field the diagonal is 116.6 m instead of 160 m round the edge, a 27% shortcut.",
+   "steps": [
+    "ask it: how much time does cutting across the field save?",
+    "walk round the edge and across the diagonal at the same time",
+    "draw the right triangle and see the diagonal arrive first"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "mud",
+    "whatif": "the grass is muddy and slows you down?",
+    "mystery": "The straight line is shortest. Is it still quickest when the ground fights back?",
+    "search": "fastest path two speeds Snell's law lifeguard",
+    "bet": {
+     "q": "Path at 1.4 m/s, mud at 1.0 m/s. Is the diagonal still quicker?",
+     "sides": [
+      "Yes, it's shorter",
+      "No, go round"
+     ],
+     "answer": 1
+    },
+    "next": "set grass_speed to 1.0 and race the two walkers"
+   },
+   {
+    "mode": "thin",
+    "whatif": "the field is long and thin?",
+    "mystery": "The shortcut never saves more than a fixed share. Which shape of field gets closest?",
+    "search": "triangle inequality",
+    "bet": {
+     "q": "Which field saves you the bigger share of the walk: a square one, or a long thin one?",
+     "sides": [
+      "The square",
+      "The long thin one"
+     ],
+     "answer": 0
+    },
+    "next": "drag field_length from 60 to 300 and watch the percent saved"
+   },
+   {
+    "mode": "stairs",
+    "whatif": "you cut the corner in tiny zigzag steps?",
+    "mystery": "Go along, then across, in a thousand tiny steps that hug the diagonal. It looks like the diagonal. Is it as short?",
+    "search": "staircase paradox",
+    "bet": {
+     "q": "A thousand tiny steps along and across, hugging the diagonal. Shorter than going round the edge?",
+     "sides": [
+      "Yes, nearly the diagonal",
+      "No, exactly the same"
+     ],
+     "answer": 1
+    },
+    "next": "double steps again and again and print the path length each time"
+   }
+  ]
+ },
+ {
+  "slug": "walk-straight-eyes-closed",
+  "title": "Can I walk in a straight line with my eyes closed?",
+  "name": "Blind Steps",
+  "area": "body",
+  "concepts": [
+   "chance",
+   "angles"
+  ],
+  "explain": {
+   "point": "If each step turns you a random couple of degrees, after 100 steps you're typically about 11 m off your line.",
+   "steps": [
+    "ask it: can I walk in a straight line with my eyes closed?",
+    "take steps that each turn a little at random",
+    "watch the path drift and measure how far it ends up from the line"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "double",
+    "whatif": "you take twice as many steps?",
+    "mystery": "A wobble on each step. Do twice the steps put you twice as far off?",
+    "search": "random walk heading error dead reckoning",
+    "bet": {
+     "q": "Twice as many steps. Do you end up about twice as far off your line, or nearly three times?",
+     "sides": [
+      "About twice",
+      "Nearly three times"
+     ],
+     "answer": 1
+    },
+    "next": "run 50, 100 and 200 steps and plot how far off each ends"
+   },
+   {
+    "mode": "lean",
+    "whatif": "every step turns you half a degree the same way?",
+    "mystery": "No wobble at all now. Just a tiny steady lean. Where does that take you?",
+    "search": "why people walk in circles when lost",
+    "bet": {
+     "q": "Half a degree to the left on every step. A gentle curve, or a full circle back to where you began?",
+     "sides": [
+      "A gentle curve",
+      "A full circle"
+     ],
+     "answer": 1
+    },
+    "next": "set wobble to 0 and lean to 0.5 and let the walker go for 720 steps"
+   },
+   {
+    "mode": "class",
+    "whatif": "your whole class sets off blindfold from the same spot?",
+    "mystery": "Everyone aims at the same tree. Where does the crowd end up?",
+    "search": "distribution of random walk endpoints",
+    "bet": {
+     "q": "30 blindfold walkers aiming at one tree. Do most end up near the line to it, or spread evenly across the field?",
+     "sides": [
+      "Mostly near the line",
+      "Spread evenly"
+     ],
+     "answer": 0
+    },
+    "next": "draw 30 paths from the same start and look at where the ends bunch"
+   }
+  ]
+ },
+ {
+  "slug": "walked-there-ran-back",
+  "title": "I walked there and ran back. What was my average speed?",
+  "name": "Not the Middle",
+  "area": "travel",
+  "concepts": [
+   "averages",
+   "speed"
+  ],
+  "explain": {
+   "point": "Walk there at 4 km/h and run back at 12, and your average is 6 km/h, not 8, because you spend three times as long walking.",
+   "steps": [
+    "ask it: I walked there and ran back, what was my average speed?",
+    "race a walker out and a runner back on a timeline",
+    "see the walking eat most of the time and pull the average down to 6"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "time",
+    "whatif": "you ran for half the time instead of half the distance?",
+    "mystery": "The average came out below the middle. Is there a way of splitting the trip that puts it back?",
+    "search": "average speed time vs distance",
+    "bet": {
+     "q": "Walk for half an hour at 4, run for half an hour at 12. Is the average 8 now?",
+     "sides": [
+      "Yes",
+      "No, still 6"
+     ],
+     "answer": 0
+    },
+    "next": "split the trip by time and draw the average line again"
+   },
+   {
+    "mode": "catch",
+    "whatif": "you want to average 8 for the whole trip?",
+    "mystery": "You walked out at 4. How fast do you have to come back to average 8 overall?",
+    "search": "average speed impossible puzzle",
+    "bet": {
+     "q": "Out at 4 km/h. How fast back to average 8 for the trip?",
+     "sides": [
+      "12 km/h",
+      "You can't"
+     ],
+     "answer": 1
+    },
+    "next": "raise run_speed to 12, 50, then 1000 and watch the average"
+   },
+   {
+    "mode": "hill",
+    "whatif": "it's a hill: up at 2, down at 6?",
+    "mystery": "Slow up, fast down, same path. Does the downhill pay you back?",
+    "search": "harmonic mean",
+    "bet": {
+     "q": "Up at 2, down at 6. Would a flat walk at 4 the whole way be quicker?",
+     "sides": [
+      "Yes",
+      "No, the same"
+     ],
+     "answer": 0
+    },
+    "next": "set walk_speed to 2 and run_speed to 6 and race a steady 4"
+   }
+  ]
+ },
+ {
+  "slug": "dog-runs-between-us",
+  "title": "My dog runs between me and my friend. How far?",
+  "name": "Back and Forth",
+  "area": "friends",
+  "concepts": [
+   "speed",
+   "sequences"
+  ],
+  "explain": {
+   "point": "Walking toward each other from 200 m you meet after 71.4 seconds, so the dog runs 357 m, with no need to add up its trips.",
+   "steps": [
+    "ask it: my dog runs between me and my friend, how far does it go?",
+    "send the dog back and forth as the gap closes",
+    "skip the trips: time until you meet times the dog's speed is 357 m"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "turns",
+    "whatif": "you count how many times the dog turns round?",
+    "mystery": "Each run is shorter than the last. How many are there before you meet?",
+    "search": "fly between two trains puzzle",
+    "bet": {
+     "q": "How many times does the dog turn round before you meet?",
+     "sides": [
+      "About 10",
+      "There's no last one"
+     ],
+     "answer": 1
+    },
+    "next": "print each leg's length and see what you multiply by each time"
+   },
+   {
+    "mode": "still",
+    "whatif": "your friend stands still and only you walk?",
+    "mystery": "Only one of you is closing the gap now. What does that do to the dog's total?",
+    "search": "relative speed closing time",
+    "bet": {
+     "q": "Only you walk. Does the dog run the same distance, or twice as far?",
+     "sides": [
+      "The same",
+      "Twice as far"
+     ],
+     "answer": 1
+    },
+    "next": "set friend_speed to 0 and read the dog's total"
+   },
+   {
+    "mode": "ball",
+    "whatif": "it's a bouncy ball instead of a dog?",
+    "mystery": "A ball that comes back to 60% of its height each bounce. It keeps bouncing for ever. Does it travel for ever?",
+    "search": "geometric series bouncing ball",
+    "bet": {
+     "q": "Dropped from 1 metre, 60% back every bounce, bouncing for ever. Does it travel an endless distance?",
+     "sides": [
+      "Yes, endless",
+      "No, 4 metres"
+     ],
+     "answer": 1
+    },
+    "next": "add up the falls and rises bounce by bounce and watch the total settle"
+   }
+  ]
+ },
+ {
+  "slug": "shadow-races-ahead",
+  "title": "Why does my shadow race ahead under a street light?",
+  "name": "Shadow Race",
+  "area": "body",
+  "concepts": [
+   "ratios",
+   "speed"
+  ],
+  "explain": {
+   "point": "Under a 5 m street light, walking at 1.4 m/s, the tip of your shadow moves at a steady 2.09 m/s, faster than you.",
+   "steps": [
+    "ask it: why does my shadow race ahead under a street light?",
+    "draw the light ray over your head to the ground as you walk",
+    "see the two similar triangles make the tip move faster at a steady speed"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "low",
+    "whatif": "the lamp is barely taller than you?",
+    "mystery": "A high lamp gives a lazy shadow. Bring the lamp down to just over your head. What then?",
+    "search": "similar triangles shadow length",
+    "bet": {
+     "q": "A lamp 15 cm taller than you. Is your shadow's head a bit quicker than you, or quicker than a car in town?",
+     "sides": [
+      "A bit quicker",
+      "Quicker than a car"
+     ],
+     "answer": 1
+    },
+    "next": "lower lamp to 15 cm above your height and read the tip's speed"
+   },
+   {
+    "mode": "sunset",
+    "whatif": "it's the sun instead of a lamp?",
+    "mystery": "The sun is so far away that walking does nothing. Your shadow only changes with the time of day. When is it exactly as long as you are tall?",
+    "search": "shadow length sun elevation angle",
+    "bet": {
+     "q": "When is your shadow exactly as long as you are tall?",
+     "sides": [
+      "At midday",
+      "When the sun is halfway up the sky"
+     ],
+     "answer": 1
+    },
+    "next": "swap the lamp for a sun and turn its angle until the shadow matches your height"
+   },
+   {
+    "mode": "two",
+    "whatif": "you walk between two street lights?",
+    "mystery": "Now you have two shadows, one growing and one shrinking. What do they add up to?",
+    "search": "related rates shadow problem",
+    "bet": {
+     "q": "Between two lamps. As you walk, does the total length of your two shadows change?",
+     "sides": [
+      "Yes",
+      "No, it stays the same"
+     ],
+     "answer": 1
+    },
+    "next": "add a second lamp 20 metres on and print the sum of the two shadow lengths"
+   }
+  ]
+ },
+ {
+  "slug": "outside-lane-starts-ahead",
+  "title": "Why does the outside lane start so far ahead?",
+  "name": "The Stagger",
+  "area": "sport",
+  "concepts": [
+   "circles"
+  ],
+  "explain": {
+   "point": "Each lane out adds 2π times the 1.22 m lane width, 7.67 m a lap, so lane 4 starts 23 m ahead of lane 1.",
+   "steps": [
+    "ask it: why does the outside lane start so far ahead?",
+    "run two lanes round the bends side by side",
+    "measure the extra and see it's 2π times the lane width, whatever the bend"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "huge",
+    "whatif": "the track were ten times bigger?",
+    "mystery": "A bigger track has bigger bends. Does each lane need a bigger head start?",
+    "search": "circumference radius 2 pi r",
+    "bet": {
+     "q": "A track ten times the size, same lane width. Is the head start per lane ten times bigger?",
+     "sides": [
+      "Yes",
+      "No, exactly the same"
+     ],
+     "answer": 1
+    },
+    "next": "multiply the bend radius by 10 and print the extra distance for lane 2"
+   },
+   {
+    "mode": "bend",
+    "whatif": "the race only has one bend?",
+    "mystery": "The 200 metres goes round one bend, not two. What happens to the head start?",
+    "search": "200m stagger",
+    "bet": {
+     "q": "One bend instead of two. Is the head start the same, or half?",
+     "sides": [
+      "The same",
+      "Half"
+     ],
+     "answer": 1
+    },
+    "next": "draw the 200 start and measure the gap between lanes 1 and 2"
+   },
+   {
+    "mode": "earth",
+    "whatif": "you walk right round the Earth?",
+    "mystery": "Your feet go round the Earth. Your head goes round a slightly bigger circle. How much bigger?",
+    "search": "rope around the earth puzzle",
+    "bet": {
+     "q": "On a walk round the equator, how much further does your head go than your feet?",
+     "sides": [
+      "About 10 metres",
+      "About 10 kilometres"
+     ],
+     "answer": 0
+    },
+    "next": "swap the track for the Earth and the lane width for your height"
+   }
+  ]
+ },
+ {
+  "slug": "how-far-is-the-horizon",
+  "title": "How far away is the horizon?",
+  "name": "Edge of the Sea",
+  "area": "travel",
+  "concepts": [
+   "pythagoras",
+   "circles"
+  ],
+  "explain": {
+   "point": "With your eyes 1.6 m up, the horizon is only about 4.5 km away.",
+   "steps": [
+    "ask it: how far away is the horizon?",
+    "draw the Earth as a circle and a line from your eyes that just touches it",
+    "use the right triangle to get 4.5 km"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "climb",
+    "whatif": "you look from a tenth-floor window?",
+    "mystery": "Twenty times higher up. Twenty times further?",
+    "search": "distance to horizon formula",
+    "bet": {
+     "q": "From 30 metres up instead of 1.6. Do you see about 20 times further, or about 4 times?",
+     "sides": [
+      "About 20 times",
+      "About 4 times"
+     ],
+     "answer": 1
+    },
+    "next": "set eye_height to 3000 and compare the two sight lines"
+   },
+   {
+    "mode": "moon",
+    "whatif": "you stood on the Moon?",
+    "mystery": "The Moon is a much smaller ball. Does the edge come closer, or move away?",
+    "search": "horizon distance on the moon",
+    "bet": {
+     "q": "On the Moon, is the horizon nearer or further than on Earth?",
+     "sides": [
+      "Nearer",
+      "Further"
+     ],
+     "answer": 0
+    },
+    "next": "change the planet's radius to 1737 km and redraw the line"
+   },
+   {
+    "mode": "ship",
+    "whatif": "you watch a ship sail away?",
+    "mystery": "If the sea curves, a ship shouldn't just get smaller. What goes first?",
+    "search": "ship disappearing over horizon hull down",
+    "bet": {
+     "q": "A ship sails off. What drops out of sight first?",
+     "sides": [
+      "The top of the mast",
+      "The hull"
+     ],
+     "answer": 1
+    },
+    "next": "slide a ship out to 10 km and draw your sight line skimming the sea"
+   }
+  ]
+ },
+ {
+  "slug": "cover-moon-with-thumb",
+  "title": "Can I cover the Moon with my thumb?",
+  "name": "Thumb Over the Moon",
+  "area": "body",
+  "concepts": [
+   "angles",
+   "ratios"
+  ],
+  "explain": {
+   "point": "At arm's length, something just 5.9 mm wide covers the Moon, so a 2 cm thumb hides it more than three times over.",
+   "steps": [
+    "ask it: can I cover the Moon with my thumb?",
+    "draw lines from your eye past your thumb out to the Moon",
+    "see the Moon fit inside the thumb's angle three times"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "rising",
+    "whatif": "it's the huge Moon just coming up?",
+    "mystery": "Low over the rooftops the Moon looks enormous. Does it need a bigger thumb?",
+    "search": "moon illusion",
+    "bet": {
+     "q": "The Moon low on the horizon and the Moon high overhead. Which needs more thumb to cover?",
+     "sides": [
+      "The low one",
+      "Neither, they're the same"
+     ],
+     "answer": 1
+    },
+    "next": "move the Moon from the horizon to overhead and measure the angle each time"
+   },
+   {
+    "mode": "sun",
+    "whatif": "you compare the Moon with the Sun?",
+    "mystery": "The Sun is 400 times wider than the Moon. So why do eclipses fit so neatly?",
+    "search": "why sun and moon same angular size",
+    "bet": {
+     "q": "The Sun is 400 times wider than the Moon. In the sky, does it look bigger?",
+     "sides": [
+      "Yes, far bigger",
+      "No, about the same"
+     ],
+     "answer": 1
+    },
+    "next": "draw both with their real sizes and distances and compare the two angles"
+   },
+   {
+    "mode": "friend",
+    "whatif": "you cover a friend across the field instead?",
+    "mystery": "If your thumb just hides someone, you can work out how far away they are. How?",
+    "search": "estimating distance with thumb artillery",
+    "bet": {
+     "q": "Your friend, 170 cm tall, looks exactly as tall as your thumb is wide (2 cm). How far away are they?",
+     "sides": [
+      "About 55 metres",
+      "About 500 metres"
+     ],
+     "answer": 0
+    },
+    "next": "draw the two matching triangles and solve for the long side"
+   }
+  ]
+ },
+ {
+  "slug": "wheels-spin-backwards",
+  "title": "Why do car wheels spin backwards in videos?",
+  "name": "Backwards Wheels",
+  "area": "phones",
+  "concepts": [
+   "remainders",
+   "speed"
+  ],
+  "explain": {
+   "point": "At 30 frames a second and 42 km/h, each spoke moves 0.97 of a gap per frame, so it looks like it slipped back a little.",
+   "steps": [
+    "ask it: why do car wheels spin backwards in videos?",
+    "show only the frames the camera catches of a spinning wheel",
+    "see each spoke land just short of the last one's spot, so it looks backwards"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "mark",
+    "whatif": "one spoke is painted red?",
+    "mystery": "Five spokes that all look the same can fool a camera. What about one you can tell apart?",
+    "search": "wagon wheel effect",
+    "bet": {
+     "q": "With one red spoke to follow, does the wheel still look backwards at 42 km/h?",
+     "sides": [
+      "Yes",
+      "No"
+     ],
+     "answer": 1
+    },
+    "next": "paint one spoke red and step through the frames"
+   },
+   {
+    "mode": "still",
+    "whatif": "you look for the speed where it stops?",
+    "mystery": "Between forwards and backwards there has to be a speed where it looks frozen. Is there?",
+    "search": "temporal aliasing stroboscopic effect",
+    "bet": {
+     "q": "Is there a speed where the turning wheel looks dead still on video?",
+     "sides": [
+      "Yes",
+      "No, it always creeps"
+     ],
+     "answer": 0
+    },
+    "next": "nudge the car's speed up from 40 until the spokes stop moving"
+   },
+   {
+    "mode": "lamp",
+    "whatif": "there's no camera, only a flickering street lamp?",
+    "mystery": "Some lamps flash 100 times a second, too quick to notice. Is that enough to freeze a wheel for your own eyes?",
+    "search": "stroboscopic effect lighting flicker",
+    "bet": {
+     "q": "Under a lamp flashing 100 times a second, could a spinning wheel look frozen with no camera at all?",
+     "sides": [
+      "Yes",
+      "No, you need a camera"
+     ],
+     "answer": 0
+    },
+    "next": "set fps to 100 and find the speed where the spokes stand still"
+   }
+  ]
+ },
+ {
+  "slug": "seven-out-of-ten-cola",
+  "title": "I got 7 out of 10. Can I really tell the two colas apart?",
+  "name": "Lucky Tongue",
+  "area": "food",
+  "concepts": [
+   "chance"
+  ],
+  "explain": {
+   "point": "Just guessing, you'd score 7 or more out of 10 about 1 time in 6.",
+   "steps": [
+    "ask it: I got 7 out of 10, can I really tell the colas apart?",
+    "have a guesser flip a coin for every cup, over and over",
+    "pile up the scores and see 7 or more come up 17% of the time"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "twenty",
+    "whatif": "you get 14 out of 20 instead?",
+    "mystery": "Same score, 70 percent. Same proof?",
+    "search": "binomial test sample size",
+    "bet": {
+     "q": "14 out of 20 is the same 70% as 7 out of 10. Just as easy to fluke, or harder?",
+     "sides": [
+      "Just as easy",
+      "Harder"
+     ],
+     "answer": 1
+    },
+    "next": "set cups to 20 and count the pure guessers who reach 70%"
+   },
+   {
+    "mode": "odd",
+    "whatif": "it's three cups and you pick the odd one out?",
+    "mystery": "Two cups of one cola and one of the other. A guess is right 1 time in 3 now, not 1 in 2. What does that do to 7 out of 10?",
+    "search": "triangle test sensory",
+    "bet": {
+     "q": "With odd-one-out rounds, is 7 out of 10 easier to fluke, or harder?",
+     "sides": [
+      "Easier",
+      "Harder"
+     ],
+     "answer": 1
+    },
+    "next": "change the guess chance from 1/2 to 1/3 and rerun the thousand guessers"
+   },
+   {
+    "mode": "class",
+    "whatif": "your whole class takes the test by guessing?",
+    "mystery": "Someone always comes out looking like an expert. How likely is that?",
+    "search": "multiple comparisons lady tasting tea",
+    "bet": {
+     "q": "30 people guess blind. Does someone score 9 or 10 out of 10 more often than 1 time in 4?",
+     "sides": [
+      "Yes",
+      "No"
+     ],
+     "answer": 0
+    },
+    "next": "run 30 guessers at a time and count the runs with a 9 or a 10"
+   }
+  ]
+ },
+ {
+  "slug": "siren-drops-as-it-passes",
+  "title": "Why does the siren drop as the ambulance passes?",
+  "name": "The Siren Drop",
+  "area": "travel",
+  "concepts": [
+   "speed",
+   "ratios"
+  ],
+  "explain": {
+   "point": "A 700 Hz siren at 60 km/h sounds like 736 Hz coming and 668 Hz going, and the pitch steps down right as it passes.",
+   "steps": [
+    "ask it: why does the siren drop as the ambulance passes?",
+    "draw the sound rings bunching up in front and spreading out behind",
+    "count the rings reaching you before and after it passes"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "back",
+    "whatif": "you stand back from the road?",
+    "mystery": "At the kerb the note falls off a cliff. From across a field it slides. Why would where you stand change the tune?",
+    "search": "Doppler effect passing source graph",
+    "bet": {
+     "q": "At the kerb, or 20 metres back from the road. Where does the drop in pitch happen faster?",
+     "sides": [
+      "At the kerb",
+      "20 metres back"
+     ],
+     "answer": 0
+    },
+    "next": "move the listener from 1 metre to 20 metres off the road and plot the pitch against time"
+   },
+   {
+    "mode": "swap",
+    "whatif": "the siren's parked and you drive past it?",
+    "mystery": "Same speed, same gap closing. Surely the same two notes?",
+    "search": "Doppler effect moving observer vs moving source",
+    "bet": {
+     "q": "You pass a parked siren at 60, or it passes you at 60. Exactly the same notes?",
+     "sides": [
+      "Exactly the same",
+      "Close, but not the same"
+     ],
+     "answer": 1
+    },
+    "next": "swap which one moves and print the two pitches to one decimal place"
+   },
+   {
+    "mode": "sonic",
+    "whatif": "the ambulance could go as fast as sound?",
+    "mystery": "Push the speed up and the note coming at you climbs. What does the sum say at the speed of sound itself?",
+    "search": "sonic boom Doppler",
+    "bet": {
+     "q": "At the speed of sound, what does the formula give for the note coming at you?",
+     "sides": [
+      "Double the pitch",
+      "No limit, it divides by zero"
+     ],
+     "answer": 1
+    },
+    "next": "drag speed towards 1235 and watch the pitch coming at you"
+   }
+  ]
+ },
+ {
+  "slug": "mirror-to-see-all-of-me",
+  "title": "How big a mirror do I need to see all of me?",
+  "name": "Half a Mirror",
+  "area": "home",
+  "concepts": [
+   "ratios",
+   "angles"
+  ],
+  "explain": {
+   "point": "To see all of you, a mirror only needs to be half your height, 82.5 cm for 165 cm, wherever you stand.",
+   "steps": [
+    "ask it: how big a mirror do I need to see all of me?",
+    "draw the light from your feet and head bouncing off the mirror to your eye",
+    "see it only touches half your height of glass, from any distance"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "step",
+    "whatif": "you step back from the mirror?",
+    "mystery": "Too small a mirror cuts off your feet. Everyone steps back to fit more in. Does it work?",
+    "search": "minimum mirror height to see full body",
+    "bet": {
+     "q": "Step back from a flat mirror on the wall. Do you see more of yourself?",
+     "sides": [
+      "Yes",
+      "No, exactly the same"
+     ],
+     "answer": 1
+    },
+    "next": "slide the figure back and watch where the sight lines cross the wall"
+   },
+   {
+    "mode": "steam",
+    "whatif": "you draw round your face on a steamy mirror?",
+    "mystery": "Trace the outline of your face on the glass. How big is the drawing?",
+    "search": "size of image on mirror surface",
+    "bet": {
+     "q": "The outline of your face traced on the mirror. Life size, or half size?",
+     "sides": [
+      "Life size",
+      "Half size"
+     ],
+     "answer": 1
+    },
+    "next": "draw the sight lines from one eye to the top and bottom of the head and measure the gap on the glass"
+   },
+   {
+    "mode": "friend",
+    "whatif": "you want to see all of a friend standing behind you?",
+    "mystery": "They're further from the mirror than you are. Bigger mirror, or smaller?",
+    "search": "plane mirror ray diagram",
+    "bet": {
+     "q": "To see all of a friend standing 2 metres behind you, does the mirror need to be taller or shorter than the one for you?",
+     "sides": [
+      "Taller",
+      "Shorter"
+     ],
+     "answer": 1
+    },
+    "next": "put a second figure 2 metres behind and trace the lines from your eye to their image"
+   }
+  ]
+ },
+ {
+  "slug": "chocolate-snaps",
+  "title": "How many snaps to break up a whole chocolate bar?",
+  "name": "Snap Count",
+  "area": "food",
+  "concepts": [
+   "counting"
+  ],
+  "explain": {
+   "point": "A bar of 24 squares always takes 23 snaps, whatever order you snap it in.",
+   "steps": [
+    "ask it: how many snaps to break a whole bar into squares?",
+    "snap the bar one piece at a time and count the pieces going up by one each snap",
+    "try a different order and land on 23 again, because every snap adds exactly one piece"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "clever",
+    "whatif": "you snap it the clever way, halves first?",
+    "mystery": "Halves first, or one row at a time. One of them has to be quicker. Doesn't it?",
+    "search": "chocolate bar breaking puzzle",
+    "bet": {
+     "q": "Halves first or a row at a time: which takes fewer snaps?",
+     "sides": [
+      "Halves first",
+      "Neither. Always the same"
+     ],
+     "answer": 1
+    },
+    "next": "change the order the pieces get snapped in and watch where the counter lands"
+   },
+   {
+    "mode": "stack",
+    "whatif": "you stack the pieces and snap through the pile?",
+    "mystery": "Now one snap can break lots of pieces at once. How low can the count go?",
+    "search": "chocolate bar stacking cuts log2",
+    "bet": {
+     "q": "A 4 by 6 bar, stacking allowed. Can you do it in fewer than 6 snaps?",
+     "sides": [
+      "Yes",
+      "No"
+     ],
+     "answer": 0
+    },
+    "next": "stack every piece after each snap and count the snaps until they're all single squares"
+   },
+   {
+    "mode": "game",
+    "whatif": "it's a game and whoever makes the last snap wins?",
+    "mystery": "You take turns snapping any piece. Is there a clever move, or was it settled before you started?",
+    "search": "chocolate bar game parity",
+    "bet": {
+     "q": "A 4 by 6 bar. Who makes the last snap?",
+     "sides": [
+      "Whoever goes first, every time",
+      "Whoever plays smarter"
+     ],
+     "answer": 0
+    },
+    "next": "let two players snap at random a hundred times and count who makes the last snap"
+   }
+  ]
+ },
+ {
+  "slug": "split-the-bill",
+  "title": "We split the bill evenly. Who got robbed?",
+  "name": "Even Split",
+  "area": "food",
+  "concepts": [
+   "averages",
+   "ratios"
+  ],
+  "explain": {
+   "point": "Split six ways, a $9 dessert only costs you $1.50, and the other $7.50 lands on your friends.",
+   "steps": [
+    "ask it: we split the bill evenly, who got robbed?",
+    "stack each person's order next to the even share",
+    "add your $9 dessert and watch your share go up by only $1.50"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "dessert",
+    "whatif": "you add a $9 dessert at the last second?",
+    "mystery": "You eat all of it. How much of it do you pay for?",
+    "search": "unscrupulous diner's dilemma",
+    "bet": {
+     "q": "Six of you split evenly. What does your $9 dessert cost you?",
+     "sides": [
+      "$9",
+      "$1.50"
+     ],
+     "answer": 1
+    },
+    "next": "add 9 dollars to your own order and watch every bar move a little"
+   },
+   {
+    "mode": "everyone",
+    "whatif": "everyone has the same idea?",
+    "mystery": "Each dessert looks like a bargain. So everybody orders one. Now what?",
+    "search": "tragedy of the commons",
+    "bet": {
+     "q": "All six add a $9 dessert because it only costs them $1.50. How much extra does each one pay?",
+     "sides": [
+      "$1.50",
+      "$9"
+     ],
+     "answer": 1
+    },
+    "next": "add the dessert to one friend at a time and watch your own share climb"
+   },
+   {
+    "mode": "count",
+    "whatif": "you count how many of you overpaid?",
+    "mystery": "You'd think half pay too much and half too little. One big order breaks that.",
+    "search": "mean vs median",
+    "bet": {
+     "q": "Five of you order $10 and one orders $40. How many pay more than they ate?",
+     "sides": [
+      "Three of the six",
+      "Five of the six"
+     ],
+     "answer": 1
+    },
+    "next": "make one order huge and count the bars that sit under the split line"
+   }
+  ]
+ },
+ {
+  "slug": "eeny-meeny",
+  "title": "Can I rig eeny meeny miny moe?",
+  "name": "Eeny Meeny",
+  "area": "food",
+  "concepts": [
+   "remainders",
+   "counting"
+  ],
+  "explain": {
+   "point": "The rhyme has 16 beats, so with 4 of you it always lands on the person just before where you started.",
+   "steps": [
+    "ask it: can I rig eeny meeny miny moe?",
+    "point around the circle one beat at a time",
+    "count 16 beats round 4 people and see moe land on the same spot every time"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "start",
+    "whatif": "you get to choose who you start on?",
+    "mystery": "The rhyme always has the same number of beats. So the end was decided when you picked the start.",
+    "search": "counting-out game",
+    "bet": {
+     "q": "Four of you, 16 beats. To land on yourself, where do you start pointing?",
+     "sides": [
+      "On yourself",
+      "On the person after you"
+     ],
+     "answer": 1
+    },
+    "next": "move the starting finger round the circle and see where moe lands each time"
+   },
+   {
+    "mode": "out",
+    "whatif": "moe means you're out, and you go again until one is left?",
+    "mystery": "Round after round, someone drops out. Can you tell who's left before the first eeny?",
+    "search": "Josephus problem",
+    "bet": {
+     "q": "Four of you, start on yourself, out on moe each round. Who's the last one in?",
+     "sides": [
+      "You",
+      "The person after you"
+     ],
+     "answer": 1
+    },
+    "next": "take out whoever moe lands on and run the rhyme again until one is left"
+   },
+   {
+    "mode": "syllables",
+    "whatif": "you point on every syllable instead?",
+    "mystery": "Now the rhyme is 28 points long instead of 16. Surely moe lands somewhere new.",
+    "search": "modular arithmetic clock",
+    "bet": {
+     "q": "Four of you. 28 points instead of 16. Does moe land on someone new?",
+     "sides": [
+      "Someone new",
+      "Same person"
+     ],
+     "answer": 1
+    },
+    "next": "change beats from 16 to 28 and compare where the finger stops"
+   }
+  ]
+ },
+ {
+  "slug": "just-a-milk",
+  "title": "Should the kid with just a milk get to cut the line?",
+  "name": "Just a Milk",
+  "area": "school",
+  "concepts": [
+   "counting",
+   "best choice"
+  ],
+  "explain": {
+   "point": "Letting the kid with just a milk go first saves 350 seconds of waiting in total, almost six minutes.",
+   "steps": [
+    "ask it: should the kid with just a milk get to cut the line?",
+    "add up everyone's waiting with the milk at the back",
+    "move the milk to the front and watch the total drop by 350 seconds"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "sorted",
+    "whatif": "everyone lines up quickest order first?",
+    "mystery": "Shuffling the line can't serve anyone faster. So how could the waiting shrink?",
+    "search": "shortest job first scheduling",
+    "bet": {
+     "q": "Sort the whole line by how long each order takes. Does total waiting drop?",
+     "sides": [
+      "It drops",
+      "It just moves around"
+     ],
+     "answer": 0
+    },
+    "next": "sort the line by order time and add up everyone's wait again"
+   },
+   {
+    "mode": "last",
+    "whatif": "you count when the very last person eats?",
+    "mystery": "Whatever order you pick, somebody's last. Can a clever order get them fed sooner?",
+    "search": "makespan scheduling",
+    "bet": {
+     "q": "Shuffle the line any way you like. Can the last person eat sooner?",
+     "sides": [
+      "Yes",
+      "No"
+     ],
+     "answer": 1
+    },
+    "next": "try a few orders and mark the minute the last tray is filled"
+   },
+   {
+    "mode": "big",
+    "whatif": "it's the kid ordering for the whole team who cuts in?",
+    "mystery": "One 5-minute order at the front of 8 people. Only 5 minutes. For each of them.",
+    "search": "shortest job first scheduling",
+    "bet": {
+     "q": "A 5-minute order jumps ahead of 8 people who take a minute each. How much waiting does that add in total?",
+     "sides": [
+      "5 minutes",
+      "Over half an hour"
+     ],
+     "answer": 1
+    },
+    "next": "move the big order from the back to the front and watch the total-wait counter"
+   }
+  ]
+ },
+ {
+  "slug": "boba-menu",
+  "title": "Could I order a different boba every day?",
+  "name": "Never the Same Order",
+  "area": "food",
+  "concepts": [
+   "counting",
+   "big numbers"
+  ],
+  "explain": {
+   "point": "12 teas, 3 sizes, 5 sweetness levels, 4 ice levels and 7 topping choices make 5,040 drinks, almost 14 years of one a day.",
+   "steps": [
+    "ask it: could I order a different boba every day?",
+    "branch out from the teas, one choice at a time",
+    "multiply the branches and see 5,040 drinks, close to 14 years"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "mix",
+    "whatif": "you can pile on any mix of toppings?",
+    "mystery": "One topping or none gives 7 choices. Any mix of the 6 gives a lot more. How many?",
+    "search": "power set number of subsets",
+    "bet": {
+     "q": "6 toppings, any mix you like. How many topping choices is that?",
+     "sides": [
+      "12",
+      "64"
+     ],
+     "answer": 1
+    },
+    "next": "let each topping be on or off and count the mixes"
+   },
+   {
+    "mode": "drop",
+    "whatif": "the shop drops one sweetness level?",
+    "mystery": "Five levels become four. One tiny line off the menu. How many drinks just vanished?",
+    "search": "rule of product counting",
+    "bet": {
+     "q": "One sweetness level goes. How many different drinks disappear?",
+     "sides": [
+      "12",
+      "Over a thousand"
+     ],
+     "answer": 1
+    },
+    "next": "take one sweetness level out and watch the total fall"
+   },
+   {
+    "mode": "onechange",
+    "whatif": "you only change one thing from yesterday's order?",
+    "mystery": "Same drink as yesterday, one thing different. Can you get through the whole menu that way, no repeats?",
+    "search": "Gray code",
+    "bet": {
+     "q": "Change one thing a day. Can you reach every drink without repeating?",
+     "sides": [
+      "Yes",
+      "No, you get stuck"
+     ],
+     "answer": 0
+    },
+    "next": "walk the menu like a snake, one change a step, and tick off each drink"
+   }
+  ]
+ },
+ {
+  "slug": "nugget-number",
+  "title": "Which nugget orders are impossible?",
+  "name": "Can't Order 43",
+  "area": "food",
+  "concepts": [
+   "counting",
+   "remainders"
+  ],
+  "explain": {
+   "point": "With boxes of 6, 9 and 20 you can't order exactly 43 nuggets, but every number above 43 works.",
+   "steps": [
+    "ask it: which nugget orders are impossible?",
+    "build each number from boxes of 6, 9 and 20 and mark the ones that fail",
+    "watch the fails stop at 43, after six in a row that all work"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "four",
+    "whatif": "they add a 4-piece box?",
+    "mystery": "With boxes of 6, 9 and 20 you can't order 43. A small box fixes a lot. How much?",
+    "search": "Chicken McNugget theorem",
+    "bet": {
+     "q": "Add a 4 box. What's the biggest order you still can't make?",
+     "sides": [
+      "11",
+      "23"
+     ],
+     "answer": 0
+    },
+    "next": "add 4 to the box sizes and light up every order that works"
+   },
+   {
+    "mode": "two",
+    "whatif": "they stop selling the 20 box?",
+    "mystery": "Only 6 and 9 left. Does the list of impossible orders still end somewhere?",
+    "search": "Frobenius coin problem",
+    "bet": {
+     "q": "Only 6 and 9 boxes. Does the list of impossible orders ever end?",
+     "sides": [
+      "Yes",
+      "No, never"
+     ],
+     "answer": 1
+    },
+    "next": "take the 20 out and scroll the number line to the right"
+   },
+   {
+    "mode": "seven",
+    "whatif": "the boxes are 5 and 7 instead?",
+    "mystery": "Two box sizes again. This time the impossible list does stop. What's different?",
+    "search": "Frobenius number two coins",
+    "bet": {
+     "q": "Boxes of 5 and 7. Is the biggest impossible order under 30 or over 30?",
+     "sides": [
+      "Under 30",
+      "Over 30"
+     ],
+     "answer": 0
+    },
+    "next": "swap the boxes for 5 and 7 and find the last grey number"
+   }
+  ]
+ },
+ {
+  "slug": "collect-the-toys",
+  "title": "How many boxes until I get all the toys?",
+  "name": "Collect Them All",
+  "area": "food",
+  "concepts": [
+   "chance",
+   "averages"
+  ],
+  "explain": {
+   "point": "To get all 6 toys you need about 15 boxes on average, and the last toy alone takes 6 of them.",
+   "steps": [
+    "ask it: how many boxes until I get all the toys?",
+    "open boxes one by one and tick off each new toy",
+    "see the new ones get rarer, so the last toy eats 41% of the boxes"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "last",
+    "whatif": "you only count the wait for the last toy?",
+    "mystery": "The first toy takes one box. The last one takes a while. How much of the whole wait is that?",
+    "search": "coupon collector's problem",
+    "bet": {
+     "q": "6 toys. Is the last one more than a third of all the boxes you buy?",
+     "sides": [
+      "Under a third",
+      "Over a third"
+     ],
+     "answer": 1
+    },
+    "next": "colour the boxes by which new toy they were waiting for"
+   },
+   {
+    "mode": "swap",
+    "whatif": "you and a friend swap doubles?",
+    "mystery": "Two full sets, one pile of boxes between you. Twice the boxes of one set?",
+    "search": "double dixie cup problem",
+    "bet": {
+     "q": "Two of you swap doubles until both sets are full. Twice the boxes of one set, or fewer?",
+     "sides": [
+      "Twice",
+      "Fewer"
+     ],
+     "answer": 1
+    },
+    "next": "pool the boxes and stop when there are two of every toy"
+   },
+   {
+    "mode": "rare",
+    "whatif": "one toy is rarer than the rest?",
+    "mystery": "One toy shows up half as often as the others. How much does that cost you?",
+    "search": "coupon collector unequal probabilities",
+    "bet": {
+     "q": "One toy is half as common. How many more boxes on average?",
+     "sides": [
+      "About 2 more",
+      "Twice as many"
+     ],
+     "answer": 0
+    },
+    "next": "halve one toy's chance and run it again"
+   }
+  ]
+ },
+ {
+  "slug": "short-on-reds",
+  "title": "Why are there never enough red Skittles?",
+  "name": "Short on Reds",
+  "area": "food",
+  "concepts": [
+   "chance",
+   "averages"
+  ],
+  "explain": {
+   "point": "In a fair bag of 56 split over 5 colours, the scarcest colour has only about 7 or 8, not 11.",
+   "steps": [
+    "ask it: why are there never enough red Skittles?",
+    "fill bags at random and sort each one into colour bars",
+    "line up the shortest bar in every bag and see it sit near 7 or 8"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "even",
+    "whatif": "you wait for a perfectly even bag?",
+    "mystery": "If the factory is fair, an even bag should turn up all the time. Shouldn't it?",
+    "search": "multinomial distribution",
+    "bet": {
+     "q": "55 sweets, 5 colours. How often are there exactly 11 of each?",
+     "sides": [
+      "About 1 bag in 20",
+      "Rarer than 1 in 1,000"
+     ],
+     "answer": 1
+    },
+    "next": "fill bag after bag and count the ones that come out dead even"
+   },
+   {
+    "mode": "missing",
+    "whatif": "it's a fun-size bag of 15?",
+    "mystery": "Small bag, five colours. Could a whole colour just not show up?",
+    "search": "probability of a missing colour",
+    "bet": {
+     "q": "15 sweets. Is a whole colour missing more often than 1 bag in 10?",
+     "sides": [
+      "Yes",
+      "No"
+     ],
+     "answer": 0
+    },
+    "next": "drop sweets to 15 and count the bags with a colour missing"
+   },
+   {
+    "mode": "worst",
+    "whatif": "you count the unluckiest colour, whichever it is?",
+    "mystery": "A fair share of 56 is about 11 each. Some colour always comes up short. How short?",
+    "search": "expected minimum multinomial",
+    "bet": {
+     "q": "In a bag of 56, how many of its scarcest colour, on average?",
+     "sides": [
+      "About 10",
+      "About 7 or 8"
+     ],
+     "answer": 1
+    },
+    "next": "sort each bag's colours and track the shortest bar"
+   }
+  ]
+ },
+ {
+  "slug": "guess-the-jar",
+  "title": "Can my whole class out-guess me on the sweet jar?",
+  "name": "Guess the Jar",
+  "area": "food",
+  "concepts": [
+   "averages",
+   "chance"
+  ],
+  "explain": {
+   "point": "The average of 25 guesses beats about 88% of the people who made them.",
+   "steps": [
+    "ask it: can my whole class out-guess me on the sweet jar?",
+    "drop everyone's guess on a number line around the real count",
+    "mark the average and see it land closer than almost every guess"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "average",
+    "whatif": "you average everyone's guesses?",
+    "mystery": "Nobody knows the answer. So how can the average of a lot of bad guesses be any good?",
+    "search": "wisdom of the crowd Galton ox",
+    "bet": {
+     "q": "The average of 25 guesses: does it beat about half the class, or nearly everyone?",
+     "sides": [
+      "About half",
+      "Nearly everyone"
+     ],
+     "answer": 1
+    },
+    "next": "drop the guesses in one at a time and watch the average settle"
+   },
+   {
+    "mode": "copy",
+    "whatif": "everyone hears the first guess out loud?",
+    "mystery": "One loud guess and everybody shifts toward it. Does the crowd get smarter or dumber?",
+    "search": "wisdom of crowds social influence",
+    "bet": {
+     "q": "Everyone hears the first guess before making theirs. Does the average get better or worse?",
+     "sides": [
+      "Better",
+      "Worse"
+     ],
+     "answer": 1
+    },
+    "next": "pull every guess halfway toward the first one and compare the miss"
+   },
+   {
+    "mode": "five",
+    "whatif": "only your five best friends guess?",
+    "mystery": "Five guessers or twenty-five. Five times the people, five times as close?",
+    "search": "standard error square root of n",
+    "bet": {
+     "q": "25 guessers instead of 5. How much closer is the average?",
+     "sides": [
+      "5 times closer",
+      "About twice as close"
+     ],
+     "answer": 1
+    },
+    "next": "run 5 guessers and 25 side by side and compare the average miss"
+   }
+  ]
+ },
+ {
+  "slug": "lollipop-licks",
+  "title": "How many licks to finish a lollipop?",
+  "name": "Lick Count",
+  "area": "food",
+  "concepts": [
+   "area and volume",
+   "scaling"
+  ],
+  "explain": {
+   "point": "Each lick takes the same thin layer, so a 30 mm lolly takes about 1,000 licks and is down to an eighth after half of them.",
+   "steps": [
+    "ask it: how many licks to finish a lollipop?",
+    "shrink the lolly by one thin layer per lick",
+    "count the layers in the radius and land on about 1,000 licks"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "half",
+    "whatif": "you stop halfway through the licks?",
+    "mystery": "Half the licks done. So half the lolly's gone. Look at what's left.",
+    "search": "volume of a sphere scaling",
+    "bet": {
+     "q": "A ball lollipop, half the licks done. How much candy is left?",
+     "sides": [
+      "Half",
+      "An eighth"
+     ],
+     "answer": 1
+    },
+    "next": "stop at half the licks and compare what's left with the start"
+   },
+   {
+    "mode": "flat",
+    "whatif": "it's a flat disc lolly?",
+    "mystery": "A flat lolly gets thinner, not smaller. Does the halfway point look different?",
+    "search": "surface area to volume",
+    "bet": {
+     "q": "A flat lolly licked on both faces, half the licks done. How much is left?",
+     "sides": [
+      "Nearer a half",
+      "An eighth"
+     ],
+     "answer": 0
+    },
+    "next": "swap the ball for a flat disc and lick it to the halfway mark"
+   },
+   {
+    "mode": "giant",
+    "whatif": "it's a giant one, twice as wide?",
+    "mystery": "Twice as wide is eight times the candy. Eight times the licks?",
+    "search": "square cube law",
+    "bet": {
+     "q": "Twice as wide. How many times the licks?",
+     "sides": [
+      "Twice",
+      "Eight times"
+     ],
+     "answer": 0
+    },
+    "next": "double the width and count licks until it's gone"
+   }
+  ]
+ },
+ {
+  "slug": "infinite-chocolate",
+  "title": "Can you really cut a chocolate bar and get a free square?",
+  "name": "Infinite Chocolate",
+  "area": "food",
+  "concepts": [
+   "area and volume",
+   "ratios"
+  ],
+  "explain": {
+   "point": "The free square isn't free: on a bar 4 wide, the bar gets a quarter of a square shorter every time.",
+   "steps": [
+    "ask it: can you really cut a chocolate bar and get a free square?",
+    "make the slanted cut, slide the pieces and pull out a square",
+    "measure the bar again and find it a quarter of a square shorter"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "again",
+    "whatif": "you do the trick again and again?",
+    "mystery": "Slanted cut, swap the bits, a square is left over, and the bar looks the same. So do it again.",
+    "search": "infinite chocolate trick explained",
+    "bet": {
+     "q": "Do the trick 4 times on a bar 4 wide. How much shorter is the bar?",
+     "sides": [
+      "Barely any",
+      "A whole row"
+     ],
+     "answer": 1
+    },
+    "next": "repeat the cut and swap and stack up the slivers that go missing"
+   },
+   {
+    "mode": "wider",
+    "whatif": "the bar is much wider?",
+    "mystery": "The missing bit is spread across the bar's whole width. What does a wider bar do to it?",
+    "search": "missing square puzzle",
+    "bet": {
+     "q": "On a bar 12 wide, is the missing bit easier or harder to spot?",
+     "sides": [
+      "Easier",
+      "Harder"
+     ],
+     "answer": 1
+    },
+    "next": "set wide to 12 and measure how much height the bar loses"
+   },
+   {
+    "mode": "slab",
+    "whatif": "you cut an 8 by 8 slab into four and rebuild it 5 by 13?",
+    "mystery": "64 squares in. 65 squares out. This one goes the other way. Where did the extra come from?",
+    "search": "Fibonacci missing square puzzle",
+    "bet": {
+     "q": "8 by 8 is 64. 5 by 13 is 65. Where's the extra square?",
+     "sides": [
+      "A thin gap along the diagonal",
+      "The pieces stretch"
+     ],
+     "answer": 0
+    },
+    "next": "zoom in on the long diagonal of the 5 by 13 and shade the gap"
+   }
+  ]
+ },
+ {
+  "slug": "the-bad-one",
+  "title": "Is it better to pick first or last from the chocolate box?",
+  "name": "The Bad One",
+  "area": "food",
+  "concepts": [
+   "chance"
+  ],
+  "explain": {
+   "point": "With one nasty chocolate in a box of 12, every turn has the same 1 in 12 chance, first or last.",
+   "steps": [
+    "ask it: is it better to pick first or last from the chocolate box?",
+    "play out every place the nasty one could be hiding",
+    "count it for each turn and get 1 in 12 every time"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "seen",
+    "whatif": "you see what everyone before you got?",
+    "mystery": "Before anyone picks, first and last have the same chance of the nasty one. Then ten people pick and they're all fine.",
+    "search": "drawing straws probability",
+    "bet": {
+     "q": "Ten have picked, all fine. Two left. What's your chance of the nasty one now?",
+     "sides": [
+      "Still 1 in 12",
+      "1 in 2"
+     ],
+     "answer": 1
+    },
+    "next": "reveal the picks one at a time and redraw your chance after each"
+   },
+   {
+    "mode": "stop",
+    "whatif": "two of you take turns until someone hits it?",
+    "mystery": "You go first. That feels like more chances to hit it. Is it?",
+    "search": "drawing without replacement fairness",
+    "bet": {
+     "q": "12 in the box, taking turns. Who's more likely to get the nasty one?",
+     "sides": [
+      "Whoever goes first",
+      "Dead even"
+     ],
+     "answer": 1
+    },
+    "next": "shuffle the box a thousand times and count who hits it"
+   },
+   {
+    "mode": "spinner",
+    "whatif": "it's a spinner with 12 spots instead of a box?",
+    "mystery": "Nothing gets used up now. Every spin is a fresh 1 in 12. Does going first still not matter?",
+    "search": "geometric distribution first to succeed",
+    "bet": {
+     "q": "Take turns spinning until someone lands on the bad spot. Is the first spinner more likely to be it?",
+     "sides": [
+      "Yes, a little",
+      "No"
+     ],
+     "answer": 0
+    },
+    "next": "swap the box for a spinner and count who lands on it first"
+   }
+  ]
+ },
+ {
+  "slug": "five-star-trap",
+  "title": "4.9 stars from 8 reviews or 4.6 from 800?",
+  "name": "Five Star Trap",
+  "area": "food",
+  "concepts": [
+   "chance",
+   "averages"
+  ],
+  "explain": {
+   "point": "With only 8 reviews a so-so place can score 4.9 by luck, so the top and bottom of the list are almost all small places.",
+   "steps": [
+    "ask it: 4.9 stars from 8 reviews or 4.6 from 800?",
+    "rate 100 equally good places, half with 8 reviews and half with 800",
+    "sort them and see the 8-review places fill both the top ten and the bottom ten"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "bottom",
+    "whatif": "you scroll to the worst-rated places instead?",
+    "mystery": "Small places fill the top of the list. So the big ones must be at the bottom.",
+    "search": "law of small numbers",
+    "bet": {
+     "q": "100 equally good places, half with 8 reviews, half with 800. Who fills the bottom ten?",
+     "sides": [
+      "The 8-review places",
+      "The 800-review places"
+     ],
+     "answer": 0
+    },
+    "next": "sort the list and colour the top ten and bottom ten by review count"
+   },
+   {
+    "mode": "perfect",
+    "whatif": "you only trust a perfect 5.0?",
+    "mystery": "A place where 8 in 10 people would give five stars. Could its first 8 reviews all be fives?",
+    "search": "binomial probability",
+    "bet": {
+     "q": "Its first 8 reviews are all 5 stars. How likely was that?",
+     "sides": [
+      "About 1 in 6",
+      "About 1 in 100"
+     ],
+     "answer": 0
+    },
+    "next": "stack 8 reviews at a time and count the perfect starts"
+   },
+   {
+    "mode": "spread",
+    "whatif": "you only compare places with 800 reviews?",
+    "mystery": "Same food everywhere, lots of reviews each. How far apart can their scores still be?",
+    "search": "standard error of the mean",
+    "bet": {
+     "q": "50 equally good places with 800 reviews each. Gap between best and worst score?",
+     "sides": [
+      "About 0.15 stars",
+      "About 1 star"
+     ],
+     "answer": 0
+    },
+    "next": "set both groups to 800 reviews and measure top minus bottom"
+   }
+  ]
+ },
+ {
+  "slug": "stop-and-eat",
+  "title": "Ten food stalls, no going back. When do I buy?",
+  "name": "Stop and Eat",
+  "area": "food",
+  "concepts": [
+   "chance",
+   "best choice"
+  ],
+  "explain": {
+   "point": "Walk past the first 3 of 10 stalls, then buy at the first one that beats them, and you get the best stall 4 times in 10.",
+   "steps": [
+    "ask it: ten food stalls, no going back, when do I buy?",
+    "walk the row and try buying at the first stall, which wins 1 time in 10",
+    "skip 3 first and watch the win rate climb to 4 in 10"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "skip",
+    "whatif": "you walk past the first three just to look?",
+    "mystery": "Buy at the first stall and you get the best one 1 time in 10. Looking first costs you those stalls. Is it worth it?",
+    "search": "secretary problem 37% rule",
+    "bet": {
+     "q": "Skip 3, then buy at the first stall that beats them. How often is it the very best of the 10?",
+     "sides": [
+      "About 1 in 10",
+      "About 4 in 10"
+     ],
+     "answer": 1
+    },
+    "next": "change skip from 0 to 3 and count how often you land the best stall"
+   },
+   {
+    "mode": "stuck",
+    "whatif": "you count how often you end up at the last stall?",
+    "mystery": "The rule has a price. Sometimes nothing beats what you walked past.",
+    "search": "optimal stopping",
+    "bet": {
+     "q": "Skip 3 of 10. How often do you reach the last stall with no choice left?",
+     "sides": [
+      "1 in 10",
+      "3 in 10"
+     ],
+     "answer": 1
+    },
+    "next": "count the runs where the best stall was one of the three you skipped"
+   },
+   {
+    "mode": "top3",
+    "whatif": "you'd be happy with any of the best three?",
+    "mystery": "Chasing the single best fails most of the time. Lower the bar a little and what happens?",
+    "search": "secretary problem top k",
+    "bet": {
+     "q": "Same rule: skip 3, take the first that beats them. How often do you get a top-3 stall?",
+     "sides": [
+      "About 4 in 10",
+      "About 7 in 10"
+     ],
+     "answer": 1
+    },
+    "next": "count a win whenever your stall is in the best three"
+   }
+  ]
+ },
+ {
+  "slug": "settle-up",
+  "title": "After the trip, who has to pay who back?",
+  "name": "Settling Up",
+  "area": "money",
+  "concepts": [
+   "counting"
+  ],
+  "explain": {
+   "point": "However tangled the IOUs, five friends can always settle up in four payments or fewer, one fewer than there are people.",
+   "steps": [
+    "ask it: after the trip, who has to pay who back?",
+    "draw every IOU as an arrow, then boil each friend down to one number: owed or owing",
+    "let the biggest ower pay the one owed most, again and again, and count: never more than four payments"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "tangle",
+    "whatif": "everyone owes everyone something?",
+    "mystery": "Six friends, fifteen different IOUs, arrows everywhere. How many payments does it really take to clear the lot?",
+    "search": "simplify debts minimum transactions",
+    "bet": {
+     "q": "Six friends, 15 IOUs. What's the fewest payments that squares everyone up?",
+     "sides": [
+      "5 or fewer",
+      "At least 8"
+     ],
+     "answer": 0
+    },
+    "next": "add up what each friend is owed overall, then let the biggest ower pay the biggest owed"
+   },
+   {
+    "mode": "circle",
+    "whatif": "you count the money that moves, not the payments?",
+    "mystery": "You owe Ana $10, Ana owes Ben $10, Ben owes you $10. Thirty dollars of debt.",
+    "search": "debt cancellation netting",
+    "bet": {
+     "q": "Three friends each owe the next one $10, round in a circle. How much money has to move?",
+     "sides": [
+      "$30",
+      "Nothing"
+     ],
+     "answer": 1
+    },
+    "next": "draw the three arrows, then shrink every arrow in the loop by the same amount"
+   },
+   {
+    "mode": "fewer",
+    "whatif": "two of you happen to owe each other exactly the same?",
+    "mystery": "One fewer payment than friends always works. Can you ever beat it? Finding out is harder than it looks.",
+    "search": "splitwise debt simplification NP-complete",
+    "bet": {
+     "q": "Six friends. Can it ever be settled in fewer than 5 payments?",
+     "sides": [
+      "Never, it's always 5",
+      "Sometimes"
+     ],
+     "answer": 1
+    },
+    "next": "split the friends into two groups whose balances cancel inside each group and count the payments"
+   }
+  ]
+ },
+ {
+  "slug": "raffle-tickets",
+  "title": "Should I buy more raffle tickets?",
+  "name": "Raffle Odds",
+  "area": "money",
+  "concepts": [
+   "chance",
+   "ratios"
+  ],
+  "explain": {
+   "point": "Against 200 other tickets, 10 of yours give you about a 5% chance, and getting to 90% takes 1,800.",
+   "steps": [
+    "ask it: should I buy more raffle tickets?",
+    "pour everyone's tickets into one drum, with yours in a different colour",
+    "add your tickets one at a time and watch your chance climb slower and slower"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "ninety",
+    "whatif": "you want to be almost sure of winning?",
+    "mystery": "Ten tickets is ten times better than one. So when does buying more stop being worth it?",
+    "search": "diminishing returns probability",
+    "bet": {
+     "q": "Others hold 200 tickets. For a 90% chance, do you need 180 tickets or 1,800?",
+     "sides": [
+      "180",
+      "1,800"
+     ],
+     "answer": 1
+    },
+    "next": "plot your chance of winning for every number of tickets from 1 to 2,000"
+   },
+   {
+    "mode": "everyone",
+    "whatif": "everyone else buys ten times as many too?",
+    "mystery": "You bought 10 to get ahead. So did the whole school.",
+    "search": "arms race game theory",
+    "bet": {
+     "q": "Everyone buys 10 instead of 1, you included. What happened to your chance?",
+     "sides": [
+      "10 times better",
+      "Same as before"
+     ],
+     "answer": 1
+    },
+    "next": "multiply everyone's tickets by the same number and watch your slice of the bar"
+   },
+   {
+    "mode": "money",
+    "whatif": "tickets are $1, the prize is $100, and you count the money?",
+    "mystery": "Each ticket you add is one more ticket yours have to beat.",
+    "search": "expected value of a raffle ticket",
+    "bet": {
+     "q": "$100 prize, $1 tickets, 200 sold to others. Is each ticket worth more to you if you buy 10 instead of 1?",
+     "sides": [
+      "Worth more each",
+      "Worth a bit less each"
+     ],
+     "answer": 1
+    },
+    "next": "draw what one ticket wins on average as you buy 1, 10, 50 and 200"
+   }
+  ]
+ },
+ {
+  "slug": "million-in-a-backpack",
+  "title": "Could I carry a million dollars in my backpack?",
+  "name": "Carrying a Million",
+  "area": "money",
+  "concepts": [
+   "big numbers",
+   "ratios"
+  ],
+  "explain": {
+   "point": "Every US bill weighs about a gram, so a million dollars in $100 bills is 10 kg and fits in your bag, but in $1 bills it's a tonne.",
+   "steps": [
+    "ask it: could I carry a million dollars in my backpack?",
+    "pile up 10,000 bills, a gram each",
+    "put the pile on a scale next to your heaviest school bag"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "singles",
+    "whatif": "it's all in $1 bills?",
+    "mystery": "Every bill weighs the same gram, whatever's printed on it.",
+    "search": "how much does a million dollars weigh",
+    "bet": {
+     "q": "A million dollars in $1 bills. About as heavy as you, or as heavy as a small car?",
+     "sides": [
+      "About as heavy as me",
+      "As heavy as a small car"
+     ],
+     "answer": 1
+    },
+    "next": "swap the bill from 100 to 20 to 1 and watch the weight bar"
+   },
+   {
+    "mode": "stack",
+    "whatif": "you stack it instead of weighing it?",
+    "mystery": "A million in $100 bills stands about waist high. Now make it a billion.",
+    "search": "how tall is a stack of a billion dollars",
+    "bet": {
+     "q": "A billion dollars in $100 bills, in one stack. As tall as a house, or over a kilometre?",
+     "sides": [
+      "As tall as a house",
+      "Over a kilometre"
+     ],
+     "answer": 1
+    },
+    "next": "stack a thousand, a million and a billion side by side on a height axis"
+   },
+   {
+    "mode": "pennies",
+    "whatif": "it's all in pennies?",
+    "mystery": "A hundred million coins. Forget the backpack. What would you even need?",
+    "search": "how much does a million dollars in pennies weigh",
+    "bet": {
+     "q": "A million dollars in pennies. 2.5 tonnes or 250 tonnes?",
+     "sides": [
+      "2.5 tonnes",
+      "250 tonnes"
+     ],
+     "answer": 1
+    },
+    "next": "change the coin to a quarter and see how many tonnes come off"
+   }
+  ]
+ },
+ {
+  "slug": "dimes-or-quarters",
+  "title": "Is a jar of quarters worth more than a jar of dimes?",
+  "name": "Dimes vs Quarters",
+  "area": "money",
+  "concepts": [
+   "ratios"
+  ],
+  "explain": {
+   "point": "A quarter weighs exactly two and a half dimes and is worth exactly two and a half dimes, so a pound of either is worth $20.",
+   "steps": [
+    "ask it: is a jar of quarters worth more than a jar of dimes?",
+    "put a quarter on one side of a scale and add dimes to the other until it balances",
+    "see two and a half dimes balance it, the same as its value, so the jars tie"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "weigh",
+    "whatif": "you weigh them instead of counting?",
+    "mystery": "A quarter is worth two and a half dimes. Put a pound of each on the scales.",
+    "search": "dime and quarter weight ratio silver",
+    "bet": {
+     "q": "A pound of dimes or a pound of quarters. Which is worth more?",
+     "sides": [
+      "The quarters",
+      "Exactly the same"
+     ],
+     "answer": 1
+    },
+    "next": "drop coins on each side of a scale until both read one pound, counting the money"
+   },
+   {
+    "mode": "nickels",
+    "whatif": "the jar is all nickels?",
+    "mystery": "The nickel is the fat one. It's worth half a dime and weighs more than two.",
+    "search": "value per pound of US coins",
+    "bet": {
+     "q": "A pound of nickels against a pound of dimes. Worth half as much, or less than a quarter as much?",
+     "sides": [
+      "Half as much",
+      "Less than a quarter"
+     ],
+     "answer": 1
+    },
+    "next": "add a bar for pennies and nickels and sort the four coins by dollars per pound"
+   },
+   {
+    "mode": "stack",
+    "whatif": "you stack them as tall as you are?",
+    "mystery": "Dimes are thinner, so more fit in the stack. Quarters are worth more each.",
+    "search": "how many coins in a stack",
+    "bet": {
+     "q": "Two stacks as tall as you, one of dimes, one of quarters. Which is worth more?",
+     "sides": [
+      "Dimes, there are more of them",
+      "Quarters"
+     ],
+     "answer": 1
+    },
+    "next": "set the stack height to your own height and count both stacks"
+   }
+  ]
+ },
+ {
+  "slug": "doubling-penny",
+  "title": "A penny that doubles every day for a month, or a million dollars?",
+  "name": "The Doubling Penny",
+  "area": "money",
+  "concepts": [
+   "exponential growth",
+   "big numbers"
+  ],
+  "explain": {
+   "point": "A penny doubled every day for 30 days pays over $5.3 million on the last day alone, and $10.7 million in all.",
+   "steps": [
+    "ask it: a penny that doubles every day for a month, or a million dollars?",
+    "draw each day's payment as a bar, too small to see for the first two weeks",
+    "watch the last few days shoot past the million-dollar line"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "february",
+    "whatif": "the month is February?",
+    "mystery": "28 days instead of 30. You lose two days out of thirty.",
+    "search": "penny doubled every day for 30 days",
+    "bet": {
+     "q": "Two days shorter. Does that cost you a little, or three quarters of the money?",
+     "sides": [
+      "A little",
+      "Three quarters"
+     ],
+     "answer": 1
+    },
+    "next": "set days to 28 and compare the last bar with day 30's"
+   },
+   {
+    "mode": "halfway",
+    "whatif": "you check in halfway, on day 15?",
+    "mystery": "Half the month gone. You'd hope to be at least a few thousand in.",
+    "search": "exponential growth second half of the chessboard",
+    "bet": {
+     "q": "Day 15 of 30. Is that day's payment over $1,000?",
+     "sides": [
+      "Yes",
+      "No, about $164"
+     ],
+     "answer": 1
+    },
+    "next": "mark the first day the bar passes 100 dollars, then the first day it passes a million"
+   },
+   {
+    "mode": "fold",
+    "whatif": "you fold a banknote in half that many times instead?",
+    "mystery": "Same doubling, but with thickness. A bill is about a tenth of a millimetre.",
+    "search": "folding paper 42 times to the moon",
+    "bet": {
+     "q": "Fold a bill in half 30 times, if you could. Taller than a house, or higher than planes fly?",
+     "sides": [
+      "Taller than a house",
+      "Higher than planes fly"
+     ],
+     "answer": 1
+    },
+    "next": "swap cents for millimetres and plot the stack's height on a ladder of landmarks"
+   }
+  ]
+ },
+ {
+  "slug": "weekly-or-monthly",
+  "title": "Is $20 a month the same as $5 a week?",
+  "name": "Four Weeks a Month",
+  "area": "money",
+  "concepts": [
+   "remainders",
+   "ratios"
+  ],
+  "explain": {
+   "point": "A year is 52 weeks and a day or two, so $5 a week makes $260 and $20 a month only $240.",
+   "steps": [
+    "ask it: is $20 a month the same as $5 a week?",
+    "lay out a year of months and drop $5 on every Saturday",
+    "count the months with five Saturdays and watch the extra $20 pile up"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "saturdays",
+    "whatif": "you count the Saturdays in each month?",
+    "mystery": "Four weeks in a month, everyone says. Count the paydays on a real calendar.",
+    "search": "months with five Saturdays",
+    "bet": {
+     "q": "How many months in a year have five Saturdays?",
+     "sides": [
+      "One or two",
+      "Four or five"
+     ],
+     "answer": 1
+    },
+    "next": "lay out all twelve months and colour every Saturday"
+   },
+   {
+    "mode": "february",
+    "whatif": "it's February?",
+    "mystery": "Every other month has a few days hanging off the end. One month is different.",
+    "search": "28 days exactly four weeks",
+    "bet": {
+     "q": "Is there any month where $5 a week and $20 a month come out the same?",
+     "sides": [
+      "No, weekly always wins",
+      "Yes, one"
+     ],
+     "answer": 1
+    },
+    "next": "step through the months and print weekly pay minus monthly pay for each"
+   },
+   {
+    "mode": "thirteen",
+    "whatif": "the year had 13 months of exactly 4 weeks?",
+    "mystery": "Every month the same: 28 days, starting on a Sunday. People really proposed this.",
+    "search": "International Fixed Calendar",
+    "bet": {
+     "q": "13 months of exactly 4 weeks. Does that fill a whole year?",
+     "sides": [
+      "Exactly",
+      "One day short"
+     ],
+     "answer": 1
+    },
+    "next": "draw 13 rows of 28 squares and count how many days of the year are left over"
+   }
+  ]
+ },
+ {
+  "slug": "average-pay",
+  "title": "The average pay here is $30 an hour. So why do I get $12?",
+  "name": "Below Average",
+  "area": "money",
+  "concepts": [
+   "averages"
+  ],
+  "explain": {
+   "point": "Nine workers on $12 and a boss on $200 average $30.80 an hour, so nine of the ten earn less than average.",
+   "steps": [
+    "ask it: the average pay here is $30 an hour, so why do I get $12?",
+    "line up ten bars, nine short ones and one huge one for the boss",
+    "level them out into the average and see it sit above nine of the ten"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "middle",
+    "whatif": "you line everyone up and count who's below average?",
+    "mystery": "Nine of you on $12 and one boss on $200. Add it up, divide by ten.",
+    "search": "mean vs median income",
+    "bet": {
+     "q": "Nine on $12, one on $200. How many of the ten earn below the average?",
+     "sides": [
+      "About half",
+      "Nine of them"
+     ],
+     "answer": 1
+    },
+    "next": "line the ten up by pay and drop a marker on the average and one on the middle person"
+   },
+   {
+    "mode": "hire",
+    "whatif": "someone new starts on $20 an hour?",
+    "mystery": "They earn more than you and everyone you work with. That has to lift the average.",
+    "search": "how outliers affect the mean",
+    "bet": {
+     "q": "A new hire on $20, more than all nine of you. Does the average go up?",
+     "sides": [
+      "Up",
+      "Down"
+     ],
+     "answer": 1
+    },
+    "next": "add the new person and watch which way the average marker slides"
+   },
+   {
+    "mode": "star",
+    "whatif": "a football star on $10,000 an hour joins the staff?",
+    "mystery": "Nobody got a raise. Read the new average out loud anyway.",
+    "search": "Bill Gates walks into a bar average",
+    "bet": {
+     "q": "A star on $10,000 an hour joins the ten of you. Is the average wage now about $40 or over $900?",
+     "sides": [
+      "About $40",
+      "Over $900"
+     ],
+     "answer": 1
+    },
+    "next": "set the star's pay to anything you like and see that the middle person never moves"
+   }
+  ]
+ },
+ {
+  "slug": "outfits",
+  "title": "How many outfits are in my closet?",
+  "name": "Outfit Count",
+  "area": "shopping",
+  "concepts": [
+   "counting"
+  ],
+  "explain": {
+   "point": "8 tops, 4 bottoms and 2 pairs of shoes make 64 outfits, because the choices multiply instead of add.",
+   "steps": [
+    "ask it: how many outfits are in my closet?",
+    "draw a branch for every top, then split each one for every bottom and every pair of shoes",
+    "count the ends of the branches: 64 outfits from 14 pieces"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "one-more",
+    "whatif": "you can buy one new thing?",
+    "mystery": "Eight tops, four bottoms, two pairs of shoes. You've got money for one more piece.",
+    "search": "rule of product counting",
+    "bet": {
+     "q": "One new thing. Do you get more new outfits from a top or from a pair of shoes?",
+     "sides": [
+      "A top",
+      "Shoes"
+     ],
+     "answer": 1
+    },
+    "next": "add 1 to each pile in turn and print how many outfits that makes"
+   },
+   {
+    "mode": "year",
+    "whatif": "you want a new outfit every school day?",
+    "mystery": "180 days, never the same combination twice. That sounds like a room full of clothes.",
+    "search": "multiplication principle combinatorics",
+    "bet": {
+     "q": "A different outfit for all 180 school days. Do you need about 60 pieces of clothing, or under 20?",
+     "sides": [
+      "About 60",
+      "Under 20"
+     ],
+     "answer": 1
+    },
+    "next": "try different sizes for the three piles and find the smallest total that reaches 180"
+   },
+   {
+    "mode": "six",
+    "whatif": "you count jackets, hats and socks too?",
+    "mystery": "Five of each of six things. Thirty items. Multiply them out.",
+    "search": "combinatorial explosion",
+    "bet": {
+     "q": "Five each of six kinds of thing. Could you wear every combination before you turn 50?",
+     "sides": [
+      "Easily",
+      "No, it takes over 40 years"
+     ],
+     "answer": 1
+    },
+    "next": "add a fourth, fifth and sixth pile and watch the count jump each time"
+   }
+  ]
+ },
+ {
+  "slug": "stacked-discounts",
+  "title": "20% off, then an extra 30% off. Is that half price?",
+  "name": "Stacked Discounts",
+  "area": "shopping",
+  "concepts": [
+   "percentages"
+  ],
+  "explain": {
+   "point": "20% off and then 30% off leaves you paying 56% of the price, so it's 44% off, not half.",
+   "steps": [
+    "ask it: 20% off, then an extra 30% off, is that half price?",
+    "cut 20% off the price bar, then cut 30% off what's left",
+    "line it up against half the bar and see the gap"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "order",
+    "whatif": "the till takes the 30% off first?",
+    "mystery": "Two discounts. The second one only bites what the first one left. So the order should matter.",
+    "search": "successive percentage discounts",
+    "bet": {
+     "q": "20% then 30%, or 30% then 20%. Does the order change the price?",
+     "sides": [
+      "Yes, bigger first is better",
+      "No, same price"
+     ],
+     "answer": 1
+    },
+    "next": "swap the two discounts and watch the two shrinking bars land in the same place"
+   },
+   {
+    "mode": "dollars",
+    "whatif": "one coupon is $10 off instead of a percent?",
+    "mystery": "A percent doesn't care when it goes. A flat $10 does.",
+    "search": "percent off vs dollar off coupon order",
+    "bet": {
+     "q": "$10 off and 20% off the same thing. Which do you want taken off first?",
+     "sides": [
+      "The $10",
+      "The 20%"
+     ],
+     "answer": 1
+    },
+    "next": "apply the two coupons both ways round and put the final prices side by side"
+   },
+   {
+    "mode": "tax",
+    "whatif": "there's 20% tax on top of 20% off?",
+    "mystery": "Twenty down, twenty up. Feels like you're back where you started.",
+    "search": "percent increase then decrease",
+    "bet": {
+     "q": "20% off, then 20% tax added. Do they cancel?",
+     "sides": [
+      "They cancel",
+      "You end up 4% under"
+     ],
+     "answer": 1
+    },
+    "next": "slide both percents together from 0 to 50 and plot what's left"
+   }
+  ]
+ },
+ {
+  "slug": "bake-sale-price",
+  "title": "What price makes the most money at a bake sale?",
+  "name": "The Right Price",
+  "area": "food",
+  "concepts": [
+   "parabolas",
+   "best choice"
+  ],
+  "explain": {
+   "point": "If you lose 5 buyers for every 10¢ you charge, free cookies sell best at $1: 50 sold, $50 taken.",
+   "steps": [
+    "ask it: what price makes the most money at a bake sale?",
+    "slide the price up and watch the line of buyers shrink",
+    "plot the takings at every price and find the top of the hill at $1"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "free",
+    "whatif": "the ingredients are free?",
+    "mystery": "Charge more and you make more on each one. Charge more and fewer people buy.",
+    "search": "revenue maximizing price linear demand",
+    "bet": {
+     "q": "Free ingredients. Is the best price as high as anyone will pay, or right in the middle?",
+     "sides": [
+      "As high as anyone will pay",
+      "Right in the middle"
+     ],
+     "answer": 1
+    },
+    "next": "slide the price from 0 to 2 dollars and draw the takings as a rectangle, price by buyers"
+   },
+   {
+    "mode": "cost",
+    "whatif": "each cookie costs you 50¢ to make?",
+    "mystery": "Your costs went up 50¢. The obvious move is to charge 50¢ more.",
+    "search": "profit maximization cost pass-through",
+    "bet": {
+     "q": "Each cookie now costs you 50¢. Should your best price go up by the full 50¢?",
+     "sides": [
+      "Yes, all of it",
+      "No, only half"
+     ],
+     "answer": 1
+    },
+    "next": "plot profit against price for a few different costs and follow the peak"
+   },
+   {
+    "mode": "thirty",
+    "whatif": "you only baked 30?",
+    "mystery": "At $1 you'd have 50 buyers and 30 cookies. Someone's going home sad either way.",
+    "search": "pricing with limited supply",
+    "bet": {
+     "q": "Only 30 cookies. Keep the $1 price or raise it?",
+     "sides": [
+      "Keep $1",
+      "Raise it"
+     ],
+     "answer": 1
+    },
+    "next": "cap the cookies sold at 30 and find the price where the last cookie only just sells"
+   }
+  ]
+ },
+ {
+  "slug": "shrinking-snack",
+  "title": "My chocolate bar got smaller. How much did I lose?",
+  "name": "The Shrinking Bar",
+  "area": "food",
+  "concepts": [
+   "scaling",
+   "area and volume",
+   "percentages"
+  ],
+  "explain": {
+   "point": "Make a bar 10% shorter, narrower and thinner and 27% of the chocolate is gone, because 0.9 × 0.9 × 0.9 is about 0.73.",
+   "steps": [
+    "ask it: my chocolate bar got smaller, how much did I lose?",
+    "shave 10% off the length, then the width, then the thickness",
+    "weigh what's left: under three quarters of the bar"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "each-way",
+    "whatif": "it's 10% smaller in every direction?",
+    "mystery": "A bit shorter, a bit narrower, a bit thinner. Each one only 10%. You'd hardly notice.",
+    "search": "shrinkflation",
+    "bet": {
+     "q": "10% off the length, the width and the thickness. 10% less chocolate, or over a quarter less?",
+     "sides": [
+      "10% less",
+      "Over a quarter less"
+     ],
+     "answer": 1
+    },
+    "next": "shrink one side at a time and watch the amount of chocolate fall with each step"
+   },
+   {
+    "mode": "wrapper",
+    "whatif": "you count the wrapper instead?",
+    "mystery": "Less chocolate needs less wrapper. But the wrapper only covers the outside.",
+    "search": "surface area to volume ratio",
+    "bet": {
+     "q": "The chocolate is down 27%. Is the wrapper down by more than that, or less?",
+     "sides": [
+      "More",
+      "Less"
+     ],
+     "answer": 1
+    },
+    "next": "draw the bar's faces flat, shrink them, and compare the wrapper lost with the chocolate lost"
+   },
+   {
+    "mode": "giant",
+    "whatif": "you grew 10% in every direction instead?",
+    "mystery": "Run it backwards, on a person. Taller, wider and deeper, all by a tenth.",
+    "search": "square-cube law",
+    "bet": {
+     "q": "10% bigger every way. 10% heavier, or a third heavier?",
+     "sides": [
+      "10% heavier",
+      "A third heavier"
+     ],
+     "answer": 1
+    },
+    "next": "turn shrink into grow and plot weight against height"
+   }
+  ]
+ },
+ {
+  "slug": "best-offer",
+  "title": "I'm selling my old bike. Which offer do I take?",
+  "name": "Take It or Wait",
+  "area": "money",
+  "concepts": [
+   "chance",
+   "best choice"
+  ],
+  "explain": {
+   "point": "Take the first or the last of 10 offers and you get the best one only 1 time in 10, but a smarter rule gets it about 40% of the time.",
+   "steps": [
+    "ask it: I'm selling my old bike, which offer do I take?",
+    "turn the offers over one at a time, with no going back to one you passed",
+    "play it many times and see taking the first offer win only 1 time in 10"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "skip",
+    "whatif": "you turn down the first three no matter what?",
+    "mystery": "Offers come one at a time. Say no and that buyer is gone. Say yes and you never see the rest.",
+    "search": "secretary problem",
+    "bet": {
+     "q": "10 offers, no going back. With the best plan, what's your chance of landing the very top one?",
+     "sides": [
+      "About 1 in 10",
+      "Over 1 in 3"
+     ],
+     "answer": 1
+    },
+    "next": "try skipping 0, 1, 2 and so on up to 9 offers and plot how often you get the best"
+   },
+   {
+    "mode": "top-three",
+    "whatif": "you'd be happy with any of the top three?",
+    "mystery": "The very best or nothing is a harsh way to score yourself.",
+    "search": "secretary problem top k",
+    "bet": {
+     "q": "Skip three, then take the first offer that beats them all. How often do you end up with a top-three offer?",
+     "sides": [
+      "About 40%",
+      "About 70%"
+     ],
+     "answer": 1
+    },
+    "next": "count a win whenever your pick is in the top three and rerun the skip plot"
+   },
+   {
+    "mode": "hundred",
+    "whatif": "a hundred buyers message you?",
+    "mystery": "Ten times the offers. Ten times harder to spot the best one, surely.",
+    "search": "37 percent rule",
+    "bet": {
+     "q": "100 offers. Does your chance of getting the best one fall to about 1 in 100?",
+     "sides": [
+      "It falls a lot",
+      "It stays about 37%"
+     ],
+     "answer": 1
+    },
+    "next": "set offers to 100, skip 37, and run it a thousand times"
+   }
+  ]
+ },
+ {
+  "slug": "sticker-album",
+  "title": "How many stickers do I have to buy to finish the album?",
+  "name": "The Last Sticker",
+  "area": "games",
+  "concepts": [
+   "chance",
+   "averages"
+  ],
+  "explain": {
+   "point": "A set of 100 takes about 519 stickers on average to finish, and the last 10 take more than the first 90.",
+   "steps": [
+    "ask it: how many stickers do I have to buy to finish the album?",
+    "open stickers one at a time, filling the album and piling up the doubles",
+    "watch the doubles pile grow fast once only a few gaps are left"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "last-ten",
+    "whatif": "you count how long the last ten take?",
+    "mystery": "The first ninety fall into your lap. Then every pack is doubles.",
+    "search": "coupon collector's problem",
+    "bet": {
+     "q": "A set of 100. Which takes more stickers: getting the first 90, or the last 10?",
+     "sides": [
+      "The first 90",
+      "The last 10"
+     ],
+     "answer": 1
+    },
+    "next": "draw how many stickers each new one cost you, from the 1st to the 100th"
+   },
+   {
+    "mode": "swap",
+    "whatif": "you and a friend swap doubles?",
+    "mystery": "Your doubles are their missing ones. Two albums, one pile.",
+    "search": "double dixie cup problem",
+    "bet": {
+     "q": "Two of you pooling everything to fill two albums. Does each of you save a little, or about a third?",
+     "sides": [
+      "A little",
+      "About a third"
+     ],
+     "answer": 1
+    },
+    "next": "fill two albums from one stream of stickers and count the total against two lonely collectors"
+   },
+   {
+    "mode": "order",
+    "whatif": "you can order the last 20 straight from the company?",
+    "mystery": "Some album makers let you buy your missing stickers by number.",
+    "search": "coupon collector partial collection",
+    "bet": {
+     "q": "Buy at random until 20 are missing, then order those. Roughly how many random stickers is that: 400 or 160?",
+     "sides": [
+      "About 400",
+      "About 160"
+     ],
+     "answer": 1
+    },
+    "next": "stop the count when 20 are missing and compare it with going all the way"
+   }
+  ]
+ },
+ {
+  "slug": "count-without-counting",
+  "title": "How many Lego bricks do I own, without counting them all?",
+  "name": "Count Without Counting",
+  "area": "home",
+  "concepts": [
+   "ratios",
+   "chance"
+  ],
+  "explain": {
+   "point": "Mark 100 bricks, mix, scoop 100, and if 10 are marked you have about 1,000, because the scoop has the same share marked as the tub.",
+   "steps": [
+    "ask it: how many Lego bricks do I own, without counting them all?",
+    "tape a mark on 100 bricks and stir them back into the tub",
+    "grab a scoop, count the marked ones and scale up"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "scoop",
+    "whatif": "you mark 100, mix them back in and pull out a scoop?",
+    "mystery": "Put a dot of tape on 100 bricks. Stir the tub. Grab 100 without looking. Ten have tape.",
+    "search": "mark and recapture",
+    "bet": {
+     "q": "100 marked, a scoop of 100, 10 of them marked. How many bricks are in the tub?",
+     "sides": [
+      "About 200",
+      "About 1,000"
+     ],
+     "answer": 1
+    },
+    "next": "change how many marked ones turn up in the scoop and watch the estimate swing"
+   },
+   {
+    "mode": "ten",
+    "whatif": "you only mark 10?",
+    "mystery": "Less taping. But your scoop has to actually catch some.",
+    "search": "Lincoln index sample size",
+    "bet": {
+     "q": "Mark just 10 of 1,000 and scoop 100. What's the chance you see no marked bricks at all?",
+     "sides": [
+      "Under 5%",
+      "About a third"
+     ],
+     "answer": 1
+    },
+    "next": "repeat the scoop a thousand times and draw how many marked bricks each one caught"
+   },
+   {
+    "mode": "no-mix",
+    "whatif": "you forget to mix?",
+    "mystery": "The marked ones are still sitting near the top, right where your hand goes in.",
+    "search": "sampling bias capture recapture",
+    "bet": {
+     "q": "Marked bricks sit near the top and you scoop from the top. Is your answer too big or too small?",
+     "sides": [
+      "Too big",
+      "Too small"
+     ],
+     "answer": 1
+    },
+    "next": "make marked bricks three times as likely to be scooped and compare the estimate with the truth"
+   }
+  ]
+ },
+ {
+  "slug": "screen-inches",
+  "title": "Is a 6.7-inch phone really bigger than a 6.5?",
+  "name": "Bigger on Paper",
+  "area": "phones",
+  "concepts": [
+   "area and volume",
+   "pythagoras",
+   "ratios"
+  ],
+  "explain": {
+   "point": "Screen size is measured corner to corner, so a tall 6.7-inch screen has 16.3 square inches of screen and a wider 6.5 has 18.1.",
+   "steps": [
+    "ask it: is a 6.7-inch phone really bigger than a 6.5?",
+    "draw both screens with the same corner-to-corner line, one tall and thin, one wider",
+    "fill each with square inches and watch the 6.5 come out ahead"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "tall",
+    "whatif": "the screen gets taller and thinner but keeps its inches?",
+    "mystery": "The inches are measured corner to corner. Stretch the shape and the corners stay 6.7 apart. What happens to the screen in between?",
+    "search": "phone screen size diagonal vs area aspect ratio",
+    "bet": {
+     "q": "Same 6.7 inches, stretched from 16:9 to a tall 21:9. Same amount of screen, or less?",
+     "sides": [
+      "The same",
+      "Less"
+     ],
+     "answer": 1
+    },
+    "next": "keep stretching the shape to 30:9 and watch the area number fall"
+   },
+   {
+    "mode": "square",
+    "whatif": "the phone were square?",
+    "mystery": "A square phone would look silly. But for the same inches, no shape holds more screen.",
+    "search": "rectangle with fixed diagonal maximum area",
+    "bet": {
+     "q": "A square 6.1-inch screen against a normal 6.7-inch one. Which has more screen?",
+     "sides": [
+      "The 6.7",
+      "The square 6.1"
+     ],
+     "answer": 1
+    },
+    "next": "slide the shape from square to very tall and plot the area as it goes"
+   },
+   {
+    "mode": "fold",
+    "whatif": "you open up a folding phone?",
+    "mystery": "Two 6.2-inch screens side by side. The screen doubles. Do the inches?",
+    "search": "foldable phone screen size diagonal",
+    "bet": {
+     "q": "Two 6.2-inch screens joined side by side. Is that a 12.4-inch screen?",
+     "sides": [
+      "Yes, 12.4",
+      "No, under 8"
+     ],
+     "answer": 1
+    },
+    "next": "join three screens instead of two and measure the new corner to corner"
+   }
+  ]
+ },
+ {
+  "slug": "eleven-eleven",
+  "title": "Why do I always catch the clock at 11:11?",
+  "name": "Make a Wish",
+  "area": "phones",
+  "concepts": [
+   "chance",
+   "counting"
+  ],
+  "explain": {
+   "point": "11:11 is 2 of the 960 minutes you're awake, so if you check 100 times a day you'll catch it about once every 5 days.",
+   "steps": [
+    "ask it: why do I always catch the clock at 11:11?",
+    "lay out every waking minute and light up the two 11:11s",
+    "drop 100 checks a day and count the days until one lands on it"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "cool",
+    "whatif": "you count every time that looks cool?",
+    "mystery": "11:11 isn't the only one you notice. There's 12:34, 3:33, 12:21. How much of the clock is a 'whoa' time?",
+    "search": "palindrome times on a digital clock",
+    "bet": {
+     "q": "Count repeats like 3:33, mirror times like 12:21 and runs like 12:34. Under 1% of the clock, or nearer 10%?",
+     "sides": [
+      "Under 1%",
+      "Nearer 10%"
+     ],
+     "answer": 1
+    },
+    "next": "add your own kind of cool time to the list, like your birthday, and count again"
+   },
+   {
+    "mode": "military",
+    "whatif": "your phone is on 24-hour time?",
+    "mystery": "More digits on the clock should mean more patterns. 13:31 and 22:22 are new. But 3:33 turns into 03:33 and 15:33.",
+    "search": "24 hour clock palindromes",
+    "bet": {
+     "q": "Switch to 24-hour time. More cool times in a day, or fewer?",
+     "sides": [
+      "More",
+      "Fewer"
+     ],
+     "answer": 1
+    },
+    "next": "list the cool times on both clocks and line the two lists up"
+   },
+   {
+    "mode": "battery",
+    "whatif": "the minutes match your battery percent, like 3:47 at 47%?",
+    "mystery": "Nobody makes a wish on that one. Should they? It's a coincidence too.",
+    "search": "coincidences are more common than you think",
+    "bet": {
+     "q": "Minutes matching your battery percent. Rarer than catching 11:11, or more common?",
+     "sides": [
+      "Rarer",
+      "More common"
+     ],
+     "answer": 1
+    },
+    "next": "count another coincidence, like the minutes matching the date, and rank all three"
+   }
+  ]
+ },
+ {
+  "slug": "too-many-chats",
+  "title": "How many group chats could my friends make?",
+  "name": "Too Many Chats",
+  "area": "friends",
+  "concepts": [
+   "counting",
+   "exponential growth"
+  ],
+  "explain": {
+   "point": "6 friends can make 57 different group chats, and every new friend more than doubles the count.",
+   "steps": [
+    "ask it: how many group chats could my friends make?",
+    "list every chat of two or more people, one at a time",
+    "add a friend and watch 57 jump to 120"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "without",
+    "whatif": "you only count the chats you're left out of?",
+    "mystery": "Somewhere in that pile are the chats without you in them. Is that most of the pile?",
+    "search": "number of subsets",
+    "bet": {
+     "q": "Of every possible chat, are you in most of them or left out of most?",
+     "sides": [
+      "Left out of most",
+      "In most, just"
+     ],
+     "answer": 1
+    },
+    "next": "colour the chats with you in them and count both piles"
+   },
+   {
+    "mode": "plusone",
+    "whatif": "one new person joins the friend group?",
+    "mystery": "One more name to add or leave out of every chat that already exists.",
+    "search": "powers of two subsets",
+    "bet": {
+     "q": "One more friend. A few more possible chats, or more than double?",
+     "sides": [
+      "A few more",
+      "More than double"
+     ],
+     "answer": 1
+    },
+    "next": "add friends one at a time and write the count under each"
+   },
+   {
+    "mode": "size",
+    "whatif": "you sort the chats by how many people are in them?",
+    "mystery": "Tiny chats, huge chats, and everything between. Which size has the most versions?",
+    "search": "Pascal's triangle",
+    "bet": {
+     "q": "With 10 of you, which are there more of: chats of 3 people, or chats of 5?",
+     "sides": [
+      "Chats of 3",
+      "Chats of 5"
+     ],
+     "answer": 1
+    },
+    "next": "draw a bar for every chat size and find the tallest"
+   }
+  ]
+ },
+ {
+  "slug": "rumour-mill",
+  "title": "How fast does a rumour get round my school?",
+  "name": "Rumour Mill",
+  "area": "friends",
+  "concepts": [
+   "exponential growth",
+   "chance"
+  ],
+  "explain": {
+   "point": "If everyone who knows tells one random person a round, a rumour reaches all 1,000 people at a school in about 18 rounds.",
+   "steps": [
+    "ask it: how fast does a rumour get round my school?",
+    "one dot lights up, then everyone lit tells one random dot each round",
+    "watch it race to half the school in 10 rounds, then crawl to find the last few"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "aim",
+    "whatif": "everyone only told people who hadn't heard it yet?",
+    "mystery": "Half the school knows, so half of everyone you tell says 'yeah, I know'. What if nobody wasted a telling?",
+    "search": "gossip protocol",
+    "bet": {
+     "q": "Perfect aim, nobody told twice. Does it save a round or two, or nearly halve the time?",
+     "sides": [
+      "A round or two",
+      "Nearly halves it"
+     ],
+     "answer": 1
+    },
+    "next": "count the wasted tellings in each round and find the round that wastes the most"
+   },
+   {
+    "mode": "count",
+    "whatif": "you count how many times it got told?",
+    "mystery": "Everybody ends up hearing it once that matters. How many times did somebody actually say it?",
+    "search": "rumor spreading push model",
+    "bet": {
+     "q": "1,000 people hear it. Was it told about 1,000 times, or several thousand?",
+     "sides": [
+      "About 1,000",
+      "Several thousand"
+     ],
+     "answer": 1
+    },
+    "next": "add a counter for tellings and print tellings per person"
+   },
+   {
+    "mode": "story",
+    "whatif": "the story changes a little every time it's told?",
+    "mystery": "Each person keeps most of it and makes up the rest. After ten mouths, what are you hearing?",
+    "search": "telephone game",
+    "bet": {
+     "q": "Each retelling keeps 90% of the story. After 10 people, is most of it still true?",
+     "sides": [
+      "Yes, most of it",
+      "No, about a third"
+     ],
+     "answer": 1
+    },
+    "next": "find how many retellings it takes before less than half the story is left"
+   }
+  ]
+ },
+ {
+  "slug": "nobodys-free",
+  "title": "Why can we never find a day everyone's free?",
+  "name": "Nobody's Free",
+  "area": "friends",
+  "concepts": [
+   "chance",
+   "exponential growth"
+  ],
+  "explain": {
+   "point": "If each of you is free half the time, all 6 of you are free on 1 day in 64, so two weeks gives only a 20% chance.",
+   "steps": [
+    "ask it: why can we never find a day everyone's free?",
+    "flip a coin for each friend on each day of a two-week calendar",
+    "halve the chance for every friend and watch the good days vanish"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "minusone",
+    "whatif": "you go ahead when just one person can't make it?",
+    "mystery": "Waiting for all six is the problem. What if five out of six counts as a yes?",
+    "search": "binomial distribution at least",
+    "bet": {
+     "q": "Six of you, and one no-show is allowed. Does the chance of finding a day in two weeks go from 20% to 30%, or to 80%?",
+     "sides": [
+      "About 30%",
+      "About 80%"
+     ],
+     "answer": 1
+    },
+    "next": "allow two no-shows and see how close to certain it gets"
+   },
+   {
+    "mode": "weekends",
+    "whatif": "only weekends count, but people are mostly free then?",
+    "mystery": "Four days to choose from instead of fourteen. But everyone's free 8 weekend days in 10.",
+    "search": "probability all independent events",
+    "bet": {
+     "q": "Fewer days, freer people. Better or worse odds than any day at a coin flip?",
+     "sides": [
+      "Worse, too few days",
+      "Better"
+     ],
+     "answer": 1
+    },
+    "next": "find how free people must be on weekends for the two plans to tie"
+   },
+   {
+    "mode": "wait",
+    "whatif": "you just wait for the first day that works?",
+    "mystery": "No planning. You all check every morning. With ten of you, how long are you checking?",
+    "search": "geometric distribution expected waiting time",
+    "bet": {
+     "q": "Ten of you, a coin flip each, every day. How long until a day works: about a month, or nearly three years?",
+     "sides": [
+      "About a month",
+      "Nearly three years"
+     ],
+     "answer": 1
+    },
+    "next": "drop one friend at a time and watch the wait halve"
+   }
+  ]
+ },
+ {
+  "slug": "texting-novel",
+  "title": "Do I text a whole novel every year?",
+  "name": "My Texting Novel",
+  "area": "friends",
+  "concepts": [
+   "big numbers",
+   "speed"
+  ],
+  "explain": {
+   "point": "At 100 texts a day and 7 words each, you write 255,500 words a year, about 5 novels.",
+   "steps": [
+    "ask it: do I text a whole novel every year?",
+    "drop each day's texts into a pile of words that grows through the year",
+    "stack the words into 50,000-word books and count 5 on the shelf"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "voice",
+    "whatif": "you sent voice notes instead?",
+    "mystery": "Thumbs are slow. Talking is fast. So why does everyone groan when a 3-minute voice note lands?",
+    "search": "typing speed vs speaking speed words per minute",
+    "bet": {
+     "q": "Thumbs type about 36 words a minute, people talk at about 150. Is a voice note about twice as fast to make, or about four times?",
+     "sides": [
+      "About twice",
+      "About four times"
+     ],
+     "answer": 1
+    },
+    "next": "add a third bar for how long it takes to listen to it"
+   },
+   {
+    "mode": "readers",
+    "whatif": "you count the time your friends spend reading them?",
+    "mystery": "You type it once. Four friends in the chat each read it. Who's putting in more minutes?",
+    "search": "reading speed words per minute",
+    "bet": {
+     "q": "A chat of five. Who spends more time on your texts: you typing them, or the other four reading them put together?",
+     "sides": [
+      "The four readers",
+      "Me, typing"
+     ],
+     "answer": 1
+    },
+    "next": "add readers one at a time until reading finally costs more than typing"
+   },
+   {
+    "mode": "life",
+    "whatif": "you keep it up until you're 80?",
+    "mystery": "A hundred texts a day doesn't feel like writing. Add up 67 years of it.",
+    "search": "how many words does a person write in a lifetime",
+    "bet": {
+     "q": "100 texts a day from 13 to 80. Around 30 novels, or over 300?",
+     "sides": [
+      "Around 30",
+      "Over 300"
+     ],
+     "answer": 1
+    },
+    "next": "change words_per_text to match your real texts and count the shelf again"
+   }
+  ]
+ },
+ {
+  "slug": "last-bounce",
+  "title": "When does a bouncing ball actually stop?",
+  "name": "The Last Bounce",
+  "area": "sport",
+  "concepts": [
+   "sequences",
+   "exponential growth"
+  ],
+  "explain": {
+   "point": "A ball that keeps 72% of its height bounces forever on paper, but from 1.8 m it stops after about 7.4 seconds and 11 metres.",
+   "steps": [
+    "ask it: when does a bouncing ball actually stop?",
+    "draw each bounce 72% as high as the last, smaller and smaller",
+    "add up the bounces and watch the total settle at 11 metres"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "far",
+    "whatif": "you add up every bounce?",
+    "mystery": "Each bounce is a bit lower than the last. There's always one more. So does the ball travel forever?",
+    "search": "bouncing ball geometric series",
+    "bet": {
+     "q": "Count every bounce, even the tiny ones. Is the total distance endless, or a fixed number of metres?",
+     "sides": [
+      "Endless",
+      "A fixed number"
+     ],
+     "answer": 1
+    },
+    "next": "add the bounces one at a time to a running total and watch where it levels off"
+   },
+   {
+    "mode": "time",
+    "whatif": "you time it with a stopwatch?",
+    "mystery": "In the model there's no last bounce. And yet the ball goes quiet after a few seconds. How do endless bounces fit in that?",
+    "search": "Zeno's paradox bouncing ball",
+    "bet": {
+     "q": "The model says the bounces never end. So does the bouncing take forever?",
+     "sides": [
+      "Yes, forever",
+      "No, about 7 seconds"
+     ],
+     "answer": 1
+    },
+    "next": "plot the time of each bounce as a tick on a line and watch the ticks pile up"
+   },
+   {
+    "mode": "super",
+    "whatif": "it's a super ball that keeps 90% of its height?",
+    "mystery": "A basketball keeps about 72% each bounce. A super ball keeps 90%. That's only a bit more per bounce.",
+    "search": "coefficient of restitution",
+    "bet": {
+     "q": "Keeping 90% instead of 72%. Does the ball travel a bit further in total, or about three times as far?",
+     "sides": [
+      "A bit further",
+      "About three times"
+     ],
+     "answer": 1
+    },
+    "next": "set keeps to 0.5, 0.72 and 0.9 and line the three totals up as bars"
+   }
+  ]
+ },
+ {
+  "slug": "ball-on-ball",
+  "title": "Why does a tennis ball rocket off a basketball?",
+  "name": "The Double Drop",
+  "area": "sport",
+  "concepts": [
+   "speed",
+   "ratios"
+  ],
+  "explain": {
+   "point": "Drop a tennis ball on a basketball and it can fly up to 9 times as high, because it leaves at 3 times the speed it fell.",
+   "steps": [
+    "ask it: why does a tennis ball rocket off a basketball?",
+    "show the basketball bouncing up into the falling tennis ball",
+    "the tennis ball leaves at 3 times the speed and climbs 9 times as high"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "three",
+    "whatif": "you stack three balls?",
+    "mystery": "Two balls send the top one flying. Add a third, smaller again, on top of that.",
+    "search": "Galilean cannon",
+    "bet": {
+     "q": "With perfect bounces, the top of two can reach 9 times the drop. The top of three?",
+     "sides": [
+      "About 18 times",
+      "About 49 times"
+     ],
+     "answer": 1
+    },
+    "next": "add a fourth ball and work out the speed of the top one"
+   },
+   {
+    "mode": "twins",
+    "whatif": "you stack two basketballs?",
+    "mystery": "The trick needs a big ball under a small one. What if they weigh the same?",
+    "search": "elastic collision equal masses",
+    "bet": {
+     "q": "Two identical balls, one on top of the other. Does the top one still get a boost?",
+     "sides": [
+      "Yes, a smaller one",
+      "No boost at all"
+     ],
+     "answer": 1
+    },
+    "next": "slide the top ball's weight from light to equal and plot how high it goes"
+   },
+   {
+    "mode": "dead",
+    "whatif": "the bottom ball is exactly three times heavier?",
+    "mystery": "All that speed the top ball gets has to come from somewhere. At one weight, the ball underneath pays with everything it has.",
+    "search": "stacked ball drop physics",
+    "bet": {
+     "q": "Bottom ball exactly 3 times heavier than the top one. After they hit, what does the bottom ball do?",
+     "sides": [
+      "Bounces half as high",
+      "Stops dead"
+     ],
+     "answer": 1
+    },
+    "next": "set heavier to 3 and watch the bottom ball, then try 2 and 4"
+   }
+  ]
+ },
+ {
+  "slug": "tennis-can",
+  "title": "Is a can of tennis balls taller than it is round?",
+  "name": "Taller or Rounder",
+  "area": "sport",
+  "concepts": [
+   "circles",
+   "ratios"
+  ],
+  "explain": {
+   "point": "A can of 3 tennis balls is 3 balls tall but pi balls round, so it's further round than it is tall.",
+   "steps": [
+    "ask it: is a can of tennis balls taller than it is round?",
+    "stack the balls up the can to measure its height",
+    "unroll a string round the can and lay it next to the height: 3.14 beats 3"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "four",
+    "whatif": "the can holds four balls?",
+    "mystery": "With three balls the answer is one way. One more ball flips it. Why three and four, exactly?",
+    "search": "tennis ball can circumference height bet",
+    "bet": {
+     "q": "A can of four balls. Is it still further round than it is tall?",
+     "sides": [
+      "Yes, still",
+      "No, taller now"
+     ],
+     "answer": 1
+    },
+    "next": "unroll the can's label into a strip and lay it next to the stack of balls"
+   },
+   {
+    "mode": "air",
+    "whatif": "you count the air in the can?",
+    "mystery": "The balls touch the sides, the lid and each other. It still isn't full.",
+    "search": "Archimedes sphere and cylinder",
+    "bet": {
+     "q": "How much of the can is actually tennis ball?",
+     "sides": [
+      "About half",
+      "Exactly two thirds"
+     ],
+     "answer": 1
+    },
+    "next": "change the number of balls and check the share stays put"
+   },
+   {
+    "mode": "glass",
+    "whatif": "it's a tall drinking glass instead?",
+    "mystery": "Grab the tallest glass in your kitchen. It looks far taller than it is round. Looks.",
+    "search": "circumference greater than height glass bar bet",
+    "bet": {
+     "q": "A glass 15 cm tall and 8 cm across. Is it further round the rim than top to bottom?",
+     "sides": [
+      "No, it's taller",
+      "Yes, further round"
+     ],
+     "answer": 1
+    },
+    "next": "set glass_height to your real glass and find how tall it has to be before height wins"
+   }
+  ]
+ },
+ {
+  "slug": "best-game",
+  "title": "Why is the game after my best game always worse?",
+  "name": "After the Best Game",
+  "area": "sport",
+  "concepts": [
+   "chance",
+   "averages"
+  ],
+  "explain": {
+   "point": "After your best game out of 20, the next one is worse 95% of the time, just from luck.",
+   "steps": [
+    "ask it: why is the game after my best game always worse?",
+    "plot 20 games of skill plus luck and mark the best one",
+    "the best game was lucky, so the next one drops back nearly every time"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "worst",
+    "whatif": "it's your worst game ever instead?",
+    "mystery": "Coach shouts after your worst game and you play better next time. Coach praises your best game and you play worse.",
+    "search": "regression to the mean",
+    "bet": {
+     "q": "You play better after the telling-off. Did the shouting work?",
+     "sides": [
+      "Yes, it worked",
+      "You'd have bounced back anyway"
+     ],
+     "answer": 1
+    },
+    "next": "mark every worst-so-far game and count how often the next one is better"
+   },
+   {
+    "mode": "improving",
+    "whatif": "you really are getting a bit better every game?",
+    "mystery": "Maybe it isn't all luck. Say your skill creeps up every single game.",
+    "search": "sophomore slump regression to the mean",
+    "bet": {
+     "q": "You improve a little every game. Is the game after your best-ever still usually worse?",
+     "sides": [
+      "No, now it's usually better",
+      "Yes, still worse"
+     ],
+     "answer": 1
+    },
+    "next": "turn improve up from 0 until the next game beats your best half the time"
+   },
+   {
+    "mode": "league",
+    "whatif": "you follow the top scorer in a league of 100?",
+    "mystery": "Somebody was the best player of week 1. Part of that was skill and part was a good day.",
+    "search": "Sports Illustrated cover jinx",
+    "bet": {
+     "q": "100 players, half skill and half luck. Is the star of week 1 the star of week 2 more or less than half the time?",
+     "sides": [
+      "More than half",
+      "Less than half"
+     ],
+     "answer": 1
+    },
+    "next": "shrink the luck until the same player tops both weeks most of the time"
+   }
+  ]
+ },
+ {
+  "slug": "bolt-gap",
+  "title": "How far behind Usain Bolt would I finish?",
+  "name": "Racing Bolt",
+  "area": "sport",
+  "concepts": [
+   "speed",
+   "ratios"
+  ],
+  "explain": {
+   "point": "If you run 100 m in 15 seconds, you're still 36 metres from the line when Usain Bolt finishes.",
+   "steps": [
+    "ask it: how far behind Usain Bolt would I finish?",
+    "race two dots down the track at your speed and his",
+    "freeze when Bolt crosses the line and measure the gap: 36 metres"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "rematch",
+    "whatif": "Bolt starts further back to make it fair?",
+    "mystery": "He beat you by a chunk of track. So in the rematch he starts that same chunk behind the line. Fair now?",
+    "search": "head start race puzzle who wins",
+    "bet": {
+     "q": "Bolt starts behind the line by exactly the gap he beat you by. Who wins the rematch?",
+     "sides": [
+      "It's a tie",
+      "Bolt still wins"
+     ],
+     "answer": 1
+    },
+    "next": "move Bolt's start back a metre at a time until it really is a tie"
+   },
+   {
+    "mode": "marathon",
+    "whatif": "you race the marathon record holder over 100 m?",
+    "mystery": "A marathon runner is pacing themselves for 42 km. Surely you can stay with them for one straight.",
+    "search": "marathon world record pace per 100m",
+    "bet": {
+     "q": "At marathon record pace, how long does each 100 m take: about 17 seconds or about 25?",
+     "sides": [
+      "About 17 seconds",
+      "About 25 seconds"
+     ],
+     "answer": 0
+    },
+    "next": "keep the marathon dot running and count how many of your sprints it lasts"
+   },
+   {
+    "mode": "first",
+    "whatif": "you race the first Olympic champion, from 1896?",
+    "mystery": "The 1896 winner was the fastest man at the first modern Games. He ran 12.0 seconds.",
+    "search": "1896 Olympics 100 metres",
+    "bet": {
+     "q": "Put the 1896 champion next to Bolt. Does he lose by about 5 metres or about 20?",
+     "sides": [
+      "About 5 metres",
+      "About 20 metres"
+     ],
+     "answer": 1
+    },
+    "next": "add a third lane for the 1896 champion and freeze all three when Bolt crosses the line"
+   }
+  ]
+ },
+ {
+  "slug": "one-percent",
+  "title": "1% faster every week. When am I twice as fast?",
+  "name": "One Percent a Week",
+  "area": "sport",
+  "concepts": [
+   "exponential growth",
+   "percentages"
+  ],
+  "explain": {
+   "point": "Getting 1% faster every week makes you twice as fast in about 70 weeks, not 100.",
+   "steps": [
+    "ask it: 1% faster every week, when am I twice as fast?",
+    "grow a bar by 1% of itself each week, so each step is a bit bigger",
+    "it crosses double at week 70, 30 weeks sooner than adding 1% of the start"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "skip",
+    "whatif": "you lose 1% every week you skip?",
+    "mystery": "Up 1%, down 1%. That sounds like it cancels.",
+    "search": "percentage increase then decrease not the same",
+    "bet": {
+     "q": "One week up 1%, the next week down 1%. Are you back where you started?",
+     "sides": [
+      "Exactly back",
+      "Slightly slower"
+     ],
+     "answer": 1
+    },
+    "next": "alternate a good week and a bad week fifty times and watch the line sag"
+   },
+   {
+    "mode": "fade",
+    "whatif": "each week's gain is half the one before?",
+    "mystery": "Beginners improve fast, then it slows. Say 10% the first week, 5% the next, then 2.5%, forever.",
+    "search": "infinite product convergence",
+    "bet": {
+     "q": "Gains that halve every week, forever. Do you ever get twice as fast?",
+     "sides": [
+      "Yes, eventually",
+      "No, never"
+     ],
+     "answer": 1
+    },
+    "next": "print the total speed-up after each week and see what it settles on"
+   },
+   {
+    "mode": "record",
+    "whatif": "you somehow kept it up for two years?",
+    "mystery": "1% is tiny. Nobody would notice it in a week. Let it run and see where it puts you.",
+    "search": "compound growth rule of 70",
+    "bet": {
+     "q": "Start with a 30 minute 5K and get 1% faster every week. In two years, are you inside the world record?",
+     "sides": [
+      "Not even close",
+      "Yes, inside it"
+     ],
+     "answer": 1
+    },
+    "next": "find the week your time dips under the world record of 12:35"
+   }
+  ]
+ },
+ {
+  "slug": "lifeguard-path",
+  "title": "Should a lifeguard run straight at the swimmer?",
+  "name": "The Lifeguard's Path",
+  "area": "sport",
+  "concepts": [
+   "best choice",
+   "speed",
+   "pythagoras"
+  ],
+  "explain": {
+   "point": "If you run 4 times faster than you swim, running further along the sand before you dive in beats the straight line.",
+   "steps": [
+    "ask it: should a lifeguard run straight at the swimmer?",
+    "race the straight line against paths that run further along the sand",
+    "slide where you dive in and watch the time dip to its lowest point"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "level",
+    "whatif": "you run until you're level, then swim straight out?",
+    "mystery": "The straight line is the shortest path. Running until you're level is the least swimming. Neither is the quickest.",
+    "search": "lifeguard problem Snell's law",
+    "bet": {
+     "q": "The least-swimming path against the straight line. Which one gets there first?",
+     "sides": [
+      "The straight line",
+      "The least-swimming path"
+     ],
+     "answer": 1
+    },
+    "next": "slide the point where you hit the water along the shore and plot the total time"
+   },
+   {
+    "mode": "dog",
+    "whatif": "a dog does it?",
+    "mystery": "A maths teacher threw a ball into a lake, over and over, and wrote down where his dog jumped in.",
+    "search": "do dogs know calculus",
+    "bet": {
+     "q": "Did the dog jump in close to the quickest spot?",
+     "sides": [
+      "Yes, close to it",
+      "No, it ran straight at the ball"
+     ],
+     "answer": 0
+    },
+    "next": "mark the quickest entry point for a dog that runs 7 times faster than it swims"
+   },
+   {
+    "mode": "light",
+    "whatif": "it's a beam of light going into the water?",
+    "mystery": "Light is slower in water than in air. It bends at the surface. So does your best path.",
+    "search": "Fermat's principle",
+    "bet": {
+     "q": "When light bends going into water, is it taking the shortest path or the quickest?",
+     "sides": [
+      "The shortest",
+      "The quickest"
+     ],
+     "answer": 1
+    },
+    "next": "set speed_ratio to 1.33, the number for light in water, and compare the bend"
+   }
+  ]
+ },
+ {
+  "slug": "fill-the-pool",
+  "title": "How long would my shower take to fill a pool?",
+  "name": "Filling the Pool",
+  "area": "sport",
+  "concepts": [
+   "area and volume",
+   "big numbers"
+  ],
+  "explain": {
+   "point": "An Olympic pool holds 2.5 million litres, so one 8 minute shower a day would take 95 years to fill it.",
+   "steps": [
+    "ask it: how long would my shower take to fill a pool?",
+    "pour your shower into the pool one day at a time",
+    "the water line barely moves: 95 years for one 8 minute shower a day"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "school",
+    "whatif": "your whole school drinks it?",
+    "mystery": "An Olympic pool looks like a lot of water. A thousand thirsty people is a lot of people.",
+    "search": "how much water is in an Olympic swimming pool",
+    "bet": {
+     "q": "1,000 students drinking 2 litres a day each. Is the pool empty in a month, or does it last over 3 years?",
+     "sides": [
+      "About a month",
+      "Over 3 years"
+     ],
+     "answer": 1
+    },
+    "next": "set students to your school's size and count the days"
+   },
+   {
+    "mode": "rain",
+    "whatif": "you wait for the rain to fill it?",
+    "mystery": "Rain falls on the whole pool at once. A bigger pool catches more of it, and needs more of it.",
+    "search": "annual rainfall in millimetres meaning",
+    "bet": {
+     "q": "A metre of rain falls a year. Does a bigger pool of the same depth take longer to fill?",
+     "sides": [
+      "Yes, longer",
+      "No, the same time"
+     ],
+     "answer": 1
+    },
+    "next": "make the pool twice as long and wide and time the filling again"
+   },
+   {
+    "mode": "people",
+    "whatif": "you fill it with people instead?",
+    "mystery": "A person takes up about as much room as 62 litres of water. There are a bit over 8 billion of us.",
+    "search": "could everyone on Earth fit in one cube",
+    "bet": {
+     "q": "Could every person on Earth fit in a box 1 km long, wide and tall?",
+     "sides": [
+      "No way",
+      "Yes, with room to spare"
+     ],
+     "answer": 1
+    },
+    "next": "work out how many pools of people that is and draw the cube to scale"
+   }
+  ]
+ },
+ {
+  "slug": "eyes-closed",
+  "title": "Can I swim in a straight line with my eyes shut?",
+  "name": "Swimming Blind",
+  "area": "sport",
+  "concepts": [
+   "chance",
+   "angles"
+  ],
+  "explain": {
+   "point": "Swim 50 m with your eyes shut and tiny wobbles add up to miss by about 5.6 metres.",
+   "steps": [
+    "ask it: can I swim in a straight line with my eyes shut?",
+    "turn the swimmer a tiny random bit every stroke",
+    "the small turns pile up and the path curves off by metres"
+   ]
+  },
+  "whatifs": [
+   {
+    "mode": "twice",
+    "whatif": "the far side is twice as far away?",
+    "mystery": "Each stroke turns you a tiny bit, left or right. Tiny turns steer every stroke that comes after.",
+    "search": "random walk heading error dead reckoning",
+    "bet": {
+     "q": "Twice as far to swim. Do you miss by twice as much, or nearly three times?",
+     "sides": [
+      "Twice as much",
+      "Nearly three times"
+     ],
+     "answer": 1
+    },
+    "next": "double the distance three times and plot the miss"
+   },
+   {
+    "mode": "peek",
+    "whatif": "you peek every ten strokes?",
+    "mystery": "Open-water swimmers lift their eyes every few strokes. It costs a little speed.",
+    "search": "open water swimming sighting",
+    "bet": {
+     "q": "Peek and re-aim every 10 strokes. Does that halve your miss, or cut it ten times over?",
+     "sides": [
+      "Halves it",
+      "Ten times over"
+     ],
+     "answer": 1
+    },
+    "next": "change how often you peek from every 5 strokes to every 40 and plot the miss"
+   },
+   {
+    "mode": "lost",
+    "whatif": "you're lost in fog with nothing to aim at?",
+    "mystery": "People lost in forests and deserts say they walked in circles. Scientists tracked some with GPS to find out.",
+    "search": "why do people walk in circles when lost",
+    "bet": {
+     "q": "People with nothing to aim at really do go in circles. Because one leg is stronger, or because tiny wobbles pile up?",
+     "sides": [
+      "One leg is stronger",
+      "Tiny wobbles pile up"
+     ],
+     "answer": 1
+    },
+    "next": "let the swimmer go for a thousand strokes and trace the whole path"
+   }
+  ]
+ }
+]

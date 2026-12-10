@@ -7,6 +7,8 @@
 # goes on it, and it waits for review. Approved, its shipped time counts toward your prize.
 class Scene < ApplicationRecord
   belongs_to :user, optional: true
+  # The question card it was started from, and which of its what-ifs (its mode), if it came from one.
+  belongs_to :idea, optional: true
   has_many :heartbeats, dependent: :nullify
   has_one_attached :video
 
@@ -26,6 +28,7 @@ class Scene < ApplicationRecord
   validate :stays_as_shipped, if: -> { shipped_at_was.present? }
   validate :has_owner
   validate :frame_is_a_small_jpeg, if: :frame_changed?
+  validate :whatif_is_the_ideas, if: :whatif?
 
   before_validation { self.edited_at ||= Time.current }
   before_save :name_from_code, if: :code_changed?
@@ -40,7 +43,7 @@ class Scene < ApplicationRecord
   # What the editor needs to switch to it.
   def as_json(*)
     { id:, name:, code:, cursor_line:, edited_at: edited_at.iso8601, seconds:, status:, min_ship_seconds: MIN_SHIP_SECONDS,
-      ship_note: }
+      ship_note:, plan: idea&.plan(whatif) }
   end
 
   # All the time worked on it: the seconds its heartbeats added, or what it had when it shipped.
@@ -109,6 +112,10 @@ class Scene < ApplicationRecord
     # Shipped is final: the code, and so the video, stay as they were shipped.
     def stays_as_shipped
       errors.add(:base, "is shipped, so it can't change") if code_changed? || frame_changed? || shipped_at_changed? || shipped_seconds_changed?
+    end
+
+    def whatif_is_the_ideas
+      errors.add(:whatif, "isn't one of its idea's") unless idea&.whatif(whatif)
     end
 
     def has_owner

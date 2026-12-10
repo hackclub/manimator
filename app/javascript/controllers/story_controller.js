@@ -1318,7 +1318,9 @@ export default class extends Controller {
     // Your scene, saved now, so the editor opens this one even if you have others. Offline, it waits in localStorage
     // instead, which the editor turns into a scene when you have none yet.
     try {
-      const response = await this.post(this.scenesUrlValue, { scene: { code: this.code } })
+      const q = QUESTIONS[a.qi]
+      const from = q?.whatifs[a.wi] ? { idea: q.slug, whatif: q.whatifs[a.wi][0] } : {}
+      const response = await this.post(this.scenesUrlValue, { scene: { code: this.code, ...from } })
       if (response.ok) this.sceneId = (await response.json()).id
     } catch { /* offline */ }
     try {

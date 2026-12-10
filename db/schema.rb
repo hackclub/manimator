@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -65,6 +65,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
     t.index ["scene_id"], name: "index_heartbeats_on_scene_id"
     t.index ["user_id", "time"], name: "index_heartbeats_on_user_id_and_time"
     t.index ["user_id"], name: "index_heartbeats_on_user_id"
+  end
+
+  create_table "ideas", force: :cascade do |t|
+    t.string "slug", null: false
+    t.string "title", null: false
+    t.string "name", null: false
+    t.string "area", null: false
+    t.jsonb "concepts", default: [], null: false
+    t.jsonb "explain", default: {}, null: false
+    t.jsonb "whatifs", default: [], null: false
+    t.boolean "listed", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["slug"], name: "index_ideas_on_slug", unique: true
   end
 
   create_table "nudges", force: :cascade do |t|
@@ -157,6 +171,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
     t.integer "shipped_seconds"
     t.text "ship_note"
     t.datetime "approved_at"
+    t.bigint "idea_id"
+    t.string "whatif"
+    t.index ["idea_id"], name: "index_scenes_on_idea_id"
     t.index ["user_id", "edited_at"], name: "index_scenes_on_user_id_and_edited_at"
     t.index ["user_id"], name: "index_scenes_on_user_id"
     t.index ["visitor_id"], name: "index_scenes_on_visitor_id"
@@ -359,6 +376,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
   add_foreign_key "nudges", "users"
   add_foreign_key "onboarding_visits", "users"
   add_foreign_key "pledges", "users"
+  add_foreign_key "scenes", "ideas"
   add_foreign_key "scenes", "users"
   add_foreign_key "solid_queue_batch_executions", "solid_queue_batches", column: "batch_id", on_delete: :cascade
   add_foreign_key "solid_queue_batch_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade

@@ -7,8 +7,11 @@ class ScenesController < ApplicationController
     render json: current_user.scenes.find(params[:id])
   end
 
+  # The story's scene says which question card and what-if it's from: idea is the card's slug.
   def create
     scene = current_user.scenes.new(scene_params.merge(edited_at: Time.current))
+    from = params.dig(:scene, :idea).presence
+    scene.assign_attributes(idea: Idea.find_by(slug: from), whatif: params.dig(:scene, :whatif)) if from
     scene.save ? render(json: scene.as_json.except(:code), status: :created) : render(json: scene.errors, status: :unprocessable_content)
   end
 

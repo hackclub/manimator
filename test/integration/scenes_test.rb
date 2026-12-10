@@ -26,6 +26,24 @@ class ScenesTest < ActionDispatch::IntegrationTest
     assert_equal [ "SpinScene", 4 ], [ scene.name, scene.cursor_line ]
   end
 
+  test "the story's scene remembers its question card and what-if, and the editor gets the plan" do
+    Idea.create!(slug: "pizza", title: "Is one large pizza more than two smalls?", name: "Pizza Math", area: "food",
+      concepts: [ "circles" ], explain: { "point" => "The large wins.", "steps" => %w[ask draw fill] },
+      whatifs: [ { "mode" => "crust", "whatif" => "nobody eats the crust?" } ])
+    sign_in
+    post scenes_path, params: { scene: { code: CODE, idea: "pizza", whatif: "crust" } }, as: :json
+    assert_response :created
+    scene = Scene.find(response.parsed_body["id"])
+    assert_equal [ "pizza", "crust" ], [ scene.idea.slug, scene.whatif ]
+
+    get scene_path(scene), as: :json
+    plan = response.parsed_body["plan"]
+    assert_equal [ "The large wins.", %w[ask draw fill], "nobody eats the crust?" ], [ plan["point"], plan["steps"], plan["whatif"]["whatif"] ]
+
+    post scenes_path, params: { scene: { code: CODE, idea: "pizza", whatif: "moon" } }, as: :json
+    assert_response :unprocessable_content
+  end
+
   test "moving the cursor doesn't count as an edit" do
     sign_in
     post scenes_path, params: { scene: { code: CODE } }, as: :json
