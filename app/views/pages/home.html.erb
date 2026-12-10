@@ -1,6 +1,6 @@
 <div data-controller="menu sound"
      data-sound-bed-value="<%= audio_path "bed.mp3" %>" data-sound-scatter-value="<%= audio_path "scatter.mp3" %>" data-sound-poke-value="<%= audio_path "poke.mp3" %>"
-     data-action="keydown.esc@window->menu#close particles:scatter->sound#scatter pi:poke->sound#poke">
+     data-action="keydown.esc@window->menu#close particles:scatter->sound#scatter particles:pluck->sound#pluck pi:poke->sound#poke">
 
 <section id="hero" class="hero"
          data-controller="particles pi"

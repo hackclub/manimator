@@ -2,6 +2,9 @@ import { Controller } from "@hotwired/stimulus"
 
 // Hero field: ~2400 short strokes that drift in a flow field and settle into
 // the shape of the "Manimator" wordmark. The pointer stirs them; a click scatters them.
+// Until the first click, the letter nearest the pointer stretches toward it like a pulled
+// string, and clicking lets it snap back with its note (that click is also what lets the
+// browser play sound).
 // Without a title target the strokes just drift (the footer).
 export default class extends Controller {
   static targets = ["canvas", "title"]
@@ -12,6 +15,9 @@ export default class extends Controller {
     this.cursor = null
     this.visible = true
     this.hovering = false
+    this.lean = -1
+    this.leanAmt = 0
+    this.rings = []
     // Trails fade toward the section's own background colour.
     const [r, g, b] = (getComputedStyle(this.element).backgroundColor.match(/\d+/g) || [14, 15, 17]).map(Number)
     this.trail = `rgba(${r},${g},${b},.16)`
@@ -51,11 +57,16 @@ export default class extends Controller {
   leave() {
     this.cursor = null
     this.hovering = false
+    this.setLean(-1)
     this.dispatch("hover", { detail: { on: false } })
   }
 
   scatter(event) {
     if (event.target.closest("a, button, img")) return
+    const first = !this.clicked
+    this.clicked = true
+    if (first && this.lean >= 0 && this.leanAmt > .2) return this.snap(this.lean)
+    this.setLean(-1)
     this.particles.forEach(p => {
       p.w = -.2 - Math.random() * 1.1
       const a = Math.random() * 6.283, v = 4 + Math.random() * 10
@@ -91,12 +102,47 @@ export default class extends Controller {
     g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"
     g.font = `italic ${fs}px 'Computer Modern Serif', 'Latin Modern Roman', Georgia, serif`
     g.fillText("Manimator", cx, cy)
+    const word = "Manimator", x0 = cx - g.measureText(word).width / 2
+    this.letters = [...word].map((_, i) => [x0 + g.measureText(word.slice(0, i)).width, x0 + g.measureText(word.slice(0, i + 1)).width])
+    this.mid = cy
+    this.fs = fs
     const data = g.getImageData(0, 0, W, H).data, step = Math.max(2, Math.round(fs / 80)), pts = []
     for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) if (data[(y * W + x) * 4 + 3] > 140) pts.push([x, y])
     if (!pts.length) return
     this.targetsPts = pts
     this.count = Math.max(700, Math.min(W < 720 ? 1300 : 2400, Math.round(pts.length * .9)))
-    this.particles.forEach(p => { p.ti = Math.floor(Math.random() * pts.length) })
+    this.particles.forEach(p => { p.ti = Math.floor(Math.random() * pts.length); p.li = this.letterAt(pts[p.ti][0]) })
+  }
+
+  letterAt(x) {
+    const i = this.letters.findIndex(([, right]) => x < right)
+    return i < 0 ? this.letters.length - 1 : i
+  }
+
+  // Which letter the pointer is close enough to pull, and how hard.
+  reach() {
+    const cur = this.cursor
+    if (this.clicked || !cur || !this.letters) return this.setLean(-1)
+    const span = this.fs * 1.1, dy = Math.abs(cur[1] - this.mid), L = this.letters
+    if (dy > span || cur[0] < L[0][0] - 60 || cur[0] > L[L.length - 1][1] + 60) return this.setLean(-1)
+    this.setLean(this.letterAt(cur[0]))
+    this.leanAmt = Math.min(1 - dy / span, this.leanAmt + .03)
+  }
+
+  setLean(i) {
+    if (i === this.lean) return
+    this.lean = i
+    this.leanAmt = 0
+    this.element.style.cursor = i >= 0 ? "grab" : ""
+  }
+
+  // Let go of the pulled letter: its strokes shiver, a ring spreads, and it plays its note.
+  snap(i) {
+    const [left, right] = this.letters[i], x = (left + right) / 2
+    this.particles.forEach(p => { if (p.li === i) { p.vx += (Math.random() - .5) * 5; p.vy += (Math.random() - .5) * 5 } })
+    this.rings.push({ x, y: this.mid, t0: performance.now() / 1000 })
+    this.setLean(-1)
+    this.dispatch("pluck", { detail: { letter: i, pan: (x / this.width - .5) * 1.4 } })
   }
 
   tick(t) {
@@ -104,6 +150,8 @@ export default class extends Controller {
     const ctx = this.canvasTarget.getContext("2d"), W = this.width, H = this.height, cur = this.cursor, dt = 1 / 60
     ctx.fillStyle = this.trail; ctx.fillRect(0, 0, W, H)
     ctx.lineWidth = 1.7; ctx.lineCap = "round"
+    if (!this.drift) this.reach()
+    const lean = this.lean, pull = this.leanAmt * .012
     for (let i = 0; i < this.count; i++) {
       const p = this.particles[i]
       p.w = Math.min(1, p.w + dt * .5)
@@ -112,7 +160,9 @@ export default class extends Controller {
       const fy = .45 * Math.cos(p.x / 160 - t * .5) + .3 * Math.cos(p.y / 70 - t * .8)
       p.vx = p.vx * .86 + fx * (1 - w) * .5 + (tg[0] - p.x) * .02 * w + fx * .05 * w
       p.vy = p.vy * .86 + fy * (1 - w) * .5 + (tg[1] - p.y) * .02 * w + fy * .05 * w
-      if (cur) {
+      if (lean >= 0) {
+        if (p.li === lean) { p.vx += (cur[0] - p.x) * pull * .5; p.vy += (cur[1] - p.y) * pull }
+      } else if (cur) {
         const dx = p.x - cur[0], dy = p.y - cur[1], r2 = dx * dx + dy * dy
         if (r2 < 25600) { const r = Math.sqrt(r2) + 1, f = (1 - r / 160) * 2.4; p.vx += (dx / r - dy / r * 1.4) * f; p.vy += (dy / r + dx / r * 1.4) * f }
       }
@@ -124,6 +174,14 @@ export default class extends Controller {
       ctx.strokeStyle = m < .5 ? "rgba(236,233,226,.95)" : this.color(m * .6)
       ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(p.x + .01, p.y); ctx.stroke()
     }
+    this.rings = this.rings.filter(r => {
+      const u = (t - r.t0) / .8
+      if (u >= 1) return false
+      ctx.strokeStyle = `rgba(244,211,69,${(1 - u) * .8})`
+      ctx.lineWidth = 2.2 * (1 - u) + .6
+      ctx.beginPath(); ctx.arc(r.x, r.y, 10 + (1 - (1 - u) ** 3) * this.fs * .62, 0, 6.283); ctx.stroke()
+      return true
+    })
   }
 
   // Speed ramps blue → yellow → red.

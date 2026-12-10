@@ -186,6 +186,14 @@ export const sfx = {
     air(t, .4, { from: 900, to: 3600, gain: .025 })
   },
 
+  // A letter of the hero's wordmark let go like a string: its own note, the letters beside it answering softly.
+  letter(i, pan = 0) {
+    if (!ready()) return
+    const t = audio.ctx.currentTime + .01
+    pluck(t, scale(i + 3), { gain: .1, decay: 1.2, wet: .55, pan })
+    ;[i - 1, i + 1].forEach((n, k) => { if (n >= 0 && n < 9) pluck(t + .09 + k * .06, scale(n + 3), { gain: .035, decay: .8, wet: .6, pan }) })
+  },
+
   // π arriving at its spot on the page: a little pop.
   arrive() {
     if (!ready()) return

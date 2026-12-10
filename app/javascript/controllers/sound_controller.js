@@ -82,6 +82,11 @@ export default class extends Controller {
     audio.play(this.scatterBuf, { gain: .45 })
   }
 
+  // A letter of the hero's wordmark plucked like a string.
+  pluck({ detail: { letter, pan } }) {
+    sfx.letter(letter, pan)
+  }
+
   // Hero π varies its pitch a little each poke; the footer π answers a fifth higher.
   poke({ detail: { variant } = {} } = {}) {
     const rate = variant === "end" ? 1.5 : 2 ** ((Math.random() * 4 - 2) / 12)
