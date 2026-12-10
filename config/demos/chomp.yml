@@ -1,0 +1,61 @@
+slug: chomp
+question: In Chomp, players take turns eating a square of a chocolate bar and everything above and to the right of it. Whoever eats the bottom-left square loses. Why can the first player always win?
+problem:
+  id: chomp-problem
+  title: The problem
+  uses: Square Text np.random FadeIn FadeOut Write
+  code: |
+    wide = [[5:3:7]]  # how many squares wide the bar is
+    tall = [[4:2:5]]  # how many squares tall the bar is
+
+    np.random.seed(wide * 10 + tall)  # the same bar always plays the same game
+    colors = [BLUE, ORANGE]  # player 1 is blue, player 2 is orange
+    cell = 0.8  # how wide a square is on screen
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    # every square of the bar; column 0 is on the left and row 0 is at the bottom
+    squares = {}
+    for col in range(wide):
+        for row in range(tall):
+            at = [(col - (wide - 1) / 2) * cell, 0.2 + (row - (tall - 1) / 2) * cell, 0]
+            squares[col, row] = Square(side_length=cell * 0.9, color=LIGHT_BROWN, fill_opacity=0.8).move_to(at)
+    squares[0, 0].set_color(RED)  # the square nobody wants
+
+    names = [Text(f"Player {p + 1}", font_size=30, color=colors[p]).move_to([[-5.2, 5.2][p], 0.2, 0]) for p in range(2)]
+
+    top = Text("Suppose two players share a bar of chocolate.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(*[FadeIn(s) for s in squares.values()], run_time=1.5)
+    self.wait()
+
+    top = say(top, "Whoever eats the red square loses.")
+    self.play(FadeIn(names[0]), FadeIn(names[1]))
+    top = say(top, "Pick a square. Eat it and all squares above and right of it.")
+
+    left = set(squares) - {(0, 0)}  # the squares that are safe to pick
+    player = 0
+    while left:
+        # this player picks any safe square at random
+        options = sorted(left)
+        col, row = options[np.random.randint(len(options))]
+        eaten = [s for s in options if s[0] >= col and s[1] >= row]
+        self.play(*[squares[s].animate.set_color(colors[player]) for s in eaten], run_time=0.5)
+        self.play(*[FadeOut(squares[s]) for s in eaten], run_time=0.5)
+        left -= set(eaten)
+        player = 1 - player
+    self.wait()
+
+    result = f"Only the red square is left. Player {player + 1} has to eat it and loses."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why can Player 1 always win?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

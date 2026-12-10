@@ -1,0 +1,66 @@
+slug: seven-bridges
+question: A city has seven bridges. Can you take a walk that crosses each one exactly once?
+problem:
+  id: seven-bridges-problem
+  title: The problem
+  uses: Rectangle Ellipse Line Dot Text FadeIn FadeOut Write
+  code: |
+    start = [[1:1:4]]  # the piece of land you set off from
+
+    # four pieces of land: the north bank, the west island, the south bank, the east island
+    places = [[-4.6, 2.05, 0], [-2.2, 0.1, 0], [-4.6, -1.85, 0], [2.8, 0.1, 0]]
+    # seven bridges: the two pieces of land each one joins, and where its two ends are
+    bridges = [(1, 0, [-2.9, 0.66, 0], [-2.9, 1.65, 0]), (1, 0, [-1.5, 0.66, 0], [-1.5, 1.65, 0]),
+               (1, 2, [-2.9, -0.46, 0], [-2.9, -1.45, 0]), (1, 2, [-1.5, -0.46, 0], [-1.5, -1.45, 0]),
+               (1, 3, [-0.85, 0.1, 0], [1.5, 0.1, 0]),
+               (3, 0, [2.8, 0.75, 0], [2.8, 1.65, 0]), (3, 2, [2.8, -0.55, 0], [2.8, -1.45, 0])]
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    river = Rectangle(width=12, height=3.1, color=BLUE, fill_opacity=0.3, stroke_width=0).move_to([0, 0.1, 0])
+    land = [Rectangle(width=12, height=0.8, color=GRAY, fill_opacity=0.7).move_to([0, 2.05, 0]),
+            Ellipse(width=2.8, height=1.3, color=GRAY, fill_opacity=0.7).move_to([-2.2, 0.1, 0]),
+            Rectangle(width=12, height=0.8, color=GRAY, fill_opacity=0.7).move_to([0, -1.85, 0]),
+            Ellipse(width=2.6, height=1.3, color=GRAY, fill_opacity=0.7).move_to([2.8, 0.1, 0])]
+    spans = [Line(a, b, color=WHITE, stroke_width=12) for _, _, a, b in bridges]
+
+    top = Text("Suppose a city has a river, two islands and seven bridges.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(FadeIn(river), *[FadeIn(piece) for piece in land], run_time=1.5)
+    self.play(*[Create(s) for s in spans], run_time=1.5)
+    self.wait()
+
+    top = say(top, "You go for a walk and never cross a bridge twice.")
+    here = start - 1
+    walker = Dot(places[here], radius=0.17, color=YELLOW)
+    self.play(FadeIn(walker))
+    used = []
+    while True:
+        # take the first bridge from this piece of land that you have not crossed yet
+        ways = [k for k, (one, other, a, b) in enumerate(bridges) if k not in used and here in (one, other)]
+        if not ways:
+            break
+        k = ways[0]
+        one, other, a, b = bridges[k]
+        near, far, there = (a, b, other) if here == one else (b, a, one)
+        self.play(walker.animate.move_to(near), run_time=0.6)
+        self.play(walker.animate.move_to(far), spans[k].animate.set_color(YELLOW), run_time=0.7)
+        used.append(k)
+        here = there
+    self.wait()
+
+    missed = [spans[k] for k in range(7) if k not in used]
+    self.play(*[s.animate.set_color(RED) for s in missed])
+    stuck = f"{len(used)} crossed, {len(missed)} to go, and no bridge left to take from here."
+    self.play(Write(Text(stuck, font_size=30, color=RED).move_to([0, -2.8, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, can any walk cross all seven?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

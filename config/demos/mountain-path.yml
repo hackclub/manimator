@@ -1,0 +1,77 @@
+slug: mountain-path
+question: You climb a mountain path one day and come down the same path the next, setting off at the same time. Why is there a spot you pass at the same time on both days?
+problem:
+  id: mountain-path-problem
+  title: The problem
+  uses: Line DashedLine Dot VMobject VGroup Text Create FadeIn FadeOut Write
+  code: |
+    up = [[8:5:10]]  # how many hours the climb takes on day 1
+    down = [[4:2:4]]  # how many hours the walk down takes on day 2
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    # how high you are, t hours after setting off: 0 is the bottom and 1 is the top
+    def height_up(t):
+        part = min(t / up, 1)  # how much of the climb is done
+        return part - 0.1 * math.sin(TAU * part)  # slow, then fast, then slow
+
+    def height_down(t):
+        part = min(t / down, 1)
+        return 1 - part - 0.1 * math.sin(TAU * part)
+
+    def clock(t):
+        # the time of day, t hours after setting off at 8:00
+        minutes = round(t * 60)
+        return f"{8 + minutes // 60}:{minutes % 60:02d}"
+
+    def chart(left, height, title, color):
+        # a chart of height against time: 5 wide for 10 hours, 3 tall, with its corner at (left, -1.3)
+        def point(t):
+            return np.array([left + t / 2, -1.3 + 3 * height(t), 0])
+
+        axes = VGroup(Line([left, -1.3, 0], [left + 5, -1.3, 0]), Line([left, -1.3, 0], [left, 1.9, 0]),
+                      Text(title, font_size=30, color=color).move_to([left + 2.5, 2.65, 0]),
+                      Text("height", font_size=28).move_to([left + 0.6, 2.15, 0]),
+                      Text("time", font_size=28).move_to([left + 4.6, -1.65, 0]))
+        path = VMobject(color=color).set_points_as_corners([point(k / 10) for k in range(101)])
+
+        # the moment, to the nearest tenth of an hour, when you are half way up
+        half = min([k / 10 for k in range(101)], key=lambda t: abs(height(t) - 0.5))
+        spot = VGroup(DashedLine([left, 0.2, 0], [left + 5, 0.2, 0], color=GRAY),
+                      DashedLine(point(half), [left + half / 2, -1.3, 0], color=YELLOW),
+                      Dot(point(half), radius=0.1, color=YELLOW),
+                      Text(clock(half), font_size=28, color=YELLOW).move_to([left + half / 2, -1.65, 0]))
+        return axes, path, spot, half
+
+    axes1, path1, spot1, time1 = chart(-6.3, height_up, "Day 1: going up", BLUE)
+    axes2, path2, spot2, time2 = chart(1.3, height_down, "Day 2: coming down", GREEN)
+
+    top = Text("Suppose you set off at 8:00 and climb a mountain path.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(FadeIn(axes1))
+    self.play(Create(path1), run_time=2)
+    self.wait()
+
+    top = say(top, "Next day you set off at 8:00 again and walk back down.")
+    self.play(FadeIn(axes2))
+    self.play(Create(path2), run_time=2)
+    self.wait()
+
+    top = say(top, "Pick a spot, say half way up. When do you pass it?")
+    self.play(FadeIn(spot1), run_time=1.5)
+    self.play(FadeIn(spot2), run_time=1.5)
+    self.wait()
+
+    result = f"Half way up: {clock(time1)} on day 1, but {clock(time2)} on day 2."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why does some spot get the same time both days?", font_size=32, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

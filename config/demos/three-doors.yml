@@ -1,0 +1,49 @@
+slug: three-doors
+question: A prize is behind one of three doors. You pick one, and the host, who knows where the prize is, opens an empty one. Should you switch?
+problem:
+  id: three-doors-problem
+  title: The problem
+  uses: Rectangle SurroundingRectangle Arrow Text FadeIn FadeOut Write
+  code: |
+    pick = [[1:1:3]]  # the door you pick
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    where = [-3.6, 0, 3.6]
+    frames = [Rectangle(width=2.1, height=3.4, color=WHITE).move_to([x, 0.2, 0]) for x in where]
+    fronts = [Rectangle(width=2.1, height=3.4, color=BLUE, fill_opacity=0.6, stroke_width=0).move_to([x, 0.2, 0]) for x in where]
+    names = [Text(f"{i + 1}", font_size=40).move_to([x, 0.2, 0]) for i, x in enumerate(where)]
+
+    top = Text("Suppose a prize is behind one of three doors.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(*[FadeIn(m) for m in frames + fronts + names], run_time=1.5)
+    self.wait()
+
+    mine = pick - 1
+    top = say(top, f"You pick door {pick}. It stays shut.")
+    self.play(Create(SurroundingRectangle(frames[mine], color=YELLOW, buff=0.15)))
+    self.wait()
+
+    # the host never opens your door and never opens the prize
+    opened = [i for i in range(3) if i != mine][0]
+    other = [i for i in range(3) if i not in (mine, opened)][0]
+    top = say(top, "The host knows where the prize is, and opens an empty door.")
+    self.play(FadeOut(fronts[opened]), FadeOut(names[opened]))
+    self.play(Write(Text("empty", font_size=30, color=GRAY).move_to([where[opened], 0.2, 0])))
+    self.wait()
+
+    top = say(top, "You may keep your door, or switch to the other shut one.")
+    swap = Arrow([where[mine], -1.9, 0], [where[other], -1.9, 0], color=RED, buff=0.3)
+    self.play(GrowArrow(swap))
+    self.play(Write(Text("switch?", font_size=30, color=RED).next_to(swap, DOWN, buff=0.15)))
+    self.wait(2)
+
+    question = Text("The question is, does switching help, hurt, or change nothing?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

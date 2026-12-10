@@ -1,0 +1,80 @@
+slug: corner-pieces
+question: Take any one square off a chessboard. Can L-shaped pieces of three squares always cover the rest?
+problem:
+  id: corner-pieces-problem
+  title: The problem
+  uses: Square Polygon VGroup Text LaggedStart FadeIn FadeOut Write
+  code: |
+    row = [[3:1:8]]  # the row of the square you take off, counted from the top
+    col = [[6:1:8]]  # how far along that row it is, counted from the left
+
+    side = 8  # squares along each edge of a chessboard
+    cell = 5.0 / side  # how wide a square is on screen
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def spot(r, c):
+        # the middle of a square; row 0 is the top row
+        return np.array([(c - (side - 1) / 2) * cell, 0.2 + ((side - 1) / 2 - r) * cell, 0])
+
+    squares = {}
+    for r in range(side):
+        for c in range(side):
+            dark = (r + c) % 2 == 1
+            squares[r, c] = Square(side_length=cell, color=GRAY, stroke_width=1,
+                                   fill_opacity=0.15 if dark else 0.55).move_to(spot(r, c))
+
+    def piece(cells):
+        # an L-piece is a 2 by 2 block with one square missing: walk round the block and step in at that corner
+        top = min(r for r, c in cells)
+        left = min(c for r, c in cells)
+        block = [(top, left), (top, left + 1), (top + 1, left + 1), (top + 1, left)]
+        middle = (spot(top, left) + spot(top + 1, left + 1)) / 2
+        corners = [middle + (spot(*s) - middle) * 2 for s in block]
+        points = []
+        for i in range(4):
+            if block[i] in cells:
+                points.append(corners[i])
+            else:
+                points += [(corners[i - 1] + corners[i]) / 2, middle, (corners[i] + corners[(i + 1) % 4]) / 2]
+        return Polygon(*points, color=BLUE, fill_opacity=0.85, stroke_width=2).scale(0.86)
+
+    gone = (row - 1, col - 1)
+
+    # one way to try: go square by square and put down the first L-piece that fits there
+    turns = [[(0, 1), (1, 0)], [(0, 1), (1, 1)], [(1, 0), (1, 1)], [(1, 0), (1, -1)]]
+    free = set(squares) - {gone}
+    pieces = []
+    for r in range(side):
+        for c in range(side):
+            for turn in turns:
+                cells = [(r, c)] + [(r + down, c + across) for down, across in turn]
+                if all(s in free for s in cells):
+                    free -= set(cells)
+                    pieces.append(piece(cells))
+                    break
+    # whatever is still free could not be covered
+    stuck = VGroup(*[Square(side_length=cell, color=RED, fill_opacity=0.9).move_to(spot(*s)) for s in sorted(free)])
+
+    top = Text("Suppose you take one square off a chessboard.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(*[FadeIn(s) for s in squares.values()], run_time=1.5)
+    self.play(FadeOut(squares[gone]), run_time=1.5)
+    self.wait()
+
+    top = say(top, "An L-piece covers three squares. Try to cover the rest.")
+    self.play(LaggedStart(*[FadeIn(p, scale=1.3) for p in pieces], lag_ratio=0.3), run_time=6)
+    self.play(FadeIn(stuck))
+    result = f"{len(pieces)} pieces down. Squares left: {len(stuck)}. No room for another piece."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, can the rest always be covered?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

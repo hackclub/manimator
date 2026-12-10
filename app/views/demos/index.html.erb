@@ -5,10 +5,28 @@
     <span class="docs__crumb">/ demos</span>
   </header>
   <main class="docs__scroll demo">
-    <% @demos.each do |demo| %>
+    <p class="demo__count"><%= @questions.size %> questions, <%= @questions.count { _1["built"] } %> with a scene built.</p>
+    <% @questions.group_by { _1["area"] }.each do |area, questions| %>
+      <h2 class="demo__area"><%= area %> <span><%= questions.size %></span></h2>
+      <% questions.each do |q| %>
+        <% inside = capture do %>
+          <div>
+            <b><%= q["question"] %></b>
+            <p>The scene shows: <%= q["shows"].sub(/\A./) { _1.downcase } %>. You change: <%= q["knob"] %>.</p>
+          </div>
+          <span><%= q["built"] ? "scene built" : "not built" %></span>
+        <% end %>
+        <% if q["built"] %>
+          <%= link_to inside, demo_path(q["slug"]), class: "demo__card" %>
+        <% else %>
+          <div class="demo__card demo__card--plan"><%= inside %></div>
+        <% end %>
+      <% end %>
+    <% end %>
+    <% @extra.each do |demo| %>
       <%= link_to demo_path(demo["slug"]), class: "demo__card" do %>
         <b><%= demo["question"] %></b>
-        <span><%= demo["tools"].size %> tools</span>
+        <% if demo["tools"].present? %><span><%= demo["tools"].size %> tools</span><% end %>
       <% end %>
     <% end %>
   </main>

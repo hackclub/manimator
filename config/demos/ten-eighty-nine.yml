@@ -1,0 +1,69 @@
+slug: ten-eighty-nine
+question: "Take a three-digit number whose first and last digits differ by 2 or more. Reverse it and subtract the smaller from the bigger, then reverse that and add. Why do you always get 1089?"
+problem:
+  id: ten-eighty-nine-problem
+  title: The problem
+  uses: Line Text FadeIn FadeOut Write
+  code: |
+    number = [[732:103:997]]  # a three-digit number to try
+    other = [[421:103:997]]  # a second number to try beside it
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def usable(n):
+        # the first and last digits must differ by 2 or more, so step up to the next number where they do
+        while abs(n // 100 - n % 10) < 2:
+            n += 1
+        return n
+
+    def backwards(n):
+        # the same three digits in the opposite order
+        return int(f"{n:03d}"[::-1])
+
+    def digits(n, x, y, sign=""):
+        # a number with its last digit at x, so the columns line up, and a + or − sign in front if there is one
+        return Text(f"{sign} {n:03d}".strip(), font_size=40).move_to([x, y, 0], aligned_edge=RIGHT)
+
+    def rule(x, y):
+        # the line you draw under a sum
+        return Line([x - 2.0, y, 0], [x + 0.2, y, 0], stroke_width=3)
+
+    sums = []
+    for n, x in [(usable(number), -2.2), (usable(other), 4.0)]:
+        big, small = max(n, backwards(n)), min(n, backwards(n))
+        sums.append((n, x, big, small, big - small))
+
+    top = Text("Suppose you pick a three-digit number.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(*[Write(Text(f"{n}", font_size=40, color=BLUE).move_to([x, 2.4, 0], aligned_edge=RIGHT))
+                for n, x, big, small, answer in sums])
+    self.wait()
+
+    top = say(top, "Reverse it, and take the smaller from the bigger.")
+    self.play(*[Write(digits(big, x, 1.5)) for n, x, big, small, answer in sums])
+    self.play(*[Write(digits(small, x, 0.9, "−")) for n, x, big, small, answer in sums])
+    self.play(*[FadeIn(rule(x, 0.5)) for n, x, big, small, answer in sums])
+    self.play(*[Write(digits(answer, x, 0.1)) for n, x, big, small, answer in sums])
+    self.wait()
+
+    top = say(top, "Reverse that answer, and add the two.")
+    self.play(*[Write(digits(backwards(answer), x, -0.5, "+")) for n, x, big, small, answer in sums])
+    self.play(*[FadeIn(rule(x, -0.9)) for n, x, big, small, answer in sums])
+    self.play(*[Write(Text(f"{answer + backwards(answer)}", font_size=40, color=GREEN).move_to([x, -1.4, 0], aligned_edge=RIGHT))
+                for n, x, big, small, answer in sums])
+    self.wait()
+
+    totals = [answer + backwards(answer) for n, x, big, small, answer in sums]
+    result = f"Both numbers end at {totals[0]}." if totals[0] == totals[1] else f"They end at {totals[0]} and {totals[1]}."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text(f"The question is, why do you always get {totals[0]}?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

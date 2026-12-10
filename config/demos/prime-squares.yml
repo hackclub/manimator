@@ -1,0 +1,59 @@
+slug: prime-squares
+question: Square any prime bigger than 3 and take away 1. Why does 24 always divide the answer?
+problem:
+  id: prime-squares-problem
+  title: The problem
+  uses: Text FadeOut Write
+  code: |
+    start = [[5:5:89]]  # the scene uses the first four primes at or after this number
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def at_left(words, x, y, color=WHITE):
+        # a piece of text whose left edge sits at x, so the rows line up in columns
+        return Text(words, font_size=30, color=color).move_to([x, y, 0], aligned_edge=LEFT)
+
+    def is_prime(n):
+        # a prime has no divider between 2 and itself
+        return all(n % d != 0 for d in range(2, n))
+
+    primes = []
+    n = start
+    while len(primes) < 4:
+        if is_prime(n):
+            primes.append(n)
+        n += 1
+
+    rows = [1.9 - i * 1.0 for i in range(4)]  # the height of each row on screen
+
+    top = Text("Suppose you square a prime number bigger than 3.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    for p, y in zip(primes, rows):
+        self.play(Write(at_left(f"{p} × {p} = {p * p}", -6.2, y)), run_time=0.7)
+    self.wait()
+
+    top = say(top, "Take away 1.")
+    for p, y in zip(primes, rows):
+        self.play(Write(at_left(f"{p * p} − 1 = {p * p - 1}", -1.0, y, BLUE)), run_time=0.7)
+    self.wait()
+
+    top = say(top, "Now try dividing each answer by 24.")
+    for p, y in zip(primes, rows):
+        answer = p * p - 1
+        if answer % 24 == 0:
+            self.play(Write(at_left(f"= 24 × {answer // 24}", 4.0, y, GREEN)), run_time=0.7)
+    self.wait()
+
+    result = "24 goes into every one of them, with nothing left over."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why does 24 always divide the answer?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

@@ -1,0 +1,50 @@
+slug: staircase
+question: Add 1 + 2 + 3 all the way up to 100. Is there a faster way than adding them one by one?
+problem:
+  id: staircase-problem
+  title: The problem
+  uses: Square VGroup Text FadeIn FadeOut Write
+  code: |
+    steps = [[10:4:15]]  # how many steps the staircase has
+
+    cell = min(0.5, 4.6 / steps)  # how wide a block is on screen, so any staircase fits
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def column(k):
+        # step number k is a stack of k blocks
+        left = -2.6 - steps * cell / 2
+        return VGroup(*[Square(side_length=cell, color=BLUE, fill_opacity=0.6, stroke_width=2)
+                        .move_to([left + (k - 0.5) * cell, -2.1 + (i + 0.5) * cell, 0]) for i in range(k)])
+
+    top = Text(f"Suppose you add 1 + 2 + 3, all the way up to {steps}.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.wait()
+    top = say(top, "Build it as a staircase. Each step is the next number.")
+
+    # the slow way: add one step at a time and keep a running total
+    total = 0
+    adding = Text("", font_size=36)
+    so_far = Text("", font_size=36)
+    for k in range(1, steps + 1):
+        total += k
+        self.remove(adding, so_far)
+        adding = Text(f"add {k}", font_size=36, color=BLUE).move_to([3.6, 0.9, 0])
+        so_far = Text(f"total {total}", font_size=36).move_to([3.6, 0.1, 0])
+        self.add(adding, so_far)
+        self.play(FadeIn(column(k)), run_time=8 / steps)
+    self.wait()
+
+    result = f"It took {steps - 1} additions to reach {total}."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, is there a faster way to add 1 up to 100?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

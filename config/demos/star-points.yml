@@ -1,0 +1,59 @@
+slug: star-points
+question: Add up the five sharp corners of a five-pointed star. Why is it always 180 degrees?
+problem:
+  id: star-points-problem
+  title: The problem
+  uses: Line Sector Text LaggedStart Create FadeIn FadeOut Write
+  code: |
+    top = [[104:70:120]]  # where the top point of the star sits, in degrees round from the right
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def direction(start, end):
+        # the angle of the line from start to end
+        return math.atan2(end[1] - start[1], end[0] - start[0])
+
+    # five points in a ring; four stay put and the top one moves, so the star can be lopsided
+    middle = np.array([0, 0.0, 0])
+    places = [top, 164, 232, 310, 22]
+    points = [middle + 2.3 * np.array([math.cos(p * DEGREES), math.sin(p * DEGREES), 0]) for p in places]
+
+    # a star joins each point to the next but one
+    lines = [Line(points[i], points[(i + 2) % 5], color=WHITE) for i in range(5)]
+
+    colors = [BLUE, GREEN, ORANGE, PINK, TEAL]
+    wedges, sizes, numbers = [], [], []
+    for i in range(5):
+        # the sharp corner at a point lies between the lines to the two points opposite it
+        start = direction(points[i], points[(i + 2) % 5])
+        end = direction(points[i], points[(i + 3) % 5])
+        size = ((end - start) % TAU) / DEGREES
+        wedges.append(Sector(radius=0.75, start_angle=start, angle=size * DEGREES, arc_center=points[i],
+                             color=colors[i], fill_opacity=0.9))
+        numbers.append(f"{size:.3g}°")
+        label = Text(numbers[i], font_size=28, color=colors[i])
+        sizes.append(label.move_to(middle + (points[i] - middle) * 1.22))
+
+    words = Text("Suppose you draw a star with five straight lines.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(words))
+    self.play(LaggedStart(*[Create(l) for l in lines], lag_ratio=0.8), run_time=3.5)
+    self.wait()
+
+    words = say(words, "Measure the sharp corner at each of its five points.")
+    for i in range(5):
+        self.play(FadeIn(wedges[i]), FadeIn(sizes[i]), run_time=0.7)
+    self.wait()
+
+    result = Text(" + ".join(numbers) + " = 180°", font_size=30, color=RED)
+    self.play(Write(result.move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why do the five corners always add up to 180°?", font_size=32, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

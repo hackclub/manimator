@@ -1,0 +1,51 @@
+slug: cubes
+question: Add up 1, 8, 27, 64, the cube numbers. Why is the total always a square?
+problem:
+  id: cubes-problem
+  title: The problem
+  uses: Text FadeOut Write
+  code: |
+    count = [[4:2:6]]  # how many cube numbers to add up
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def at_left(words, x, y, color=WHITE):
+        # a piece of text whose left edge sits at x, so the rows line up in columns
+        return Text(words, font_size=30, color=color).move_to([x, y, 0], aligned_edge=LEFT)
+
+    cubes = [n * n * n for n in range(1, count + 1)]
+    gap = min(1.0, 4.0 / (count - 1))  # how far apart the rows are, so they all fit
+
+    top = Text("Suppose you take the cube numbers: 1×1×1, 2×2×2, 3×3×3 ...", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.wait()
+    top = say(top, "Add them up, one more each time.")
+
+    sides = []
+    for i in range(count):
+        y = 2.3 - i * gap
+        total = sum(cubes[:i + 1])
+        self.play(Write(at_left(" + ".join(str(c) for c in cubes[:i + 1]), -6.3, y)), run_time=0.8)
+        self.play(Write(at_left(f"= {total}", 1.0, y, BLUE)), run_time=0.5)
+        # the whole number that, times itself, gives the total (if there is one)
+        side = round(math.sqrt(total))
+        if side * side == total:
+            sides.append(at_left(f"= {side} × {side}", 3.4, y, GREEN))
+    self.wait()
+
+    top = say(top, "Look at each total.")
+    for s in sides:
+        self.play(Write(s), run_time=0.6)
+    result = "Every total so far is a number times itself, a square."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why is the total always a square?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

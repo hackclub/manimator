@@ -1,0 +1,63 @@
+slug: last-number
+question: Write the numbers 1 to 10. Keep replacing two of them with their difference. Can the last number be 0?
+problem:
+  id: last-number-problem
+  title: The problem
+  uses: Circle VGroup Text np.random FadeIn FadeOut Write
+  code: |
+    numbers = [[10|5|6|9]]  # the numbers go from 1 up to this
+    picks = [[1:1:20]]  # another number gives other picks
+
+    np.random.seed(picks)
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def token(value, place):
+        # a number in a ring, at one of the places along the row
+        ring = Circle(radius=0.45, color=BLUE)
+        return VGroup(ring, Text(f"{value}", font_size=36)).move_to([(place - (numbers - 1) / 2) * 1.2, 0.8, 0])
+
+    values = {place: place + 1 for place in range(numbers)}  # the number at each place
+    tokens = {place: token(place + 1, place) for place in range(numbers)}
+
+    def replace(speed):
+        # pick two numbers at random and put their difference where the first one was
+        a, b = [int(p) for p in np.random.choice(sorted(values), 2, replace=False)]
+        big, small = max(values[a], values[b]), min(values[a], values[b])
+        working = Text(f"{big} - {small} = {big - small}", font_size=40, color=YELLOW).move_to([0, -0.9, 0])
+        self.play(tokens[a].animate.set_color(YELLOW), tokens[b].animate.set_color(YELLOW), run_time=speed)
+        self.play(FadeOut(tokens[a]), FadeOut(tokens[b]), FadeIn(working), run_time=speed)
+        tokens[a] = token(big - small, a)
+        self.play(FadeIn(tokens[a]), FadeOut(working), run_time=speed)
+        values[a] = big - small
+        del values[b]
+
+    top = Text(f"Suppose you write the numbers 1 to {numbers}.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(*[FadeIn(t) for t in tokens.values()], run_time=1.5)
+    self.wait()
+
+    top = say(top, "Pick any two. Replace them with their difference.")
+    replace(0.8)
+    self.wait(0.5)
+
+    top = say(top, "Keep going until one number is left.")
+    while len(values) > 1:
+        replace(0.35)
+    place, last = list(values.items())[0]
+    self.play(tokens[place].animate.move_to([0, 0.8, 0]))
+    self.wait(0.5)
+
+    result = f"This time the last number is {last}."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, can the last number ever be 0?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

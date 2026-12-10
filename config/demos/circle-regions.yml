@@ -1,0 +1,50 @@
+slug: circle-regions
+question: "Join points on a circle and count the regions: 1, 2, 4, 8, 16. What comes next?"
+problem:
+  id: circle-regions-problem
+  title: The problem
+  uses: Circle Dot Line VGroup Text Create FadeIn FadeOut Write
+  code: |
+    most = [[5:2:5]]  # the most points you put on a circle
+
+    # where the points sit on each circle, in degrees; uneven on purpose
+    angles = [80, 200, 320, 140, 250]
+    # the regions you count for 1, 2, 3, 4 and 5 points
+    regions = [1, 2, 4, 8, 16]
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    top = Text("Suppose you put points on a circle and join every pair.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+
+    for points in range(1, most + 1):
+        # the circles sit in a row, centred on the screen
+        middle = np.array([(points - (most + 1) / 2) * 2.7, 0.7, 0])
+        spots = [middle + 1.15 * np.array([math.cos(a * DEGREES), math.sin(a * DEGREES), 0]) for a in angles[:points]]
+        circle = Circle(radius=1.15, color=BLUE, stroke_width=3).move_to(middle)
+        dots = VGroup(*[Dot(s, radius=0.09, color=YELLOW) for s in spots])
+        self.play(Create(circle), FadeIn(dots), run_time=0.7)
+        # one line for every pair of points
+        lines = [Line(spots[i], spots[j], color=WHITE, stroke_width=2) for i in range(points) for j in range(i + 1, points)]
+        if lines:
+            self.play(*[Create(l) for l in lines], run_time=0.8)
+        word = "point" if points == 1 else "points"
+        self.play(Write(Text(f"{points} {word}", font_size=28).move_to(middle + 1.65 * DOWN)), run_time=0.5)
+        count = "1 region" if points == 1 else f"{regions[points - 1]} regions"
+        self.play(Write(Text(count, font_size=28, color=YELLOW).move_to(middle + 2.2 * DOWN)), run_time=0.5)
+        self.wait(0.5)
+
+    top = say(top, "The lines cut each circle into regions.")
+    so_far = ", ".join(str(r) for r in regions[:most])
+    self.play(Write(Text(f"Regions so far: {so_far}.", font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=1.5)
+    self.wait(2)
+
+    question = Text(f"The question is, how many regions do {most + 1} points make?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

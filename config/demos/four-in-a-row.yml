@@ -1,0 +1,49 @@
+slug: four-in-a-row
+question: Multiply four numbers in a row and add 1. Why is the answer always a square?
+problem:
+  id: four-in-a-row-problem
+  title: The problem
+  uses: Text FadeIn FadeOut Write
+  code: |
+    first = [[1:1:9]]  # the first of the four numbers
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def work(start, y):
+        # the sum for the four numbers from start, and the square it comes to
+        product = start * (start + 1) * (start + 2) * (start + 3)
+        answer = product + 1
+        root = round(math.sqrt(answer))
+        sum_text = Text(f"{start} × {start + 1} × {start + 2} × {start + 3} + 1 = {answer}", font_size=38).move_to([-2.2, y, 0])
+        square_text = Text(f"{answer} = {root} × {root}", font_size=38, color=BLUE).move_to([4.2, y, 0])
+        return sum_text, square_text
+
+    top = Text("Suppose you multiply four numbers in a row, then add 1.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    sum_text, square_text = work(first, 1.9)
+    self.play(Write(sum_text), run_time=2)
+    self.wait()
+
+    top = say(top, "The answer is a number times itself: a square.")
+    self.play(Write(square_text))
+    self.wait()
+
+    top = say(top, "Start one number later, and one later again.")
+    for i in [1, 2]:
+        sum_text, square_text = work(first + i, 1.9 - i * 1.4)
+        self.play(Write(sum_text), run_time=1.5)
+        self.play(Write(square_text))
+    self.wait()
+
+    self.play(Write(Text("Three tries, and every answer is a square.", font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=1.5)
+    self.wait(2)
+
+    question = Text("The question is, why is the answer always a square?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

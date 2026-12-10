@@ -1,0 +1,76 @@
+slug: tower-moves
+question: Move a tower of discs to another peg, one at a time, never big on small. Why does each extra disc double the moves and add one?
+problem:
+  id: tower-moves-problem
+  title: The problem
+  uses: Rectangle Line VGroup Text Integer FadeIn FadeOut Write
+  code: |
+    discs = [[3:1:4]]  # how many discs are in the tower
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    peg_x = [-4.2, 0, 4.2]  # where the three pegs stand
+    floor = -1.4
+    thick = 0.5  # how tall a disc is
+
+    pegs = VGroup(Line([-6.2, floor, 0], [6.2, floor, 0], color=GRAY))
+    for x in peg_x:
+        pegs.add(Line([x, floor, 0], [x, floor + 2.6, 0], color=GRAY))
+
+    # disc 0 is the smallest; towers[p] lists the discs on peg p from the bottom up
+    colors = [BLUE, GREEN, ORANGE, PURPLE]
+    disc = [Rectangle(width=1.2 + 0.7 * size, height=thick - 0.06, color=colors[size], fill_opacity=0.9)
+            for size in range(discs)]
+    towers = [list(range(discs - 1, -1, -1)), [], []]
+
+    def seat(peg, level):
+        # the middle of a disc that sits on this peg, this many discs up
+        return np.array([peg_x[peg], floor + thick / 2 + level * thick, 0])
+
+    for level, size in enumerate(towers[0]):
+        disc[size].move_to(seat(0, level))
+
+    # the moves, worked out before anything is drawn: each one is (from peg, to peg)
+    moves = []
+
+    def shift_tower(height, start, goal, spare):
+        if height == 0:
+            return
+        shift_tower(height - 1, start, spare, goal)
+        moves.append((start, goal))
+        shift_tower(height - 1, spare, goal, start)
+
+    shift_tower(discs, 0, 2, 1)
+
+    top = Text(f"Suppose you have a tower of {discs} discs on the left peg.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(FadeIn(pegs))
+    self.play(*[FadeIn(d) for d in disc])
+    self.wait()
+
+    top = say(top, "Move it to the right peg, one disc at a time.")
+    top = say(top, "A bigger disc may never sit on a smaller one.")
+
+    label = Text("Moves:", font_size=32).move_to([-0.5, 2.3, 0])
+    counter = Integer(0, font_size=32).move_to([0.6, 2.3, 0])
+    self.play(FadeIn(label), FadeIn(counter))
+    for done, (start, goal) in enumerate(moves):
+        size = towers[start].pop()
+        towers[goal].append(size)
+        self.play(disc[size].animate.move_to(seat(goal, len(towers[goal]) - 1)), run_time=min(0.8, 9 / len(moves)))
+        counter.set_value(done + 1)
+    self.wait()
+
+    result = f"{discs} discs took {len(moves)} moves. With {discs + 1} discs it takes {2 * len(moves) + 1}."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why does one more disc double that and add 1?", font_size=32, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

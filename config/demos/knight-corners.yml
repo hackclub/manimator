@@ -1,0 +1,72 @@
+slug: knight-corners
+question: Can a chess knight start in one corner, visit every square once, and finish in the opposite corner?
+problem:
+  id: knight-corners-problem
+  title: The problem
+  uses: Square Dot Line Text Create FadeIn FadeOut Write
+  code: |
+    half = [[4:3:5]]  # half the squares along one edge of the board
+    side = 2 * half  # so the board always has an even number of squares along each edge
+
+    cell = 5.0 / side  # how wide a square is on screen, so any board fits
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def spot(row, col):
+        # the middle of a square; row 0 is the top row
+        return np.array([(col - (side - 1) / 2) * cell, 0.2 + ((side - 1) / 2 - row) * cell, 0])
+
+    # the eight hops a knight can make: 2 squares one way and 1 square across
+    hops = [(1, 2), (2, 1), (2, -1), (1, -2), (-1, -2), (-2, -1), (-2, 1), (-1, 2)]
+
+    def ways_on(square, visited):
+        # the squares the knight can hop to from here that it has not visited yet
+        row, col = square
+        return [(row + a, col + b) for a, b in hops
+                if 0 <= row + a < side and 0 <= col + b < side and (row + a, col + b) not in visited]
+
+    # one way to try: always hop to the square that has the fewest ways on from it
+    route = [(0, 0)]
+    while ways_on(route[-1], route):
+        route.append(min(ways_on(route[-1], route), key=lambda s: len(ways_on(s, route))))
+
+    far = (side - 1, side - 1)  # the opposite corner
+    squares = [Square(side_length=cell, color=GRAY, stroke_width=1, fill_opacity=0.25).move_to(spot(row, col))
+               for row in range(side) for col in range(side)]
+    start_mark = Square(side_length=cell, color=GREEN, fill_opacity=0.6).move_to(spot(0, 0))
+    far_mark = Square(side_length=cell, color=YELLOW, fill_opacity=0.6).move_to(spot(*far))
+    knight = Dot(spot(0, 0), radius=cell * 0.28, color=WHITE)
+
+    top = Text("Suppose a chess knight starts in one corner of the board.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(*[FadeIn(s) for s in squares], run_time=1.5)
+    self.play(FadeIn(start_mark), FadeIn(knight))
+    self.play(Write(Text("start", font_size=28, color=GREEN).next_to(start_mark, LEFT, buff=0.3)))
+
+    top = say(top, "Visit every square once and end in the opposite corner.")
+    self.play(FadeIn(far_mark))
+    self.play(Write(Text("end here", font_size=28, color=YELLOW).next_to(far_mark, RIGHT, buff=0.3)))
+    self.wait()
+
+    top = say(top, "A knight hops 2 squares one way and 1 square across.")
+    for i in range(1, len(route)):
+        # the first two hops go slowly so you can see the move, the rest go fast
+        time = 0.7 if i <= 2 else 7 / len(route)
+        trail = Line(spot(*route[i - 1]), spot(*route[i]), color=BLUE, stroke_width=2)
+        self.play(Create(trail), knight.animate.move_to(spot(*route[i])), run_time=time)
+
+    last = Square(side_length=cell, color=RED, fill_opacity=0.9).move_to(spot(*route[-1]))
+    self.play(FadeIn(last))
+    result = f"It visited all {len(route)} squares, but it ended on the red square."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, can any route end in the opposite corner?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

@@ -1,0 +1,51 @@
+slug: triangle-pairs
+question: 1, 3, 6, 10 are the triangle numbers. Why do two neighbours always add to a square?
+problem:
+  id: triangle-pairs-problem
+  title: The problem
+  uses: Dot Text LaggedStart FadeIn FadeOut Write
+  code: |
+    rows = [[3:2:6]]  # how many rows the smaller triangle has
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    step = min(0.9, 3.0 / rows)  # how far apart the dots sit, so the bigger triangle always fits
+
+    def triangle(n, x, color):
+        # n rows of dots: 1 on top, then 2, then 3, down to n. The bottom row sits at the same height for any n.
+        dots = []
+        for row in range(n):
+            for i in range(row + 1):
+                dots.append(Dot([x + (i - row / 2) * step, -0.9 + (n - 1 - row) * step * 0.87, 0], radius=step * 0.28, color=color))
+        return dots
+
+    small = triangle(rows, -3.2, BLUE)
+    large = triangle(rows + 1, 3.2, GREEN)
+    a, b = len(small), len(large)
+
+    top = Text("Suppose you stack dots in a triangle: 1, then 2, then 3.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(LaggedStart(*[FadeIn(d) for d in small], lag_ratio=0.2), run_time=2)
+    self.play(Write(Text(f"{rows} rows: {a} dots", font_size=32, color=BLUE).move_to([-3.2, -1.7, 0])))
+    self.wait()
+
+    top = say(top, "Add one more row and you get the next triangle number.")
+    self.play(LaggedStart(*[FadeIn(d) for d in large], lag_ratio=0.2), run_time=2)
+    self.play(Write(Text(f"{rows + 1} rows: {b} dots", font_size=32, color=GREEN).move_to([3.2, -1.7, 0])))
+    self.wait()
+
+    top = say(top, "Add the two neighbours together.")
+    side = rows + 1
+    result = f"{a} + {b} = {a + b}, and {a + b} = {side} × {side}, a square number."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why do two neighbours always add to a square?", font_size=32, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

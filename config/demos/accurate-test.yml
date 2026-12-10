@@ -1,0 +1,58 @@
+slug: accurate-test
+question: 1 person in 1000 has an illness. A test that is 99% accurate says you have it. Why are you probably fine?
+problem:
+  id: accurate-test-problem
+  title: The problem
+  uses: Dot Circle Line VMobject Text FadeIn FadeOut Write
+  code: |
+    right = [[99:90:99]]  # how many times in 100 the test gives the right result
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def spot(k):
+        # where person number k stands: 20 rows of 50
+        return np.array([(k % 50 - 24.5) * 0.25, 2.7 - (k // 50) * 0.22, 0])
+
+    ill = 337  # the one person who has the illness
+    you = 966  # and you, in the bottom row
+    # all the healthy people are drawn as one shape made of 999 dots, which is quicker than 999 shapes
+    crowd = VMobject(color=GRAY, fill_opacity=1, stroke_width=0)
+    crowd.points = np.vstack([Dot(spot(k), radius=0.07).points for k in range(1000) if k != ill])
+    patient = Dot(spot(ill), radius=0.1, color=RED)
+
+    top = Text("Suppose 1000 people live in a town.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(FadeIn(crowd), FadeIn(patient), run_time=2)
+    self.wait()
+
+    top = say(top, "One of them has an illness. Nobody knows who.")
+    ring = Circle(radius=0.22, color=RED, stroke_width=4).move_to(spot(ill))
+    self.play(FadeIn(ring))
+    self.wait()
+
+    top = say(top, f"A test gives the right result {right} times in 100.")
+    self.wait()
+
+    # the test sweeps across the whole town
+    top = say(top, "Everyone takes the test, and so do you.")
+    sweep = Line([-6.4, 2.9, 0], [-6.4, -1.7, 0], color=YELLOW, stroke_width=4)
+    self.play(FadeIn(sweep))
+    self.play(sweep.animate.shift(12.8 * RIGHT), run_time=3)
+    self.play(FadeOut(sweep))
+    me = Circle(radius=0.22, color=YELLOW, stroke_width=4).move_to(spot(you))
+    self.play(FadeIn(me), Write(Text("you", font_size=28, color=YELLOW).next_to(me, DOWN, buff=0.08)))
+    self.wait()
+
+    result = "Your test says you have the illness."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why are you probably fine?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

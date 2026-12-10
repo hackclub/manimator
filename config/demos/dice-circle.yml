@@ -1,0 +1,69 @@
+slug: dice-circle
+question: "Three dice: A usually beats B, and B usually beats C. Must A usually beat C?"
+problem:
+  id: dice-circle-problem
+  title: The problem
+  uses: Square VGroup Text np.random FadeIn FadeOut Write
+  code: |
+    dice = [[1:1:2]]  # which set of three dice you have
+
+    # the six faces of each die
+    if dice == 1:
+        faces = {"A": [2, 2, 4, 4, 9, 9], "B": [1, 1, 6, 6, 8, 8], "C": [3, 3, 5, 5, 7, 7]}
+    else:
+        faces = {"A": [4, 4, 6, 6, 9, 9], "B": [3, 3, 5, 5, 8, 8], "C": [1, 1, 2, 2, 7, 7]}
+    rolls = 1000  # how many times each pair of dice is rolled
+    np.random.seed(1)
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    # each die is laid out flat as a row: its name, then its six faces
+    heights = {"A": 2.0, "B": 0.6, "C": -0.8}
+    rows, squares = [], {}
+    for name in "ABC":
+        y = heights[name]
+        squares[name] = [VGroup(Square(side_length=0.7, color=WHITE), Text(f"{n}", font_size=30)).move_to([-4.6 + i * 0.8, y, 0])
+                         for i, n in enumerate(faces[name])]
+        rows.append(VGroup(Text(name, font_size=36, color=BLUE).move_to([-5.6, y, 0]), *squares[name]))
+
+    def contest(one, other):
+        # roll the two dice against each other and count how often the first shows the bigger number
+        first, second = np.random.randint(0, 6, rolls), np.random.randint(0, 6, rolls)
+        wins = sum(1 for a, b in zip(first, second) if faces[one][a] > faces[other][b])
+        # show the first six rolls: a yellow box marks the face each die lands on
+        marks = [Square(side_length=0.7, color=YELLOW).move_to(squares[one][first[0]]),
+                 Square(side_length=0.7, color=YELLOW).move_to(squares[other][second[0]])]
+        self.play(FadeIn(marks[0]), FadeIn(marks[1]), run_time=0.4)
+        for k in range(1, 6):
+            self.play(marks[0].animate.move_to(squares[one][first[k]]),
+                      marks[1].animate.move_to(squares[other][second[k]]), run_time=0.4)
+        self.play(FadeOut(marks[0]), FadeOut(marks[1]), run_time=0.4)
+        count = Text(f"{one} beat {other} in {wins} of {rolls} rolls", font_size=28)
+        self.play(Write(count.move_to([3.3, (heights[one] + heights[other]) / 2, 0])))
+
+    top = Text("Suppose you have three dice with these faces.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(*[FadeIn(r) for r in rows], run_time=1.5)
+    self.wait()
+
+    top = say(top, "Roll A against B. The bigger number wins.")
+    contest("A", "B")
+    self.wait()
+
+    top = say(top, "Now roll B against C.")
+    contest("B", "C")
+    self.wait()
+
+    result = "A usually beats B, and B usually beats C."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, must A usually beat C?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

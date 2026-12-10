@@ -1,0 +1,63 @@
+slug: triangle-corners
+question: Tear the three corners off any triangle. Why do they always fit together into a straight line?
+problem:
+  id: triangle-corners-problem
+  title: The problem
+  uses: Polygon Sector Line Dot Text Create Transform FadeIn FadeOut Write
+  code: |
+    top = [[0.8:-2.0:2.0]]  # how far left or right the top corner sits
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def direction(start, end):
+        # the angle of the line from start to end
+        return math.atan2(end[1] - start[1], end[0] - start[0])
+
+    a = np.array([-2.5, -0.3, 0])
+    b = np.array([2.5, -0.3, 0])
+    c = np.array([top, 2.6, 0])
+    triangle = Polygon(a, b, c, color=WHITE)
+
+    # how wide each corner is
+    at_a = direction(a, c)
+    at_b = PI - direction(b, c)
+    at_c = PI - at_a - at_b
+
+    # a coloured wedge in each corner
+    wedge_a = Sector(radius=0.7, start_angle=0, angle=at_a, arc_center=a, color=BLUE, fill_opacity=0.9)
+    wedge_b = Sector(radius=0.7, start_angle=PI - at_b, angle=at_b, arc_center=b, color=GREEN, fill_opacity=0.9)
+    wedge_c = Sector(radius=0.7, start_angle=direction(c, a), angle=at_c, arc_center=c, color=ORANGE, fill_opacity=0.9)
+
+    # where the torn corners go: one spot on a line under the triangle
+    spot = np.array([0, -2.05, 0])
+    ground = Line(spot + LEFT * 2.2, spot + RIGHT * 2.2, color=WHITE)
+    torn_a = wedge_a.copy().shift(spot - a)
+    torn_b = wedge_b.copy().shift(spot - b)
+    torn_c = wedge_c.copy().rotate(PI, about_point=c).shift(spot - c)  # the top corner is turned upside down
+
+    words = Text("Suppose you draw a triangle and colour its three corners.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(words))
+    self.play(Create(triangle), run_time=1.5)
+    self.play(FadeIn(wedge_a), FadeIn(wedge_b), FadeIn(wedge_c))
+    self.wait()
+
+    words = say(words, "Tear the corners off and push them together on a line.")
+    self.play(Create(ground), FadeIn(Dot(spot, radius=0.06)))
+    self.play(Transform(wedge_a.copy(), torn_a), run_time=1.5)
+    self.play(Transform(wedge_b.copy(), torn_b), run_time=1.5)
+    self.play(Transform(wedge_c.copy(), torn_c, path_arc=PI), run_time=1.5)
+    self.wait()
+
+    result = Text("The three corners fill one side of the line, with no gap.", font_size=30, color=RED)
+    self.play(Write(result.move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why do they always make a straight line?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

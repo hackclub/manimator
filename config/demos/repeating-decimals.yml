@@ -1,0 +1,70 @@
+slug: repeating-decimals
+question: Why does every fraction turn into a decimal that stops or repeats?
+problem:
+  id: repeating-decimals-problem
+  title: The problem
+  uses: Text LaggedStart FadeIn FadeOut Write
+  code: |
+    bottom = [[7:2:13]]  # the bottom of the first fraction; the second is one bigger
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def decimal(b):
+        # the first 24 digits of 1/b after the point, found by dividing a huge whole number
+        return str(10 ** 24 // b).zfill(24)
+
+    def stops(b):
+        # the decimal stops if the huge number divides with nothing left
+        return 10 ** 24 % b == 0
+
+    def repeat(digits):
+        # look for the shortest block that repeats all the way to the end: where it starts and how long it is
+        for begin in range(6):
+            for size in range(1, 7):
+                block = digits[begin:begin + size]
+                rest = digits[begin:]
+                if all(rest[i] == block[i % size] for i in range(len(rest))):
+                    return begin, size
+
+    def write_out(b, y):
+        # write 1/b digit by digit, and return a sentence about what the digits do
+        digits = decimal(b)
+        name = Text(f"1/{b} = 0.", font_size=40).move_to([-2.7, y, 0], aligned_edge=RIGHT)
+        self.play(Write(name), run_time=0.8)
+        if stops(b):
+            digits = digits.rstrip("0")
+            shown = [Text(d, font_size=40).move_to([-2.4 + i * 0.42, y, 0]) for i, d in enumerate(digits)]
+            sentence = f"1/{b} stops after {len(digits)} digit" + ("." if len(digits) == 1 else "s.")
+        else:
+            begin, size = repeat(digits)
+            shown = []
+            for i, d in enumerate(digits[:18]):
+                # each go round of the repeating block gets the next colour
+                color = WHITE if i < begin else [BLUE, GREEN][(i - begin) // size % 2]
+                shown.append(Text(d, font_size=40, color=color).move_to([-2.4 + i * 0.42, y, 0]))
+            shown.append(Text("...", font_size=40).move_to([-2.4 + 18 * 0.42 + 0.15, y, 0]))
+            sentence = f"1/{b} repeats {digits[begin:begin + size]} forever."
+        self.play(LaggedStart(*[FadeIn(s) for s in shown], lag_ratio=0.5), run_time=0.5 + 0.25 * len(shown))
+        return sentence
+
+    top = Text(f"Suppose you write 1/{bottom} as a decimal.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    first = write_out(bottom, 1.2)
+    self.wait()
+
+    top = say(top, f"Now do the same with 1/{bottom + 1}.")
+    second = write_out(bottom + 1, -0.6)
+    self.wait()
+
+    self.play(Write(Text(first + " " + second, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why does every fraction stop or repeat?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

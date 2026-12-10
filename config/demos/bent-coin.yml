@@ -1,0 +1,46 @@
+slug: bent-coin
+question: How can you get a fair heads or tails from a coin that is bent?
+problem:
+  id: bent-coin-problem
+  title: The problem
+  uses: Circle Text VGroup LaggedStart np.random FadeIn FadeOut Write
+  code: |
+    bend = [[0.7:0.6:0.9]]  # how bent the coin is: the chance it lands heads
+
+    np.random.seed(7)
+    # flip the coin 30 times; a flip is heads when the random number falls under the chance
+    flips = [np.random.random() < bend for k in range(30)]
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    # three rows of ten coins, gold for heads and grey for tails
+    coins = []
+    for k, heads in enumerate(flips):
+        spot = [(k % 10 - 4.5) * 1.05, 1.6 - (k // 10) * 1.15, 0]
+        coin = VGroup(Circle(radius=0.42, color=GOLD if heads else GRAY, fill_opacity=0.5),
+                      Text("H" if heads else "T", font_size=30).move_to(spot))
+        coin[0].move_to(spot)
+        coins.append(coin)
+
+    top = Text("Suppose your only coin is bent.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.wait()
+
+    top = say(top, "Flip it 30 times and write down how it lands.")
+    self.play(LaggedStart(*[FadeIn(c, scale=1.3) for c in coins], lag_ratio=0.5), run_time=9)
+    self.wait()
+
+    heads = sum(flips)
+    result = f"{heads} heads and {30 - heads} tails. This coin does not land half and half."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, how can this coin give a fair heads or tails?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

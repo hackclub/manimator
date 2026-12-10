@@ -1,0 +1,85 @@
+slug: two-colours
+question: Draw any straight lines across a page. Why can you always colour the regions with two colours so that no two sharing an edge match?
+problem:
+  id: two-colours-problem
+  title: The problem
+  uses: Rectangle Polygon Line Text LaggedStart Create FadeIn FadeOut Write
+  code: |
+    lines = [[3:2:5]]  # how many straight lines cross the page
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    page = Rectangle(width=8.4, height=4.4, color=WHITE).move_to([0, 0.35, 0])
+    sheet = [np.array(p) for p in [[-4.2, -1.85, 0], [4.2, -1.85, 0], [4.2, 2.55, 0], [-4.2, 2.55, 0]]]
+
+    # each line is a point it passes through and the angle it runs at, in degrees
+    rulers = [([-1.2, 0.6, 0], 68), ([0.4, 0.2, 0], -18), ([1.6, 0.5, 0], 118), ([-2.6, 0.0, 0], 96), ([0.0, -0.9, 0], 14)]
+    rulers = [(np.array(p), np.array([math.cos(a * DEGREES), math.sin(a * DEGREES), 0])) for p, a in rulers[:lines]]
+
+    def side(point, ruler):
+        # positive on one side of a line, negative on the other, zero on it
+        through, along = ruler
+        return along[0] * (point[1] - through[1]) - along[1] * (point[0] - through[0])
+
+    def cut(piece, ruler, keep):
+        # the part of a piece that lies on one side of a line (keep is 1 or -1)
+        part = []
+        for i in range(len(piece)):
+            a, b = piece[i], piece[(i + 1) % len(piece)]
+            da, db = keep * side(a, ruler), keep * side(b, ruler)
+            if da >= 0:
+                part.append(a)
+            if da * db < 0:
+                part.append(a + (b - a) * da / (da - db))  # where this edge crosses the line
+        return part
+
+    # start with the whole page and let each line cut every piece it crosses in two
+    pieces = [sheet]
+    for ruler in rulers:
+        pieces = [part for piece in pieces for part in [cut(piece, ruler, 1), cut(piece, ruler, -1)] if len(part) > 2]
+
+    def shared_edge(one, two):
+        # two pieces are neighbours if they have two corners in common: the ends of the edge they share
+        both = [p for p in one if any(np.linalg.norm(p - q) < 0.001 for q in two)]
+        return both if len(both) == 2 else None
+
+    # one way to try: work across the page from left to right, swapping colour each time
+    pieces.sort(key=lambda piece: sum(p[0] for p in piece) / len(piece))
+    paint = [BLUE if i % 2 == 0 else ORANGE for i in range(len(pieces))]
+    shapes = [Polygon(*piece, color=WHITE, fill_color=paint[i], fill_opacity=0.75, stroke_width=2)
+              for i, piece in enumerate(pieces)]
+
+    # every edge with the same colour on both sides; the longest one is the easiest to see
+    clashes = [shared_edge(pieces[i], pieces[j]) for i in range(len(pieces)) for j in range(i + 1, len(pieces))
+               if paint[i] == paint[j] and shared_edge(pieces[i], pieces[j])]
+    clash = max(clashes, key=lambda edge: np.linalg.norm(edge[1] - edge[0]))
+
+    def across(ruler):
+        # a line drawn from one edge of the page to the other
+        ends = [p for p in cut(sheet, ruler, 1) if abs(side(p, ruler)) < 0.001]  # the corners that lie on the line
+        return Line(ends[0], ends[1], color=WHITE)
+
+    words = Text(f"Suppose you draw {lines} straight lines across a page.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(words))
+    self.play(Create(page))
+    self.play(LaggedStart(*[Create(across(r)) for r in rulers], lag_ratio=0.6), run_time=2.5)
+    self.wait()
+
+    words = say(words, "Colour the pieces with two colours, from left to right.")
+    self.play(LaggedStart(*[FadeIn(s) for s in shapes], lag_ratio=0.5), run_time=5)
+    self.wait()
+
+    self.play(Create(Line(clash[0], clash[1], color=RED, stroke_width=10)))
+    result = Text("The two pieces on this red edge came out the same colour.", font_size=30, color=RED)
+    self.play(Write(result.move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why can two colours always be made to work?", font_size=32, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

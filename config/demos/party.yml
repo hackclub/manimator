@@ -1,0 +1,63 @@
+slug: party
+question: At a party, could everyone have a different number of friends there?
+problem:
+  id: party-problem
+  title: The problem
+  uses: Dot Line VGroup Text LaggedStart np.random FadeIn FadeOut Write
+  code: |
+    people = [[6:3:10]]  # how many people are at the party
+    party = [[1:1:20]]  # another number gives another party
+
+    np.random.seed(party)
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    # everyone stands in a ring
+    middle = np.array([-2.6, 0.2, 0])
+    spots = [middle + 2.1 * np.array([math.cos(TAU * i / people + PI / 2), math.sin(TAU * i / people + PI / 2), 0])
+             for i in range(people)]
+    dots = [Dot(s, radius=0.14, color=WHITE) for s in spots]
+
+    # each pair is friends about half the time; count everyone's friends as you go
+    friends = [0] * people
+    lines = []
+    for i in range(people):
+        for j in range(i + 1, people):
+            if np.random.random() < 0.45:
+                lines.append(Line(spots[i], spots[j], color=BLUE, stroke_width=2))
+                friends[i] += 1
+                friends[j] += 1
+    counts = [Text(f"{friends[i]}", font_size=28).move_to(middle + (spots[i] - middle) * 1.22) for i in range(people)]
+
+    # the first two people who have the same number of friends
+    same = [(i, j) for i in range(people) for j in range(i + 1, people) if friends[i] == friends[j]][0]
+
+    top = Text(f"Suppose {people} people are at a party.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(LaggedStart(*[FadeIn(d) for d in dots], lag_ratio=0.2), run_time=1.5)
+    self.wait()
+
+    top = say(top, "A line joins two people who are friends.")
+    if lines:
+        self.play(LaggedStart(*[Create(l) for l in lines], lag_ratio=0.2), run_time=2.5)
+    self.wait()
+
+    top = say(top, "Count how many friends each person has here.")
+    self.play(LaggedStart(*[FadeIn(c) for c in counts], lag_ratio=0.2), run_time=2)
+    self.wait()
+
+    i, j = same
+    self.play(*[m.animate.set_color(YELLOW) for m in [dots[i], dots[j], counts[i], counts[j]]])
+    self.play(Write(Text("These two have", font_size=30, color=RED).move_to([4.0, 0.7, 0])))
+    self.play(Write(Text("the same number.", font_size=30, color=RED).move_to([4.0, 0.1, 0])))
+    self.wait(2)
+
+    question = Text("The question is, could everyone have a different number?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.4, 0])), run_time=2)
+    self.wait(5)
+tools: []

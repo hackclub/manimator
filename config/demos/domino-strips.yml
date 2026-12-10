@@ -1,0 +1,76 @@
+slug: domino-strips
+question: How many ways can dominoes cover a strip 2 squares tall and 10 long?
+problem:
+  id: domino-strips-problem
+  title: The problem
+  uses: Rectangle VGroup Text LaggedStart FadeIn FadeOut Write
+  code: |
+    longest = [[4:3:5]]  # the longest strip to try
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def coverings(length):
+        # every covering, built from left to right: "I" is one upright domino, "=" is two flat ones stacked
+        finished, growing = [], [[]]
+        while growing:
+            start = growing.pop(0)
+            used = sum(1 if p == "I" else 2 for p in start)
+            if used == length:
+                finished.append(start)
+            if used + 1 <= length:
+                growing.append(start + ["I"])
+            if used + 2 <= length:
+                growing.append(start + ["="])
+        return finished
+
+    found = {length: coverings(length) for length in range(1, longest + 1)}
+
+    # pick a square size so the fullest row and all the rows fit on screen
+    row_gap = 4.8 / longest
+    widest = max(len(found[n]) * (n + 1) - 1 for n in found)  # one empty square between coverings
+    cell = min(0.42, 8.6 / widest, (row_gap - 0.3) / 2)
+
+    def picture(covering, left, y):
+        # draw one covering with its left edge at x = left
+        strip = len(covering) and sum(1 if p == "I" else 2 for p in covering)
+        drawing = VGroup(Rectangle(width=strip * cell, height=2 * cell, color=GRAY, stroke_width=1)
+                         .move_to([left + strip * cell / 2, y, 0]))
+        x = left
+        for p in covering:
+            if p == "I":
+                drawing.add(Rectangle(width=cell * 0.84, height=cell * 1.84, color=BLUE, fill_opacity=0.85)
+                            .move_to([x + cell / 2, y, 0]))
+                x += cell
+            else:
+                for up in [0.5, -0.5]:
+                    drawing.add(Rectangle(width=cell * 1.84, height=cell * 0.84, color=GREEN, fill_opacity=0.85)
+                                .move_to([x + cell, y + up * cell, 0]))
+                x += 2 * cell
+        return drawing
+
+    top = Text("Suppose you cover a strip 2 squares tall with dominoes.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.wait()
+    top = say(top, "Here is every way to do it, for short strips.")
+
+    for n in found:
+        y = 2.6 - (n - 0.5) * row_gap
+        self.play(Write(Text(f"{n} long", font_size=28).move_to([-5.9, y, 0])), run_time=0.6)
+        pictures = [picture(c, -4.7 + i * (n + 1) * cell, y) for i, c in enumerate(found[n])]
+        self.play(LaggedStart(*[FadeIn(p) for p in pictures], lag_ratio=0.4), run_time=1.6)
+        ways = f"{len(pictures)} way" if len(pictures) == 1 else f"{len(pictures)} ways"
+        self.play(Write(Text(ways, font_size=28).move_to([5.6, y, 0])), run_time=0.6)
+
+    result = f"A strip {longest} long can be covered in {len(found[longest])} ways."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, how many ways for a strip 10 long?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

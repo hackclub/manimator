@@ -1,0 +1,60 @@
+slug: same-hairs
+question: Nobody has more than about 150,000 hairs on their head. Why must two people in London have exactly the same number?
+problem:
+  id: same-hairs-problem
+  title: The problem
+  uses: Circle Line VGroup Text np.random FadeIn FadeOut Write
+  code: |
+    people = [[6:3:10]]  # how many people you count
+
+    np.random.seed(4)
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    # a made-up hair count for each person, no two the same
+    hairs = np.random.choice(np.arange(60000, 150000), people, replace=False)
+
+    def person(x, y, count):
+        # a head with a few hairs on top, and the hair count written under it
+        head = Circle(radius=0.42, color=WHITE).move_to([x, y, 0])
+        drawing = VGroup(head)
+        for lean in [-0.5, -0.25, 0, 0.25, 0.5]:
+            root = np.array([x + 0.42 * math.sin(lean * 2), y + 0.42 * math.cos(lean * 2), 0])
+            drawing.add(Line(root, root + [lean * 0.5, 0.3, 0], color=GOLD, stroke_width=3))
+        drawing.add(Text(f"{count:,}", font_size=28).move_to([x, y - 0.85, 0]))
+        return drawing
+
+    # up to five people stand in one row; more than that stand in two rows
+    in_row = people if people <= 5 else (people + 1) // 2
+    crowd = []
+    for i in range(people):
+        row, place = i // in_row, i % in_row
+        this_row = min(people - in_row * row, in_row)
+        crowd.append(person((place - (this_row - 1) / 2) * 2.5, 1.7 - 2.3 * row, hairs[i]))
+
+    top = Text("Suppose you count the hairs on a person's head in London.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(FadeIn(crowd[0]))
+    self.wait()
+
+    top = say(top, "Nobody has more than about 150,000 hairs.")
+    self.wait()
+
+    top = say(top, "Count more people, and write each number down.")
+    for someone in crowd[1:]:
+        self.play(FadeIn(someone), run_time=0.6)
+    self.wait()
+
+    result = f"{people} people counted so far. No two have the same number."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why must two people in London match exactly?", font_size=32, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

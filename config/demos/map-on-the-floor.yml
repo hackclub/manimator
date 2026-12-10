@@ -1,0 +1,67 @@
+slug: map-on-the-floor
+question: Lay a map of your town flat on the ground somewhere in the town. Why is one point on the map exactly over the place it shows?
+problem:
+  id: map-on-the-floor-problem
+  title: The problem
+  uses: Rectangle Circle Square Star Line VMobject VGroup Arrow Text TransformFromCopy Create FadeIn FadeOut Write
+  code: |
+    across = [[1.5:-2.0:2.0]]  # where the map lands, from left to right
+    turn = [[30:0:180]]  # how far round the map is turned, in degrees
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def draw(ground):
+        # the town from above: its edge, a river, two roads, then the lake, the park and the school
+        edge = Rectangle(width=9, height=4.6, color=WHITE, fill_color=ground, fill_opacity=1).move_to([0, 0.25, 0])
+        river = VMobject(color=BLUE, stroke_width=6).set_points_smoothly(
+            [[-1.2, 2.55, 0], [-0.4, 1.2, 0], [-1.0, 0, 0], [0.2, -1.0, 0], [0.6, -2.05, 0]])
+        road = Line([-4.5, -0.6, 0], [4.5, 0.5, 0], color=GRAY)
+        lane = Line([1.6, 2.55, 0], [1.0, -2.05, 0], color=GRAY)
+        lake = Circle(radius=0.45, color=BLUE, fill_opacity=0.8).move_to([-3.4, 1.6, 0])
+        park = Square(side_length=0.6, color=GREEN, fill_opacity=0.8).move_to([3.2, -1.15, 0])
+        school = Star(outer_radius=0.4, color=ORANGE, fill_opacity=0.8).move_to([3.3, 1.75, 0])
+        return VGroup(edge, river, road, lane, lake, park, school)
+
+    town = draw("#101820")
+    names = ["lake", "park", "school"]
+    labels = [Text(name, font_size=24).next_to(town[4 + i], DOWN, buff=0.12) for i, name in enumerate(names)]
+
+    # the map is the same drawing, made smaller, turned, and put down inside the town
+    map = draw("#3a3f4a").scale(0.24).rotate(turn * DEGREES).move_to([across, 0, 0])
+
+    # the place whose drawing on the map has landed furthest from the real thing
+    def miss(i):
+        return np.linalg.norm(map[4 + i].get_center() - town[4 + i].get_center())
+    far = max(range(3), key=miss)
+    drawn, real = map[4 + far], town[4 + far]
+
+    top = Text("Suppose this is your town, seen from above.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(FadeIn(town), run_time=1.5)
+    self.play(*[FadeIn(l) for l in labels])
+    self.wait()
+
+    top = say(top, "You lay a map of the town on the ground, somewhere in town.")
+    self.play(TransformFromCopy(town, map), run_time=2.5)
+    self.wait()
+
+    top = say(top, f"Find the {names[far]} on the map. Is it over the real {names[far]}?")
+    ring = Circle(radius=0.25, color=YELLOW).move_to(drawn)
+    self.play(Create(ring))
+    # an arrow from the drawing on the map to the real thing
+    self.play(FadeIn(Arrow(drawn.get_center(), real.get_center(), buff=0.55, color=YELLOW, stroke_width=4)))
+    self.wait()
+
+    result = f"No. The {names[far]} on the map is lying on another part of town."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why is one point of the map over its own place?", font_size=32, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

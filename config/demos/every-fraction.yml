@@ -1,0 +1,60 @@
+slug: every-fraction
+question: Can you write every fraction in one list, one after another, without missing any?
+problem:
+  id: every-fraction-problem
+  title: The problem
+  uses: Text VGroup SurroundingRectangle Create FadeIn FadeOut Write
+  code: |
+    rows = [[4:2:5]]  # how many rows of fractions are shown
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    across = 6  # how many fractions of each row fit on screen; every row carries on to the right
+
+    def spot(row, place):
+        # where a fraction sits; row 1 is the top row
+        return np.array([-4.5 + 1.5 * (place - 1), 3.2 - 0.72 * row, 0])
+
+    # row 1 holds 1/1, 1/2, 1/3 and on; row 2 holds 2/1, 2/2, 2/3 and on
+    table = []
+    for row in range(1, rows + 1):
+        line = VGroup(*[Text(f"{row}/{place}", font_size=30).move_to(spot(row, place)) for place in range(1, across + 1)])
+        line.add(Text("...", font_size=30).move_to(spot(row, across + 1)))
+        table.append(line)
+    below = VGroup(*[Text("...", font_size=30).move_to(spot(rows + 1, place)) for place in range(1, across + 1)])
+
+    top = Text("Suppose you lay out the fractions in rows.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    for line in table:
+        self.play(FadeIn(line), run_time=0.6)
+    self.play(FadeIn(below), run_time=0.6)
+    self.wait()
+
+    top = say(top, "Every row goes on forever, and so do the rows.")
+    self.wait()
+
+    # one way to try: copy the first row into the list, one fraction after another
+    top = say(top, "Try to list them: start with the first row.")
+    list_y = 3.2 - 0.72 * (rows + 1) - 0.75
+    self.play(Write(Text("List:", font_size=30, color=BLUE).move_to([-4.6, list_y, 0])))
+    box = SurroundingRectangle(table[0][0], color=BLUE)
+    self.play(Create(box), run_time=0.5)
+    for place in range(1, across + 1):
+        self.play(box.animate.move_to(spot(1, place)), run_time=0.3)
+        self.play(FadeIn(Text(f"1/{place},", font_size=30, color=BLUE).move_to([-4.6 + 1.3 * place, list_y, 0])), run_time=0.3)
+    self.play(box.animate.move_to(spot(1, across + 1)), run_time=0.3)
+    self.play(FadeIn(Text("...", font_size=30, color=BLUE).move_to([-4.6 + 1.3 * (across + 1), list_y, 0])), run_time=0.3)
+
+    result = "The first row never ends, so the list never gets to 2/1."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, can one list hold every fraction?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

@@ -1,0 +1,70 @@
+slug: full-turn
+question: Walk around any shape with straight sides and no dents. Why do your turns always add up to one full spin?
+problem:
+  id: full-turn-problem
+  title: The problem
+  uses: Polygon Arrow DashedLine Sector Text Rotate Transform Create FadeIn FadeOut Write
+  code: |
+    sides = [[5:3:8]]  # how many sides the shape has
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def step(turn, length):
+        # a step of this length in the direction of this angle (in degrees)
+        return length * np.array([math.cos(turn * DEGREES), math.sin(turn * DEGREES), 0])
+
+    # corners spread unevenly round a circle, so the shape is lopsided but has no dents
+    middle = np.array([-3.3, 0.25, 0])
+    spread = [2 * round(180 * i / sides + 40 / sides * math.sin(1.7 * i + 0.5)) for i in range(sides)]
+    corners = [middle + step(angle, 1.75) for angle in spread]
+    shape = Polygon(*corners, color=WHITE)
+
+    # the way you face along each side, and how far you turn at the corner where it ends
+    stops = spread + [spread[0] + 360]  # back to the first corner, one whole lap later
+    facing = [(stops[i] + stops[i + 1]) / 2 + 90 for i in range(sides)]
+    turns = [(facing[(i + 1) % sides] - facing[i]) % 360 for i in range(sides)]
+    colors = [BLUE, GREEN, ORANGE, PINK, TEAL, PURPLE, GOLD, MAROON]
+
+    words = Text(f"Suppose you walk around a shape with {sides} straight sides.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(words))
+    self.play(Create(shape), run_time=1.5)
+    walker = Arrow(corners[0], corners[0] + step(facing[0], 0.8), buff=0, color=YELLOW)
+    self.play(FadeIn(walker))
+    self.wait()
+
+    words = say(words, "At each corner you turn to face along the next side.")
+    wedges = []
+    for i in range(sides):
+        corner = corners[(i + 1) % sides]
+        self.play(walker.animate.shift(corner - corners[i]), run_time=0.5)
+        # the dashed line is straight ahead; the wedge is how far you turn away from it
+        ahead = DashedLine(corner, corner + step(facing[i], 0.8), color=GRAY)
+        wedge = Sector(radius=0.55, start_angle=facing[i] * DEGREES, angle=turns[i] * DEGREES, arc_center=corner,
+                       color=colors[i], fill_opacity=0.9)
+        size = Text(f"{turns[i]:g}°", font_size=24, color=colors[i])
+        size.move_to(corner + step(facing[i] + turns[i] / 2, 0.95))
+        wedges.append(wedge)
+        self.add(ahead)
+        self.play(Rotate(walker, angle=turns[i] * DEGREES, about_point=corner), FadeIn(wedge), FadeIn(size), run_time=0.5)
+    self.play(FadeOut(walker))
+
+    words = say(words, "Collect the turns in one place.")
+    pile = np.array([3.6, 0.25, 0])
+    for i in range(sides):
+        big = Sector(radius=1.5, start_angle=facing[i] * DEGREES, angle=turns[i] * DEGREES, arc_center=pile,
+                     color=colors[i], fill_opacity=0.9)
+        self.play(Transform(wedges[i].copy(), big), run_time=0.4)
+
+    result = Text(f"The {sides} turns add up to 360°, which is one full spin.", font_size=30, color=RED)
+    self.play(Write(result.move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why do the turns always add up to one full spin?", font_size=32, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

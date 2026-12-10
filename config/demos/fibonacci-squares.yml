@@ -1,0 +1,57 @@
+slug: fibonacci-squares
+question: In 1, 1, 2, 3, 5, 8 each number is the two before it added together. Square them and add them up. Why is the total the last number times the next one?
+problem:
+  id: fibonacci-squares-problem
+  title: The problem
+  uses: Text VGroup LaggedStart FadeIn FadeOut Write
+  code: |
+    count = [[4:3:7]]  # how many numbers to square and add up
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    # build the list: start 1, 1, then keep adding the last two. One extra, to have the next number.
+    numbers = [1, 1]
+    while len(numbers) < count + 1:
+        numbers.append(numbers[-1] + numbers[-2])
+    last, coming = numbers[count - 1], numbers[count]
+
+    gap = 1.5  # how far apart the numbers sit
+    def spot(i, y):
+        return [(i - count / 2) * gap, y, 0]
+
+    row = [Text(f"{numbers[i]}", font_size=40).move_to(spot(i, 1.8)) for i in range(count)]
+    next_one = Text(f"{coming}", font_size=40, color=GRAY).move_to(spot(count, 1.8))
+    squares = [Text(f"{numbers[i]} × {numbers[i]}", font_size=28, color=BLUE).move_to(spot(i, 0.6)) for i in range(count)]
+    values = [Text(f"{numbers[i] ** 2}", font_size=40, color=BLUE).move_to(spot(i, -0.4)) for i in range(count)]
+
+    top = Text("Suppose each number is the two before it added together.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(LaggedStart(*[FadeIn(t) for t in row], lag_ratio=0.4), run_time=2.5)
+    self.play(FadeIn(next_one))
+    self.play(Write(Text("next", font_size=28, color=GRAY).move_to(spot(count, 2.5))))
+    self.wait()
+
+    top = say(top, "Multiply each number by itself.")
+    self.play(LaggedStart(*[FadeIn(t) for t in squares], lag_ratio=0.3), run_time=2)
+    self.play(LaggedStart(*[FadeIn(t) for t in values], lag_ratio=0.3), run_time=2)
+    self.wait()
+
+    top = say(top, "Add those up.")
+    total = sum(n * n for n in numbers[:count])
+    adding = " + ".join(f"{n * n}" for n in numbers[:count]) + f" = {total}"
+    self.play(Write(Text(adding, font_size=36).move_to([0, -1.6, 0])), run_time=2)
+    self.wait()
+
+    result = f"{total} = {last} × {coming}, the last number times the next one."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why is the total always the last times the next?", font_size=32, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

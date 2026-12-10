@@ -1,0 +1,72 @@
+slug: grid-midpoints
+question: Pick any five dots on a grid. Why is the halfway point of some two of them also a grid dot?
+problem:
+  id: grid-midpoints-problem
+  title: The problem
+  uses: Dot Line Circle VGroup Text np.random Create FadeIn FadeOut Write
+  code: |
+    pick = [[3:1:20]]  # another number picks another five dots
+
+    np.random.seed(pick)
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    across, up = 10, 6  # how many dots the grid has each way
+
+    def spot(x, y):
+        # where a grid dot is on screen; x and y may be halves, for a point between dots
+        return np.array([(x - (across - 1) / 2) * 0.8, 0.4 + (y - (up - 1) / 2) * 0.8, 0])
+
+    grid = VGroup(*[Dot(spot(x, y), radius=0.05, color=GRAY) for x in range(across) for y in range(up)])
+
+    # five different dots, chosen by chance
+    chosen = [(int(n) % across, int(n) // across) for n in np.random.choice(across * up, 5, replace=False)]
+    marks = [Dot(spot(x, y), radius=0.14, color=BLUE) for x, y in chosen]
+
+    def halfway(a, b):
+        return (chosen[a][0] + chosen[b][0]) / 2, (chosen[a][1] + chosen[b][1]) / 2
+
+    def on_grid(point):
+        return point[0] == int(point[0]) and point[1] == int(point[1])
+
+    pairs = [(a, b) for a in range(5) for b in range(a + 1, 5)]
+    misses = [p for p in pairs if not on_grid(halfway(*p))]
+    hits = [p for p in pairs if on_grid(halfway(*p))]
+
+    def join(pair, color):
+        # a line between two of the five, with a ring around the point halfway along it
+        a, b = pair
+        line = Line(spot(*chosen[a]), spot(*chosen[b]), color=color, stroke_width=3)
+        ring = Circle(radius=0.17, color=color).move_to(spot(*halfway(a, b)))
+        self.play(Create(line))
+        self.play(Create(ring))
+        return VGroup(line, ring)
+
+    top = Text("Suppose you pick any five dots on a grid.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(FadeIn(grid))
+    self.play(*[FadeIn(m, scale=2) for m in marks])
+    self.wait()
+
+    top = say(top, "Join two of them and ring the point halfway between.")
+    if misses:
+        miss = join(misses[0], WHITE)
+        top = say(top, "This halfway point falls between the grid dots.")
+        self.wait()
+        self.play(FadeOut(miss))
+
+    top = say(top, "Try another two.")
+    join(hits[0], RED)
+    result = "The halfway point of these two is a grid dot."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why do any five dots have a pair like that?", font_size=32, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

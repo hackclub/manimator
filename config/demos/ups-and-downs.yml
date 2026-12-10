@@ -1,0 +1,61 @@
+slug: ups-and-downs
+question: Write any five different numbers in a row. Is there always a climbing three or a falling three among them, not necessarily next to each other?
+problem:
+  id: ups-and-downs-problem
+  title: The problem
+  uses: Dot Line Text Create FadeIn FadeOut Write
+  code: |
+    four = [[4, 2, 8, 6|6, 8, 2, 4|4, 8, 2, 6|6, 2, 8, 4]]  # the first four numbers, in the order they are written
+    fifth = [[9|1|3|5|7]]  # the number written after them
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    numbers = list(four) + [fifth]
+
+    def spot(place):
+        # each number gets a dot: further right for later in the row, higher up for a bigger number
+        return np.array([-4.0 + 2.0 * place, -1.9 + 0.42 * numbers[place], 0])
+
+    dots = [Dot(spot(i), radius=0.13, color=WHITE) for i in range(5)]
+    names = [Text(f"{numbers[i]}", font_size=36).move_to(spot(i) + [0, 0.5, 0]) for i in range(5)]
+
+    # look through every three places, left to right, for three numbers that only go up or only go down
+    found = None
+    for a in range(5):
+        for b in range(a + 1, 5):
+            for c in range(b + 1, 5):
+                up = numbers[a] < numbers[b] < numbers[c]
+                down = numbers[a] > numbers[b] > numbers[c]
+                if (up or down) and found is None:
+                    found = (a, b, c, "up" if up else "down")
+
+    top = Text("Suppose you write four different numbers in a row.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    for i in range(4):
+        self.play(FadeIn(dots[i]), FadeIn(names[i]), run_time=0.5)
+    self.wait()
+
+    top = say(top, "Here no three go up, left to right, and no three go down.")
+    self.wait(2)
+
+    top = say(top, "Now write a fifth number.")
+    self.play(FadeIn(dots[4]), FadeIn(names[4]))
+    self.wait()
+
+    a, b, c, way = found
+    self.play(*[m.animate.set_color(RED) for i in [a, b, c] for m in [dots[i], names[i]]])
+    self.play(Create(Line(spot(a), spot(b), color=RED)), run_time=0.7)
+    self.play(Create(Line(spot(b), spot(c), color=RED)), run_time=0.7)
+    result = f"Now {numbers[a]}, {numbers[b]} and {numbers[c]} go {way}, left to right."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, must five numbers have three going up or down?", font_size=32, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

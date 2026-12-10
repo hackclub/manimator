@@ -1,0 +1,76 @@
+slug: gallery-guards
+question: Whatever the shape of a gallery with 12 corners, why are 4 guards always enough to see every wall?
+problem:
+  id: gallery-guards-problem
+  title: The problem
+  uses: Polygon Dot Line Text Create FadeIn FadeOut Write
+  code: |
+    empty = [[4:1:4]]  # the spike that gets no guard under it
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    # the 12 corners of the gallery: a long room with four spikes going up from it
+    corners = [[-5.6, -2.2], [5.6, -2.2], [5.0, 2.4], [4.2, -0.8], [2.2, -0.8], [1.7, 2.4], [1.2, -0.8],
+               [-1.2, -0.8], [-1.7, 2.4], [-2.2, -0.8], [-4.2, -0.8], [-5.0, 2.4]]
+    corners = [np.array([x, y, 0.0]) for x, y in corners]
+    walls = [(corners[i], corners[(i + 1) % 12]) for i in range(12)]
+
+    def hit(start, way, wall):
+        # how far you go from start, heading in the direction way, before you reach this wall (None if never)
+        a, b = wall
+        side = b - a
+        bottom = way[0] * side[1] - way[1] * side[0]
+        if abs(bottom) < 1e-9:
+            return None
+        far = ((a[0] - start[0]) * side[1] - (a[1] - start[1]) * side[0]) / bottom
+        along = ((a[0] - start[0]) * way[1] - (a[1] - start[1]) * way[0]) / bottom
+        return far if far > 1e-6 and -1e-6 <= along <= 1 + 1e-6 else None
+
+    def sees(guard, point):
+        # a guard sees a point if no wall is in the way
+        way = point - guard
+        return all(d is None or d > 0.999 for d in (hit(guard, way, w) for w in walls))
+
+    def view(guard):
+        # everything one guard can see: look in 360 directions and stop at the nearest wall
+        edge = []
+        for k in range(360):
+            way = np.array([math.cos(k * DEGREES), math.sin(k * DEGREES), 0])
+            edge.append(guard + way * min(d for d in (hit(guard, way, w) for w in walls) if d is not None))
+        return Polygon(*edge, color=YELLOW, fill_opacity=0.25, stroke_width=0)
+
+    # one guard under each spike except the empty one
+    under = [-4.6, -1.7, 1.7, 4.6]
+    guards = [np.array([x, -1.6, 0.0]) for i, x in enumerate(under) if i + 1 != empty]
+
+    top = Text("Suppose an art gallery has 12 corners, like this one.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(Create(Polygon(*corners, color=WHITE, stroke_width=4)), run_time=2)
+    self.wait()
+
+    top = say(top, "Put 3 guards in it. A guard sees in every direction.")
+    for guard in guards:
+        self.play(FadeIn(Dot(guard, radius=0.16, color=YELLOW)), FadeIn(view(guard)), run_time=1.2)
+    self.wait()
+
+    # a wall is missed if some point along it is seen by no guard
+    missed = []
+    for a, b in walls:
+        along = [a + (b - a) * (k + 0.5) / 30 for k in range(30)]
+        if any(not any(sees(g, p) for g in guards) for p in along):
+            missed.append(Line(a, b, color=RED, stroke_width=8))
+    top = say(top, "Now check every wall, all the way along.")
+    self.play(*[Create(m) for m in missed], run_time=1.5)
+    result = f"3 guards. Part of {len(missed)} walls is seen by nobody."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why are 4 guards always enough?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

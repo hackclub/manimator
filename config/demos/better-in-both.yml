@@ -1,0 +1,59 @@
+slug: better-in-both
+question: A treatment does better than another for mild cases and for severe cases. Can it still do worse overall?
+problem:
+  id: better-in-both-problem
+  title: The problem
+  uses: Rectangle Line VGroup Text FadeIn FadeOut Write
+  code: |
+    mild_a = [[90:20:330]]  # how many of the 350 people given A were mild cases
+
+    everyone = 350  # each treatment is given to this many people
+    # how many people are in each group; B gets the mix the other way round
+    size = {"mild A": mild_a, "severe A": everyone - mild_a, "mild B": everyone - mild_a, "severe B": mild_a}
+    # the share of each group that the treatment helps
+    share = {"mild A": 0.93, "mild B": 0.87, "severe A": 0.73, "severe B": 0.69}
+    better = {group: round(share[group] * size[group]) for group in size}  # how many got better
+    percent = {group: round(100 * better[group] / size[group]) for group in size}
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def bar(group, x):
+        # a bar as tall as the share who got better: a bar 3 tall would be everyone
+        tall = 3 * better[group] / size[group]
+        color = BLUE if group.endswith("A") else ORANGE
+        return VGroup(Rectangle(width=1.0, height=tall, color=color, fill_opacity=0.7).move_to([x, -1.2 + tall / 2, 0]),
+                      Text(group[-1], font_size=30).move_to([x, -0.9, 0]),
+                      Text(f"{percent[group]}%", font_size=30).move_to([x, -0.9 + tall, 0]),
+                      Text(f"{better[group]} of {size[group]}", font_size=28).move_to([x, -1.6, 0]))
+
+    def title(words, x):
+        return VGroup(Text(words, font_size=30).move_to([x, 2.6, 0]), Line([x - 2.2, -1.2, 0], [x + 2.2, -1.2, 0]))
+
+    top = Text(f"Suppose two treatments, A and B, each go to {everyone} people.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(FadeIn(title("Mild cases", -3.4)), FadeIn(title("Severe cases", 3.4)))
+    self.wait()
+
+    top = say(top, f"Mild cases: {percent['mild A']}% got better on A, and {percent['mild B']}% on B.")
+    self.play(FadeIn(bar("mild A", -4.4)), run_time=1.5)
+    self.play(FadeIn(bar("mild B", -2.4)), run_time=1.5)
+    self.wait()
+
+    top = say(top, f"Severe cases: {percent['severe A']}% got better on A, and {percent['severe B']}% on B.")
+    self.play(FadeIn(bar("severe A", 2.4)), run_time=1.5)
+    self.play(FadeIn(bar("severe B", 4.4)), run_time=1.5)
+    self.wait()
+
+    result = "A did better for mild cases and for severe cases."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, can A still do worse overall?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

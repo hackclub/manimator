@@ -1,0 +1,75 @@
+slug: nine-coins
+question: One of nine coins is heavier. Why are two weighings on a balance enough to find it?
+problem:
+  id: nine-coins-problem
+  title: The problem
+  uses: Circle Line Polygon VGroup Text Rotate FadeIn FadeOut Write
+  code: |
+    heavy = [[3:1:8]]  # which coin is the heavy one
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def home(k):
+        # where coin k waits when it is not on the balance
+        return [(k - 4) * 0.9, 2.2, 0]
+
+    coins = [VGroup(Circle(radius=0.3, color=GOLD, fill_opacity=0.5), Text(f"{k + 1}", font_size=28)).move_to(home(k))
+             for k in range(9)]
+
+    # the balance is a beam resting on a point
+    pivot = np.array([0, -0.5, 0])
+    beam = Line([-3.8, -0.5, 0], [3.8, -0.5, 0], stroke_width=8)
+    stand = Polygon([0, -0.5, 0], [-0.5, -1.4, 0], [0.5, -1.4, 0], color=GRAY, fill_opacity=0.6)
+
+    def weigh(group, number):
+        # put half the group on each side, see which side drops, and hand back the heavier half
+        half = len(group) // 2
+        left, right = group[:half], group[half:2 * half]
+        self.play(*[coins[k].animate.move_to([-3.4 + i * 0.65, -0.15, 0]) for i, k in enumerate(left)],
+                  *[coins[k].animate.move_to([3.4 - (half - 1 - i) * 0.65, -0.15, 0]) for i, k in enumerate(right)])
+        # the side with the heavy coin goes down
+        tilt = 7 * DEGREES if heavy - 1 in left else -7 * DEGREES
+        riding = [beam] + [coins[k] for k in left + right]
+        label = Text(f"weighing {number}", font_size=28).move_to([5.6, 1.6 - 0.5 * number, 0])
+        self.play(*[Rotate(m, tilt, about_point=pivot) for m in riding], FadeIn(label), run_time=0.8)
+        self.wait(0.6)
+        self.play(*[Rotate(m, -tilt, about_point=pivot) for m in riding], run_time=0.6)
+        # everything goes back, and the coins that cannot be the heavy one go dim
+        keep = left if heavy - 1 in left else right
+        moves = []
+        for k in group:
+            move = coins[k].animate.move_to(home(k))
+            moves.append(move if k in keep else move.set_opacity(0.2))
+        self.play(*moves)
+        return keep
+
+    top = Text("Suppose one of 9 coins is heavier. They all look the same.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(*[FadeIn(c) for c in coins], run_time=1.5)
+    self.wait()
+
+    top = say(top, "A balance shows which side is heavier.")
+    self.play(FadeIn(beam), FadeIn(stand))
+    self.wait(0.5)
+
+    top = say(top, "One plan: weigh 4 against 4, then split the heavier side.")
+    group = list(range(9))
+    weighings = 0
+    while len(group) > 1:
+        weighings += 1
+        group = weigh(group, weighings)
+    self.play(coins[group[0]].animate.set_color(YELLOW))
+
+    result = f"Coin {group[0] + 1} is the heavy one, but this plan took {weighings} weighings."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why are 2 weighings always enough?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

@@ -1,0 +1,56 @@
+slug: three-to-three
+question: Pick any five whole numbers. Can you avoid having three that add up to a multiple of 3?
+problem:
+  id: three-to-three-problem
+  title: The problem
+  uses: Square Text np.random LaggedStart FadeIn FadeOut Write
+  code: |
+    pick = [[1:1:20]]  # another number gives another five
+
+    np.random.seed(pick)
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    # five different numbers from 1 to 99, in the order they came out
+    five = [int(n) for n in np.random.permutation(99)[:5] + 1]
+
+    cards, labels = [], []
+    for i, n in enumerate(five):
+        at = [(i - 2) * 2.0, 0.6, 0]
+        cards.append(Square(side_length=1.5, color=BLUE, fill_opacity=0.4).move_to(at))
+        labels.append(Text(f"{n}", font_size=40).move_to(at))
+
+    # try every three of the five, and stop at the first three that add up to a multiple of 3
+    found = None
+    for i in range(5):
+        for j in range(i + 1, 5):
+            for k in range(j + 1, 5):
+                if found is None and (five[i] + five[j] + five[k]) % 3 == 0:
+                    found = [i, j, k]
+
+    top = Text("Suppose you pick any five whole numbers.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(LaggedStart(*[FadeIn(c) for c in cards], lag_ratio=0.3), LaggedStart(*[FadeIn(t) for t in labels], lag_ratio=0.3),
+              run_time=2.5)
+    self.wait()
+
+    top = say(top, "Look for three of them that add up to a multiple of 3.")
+    self.wait()
+    self.play(*[cards[i].animate.set_color(YELLOW).set_fill(YELLOW, 0.5) for i in found])
+    self.wait()
+
+    three = [five[i] for i in found]
+    total = sum(three)
+    result = f"{three[0]} + {three[1]} + {three[2]} = {total}, and {total} = 3 × {total // 3}."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, can any five numbers avoid three like that?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

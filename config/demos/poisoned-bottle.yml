@@ -1,0 +1,53 @@
+slug: poisoned-bottle
+question: One bottle in 1000 is poisoned and you have 10 test strips. How do you find it with one round of tests?
+problem:
+  id: poisoned-bottle-problem
+  title: The problem
+  uses: DashedLine Rectangle VGroup Text LaggedStart FadeIn FadeOut Write Create
+  code: |
+    strips = [[10:10:14]]  # how many test strips you have
+    bottles = 1000
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    # 50 columns of 20 bottles; each column is one dashed line and every dash in it is a bottle
+    shelf = VGroup(*[DashedLine([-4.9 + 0.2 * col, 2.8, 0], [-4.9 + 0.2 * col, -1.2, 0], dash_length=0.1,
+                                color=BLUE, stroke_width=5) for col in range(50)])
+
+    def bottle(k):
+        # where bottle k of the top row is
+        return [-4.9 + 0.2 * k, 2.75, 0]
+
+    sticks = [Rectangle(width=0.12, height=0.5, color=WHITE, fill_opacity=1).move_to([(k - (strips - 1) / 2) * 0.5, -1.9, 0])
+              for k in range(strips)]
+
+    top = Text(f"Suppose one of these {bottles} bottles is poisoned.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(FadeIn(shelf), run_time=1.5)
+    self.wait()
+
+    top = say(top, f"You have {strips} test strips. Poison turns a strip red.")
+    self.play(LaggedStart(*[FadeIn(s) for s in sticks], lag_ratio=0.2), run_time=1.5)
+    self.wait()
+
+    top = say(top, "You get one round of tests. Try one strip on each bottle.")
+    # each strip goes to its own bottle and shrinks to sit on it
+    self.play(LaggedStart(*[sticks[k].animate.move_to(bottle(k)).scale(0.4).set_color(GREEN) for k in range(strips)],
+                          lag_ratio=0.3), run_time=4)
+    tested = Rectangle(width=0.2 * strips + 0.1, height=0.4, color=YELLOW, stroke_width=3)
+    self.play(Create(tested.move_to([-5 + 0.1 * strips, 2.75, 0])))
+    self.wait()
+
+    result = f"All {strips} strips are used. {bottles - strips} bottles are not tested."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text(f"The question is, how can {strips} strips find it in one round?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

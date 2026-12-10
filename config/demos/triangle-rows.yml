@@ -1,0 +1,64 @@
+slug: triangle-rows
+question: Build a triangle of numbers where each one is the sum of the two above it. Why does each row add up to double the row before?
+problem:
+  id: triangle-rows-problem
+  title: The problem
+  uses: Text FadeIn FadeOut Write
+  code: |
+    rows = [[5:3:7]]  # how many rows the triangle has
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    # work the numbers out: each row starts and ends with 1, the rest are the sum of the two above
+    first_row = [1]
+    triangle = [first_row]
+    for r in range(1, rows):
+        above = triangle[-1]
+        triangle.append([1] + [above[i] + above[i + 1] for i in range(len(above) - 1)] + [1])
+
+    step = 4.4 / (rows - 1)  # the gap between rows, so any triangle fits
+
+    def spot(r, i):
+        # where number i of row r goes; each row sits half a place to the left of the one above
+        return np.array([-1.8 + (i - r / 2) * 1.0, 2.5 - r * step, 0])
+
+    numbers = [[Text(f"{n}", font_size=32).move_to(spot(r, i)) for i, n in enumerate(row)]
+               for r, row in enumerate(triangle)]
+
+    top = Text("Suppose you build a triangle of numbers, starting from 1.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(Write(numbers[0][0]))
+    self.play(*[Write(n) for n in numbers[1]])
+    self.wait()
+
+    top = say(top, "Each number is the sum of the two just above it.")
+    for r in range(2, rows):
+        self.play(*[Write(n) for n in numbers[r]], run_time=0.8)
+
+    # point at one number and the two it was made from
+    r = min(3, rows - 1)
+    trio = [numbers[r - 1][0], numbers[r - 1][1], numbers[r][1]]
+    self.play(*[n.animate.set_color(YELLOW) for n in trio])
+    example = Text(f"{triangle[r - 1][0]} + {triangle[r - 1][1]} = {triangle[r][1]}", font_size=32, color=YELLOW)
+    self.play(Write(example.move_to([4.4, 2.5 - r * step, 0])))
+    self.wait()
+    self.play(FadeOut(example), *[n.animate.set_color(WHITE) for n in trio])
+
+    top = say(top, "Now add up each row.")
+    totals = [Text(f"= {sum(row)}", font_size=32, color=BLUE).move_to([4.4, 2.5 - r * step, 0])
+              for r, row in enumerate(triangle)]
+    for t in totals:
+        self.play(Write(t), run_time=0.5)
+    listed = ", ".join(f"{sum(row)}" for row in triangle)
+    self.play(Write(Text(f"The rows add up to {listed}.", font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why is each total double the one before?", font_size=32, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

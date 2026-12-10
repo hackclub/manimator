@@ -1,0 +1,49 @@
+slug: most-room
+question: With a fixed length of fence, which rectangle holds the most?
+problem:
+  id: most-room-problem
+  title: The problem
+  uses: Rectangle Text Create FadeIn FadeOut Write
+  code: |
+    width = [[2:1:9]]  # how wide the first pen is, in metres
+
+    fence = 20  # metres of fence, the same for every pen
+    other = width + 1 if width < 9 else width - 1  # a second pen to compare it with
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def pen(wide, x, color):
+        # a pen this wide uses the rest of the fence on its length; 0.4 on screen is one metre
+        long = fence // 2 - wide
+        box = Rectangle(width=wide * 0.4, height=long * 0.4, color=color, fill_opacity=0.3).move_to([x, 0.5, 0])
+        self.play(Create(box), run_time=1.5)
+        self.play(Write(Text(f"{wide} m", font_size=28).next_to(box, UP, buff=0.15)),
+                  Write(Text(f"{long} m", font_size=28).next_to(box, LEFT, buff=0.15)))
+        self.play(Write(Text(f"{wide} × {long} = {wide * long} square metres", font_size=28, color=color).move_to([x, -2.1, 0])))
+        return wide * long
+
+    top = Text(f"Suppose you have {fence} metres of fence for a rectangular pen.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.wait()
+
+    top = say(top, f"You could make it {width} metres wide and {fence // 2 - width} long.")
+    first = pen(width, -3.3, BLUE)
+    self.wait()
+
+    top = say(top, f"Or {other} metres wide and {fence // 2 - other} long, with the same fence.")
+    second = pen(other, 3.7, GREEN)
+    self.wait()
+
+    result = f"Same fence. One pen holds {first} square metres, the other {second}."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, which rectangle holds the most?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

@@ -1,0 +1,65 @@
+slug: river-detour
+question: You must fetch water from a straight river on the way to your tent. Where should you touch the river for the shortest walk?
+problem:
+  id: river-detour-problem
+  title: The problem
+  uses: Rectangle Triangle Line Dot VGroup Text Create FadeIn FadeOut Write
+  code: |
+    touch = [[-1.5:-2.5:2.0]]  # where your third try touches the bank, left to right
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    bank = -1.5  # the height of the river bank on screen
+    you = np.array([-4.5, 1.9, 0])
+    tent = np.array([4.0, 0.5, 0])
+    river = Rectangle(width=13.4, height=0.35, color=BLUE, fill_opacity=0.6).move_to([0, bank - 0.175, 0])
+
+    def route(x, color):
+        # walk to the bank at x, then on to the tent
+        spot = np.array([x, bank, 0])
+        return VGroup(Line(you, spot, color=color), Line(spot, tent, color=color), Dot(spot, radius=0.08, color=color))
+
+    def length(x):
+        # how long that walk is, if one step on screen is 10 metres
+        spot = np.array([x, bank, 0])
+        return round(10 * (np.linalg.norm(spot - you) + np.linalg.norm(tent - spot)))
+
+    def tag(x, color):
+        return Text(f"{length(x)} m", font_size=26, color=color).move_to([x, bank - 0.7, 0])
+
+    words = Text("Suppose you must fetch water on the way to your tent.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(words))
+    self.play(FadeIn(river))
+    self.play(FadeIn(Dot(you, radius=0.12)), Write(Text("you", font_size=28).next_to(you, UP, buff=0.2)))
+    self.play(FadeIn(Triangle(color=WHITE, fill_opacity=1).scale(0.25).move_to(tent)),
+              Write(Text("tent", font_size=28).next_to(tent, UP, buff=0.35)))
+    self.wait()
+
+    # three tries: straight down to the river, to the spot below the tent, and the spot you chose
+    words = say(words, "Walk straight to the river, then to the tent.")
+    self.play(Create(route(you[0], GRAY)), run_time=1.5)
+    self.play(Write(tag(you[0], GRAY)))
+
+    words = say(words, "Or touch the river next to the tent.")
+    self.play(Create(route(tent[0], ORANGE)), run_time=1.5)
+    self.play(Write(tag(tent[0], ORANGE)))
+
+    words = say(words, "Or touch it somewhere in between.")
+    self.play(Create(route(touch, GREEN)), run_time=1.5)
+    self.play(Write(tag(touch, GREEN)))
+    self.wait()
+
+    walks = [length(you[0]), length(tent[0]), length(touch)]
+    result = Text(f"The three walks are {walks[0]} m, {walks[1]} m and {walks[2]} m long.", font_size=30, color=RED)
+    self.play(Write(result.move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, where on the bank makes the walk shortest?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

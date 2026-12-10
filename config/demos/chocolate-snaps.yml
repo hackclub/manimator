@@ -1,0 +1,84 @@
+slug: chocolate-snaps
+question: Snap a chocolate bar into its squares, one piece at a time. Whatever order you choose, it takes the same number of snaps. Why?
+problem:
+  id: chocolate-snaps-problem
+  title: The problem
+  uses: Square Text Integer FadeIn FadeOut Write
+  code: |
+    wide = [[4:2:6]]  # how many squares the bar is across
+    tall = [[3:2:4]]  # how many squares it is down
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    size = 0.7  # how wide a square of chocolate is
+    gap = 0.16  # how far apart two pieces sit after a snap
+
+    def bar(x):
+        # a whole bar centred at x: one square for each (row, column)
+        return {(r, c): Square(side_length=size, color=LIGHT_BROWN, fill_color=DARK_BROWN, fill_opacity=1, stroke_width=2)
+                .move_to([x + (c - (wide - 1) / 2) * size, 0.7 - (r - (tall - 1) / 2) * size, 0])
+                for r in range(tall) for c in range(wide)}
+
+    def snap(squares, one_side, other_side, direction):
+        # pull the two sides of a snap apart
+        self.play(*[squares[s].animate.shift(-direction * gap / 2) for s in one_side],
+                  *[squares[s].animate.shift(direction * gap / 2) for s in other_side], run_time=quick)
+
+    left, right = bar(-3.5), bar(3.5)
+    snaps = wide * tall - 1  # used only to set the speed
+    quick = min(0.4, 5 / snaps)  # how long one snap takes, so a big bar is not slow
+
+    # left bar: snap it into rows first, then snap each row into squares; each snap is (one side, other side, direction)
+    rows_first = []
+    for r in range(tall - 1):
+        rows_first.append(([s for s in left if s[0] <= r], [s for s in left if s[0] > r], DOWN))
+    for r in range(tall):
+        for c in range(wide - 1):
+            rows_first.append(([(r, i) for i in range(c + 1)], [(r, i) for i in range(c + 1, wide)], RIGHT))
+
+    # right bar: snap it into columns first, then snap each column into squares
+    columns_first = []
+    for c in range(wide - 1):
+        columns_first.append(([s for s in right if s[1] <= c], [s for s in right if s[1] > c], RIGHT))
+    for c in range(wide):
+        for r in range(tall - 1):
+            columns_first.append(([(i, c) for i in range(r + 1)], [(i, c) for i in range(r + 1, tall)], DOWN))
+
+    def count_under(x, words):
+        # a label and a number that goes up with each snap
+        label = Text(words, font_size=30).move_to([x - 0.3, -1.7, 0])
+        number = Integer(0, font_size=30).next_to(label, RIGHT, buff=0.2)
+        self.play(FadeIn(label), FadeIn(number), run_time=0.5)
+        return number
+
+    top = Text("Suppose you have two chocolate bars of the same size.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(*[FadeIn(s) for s in left.values()], *[FadeIn(s) for s in right.values()])
+    self.wait()
+
+    top = say(top, "Snap one bar into rows, then each row into squares.")
+    number = count_under(-3.5, "Snaps:")
+    for done, (one_side, other_side, direction) in enumerate(rows_first):
+        snap(left, one_side, other_side, direction)
+        number.set_value(done + 1)
+
+    top = say(top, "Snap the other into columns, then those into squares.")
+    number = count_under(3.5, "Snaps:")
+    for done, (one_side, other_side, direction) in enumerate(columns_first):
+        snap(right, one_side, other_side, direction)
+        number.set_value(done + 1)
+    self.wait()
+
+    result = f"Rows first took {len(rows_first)} snaps. Columns first took {len(columns_first)} snaps."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why does every order take the same number?", font_size=32, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

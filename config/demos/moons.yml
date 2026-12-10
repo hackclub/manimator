@@ -1,0 +1,79 @@
+slug: moons
+question: Draw half circles on the sides of a right triangle. Why do the two moons together have exactly the triangle's area?
+problem:
+  id: moons-problem
+  title: The problem
+  uses: Polygon Arc Text Create FadeIn FadeOut Write
+  code: |
+    short = [[3.0:1.5:4.0]]  # the length of one short side of the triangle
+    other = [[4.0:2.0:5.0]]  # the length of the other short side
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    long = math.sqrt(short ** 2 + other ** 2)  # the long side, from the two short ones
+    unit = 8.0 / (short + other)  # how big a length of 1 is on screen, so any triangle fits
+
+    # the long side lies flat and the square corner sits above it
+    middle = np.array([0, -1.9, 0])
+    left = middle + LEFT * unit * long / 2
+    right = middle + RIGHT * unit * long / 2
+    lean = 2 * math.asin(short / long)  # how far round from the right end the square corner sits
+    corner = middle + unit * long / 2 * np.array([math.cos(lean), math.sin(lean), 0])
+    triangle = Polygon(left, right, corner, color=BLUE, fill_opacity=0.6)
+
+    def half_circle(start, end, steps=60):
+        # the points of a half circle from start round to end, turning left
+        centre = (start + end) / 2
+        radius = np.linalg.norm(end - start) / 2
+        first = math.atan2(start[1] - centre[1], start[0] - centre[0])
+        return [centre + radius * np.array([math.cos(first + PI * k / steps), math.sin(first + PI * k / steps), 0])
+                for k in range(steps + 1)]
+
+    def moon(start, end):
+        # the part of the small half circle that sticks out past the big one
+        outside = half_circle(start, end)
+        inside = [p for p in half_circle(right, left)
+                  if min(start[0], end[0]) - 0.001 <= p[0] <= max(start[0], end[0]) + 0.001]
+        # go out along the small half circle and come back along the big one
+        return Polygon(*outside, *inside[::-1], color=ORANGE, fill_opacity=0.85)
+
+    def area(shape):
+        # the area inside an outline, found by adding up thin slivers between its points
+        p = shape.get_vertices() / unit
+        return abs(sum(p[i][0] * p[i - 1][1] - p[i - 1][0] * p[i][1] for i in range(len(p)))) / 2
+
+    def arc_on(start, end):
+        centre = (start + end) / 2
+        return Arc(radius=np.linalg.norm(end - start) / 2, start_angle=math.atan2(start[1] - centre[1], start[0] - centre[0]),
+                   angle=PI, arc_center=centre, color=WHITE)
+
+    moons = [moon(right, corner), moon(corner, left)]
+
+    words = Text("Suppose you draw a triangle with one square corner.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(words))
+    self.play(Create(triangle), run_time=1.5)
+    self.wait()
+
+    words = say(words, "Draw a half circle on each of its three sides.")
+    self.play(Create(arc_on(right, left)), run_time=1.5)
+    self.play(Create(arc_on(right, corner)), Create(arc_on(corner, left)), run_time=1.5)
+    self.wait()
+
+    words = say(words, "The small ones stick out past the big one. Call those moons.")
+    self.play(FadeIn(moons[0]), FadeIn(moons[1]))
+    self.wait()
+
+    both = area(moons[0]) + area(moons[1])
+    result = Text(f"Area of the two moons: {both:.2f}. Area of the triangle: {area(triangle):.2f}.", font_size=30, color=RED)
+    self.play(Write(result.move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why do the moons match the triangle exactly?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

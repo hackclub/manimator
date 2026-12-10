@@ -1,0 +1,87 @@
+slug: pentagon-floor
+question: Triangles, squares and hexagons can each tile a floor. Why can't regular pentagons?
+problem:
+  id: pentagon-floor-problem
+  title: The problem
+  uses: Polygon Square RegularPolygon VGroup Text FadeIn FadeOut Write
+  code: |
+    pentagons = [[6:3:6]]  # how many pentagons you try to fit together
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    # a floor of triangles: rows of triangles that point up and down in turn
+    triangles = VGroup()
+    for row in range(4):
+        for k in range(9):
+            x, y = -4.6 + (k - 4) * 0.4, 0.4 + (1.5 - row) * 0.69
+            up = (k + row) % 2 == 0
+            tip = y + 0.345 if up else y - 0.345
+            flat = y - 0.345 if up else y + 0.345
+            triangles.add(Polygon([x - 0.4, flat, 0], [x + 0.4, flat, 0], [x, tip, 0], color=BLUE, fill_opacity=0.4, stroke_width=2))
+
+    # a floor of squares
+    squares = VGroup()
+    for row in range(4):
+        for col in range(5):
+            squares.add(Square(side_length=0.69, color=GREEN, fill_opacity=0.4, stroke_width=2).move_to([(col - 2) * 0.69, 0.4 + (1.5 - row) * 0.69, 0]))
+
+    # a floor of hexagons: every other column sits half a tile lower
+    hexagons = VGroup()
+    for col in range(5):
+        for row in range(4 if col % 2 == 0 else 3):
+            x = 4.6 + (col - 2) * 0.66
+            y = 0.4 + (1.5 - row) * 0.762 - (0.381 if col % 2 else 0)
+            hexagons.add(RegularPolygon(n=6, radius=0.44, start_angle=0, color=PURPLE, fill_opacity=0.4, stroke_width=2).move_to([x, y, 0]))
+
+    top = Text("Suppose you tile a floor with copies of one shape.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    floors = [(triangles, "triangles", -4.6), (squares, "squares", 0), (hexagons, "hexagons", 4.6)]
+    names = []
+    for floor, name, x in floors:
+        names.append(Text(name, font_size=28).move_to([x, -1.6, 0]))
+        self.play(FadeIn(floor), Write(names[-1]), run_time=1.2)
+    self.wait()
+
+    top = say(top, "These three fit with no gaps. Now try regular pentagons.")
+    self.play(*[FadeOut(floor) for floor, name, x in floors], *[FadeOut(n) for n in names])
+
+    # loose pentagons, scattered
+    size = 0.8
+    loose = [RegularPolygon(n=5, radius=size, color=ORANGE, fill_opacity=0.4, stroke_width=3)
+             .rotate(0.5 * k).move_to([(k - (pentagons - 1) / 2) * 2.1, 0.9 if k % 2 else -0.5, 0]) for k in range(pentagons)]
+    self.play(*[FadeIn(p) for p in loose], run_time=1.5)
+    self.wait()
+
+    # push them together: one in the middle, the others each flat against one of its sides
+    reach = 2 * size * math.cos(36 * DEGREES)  # from the middle of one pentagon to the middle of the next
+    moves = [loose[0].animate.rotate(0).move_to([0, 0.2, 0])]
+    for k in range(1, pentagons):
+        angle = (90 + 36 + 72 * (k - 1)) * DEGREES
+        moves.append(loose[k].animate.rotate(PI - 0.5 * k).move_to([reach * math.cos(angle), 0.2 + reach * math.sin(angle), 0]))
+    self.play(*moves, run_time=2.5)
+    self.wait()
+
+    # a thin gap opens between each pair of neighbours round the middle one
+    gaps = pentagons - 2 if pentagons < 6 else 5
+    wedges = []
+    for k in range(gaps):
+        corner = (90 + 72 * (k + 1)) * DEGREES
+        a = np.array([size * math.cos(corner), 0.2 + size * math.sin(corner), 0])
+        b = a + 2 * size * math.sin(36 * DEGREES) * np.array([math.cos(corner - 18 * DEGREES), math.sin(corner - 18 * DEGREES), 0])
+        c = a + 2 * size * math.sin(36 * DEGREES) * np.array([math.cos(corner + 18 * DEGREES), math.sin(corner + 18 * DEGREES), 0])
+        wedges.append(Polygon(a, b, c, color=RED, fill_opacity=0.9, stroke_width=0))
+    self.play(*[FadeIn(w) for w in wedges])
+    word = "gap" if gaps == 1 else "gaps"
+    result = f"{pentagons} pentagons, pushed together. They leave {gaps} thin {word}."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why can't regular pentagons tile a floor?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

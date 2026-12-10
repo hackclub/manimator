@@ -3,6 +3,10 @@
 class DemosController < ApplicationController
   def index
     @demos = Dir[Rails.root.join("config/demos/*.yml")].sort.map { YAML.load_file(_1) }
+    built = @demos.map { _1["slug"] }
+    @questions = YAML.load_file(Rails.root.join("config/demo_questions.yml"))
+    @extra = @demos.reject { |demo| @questions.any? { _1["slug"] == demo["slug"] } }
+    @questions.each { _1["built"] = built.include?(_1["slug"]) }
   end
 
   def show

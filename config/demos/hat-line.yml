@@ -1,0 +1,63 @@
+slug: hat-line
+question: 100 people stand in a line in red or blue hats, each seeing only the hats in front. Starting from the back, each guesses their own colour out loud. With a plan agreed beforehand, how can 99 be sure to get it right?
+problem:
+  id: hat-line-problem
+  title: The problem
+  uses: Circle Line Dot Polygon Arrow VGroup Text np.random FadeIn FadeOut Write
+  code: |
+    people = [[8:4:12]]  # how many people are in the line
+    hats = [[3:1:20]]  # another number gives other hats
+
+    np.random.seed(hats)
+    word = {RED: "red", BLUE: "blue"}  # how to say each colour
+    colors = [RED if np.random.random() < 0.5 else BLUE for _ in range(people)]  # each person's hat
+    guess = RED if np.random.random() < 0.5 else BLUE  # what the person at the back will say
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def across(k):
+        # how far along the line person k stands; person 0 is at the back, on the left
+        return (k - (people - 1) / 2) * 0.95
+
+    def person(k):
+        # a body, a head with an eye looking right, and a hat
+        x = across(k)
+        body = Line([x, -0.06, 0], [x, -0.9, 0])
+        head = Circle(radius=0.26, color=WHITE).move_to([x, 0.2, 0])
+        eye = Dot([x + 0.14, 0.25, 0], radius=0.04)
+        hat = Polygon([x - 0.3, 0.44, 0], [x + 0.3, 0.44, 0], [x, 0.95, 0], color=colors[k], fill_opacity=0.9)
+        return VGroup(body, head, eye, hat)
+
+    line = [person(k) for k in range(people)]
+    ends = [Text("back", font_size=28).move_to([across(0), -1.3, 0]),
+            Text("front", font_size=28).move_to([across(people - 1), -1.3, 0])]
+
+    top = Text(f"Suppose {people} people stand in a line in red or blue hats.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(*[FadeIn(p) for p in line], FadeIn(ends[0]), FadeIn(ends[1]), run_time=1.5)
+    self.wait()
+
+    top = say(top, "Everyone faces right. You see only the hats in front of you.")
+    sight = Arrow([across(0) + 0.45, 1.35, 0], [across(people - 1) + 0.3, 1.35, 0], buff=0, color=YELLOW, stroke_width=4)
+    self.play(FadeIn(sight))
+    self.wait(1.5)
+    self.play(FadeOut(sight))
+
+    top = say(top, "From the back, each one calls out a guess for their own hat.")
+    shout = Text(f'"{word[guess]}"', font_size=34, color=guess).move_to([across(0), 1.6, 0])
+    self.play(Write(shout))
+    self.wait()
+
+    result = f"The person at the back said {word[guess]}. Their hat is {word[colors[0]]}."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text(f"The question is, what plan makes {people - 1} of the {people} sure to be right?", font_size=32, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

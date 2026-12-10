@@ -1,0 +1,59 @@
+slug: half-and-half
+question: Colour half a square, then half of what is left, and keep going. What does it all add up to?
+problem:
+  id: half-and-half-problem
+  title: The problem
+  uses: Square Rectangle Text FadeIn FadeOut Write
+  code: |
+    pieces = [[5:1:10]]  # how many pieces you colour
+
+    side = 4.6
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    frame = Square(side_length=side, color=WHITE).move_to([-2.6, 0.2, 0])
+
+    # what is still empty: its bottom-left corner, its width and its height
+    x, y, wide, high = -2.6 - side / 2, 0.2 - side / 2, side, side
+    parts = []
+    for k in range(pieces):
+        # cut the empty part in two, colour one half and keep the other empty
+        if k % 2 == 0:
+            wide = wide / 2
+            part = Rectangle(width=wide, height=high, color=[BLUE, TEAL, GREEN][k % 3], fill_opacity=0.6).move_to([x + wide / 2, y + high / 2, 0])
+            x = x + wide
+        else:
+            high = high / 2
+            part = Rectangle(width=wide, height=high, color=[BLUE, TEAL, GREEN][k % 3], fill_opacity=0.6).move_to([x + wide / 2, y + high / 2, 0])
+            y = y + high
+        parts.append(part)
+
+    top = Text("Suppose you colour half of a square.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(Create(frame))
+    self.play(FadeIn(parts[0]), Write(Text("1/2", font_size=32).move_to(parts[0])))
+    self.wait()
+
+    if pieces > 1:
+        top = say(top, "Then half of what is left, and half of that, and so on.")
+        for k in range(1, pieces):
+            self.play(FadeIn(parts[k]), run_time=min(0.9, 5 / pieces))
+            if k < 4:
+                self.add(Text(f"1/{2 ** (k + 1)}", font_size=[32, 28, 24, 20][k]).move_to(parts[k]))
+    self.wait()
+
+    whole = 2 ** pieces
+    self.play(Write(Text(f"{pieces} pieces coloured", font_size=30).move_to([3.9, 1.0, 0])))
+    self.play(Write(Text(f"{whole - 1}/{whole} of the square", font_size=30).move_to([3.9, 0.3, 0])))
+    self.play(Write(Text(f"1/{whole} still empty", font_size=30, color=RED).move_to([3.9, -0.4, 0])))
+    self.wait(2)
+
+    question = Text("The question is, what do the pieces add up to if you never stop?", font_size=32, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

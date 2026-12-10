@@ -1,0 +1,59 @@
+slug: paper-shape
+question: What shape of paper keeps the same shape when you fold it in half?
+problem:
+  id: paper-shape-problem
+  title: The problem
+  uses: Rectangle DashedLine Rotate Transform Text Create FadeIn FadeOut Write
+  code: |
+    long = [[1.8:1.1:2.4]]  # how long the sheet is, if its short side is 1
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    tall = 2.0  # the short side of the sheet on screen
+    left = -6.2  # the left edge of the sheet
+    sheet = Rectangle(width=long * tall, height=tall, color=BLUE, fill_opacity=0.3).move_to([left + long * tall / 2, 0.6, 0])
+    fold = DashedLine([left + long * tall / 2, 1.8, 0], [left + long * tall / 2, -0.6, 0], color=WHITE)
+
+    top = Text("Suppose you fold a sheet of paper in half.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(Create(sheet), run_time=1.5)
+    self.play(Create(fold))
+    # the folded sheet is the left half
+    half = Rectangle(width=long * tall / 2, height=tall, color=GREEN, fill_opacity=0.6).move_to([left + long * tall / 4, 0.6, 0])
+    self.play(FadeIn(half))
+    self.wait()
+
+    # lay the folded sheet on its side and make it as tall as the first sheet
+    top = say(top, "Turn the folded sheet and make it as tall as the first.")
+    start = 1.3  # where the two shapes are compared
+    self.play(half.animate.move_to([start + 2, 0.6, 0]), run_time=1.5)
+    self.play(Rotate(half, angle=PI / 2), run_time=1)
+    wide = 2 * tall / long  # how wide the folded sheet is once it is that tall
+    big = Rectangle(width=wide, height=tall, color=GREEN, fill_opacity=0.6).move_to([start + wide / 2, 0.6, 0])
+    self.play(Transform(half, big), run_time=1.5)
+    self.wait()
+
+    # the outline of the first sheet, laid on top with the same corner
+    top = say(top, "Lay the outline of the first sheet on top.")
+    outline = Rectangle(width=long * tall, height=tall, color=BLUE, stroke_width=6).move_to(sheet)
+    self.play(outline.animate.move_to([start + long * tall / 2, 0.6, 0]), run_time=1.5)
+    self.wait()
+
+    if abs(wide - long * tall) < 0.15:
+        result = "Close, but the folded sheet is still not quite the same shape."
+    elif wide > long * tall:
+        result = "The folded sheet is a different shape: longer and thinner."
+    else:
+        result = "The folded sheet is a different shape: shorter and fatter."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, what shape of paper keeps its shape?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

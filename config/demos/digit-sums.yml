@@ -1,0 +1,49 @@
+slug: digit-sums
+question: Why can you tell a number divides by 9 just by adding up its digits?
+problem:
+  id: digit-sums-problem
+  title: The problem
+  uses: Square VGroup Text LaggedStart FadeIn FadeOut Write
+  code: |
+    number = [[4827:10:99999]]  # the number to try
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    digits = [int(d) for d in str(number)]
+    total = sum(digits)
+
+    # each digit sits on its own tile, in a row
+    tiles = []
+    for i, d in enumerate(digits):
+        x = (i - (len(digits) - 1) / 2) * 1.2
+        tiles.append(VGroup(Square(side_length=1.0, color=BLUE, fill_opacity=0.35).move_to([x, 1.7, 0]),
+                            Text(str(d), font_size=40).move_to([x, 1.7, 0])))
+
+    top = Text("Suppose you pick a number and add up its digits.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(LaggedStart(*[FadeIn(t) for t in tiles], lag_ratio=0.3), run_time=1.5)
+    adding = " + ".join(str(d) for d in digits) + f" = {total}"
+    self.play(Write(Text(adding, font_size=36, color=BLUE).move_to([0, 0.5, 0])), run_time=1.5)
+    self.wait()
+
+    top = say(top, "Now divide each of them by 9.")
+    first = f"{number} ÷ 9 = {number // 9}, with {number % 9} left over"
+    second = f"{total} ÷ 9 = {total // 9}, with {total % 9} left over"
+    self.play(Write(Text(first, font_size=32).move_to([0, -0.7, 0])), run_time=1.5)
+    self.wait()
+    self.play(Write(Text(second, font_size=32, color=BLUE).move_to([0, -1.5, 0])), run_time=1.5)
+    self.wait()
+
+    result = f"Both times, {number % 9} is left over."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why do the digits tell you if 9 divides it?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

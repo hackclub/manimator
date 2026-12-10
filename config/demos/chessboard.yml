@@ -1,0 +1,70 @@
+slug: chessboard
+question: Cut two opposite corners off a chessboard. Can dominoes cover what's left?
+problem:
+  id: chessboard-problem
+  title: The problem
+  uses: Square Rectangle VGroup Text LaggedStart FadeIn FadeOut Write
+  code: |
+    half = [[4:2:5]]  # half the squares along one edge of the board
+    side = 2 * half  # so the board always has an even number of squares along each edge
+
+    cell = 5.0 / side  # how wide a square is on screen, so any board fits
+
+    def spot(row, col):
+        # the middle of a square; row 0 is the top row
+        return np.array([(col - (side - 1) / 2) * cell, 0.2 + ((side - 1) / 2 - row) * cell, 0])
+
+    squares = {}
+    for row in range(side):
+        for col in range(side):
+            dark = (row + col) % 2 == 1
+            squares[row, col] = Square(side_length=cell, color=GRAY, stroke_width=1,
+                                       fill_opacity=0.15 if dark else 0.55).move_to(spot(row, col))
+
+    corners = [(0, 0), (side - 1, side - 1)]
+
+    # one way to try: go square by square, lay a domino sideways if there is room, or else downwards
+    free = set(squares) - set(corners)
+    dominoes = VGroup()
+    for row in range(side):
+        for col in range(side):
+            if (row, col) not in free:
+                continue
+            for other in [(row, col + 1), (row + 1, col)]:
+                if other in free:
+                    free -= {(row, col), other}
+                    sideways = other[0] == row
+                    domino = Rectangle(width=cell * (1.84 if sideways else 0.84), height=cell * (0.84 if sideways else 1.84),
+                                       color=BLUE, fill_opacity=0.85)
+                    dominoes.add(domino.move_to((spot(row, col) + spot(*other)) / 2))
+                    break
+    # whatever is still free could not be covered
+    stuck = VGroup(*[Square(side_length=cell, color=RED, fill_opacity=0.9).move_to(spot(*s)) for s in sorted(free)])
+
+    def line(words):
+        return Text(words, font_size=34).move_to([0, 3.4, 0])
+
+    first = line("Suppose you have a chessboard and a box of dominoes.")
+    self.play(Write(first))
+    self.play(*[FadeIn(s) for s in squares.values()], run_time=1.5)
+    self.wait()
+
+    second = line("Cut off two opposite corners.")
+    self.play(FadeOut(first))
+    self.play(Write(second))
+    self.play(*[FadeOut(squares[c]) for c in corners], run_time=1.5)
+    self.wait()
+
+    third = line("Each domino covers two squares. Try to cover the rest.")
+    self.play(FadeOut(second))
+    self.play(Write(third))
+    self.play(LaggedStart(*[FadeIn(d, scale=1.3) for d in dominoes], lag_ratio=0.3), run_time=6)
+    self.play(FadeIn(stuck))
+    result = f"{len(dominoes)} dominoes down. Squares left: {len(stuck)}. No room for another domino."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text(f"The question is, can any arrangement cover all {side * side - 2} squares?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

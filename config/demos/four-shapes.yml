@@ -1,0 +1,86 @@
+slug: four-shapes
+question: There are five shapes made of four squares. Can one of each fill a 4 by 5 rectangle?
+problem:
+  id: four-shapes-problem
+  title: The problem
+  uses: Square VGroup Text LaggedStart FadeIn FadeOut Write
+  code: |
+    pick = [[1:1:3]]  # which arrangement to try
+
+    # each picture is drawn with letters: a letter is one square of that shape and a dot is an empty square
+    shapes = {
+        "I": ["IIII"],
+        "O": ["OO", "OO"],
+        "T": ["TTT", ".T."],
+        "S": [".SS", "SS."],
+        "L": ["L.", "L.", "LL"],
+    }
+    colors = {"I": BLUE, "O": GOLD, "T": PURPLE, "S": GREEN, "L": ORANGE}
+
+    # three tries at the rectangle, and the shape each one has not placed yet
+    tries = [
+        (["SIIII",
+          "SS...",
+          "LS.OO",
+          "LLLOO"], "T"),
+        (["...OO",
+          "T.LOO",
+          "TTLLL",
+          "TIIII"], "S"),
+        (["IIIIT",
+          "LLLTT",
+          "LSS.T",
+          "SS..."], "O"),
+    ]
+    plan, last = tries[pick - 1]
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def draw(picture, letter, middle, cell, color):
+        # the squares of the picture that hold this letter, with the whole picture centred on the point `middle`
+        rows, cols = len(picture), len(picture[0])
+        group = VGroup()
+        for r in range(rows):
+            for c in range(cols):
+                if picture[r][c] == letter:
+                    at = np.array(middle) + np.array([(c - (cols - 1) / 2) * cell, ((rows - 1) / 2 - r) * cell, 0])
+                    group.add(Square(side_length=cell * 0.94, color=color, fill_opacity=0.8).move_to(at))
+        return group
+
+    top = Text("Suppose you have five shapes, each made of four squares.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    places = {"I": -5.0, "O": -2.5, "T": -0.2, "S": 2.3, "L": 4.6}
+    lineup = [draw(shapes[s], s, [places[s], 0.2, 0], 0.55, colors[s]) for s in shapes]
+    self.play(LaggedStart(*[FadeIn(shape) for shape in lineup], lag_ratio=0.3), run_time=2)
+    self.wait(1.5)
+
+    top = say(top, "Fit one of each into a rectangle 4 squares by 5.")
+    self.play(*[FadeOut(shape) for shape in lineup])
+    board_at, cell = [-2.2, 0.2, 0], 0.8
+    board = draw(["....."] * 4, ".", board_at, cell, GRAY).set_fill(opacity=0.15)
+    self.play(FadeIn(board))
+
+    # the shape that has to go in last waits beside the rectangle
+    waiting = draw(shapes[last], last, [3.8, 0.2, 0], cell, colors[last])
+    self.play(FadeIn(waiting))
+    self.play(Write(Text("the last shape", font_size=28).next_to(waiting, UP, buff=0.4)))
+    for s in shapes:
+        if s != last:
+            self.play(FadeIn(draw(plan, s, board_at, cell, colors[s]), scale=1.2), run_time=1.2)
+    self.wait()
+
+    gap = draw(plan, ".", board_at, cell, RED)
+    self.play(FadeIn(gap))
+    result = "The gap has 4 squares, but the last shape does not fit it."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, can any arrangement fit all five?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

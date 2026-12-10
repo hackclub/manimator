@@ -1,0 +1,68 @@
+slug: three-houses
+question: Three houses each need water, gas and power. Can you connect them all without any pipes crossing?
+problem:
+  id: three-houses-problem
+  title: The problem
+  uses: Square Polygon Rectangle VMobject DashedLine Text Create FadeIn FadeOut Write
+  code: |
+    first = [[1:1:3]]  # the house that gets its pipes first
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    # three houses in a row, and below them water, gas and power
+    across = [-4, 0, 4]
+    houses = []
+    for x in across:
+        houses.append(Square(side_length=0.6, color=WHITE, fill_opacity=0.3).move_to([x, 0.9, 0]))
+        houses.append(Polygon([x - 0.45, 1.2, 0], [x + 0.45, 1.2, 0], [x, 1.6, 0], color=WHITE, fill_opacity=0.3))
+    colours = [BLUE, ORANGE, YELLOW]
+    names = ["water", "gas", "power"]
+    supplies = []
+    for x, colour, name in zip(across, colours, names):
+        supplies.append(Rectangle(width=1.2, height=0.6, color=colour, fill_opacity=0.3).move_to([x, -1.3, 0]))
+        supplies.append(Text(name, font_size=22, color=colour).move_to([x, -1.3, 0]))
+
+    # eight pipes that do not cross: the house (1 to 3), what it carries (0 to 2), and the corners along the way
+    routes = [
+        (1, 0, [[-4, 0.6], [-4, -1.0]]),
+        (1, 1, [[-4.3, 0.9], [-5.5, 0.9], [-5.5, -2.1], [0, -2.1], [0, -1.6]]),
+        (1, 2, [[-4, 1.6], [-4, 2.65], [5.6, 2.65], [5.6, -2.1], [4, -2.1], [4, -1.6]]),
+        (2, 0, [[-0.2, 0.6], [-3.6, -1.0]]),
+        (2, 1, [[0, 0.6], [0, -1.0]]),
+        (2, 2, [[0, 1.6], [0, 2.1], [4.9, 2.1], [4.9, -1.3], [4.6, -1.3]]),
+        (3, 1, [[3.8, 0.6], [0.4, -1.0]]),
+        (3, 2, [[4, 0.6], [4, -1.0]]),
+    ]
+    # the chosen house goes first, then the others in turn
+    order = [first, first % 3 + 1, (first + 1) % 3 + 1]
+    routes.sort(key=lambda route: order.index(route[0]))
+
+    top = Text("Suppose three houses each need water, gas and power.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(*[FadeIn(h) for h in houses], *[FadeIn(s) for s in supplies], run_time=1.5)
+    self.wait()
+
+    top = say(top, "Lay the pipes one by one. No pipe may cross another.")
+    for house, kind, corners in routes:
+        pipe = VMobject(color=colours[kind], stroke_width=5)
+        pipe.set_points_as_corners([[x, y, 0] for x, y in corners])
+        self.play(Create(pipe), run_time=1.1)
+    self.wait()
+
+    # the ninth pipe: house 3 still needs water
+    top = say(top, "Eight pipes are in. House 3 still needs water.")
+    last = DashedLine([3.7, 0.75, 0], [-3.4, -1.15, 0], color=RED, stroke_width=5)
+    self.play(Create(last), run_time=1.5)
+    blocked = "The ninth pipe has no way through. Every route crosses a pipe."
+    self.play(Write(Text(blocked, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, can any layout fit all nine pipes?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

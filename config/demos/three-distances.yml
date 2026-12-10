@@ -1,0 +1,87 @@
+slug: three-distances
+question: From any point inside a triangle with equal sides, the distances to the three sides add to the same total. Why?
+problem:
+  id: three-distances-problem
+  title: The problem
+  uses: Polygon Line Dot VGroup ValueTracker always_redraw Text Create FadeIn FadeOut Write
+  code: |
+    across = [[0.3:0.1:0.9]]  # how far across the triangle the point starts, from 0 to 1
+    up = [[0.2:0.1:0.8]]  # how far up the triangle the point starts, from 0 to 1
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    # a triangle with three equal sides
+    side = 4.8
+    left = np.array([-5.7, -1.9, 0])
+    right = left + RIGHT * side
+    peak = left + np.array([side / 2, side * math.sqrt(3) / 2, 0])
+    triangle = Polygon(left, right, peak, color=WHITE)
+
+    x = ValueTracker(across)  # the point's place, so it can move later
+    y = ValueTracker(up)
+
+    def point():
+        return left + y.get_value() * (peak - left) + x.get_value() * (1 - y.get_value()) * (right - left)
+
+    def nearest(start, end):
+        # the spot on a side that is nearest to the point
+        along = (end - start) / np.linalg.norm(end - start)
+        return start + np.dot(point() - start, along) * along
+
+    edges = [(left, right, BLUE), (right, peak, GREEN), (peak, left, ORANGE)]
+
+    def reach(i):
+        # the shortest line from the point to side number i
+        start, end, color = edges[i]
+        return Line(point(), nearest(start, end), color=color, stroke_width=6)
+
+    def row():
+        # the same three lines laid end to end
+        pieces = VGroup()
+        at = np.array([1.2, 0.3, 0])
+        for i in range(3):
+            length = reach(i).get_length()
+            pieces.add(Line(at, at + RIGHT * length, color=edges[i][2], stroke_width=10))
+            at = at + RIGHT * length
+        return pieces
+
+    dot = always_redraw(lambda: Dot(point(), radius=0.1, color=YELLOW))
+    reaches = [always_redraw(lambda i=i: reach(i)) for i in range(3)]
+
+    words = Text("Suppose you pick a point inside a triangle with equal sides.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(words))
+    self.play(Create(triangle), run_time=1.5)
+    self.play(FadeIn(dot))
+    self.wait()
+
+    words = say(words, "Draw the shortest line from the point to each side.")
+    self.play(*[Create(r) for r in reaches])
+    self.add(dot)  # keep the point on top of the lines
+    self.wait()
+
+    words = say(words, "Lay the three lines end to end.")
+    laid = always_redraw(row)
+    self.play(FadeIn(laid))
+    # two marks show where the row starts and ends now
+    start_mark = Line([1.2, 0.0, 0], [1.2, 0.6, 0], color=WHITE)
+    end_mark = Line([laid.get_right()[0], 0.0, 0], [laid.get_right()[0], 0.6, 0], color=WHITE)
+    self.play(Create(start_mark), Create(end_mark))
+    self.wait()
+
+    words = say(words, "Now move the point.")
+    for new_x, new_y in [(0.8, 0.15), (0.5, 0.7), (across, up)]:
+        self.play(x.animate.set_value(new_x), y.animate.set_value(new_y), run_time=1.5)
+
+    result = Text("Each line changes, but end to end they stay the same length.", font_size=30, color=RED)
+    self.play(Write(result.move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why do they always add to the same total?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

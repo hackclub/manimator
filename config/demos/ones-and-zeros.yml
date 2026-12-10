@@ -1,0 +1,58 @@
+slug: ones-and-zeros
+question: Every whole number has a multiple written with only 1s and 0s. Why?
+problem:
+  id: ones-and-zeros-problem
+  title: The problem
+  uses: Text FadeIn FadeOut Write
+  code: |
+    number = [[7:2:30]]  # the first number to try
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def search(n):
+        # go through 1, 10, 11, 100, 101, 110 ... and stop at the first one that n divides exactly
+        count = 1
+        while True:
+            candidate = int(format(count, "b"))  # count written in 1s and 0s, then read as an ordinary number
+            if candidate % n == 0:
+                return candidate
+            count += 1
+
+    def work(n, y):
+        # n, what to multiply it by, and the multiple made of 1s and 0s
+        multiple = search(n)
+        times = Text(f"{n} × {multiple // n}", font_size=38).move_to([-3.0, y, 0])
+        equals = Text(f"= {multiple}", font_size=38, color=BLUE).move_to([2.6, y, 0])
+        return times, equals
+
+    top = Text(f"Suppose you want a multiple of {number} with no digits but 1 and 0.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(Write(Text(f"{number}, {2 * number}, {3 * number}, {4 * number}, {5 * number} ...", font_size=38).move_to([0, 1.9, 0])), run_time=2)
+    self.wait()
+
+    top = say(top, "Keep searching and one turns up.")
+    times, equals = work(number, 0.7)
+    self.play(Write(times))
+    self.play(Write(equals))
+    self.wait()
+
+    top = say(top, f"Try {number + 1} and {number + 2} as well.")
+    for i in [1, 2]:
+        times, equals = work(number + i, 0.7 - i * 1.1)
+        self.play(Write(times))
+        self.play(Write(equals))
+    self.wait()
+
+    result = "Three numbers tried. Each has a multiple made of only 1s and 0s."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=1.5)
+    self.wait(2)
+
+    question = Text("The question is, does every whole number have one, and why?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

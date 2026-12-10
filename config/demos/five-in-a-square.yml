@@ -1,0 +1,71 @@
+slug: five-in-a-square
+question: Drop five points in a square. Can you keep every pair more than half a diagonal apart?
+problem:
+  id: five-in-a-square-problem
+  title: The problem
+  uses: Square Dot Line DashedLine Text np.random Create FadeIn FadeOut Write
+  code: |
+    drop = [[10:1:20]]  # another number drops the points somewhere else
+
+    np.random.seed(drop)
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    side = 10  # the square is 10 wide
+    scale = 0.46  # how big one unit is on screen
+    corner = np.array([-5.4, -2.0, 0])  # the bottom left corner on screen
+
+    def spot(x, y):
+        return corner + scale * np.array([x, y, 0])
+
+    box = Square(side_length=side * scale, color=WHITE).move_to(spot(side / 2, side / 2))
+    half = side * math.sqrt(2) / 2  # half the diagonal, by the rule for right-angled triangles
+
+    # five points dropped by chance, kept a little way in from the edge so they are easy to see
+    points = [np.random.uniform(0.3, side - 0.3, 2) for i in range(5)]
+    dots = [Dot(spot(*p), radius=0.12, color=BLUE) for p in points]
+
+    def apart(a, b):
+        # how far apart two of the points are
+        return math.sqrt((points[a][0] - points[b][0]) ** 2 + (points[a][1] - points[b][1]) ** 2)
+
+    # the two that are closest together
+    pairs = [(a, b) for a in range(5) for b in range(a + 1, 5)]
+    a, b = min(pairs, key=lambda pair: apart(*pair))
+
+    top = Text(f"Suppose you drop five points in a square {side} wide.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(Create(box))
+    self.play(*[FadeIn(d, scale=2) for d in dots])
+    self.wait()
+
+    top = say(top, "Measure half of the square's diagonal.")
+    diagonal = DashedLine(spot(0, 0), spot(side, side), color=GRAY)
+    measure = Line(spot(0, 0), spot(side / 2, side / 2), color=YELLOW, stroke_width=6)
+    self.play(Create(diagonal))
+    self.play(Create(measure))
+    self.play(Write(Text("Half a diagonal:", font_size=30, color=YELLOW).move_to([3.6, 1.6, 0])))
+    self.play(Write(Text(f"{half:.1f}", font_size=40, color=YELLOW).move_to([3.6, 0.9, 0])))
+    self.wait()
+
+    top = say(top, "Now measure the two points that are closest together.")
+    self.play(FadeOut(diagonal), FadeOut(measure))
+    self.play(dots[a].animate.set_color(RED), dots[b].animate.set_color(RED))
+    self.play(Create(Line(spot(*points[a]), spot(*points[b]), color=RED, stroke_width=6)))
+    self.play(Write(Text("Closest two:", font_size=30, color=RED).move_to([3.6, -0.3, 0])))
+    self.play(Write(Text(f"{apart(a, b):.1f}", font_size=40, color=RED).move_to([3.6, -1.0, 0])))
+    self.wait()
+
+    result = f"The closest two are {apart(a, b):.1f} apart. That is less than {half:.1f}."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text(f"The question is, can every pair be more than {half:.1f} apart?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

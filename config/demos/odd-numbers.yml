@@ -1,0 +1,41 @@
+slug: odd-numbers
+question: Add up the odd numbers, starting from 1. Why is the total always a square number?
+problem:
+  id: odd-numbers-problem
+  title: The problem
+  uses: Dot VGroup Text LaggedStart FadeIn FadeOut Write
+  code: |
+    rows = [[4:2:9]]  # how many odd numbers you add up
+
+    gap = min(0.5, 4.4 / rows)  # room between dots, so every row fits
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    top = Text("Suppose you add up the odd numbers, a row of dots for each.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+
+    total = 0
+    for k in range(rows):
+        odd = 2 * k + 1
+        total += odd
+        y = 2.4 - k * gap
+        # a centred row of `odd` dots, with the running total written beside it
+        row = VGroup(*[Dot([-2.4 + (i - k) * gap, y, 0], radius=gap * 0.3, color=BLUE if k % 2 else TEAL) for i in range(odd)])
+        note = Text(f"+ {odd} makes {total}", font_size=26).move_to([4.4, y, 0])
+        self.play(FadeIn(row), FadeIn(note), run_time=min(0.9, 5 / rows))
+    self.wait()
+
+    totals = ", ".join(str((k + 1) ** 2) for k in range(rows))
+    self.play(Write(Text(f"The totals: {totals}.", font_size=30, color=RED).move_to([0, -2.3, 0])))
+    self.play(Write(Text("Each one is a number times itself.", font_size=30, color=RED).move_to([0, -2.85, 0])))
+    self.wait(2)
+
+    question = Text("The question is, why does that keep happening?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

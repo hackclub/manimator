@@ -1,0 +1,70 @@
+slug: city-routes
+question: How many shortest routes are there across a city grid 4 blocks by 4?
+problem:
+  id: city-routes-problem
+  title: The problem
+  uses: Line Dot VGroup Text Create FadeIn FadeOut Write
+  code: |
+    blocks = [[4:2:6]]  # how many blocks the city is along each side
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    block = 4.6 / blocks  # how long a block is on screen, so any city fits
+
+    def corner(across, down):
+        # a street corner, counted from the top left
+        return np.array([-4.6 + across * block, 2.5 - down * block, 0])
+
+    streets = VGroup()
+    for i in range(blocks + 1):
+        streets.add(Line(corner(i, 0), corner(i, blocks), color=GRAY, stroke_width=2))
+        streets.add(Line(corner(0, i), corner(blocks, i), color=GRAY, stroke_width=2))
+    start = Dot(corner(0, 0), radius=0.13, color=WHITE)
+    end = Dot(corner(blocks, blocks), radius=0.13, color=WHITE)
+
+    # three routes, written as the turns they take: R is one block right, D is one block down
+    routes = ["R" * blocks + "D" * blocks,
+              "DR" * blocks,
+              "D" + "R" * blocks + "D" * (blocks - 1)]
+    colors = [BLUE, GREEN, ORANGE]
+
+    def draw(route, color, nudge):
+        # the route as a chain of lines, nudged a little so routes that share a street can both be seen
+        across, down = 0, 0
+        path = VGroup()
+        for turn in route:
+            before = corner(across, down)
+            if turn == "R":
+                across += 1
+            else:
+                down += 1
+            path.add(Line(before, corner(across, down), color=color, stroke_width=6))
+        return path.shift([nudge, nudge, 0])
+
+    top = Text("Suppose you walk across a city, from corner to corner.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(Create(streets), run_time=1.5)
+    self.play(FadeIn(start), FadeIn(end))
+    self.wait()
+
+    top = say(top, "A shortest route only ever goes right or down.")
+    for i, route in enumerate(routes):
+        path = draw(route, colors[i], 0.07 * (1 - i))
+        self.play(Create(path), run_time=2)
+        note = Text(f"Route {i + 1}: {len(route)} blocks", font_size=30, color=colors[i])
+        self.play(Write(note.move_to([3.9, 1.3 - 0.8 * i, 0])), run_time=0.7)
+    self.wait()
+
+    result = f"{len(routes)} routes so far, each {2 * blocks} blocks long. There are more."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, how many shortest routes are there in all?", font_size=32, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

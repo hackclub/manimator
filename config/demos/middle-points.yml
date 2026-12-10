@@ -1,0 +1,63 @@
+slug: middle-points
+question: Join the middles of the sides of any four-sided shape. Why is it always a parallelogram?
+problem:
+  id: middle-points-problem
+  title: The problem
+  uses: Polygon Line Dot VGroup ValueTracker always_redraw Text Create FadeIn FadeOut Write
+  code: |
+    across = [[-1.5:-3.5:1.5]]  # how far left or right the top corner sits
+    up = [[2.5:1.0:2.6]]  # how high the top corner sits
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    x = ValueTracker(across)  # the top corner's place, so it can move later
+    y = ValueTracker(up)
+
+    def corners():
+        # three corners stay put and the last one is the top corner
+        return [np.array([-4.2, -1.6, 0]), np.array([2.4, -2.1, 0]), np.array([4.4, 1.2, 0]),
+                np.array([x.get_value(), y.get_value(), 0])]
+
+    def middles():
+        # the middle of each side: halfway between one corner and the next
+        c = corners()
+        return [(c[i] + c[(i + 1) % 4]) / 2 for i in range(4)]
+
+    def inside():
+        # the four lines joining the middles; lines facing each other get the same colour
+        m = middles()
+        return VGroup(*[Line(m[i], m[(i + 1) % 4], color=GREEN if i % 2 == 0 else ORANGE, stroke_width=6)
+                        for i in range(4)])
+
+    shape = always_redraw(lambda: Polygon(*corners(), color=WHITE))
+    dots = always_redraw(lambda: VGroup(*[Dot(m, radius=0.1, color=YELLOW) for m in middles()]))
+    inner = always_redraw(inside)
+
+    words = Text("Suppose you draw any shape with four straight sides.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(words))
+    self.play(Create(shape), run_time=1.5)
+    self.wait()
+
+    words = say(words, "Mark the middle of each side, then join the four middles.")
+    self.play(FadeIn(dots))
+    self.play(Create(inner), run_time=2)
+    self.add(dots)  # keep the dots on top of the lines
+    self.wait()
+
+    words = say(words, "Now drag the top corner somewhere else.")
+    self.play(x.animate.set_value(1.0), y.animate.set_value(1.6), run_time=2)
+    self.play(x.animate.set_value(across), y.animate.set_value(up), run_time=2)
+
+    result = Text("The two green lines stay parallel. So do the two orange lines.", font_size=30, color=RED)
+    self.play(Write(result.move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why is the inside shape always a parallelogram?", font_size=32, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

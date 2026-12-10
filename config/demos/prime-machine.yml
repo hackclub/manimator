@@ -1,0 +1,62 @@
+slug: prime-machine
+question: n times n, plus n, plus 41 gives a prime for n = 0, 1, 2, 3. Does it ever fail?
+problem:
+  id: prime-machine-problem
+  title: The problem
+  uses: Rectangle Text LaggedStart FadeIn FadeOut Write
+  code: |
+    last = [[7:3:39]]  # the biggest n to try
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def is_prime(number):
+        # a prime divides exactly by nothing but 1 and itself, so try every number in between
+        return all(number % d != 0 for d in range(2, number))
+
+    # one box for each n, eight to a row, with the answer inside
+    width, height = 1.55, 0.78
+    tries = last + 1  # n starts at 0
+    rows = (tries + 7) // 8
+    boxes, answers, primes = [], [], []
+    for n in range(tries):
+        answer = n * n + n + 41
+        row, col = n // 8, n % 8
+        in_row = min(8, tries - row * 8)  # the last row may be shorter
+        at = [(col - (in_row - 1) / 2) * width, 0.9 + ((rows - 1) / 2 - row) * height, 0]
+        boxes.append(Rectangle(width=width * 0.94, height=height * 0.88, color=GRAY, fill_opacity=0.3).move_to(at))
+        answers.append(Text(f"{answer}", font_size=28).move_to(at))
+        primes.append(is_prime(answer))
+
+    top = Text("Suppose you pick n, then work out n × n + n + 41.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    example = Text("n = 0 gives 41.   n = 1 gives 43.   n = 2 gives 47.", font_size=32).move_to([0, 0.9, 0])
+    self.play(Write(example), run_time=2.5)
+    self.wait()
+
+    top = say(top, f"Here is every answer from n = 0 to n = {last}.")
+    self.play(FadeOut(example), run_time=0.5)
+    self.play(LaggedStart(*[FadeIn(b) for b in boxes], lag_ratio=0.1), LaggedStart(*[FadeIn(a) for a in answers], lag_ratio=0.1),
+              run_time=3)
+    self.wait()
+
+    top = say(top, "Check each one. Green means it is prime.")
+    self.play(LaggedStart(*[boxes[n].animate.set_color(GREEN if primes[n] else RED) for n in range(tries)], lag_ratio=0.3),
+              run_time=4)
+    self.wait()
+
+    if all(primes):
+        result = f"{tries} answers checked. Every one is prime."
+    else:
+        result = f"{tries} answers checked. {primes.count(False)} not prime."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=1.5)
+    self.wait(2)
+
+    question = Text("The question is, does it ever give a number that is not prime?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

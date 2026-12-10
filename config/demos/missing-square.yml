@@ -1,0 +1,76 @@
+slug: missing-square
+question: Cut an 8 by 8 square into four pieces and rebuild it as 5 by 13. Where did the extra square come from?
+problem:
+  id: missing-square-problem
+  title: The problem
+  uses: Polygon Square Line VGroup Rotate Text Create FadeIn FadeOut Write
+  code: |
+    side = [[8|21]]  # how many small squares along the side of the big square
+
+    # the cuts: an 8 square splits 3 and 5, a 21 square splits 8 and 13
+    short, long = (3, 5) if side == 8 else (8, 13)
+    unit = 3.6 / side  # how wide one small square is on screen
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def place(corners, corner_at):
+        # turn small-square corners into screen points, with (0, 0) at corner_at
+        return [np.array([corner_at[0] + x * unit, corner_at[1] + y * unit, 0]) for x, y in corners]
+
+    def grid(wide, tall, corner_at):
+        # the faint lines between the small squares
+        lines = VGroup()
+        for x in range(wide + 1):
+            lines.add(Line(*place([(x, 0), (x, tall)], corner_at), color=GRAY, stroke_width=1))
+        for y in range(tall + 1):
+            lines.add(Line(*place([(0, y), (wide, y)], corner_at), color=GRAY, stroke_width=1))
+        return lines
+
+    square_at = [-6.3, -1.4]  # bottom left corner of the square
+    box_at = [6.3 - (side + long) * unit, 0.4 - long * unit / 2]  # bottom left corner of the rectangle
+
+    # the four pieces, as they sit in the square
+    pieces = [
+        Polygon(*place([(0, 0), (long, 0), (long, long), (0, short)], square_at), color=BLUE, fill_opacity=0.6, stroke_width=4),
+        Polygon(*place([(0, short), (long, long), (long, side), (0, side)], square_at), color=GREEN, fill_opacity=0.6, stroke_width=4),
+        Polygon(*place([(long, 0), (side, 0), (long, side)], square_at), color=ORANGE, fill_opacity=0.6, stroke_width=4),
+        Polygon(*place([(side, 0), (side, side), (long, side)], square_at), color=PURPLE, fill_opacity=0.6, stroke_width=4),
+    ]
+    # the middle of each piece once it is in the rectangle
+    homes = [place([(side + long / 2, long / 2)], box_at)[0], place([(long / 2, long / 2)], box_at)[0],
+             place([(side / 2, short / 2)], box_at)[0], place([(long + side / 2, long - short / 2)], box_at)[0]]
+
+    a = "an" if side == 8 else "a"
+    top = Text(f"Suppose you cut {a} {side} by {side} square into four pieces.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(FadeIn(grid(side, side, square_at)))
+    self.play(*[FadeIn(p) for p in pieces], run_time=1.5)
+    count = Text(f"{side} × {side} = {side * side}", font_size=30).move_to([square_at[0] + 1.8, -1.85, 0])
+    self.play(Write(count))
+    self.wait()
+
+    top = say(top, f"Move the pieces to make a {long} by {side + long} rectangle.")
+    self.play(FadeIn(grid(side + long, long, box_at)))
+    # the two four-sided pieces slide across; the two triangles turn a quarter turn first
+    self.play(pieces[0].animate.move_to(homes[0]), run_time=1.5)
+    self.play(pieces[1].animate.move_to(homes[1]), run_time=1.5)
+    for piece, home in zip(pieces[2:], homes[2:]):
+        self.play(Rotate(piece, angle=PI / 2), run_time=1)
+        self.play(piece.animate.move_to(home), run_time=1.5)
+    total = Text(f"{long} × {side + long} = {long * (side + long)}", font_size=30)
+    self.play(Write(total.move_to([box_at[0] + (side + long) * unit / 2, box_at[1] - 0.45, 0])))
+    self.wait()
+
+    result = f"The square had {side * side} small squares. The rectangle has {long * (side + long)}."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, where did the extra square come from?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

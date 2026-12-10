@@ -1,0 +1,76 @@
+slug: half-circle
+question: Pick any point on a half circle and join it to the two ends. Why is the corner always a right angle?
+problem:
+  id: half-circle-problem
+  title: The problem
+  uses: Arc Line Dot VMobject ValueTracker always_redraw Text Create FadeIn FadeOut Write
+  code: |
+    place = [[60:20:160]]  # where the point sits on the arc, in degrees round from the right end
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    middle = np.array([0, -1.9, 0])
+    radius = 3.6
+    left = middle + LEFT * radius
+    right = middle + RIGHT * radius
+    arc = Arc(radius=radius, start_angle=0, angle=PI, arc_center=middle, color=BLUE)
+    flat = Line(left, right, color=BLUE)
+
+    spot = ValueTracker(place)  # the point's place on the arc, so it can slide later
+
+    def point():
+        turn = spot.get_value() * DEGREES
+        return middle + radius * np.array([math.cos(turn), math.sin(turn), 0])
+
+    def corner_mark():
+        # a small square tucked into the corner, the usual sign for a right angle
+        to_left = (left - point()) / np.linalg.norm(left - point())
+        to_right = (right - point()) / np.linalg.norm(right - point())
+        mark = VMobject(color=YELLOW)
+        mark.set_points_as_corners([point() + 0.4 * to_left, point() + 0.4 * (to_left + to_right), point() + 0.4 * to_right])
+        return mark
+
+    dot = always_redraw(lambda: Dot(point(), radius=0.1, color=YELLOW))
+    to_left = always_redraw(lambda: Line(point(), left, color=WHITE))
+    to_right = always_redraw(lambda: Line(point(), right, color=WHITE))
+    mark = always_redraw(corner_mark)
+
+    words = Text("Suppose you draw a half circle and pick a point on its arc.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(words))
+    self.play(Create(arc), Create(flat), run_time=1.5)
+    self.play(FadeIn(dot))
+    self.wait()
+
+    words = say(words, "Join the point to the two ends and measure the corner.")
+    self.play(Create(to_left), Create(to_right))
+    self.play(Create(mark))
+    measured = Text("90°", font_size=32, color=YELLOW)
+
+    def beside_corner(label):
+        # keep the number just inside the corner, between the two lines
+        to_left = (left - point()) / np.linalg.norm(left - point())
+        to_right = (right - point()) / np.linalg.norm(right - point())
+        label.move_to(point() + 0.85 * (to_left + to_right))
+
+    measured.add_updater(beside_corner)
+    self.play(Write(measured))
+    self.wait()
+
+    words = say(words, "Slide the point along the arc and measure again.")
+    far = 150 if place < 90 else 30  # slide to the other half of the arc and back
+    self.play(spot.animate.set_value(far), run_time=2.5)
+    self.play(spot.animate.set_value(place), run_time=2.5)
+
+    result = Text("The corner is 90° at every place the point stops.", font_size=30, color=RED)
+    self.play(Write(result.move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why is the corner always a right angle?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

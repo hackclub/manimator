@@ -1,0 +1,61 @@
+slug: sliding-corner
+question: Slide the top corner of a triangle along a line parallel to its base. Why does the area stay the same?
+problem:
+  id: sliding-corner-problem
+  title: The problem
+  uses: Polygon Line DashedLine VGroup ValueTracker always_redraw DecimalNumber Text Create FadeIn FadeOut Write
+  code: |
+    slide = [[6.0:1.0:9.0]]  # how many squares the top corner slides to the right
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    # squared paper: 13 squares wide and 3 tall, each square 1 by 1
+    paper = VGroup(*[Line([i, -1.4, 0], [i, 1.6, 0], color=DARK_GRAY, stroke_width=1) for i in range(-6, 8)],
+                   *[Line([-6, j - 1.4, 0], [7, j - 1.4, 0], color=DARK_GRAY, stroke_width=1) for j in range(4)])
+    paper.shift(LEFT * 0.5)
+    rail = DashedLine([-6.5, 1.6, 0], [6.5, 1.6, 0], dash_length=0.2, color=YELLOW)  # the line the top corner slides along
+
+    moved = ValueTracker(0)  # how far the top corner has slid so far
+
+    def corners():
+        return [np.array([-5.5, -1.4, 0]), np.array([-2.5, -1.4, 0]), np.array([-4.5 + moved.get_value(), 1.6, 0])]
+
+    def measure():
+        # the area of the triangle, worked out from where its three corners are right now
+        a, b, c = corners()
+        return abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2
+
+    triangle = always_redraw(lambda: Polygon(*corners(), color=BLUE, fill_opacity=0.6))
+    area = DecimalNumber(measure(), num_decimal_places=1, unit=" squares", font_size=30).move_to([-4.0, -1.95, 0])
+    area.add_updater(lambda number: number.set_value(measure()))
+
+    words = Text("Suppose you draw a triangle on squared paper.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(words))
+    self.play(FadeIn(paper))
+    self.play(Create(triangle), run_time=1.5)
+    self.wait()
+
+    words = say(words, "Measure its area in squares.")
+    self.play(Write(area))
+    self.wait()
+
+    words = say(words, "Slide the top corner along the dashed line.")
+    self.play(Create(rail))
+    start = Polygon(*corners(), color=GRAY, stroke_width=2)  # a faint outline of where it began
+    self.add(start)
+    self.play(moved.animate.set_value(slide), run_time=4)
+    self.wait()
+
+    result = Text(f"The triangle leans right over. Its area is still {measure():.1f} squares.", font_size=30, color=RED)
+    self.play(Write(result.move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why does the area stay the same?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

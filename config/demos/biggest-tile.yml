@@ -1,0 +1,72 @@
+slug: biggest-tile
+question: A floor is 21 by 15. What is the biggest square tile that fits it exactly, and how would you find it for any floor?
+problem:
+  id: biggest-tile-problem
+  title: The problem
+  uses: Rectangle Square Line VGroup Text FadeIn FadeOut Write
+  code: |
+    wide = [[21:12:30]]  # how wide the floor is
+    tall = [[15:8:20]]  # how tall the floor is
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    unit = min(11.0 / wide, 4.6 / tall)  # how big 1 is on screen, so any floor fits
+    left, bottom = -wide * unit / 2, 0.35 - tall * unit / 2  # the floor's bottom left corner
+
+    floor = VGroup(Rectangle(width=wide * unit, height=tall * unit, color=WHITE).move_to([0, 0.35, 0]))
+    for i in range(1, wide):
+        floor.add(Line([left + i * unit, bottom, 0], [left + i * unit, bottom + tall * unit, 0], color=GRAY, stroke_width=1))
+    for i in range(1, tall):
+        floor.add(Line([left, bottom + i * unit, 0], [left + wide * unit, bottom + i * unit, 0], color=GRAY, stroke_width=1))
+
+    def lay(size):
+        # lay whole tiles from the bottom left corner, then colour red whatever they could not reach
+        across, up = wide // size, tall // size
+        tiles = VGroup()
+        for row in range(up):
+            for col in range(across):
+                corner = [left + (col + 0.5) * size * unit, bottom + (row + 0.5) * size * unit, 0]
+                tiles.add(Square(side_length=size * unit * 0.94, color=BLUE, fill_opacity=0.85).move_to(corner))
+        gaps = VGroup()
+        spare_x, spare_y = wide - across * size, tall - up * size
+        if spare_x:
+            gaps.add(Rectangle(width=spare_x * unit, height=tall * unit, color=RED, fill_opacity=0.8)
+                     .move_to([left + (wide - spare_x / 2) * unit, 0.35, 0]))
+        if spare_y:
+            gaps.add(Rectangle(width=across * size * unit, height=spare_y * unit, color=RED, fill_opacity=0.8)
+                     .move_to([left + across * size * unit / 2, bottom + (tall - spare_y / 2) * unit, 0]))
+        return tiles, gaps
+
+    # two tile sizes that do not fit both sides of this floor
+    misses = [size for size in range(3, min(wide, tall) + 1) if wide % size or tall % size][:2]
+
+    top = Text(f"Suppose you have a floor {wide} wide and {tall} tall.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(FadeIn(floor), run_time=1.5)
+    self.wait()
+
+    top = say(top, "You want square tiles to cover it, with no cutting.")
+    self.wait()
+
+    for size in misses:
+        top = say(top, f"Try tiles {size} by {size}. Red is floor left bare.")
+        tiles, gaps = lay(size)
+        self.play(FadeIn(tiles), run_time=1.5)
+        self.play(FadeIn(gaps))
+        self.wait(1.5)
+        if size != misses[-1]:
+            self.play(FadeOut(tiles), FadeOut(gaps))
+
+    result = f"Tiles {misses[0]} by {misses[0]} do not fit. Tiles {misses[1]} by {misses[1]} do not fit."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, what is the biggest square tile that fits exactly?", font_size=32, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

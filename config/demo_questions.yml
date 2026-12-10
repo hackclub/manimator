@@ -1,0 +1,548 @@
+# Proof questions for demos (the public page /demos): the question, what its problem scene shows, the knob in it and,
+# for us only, why it is true. A question with a file in config/demos/<slug>.yml has its scene built.
+- slug: chessboard
+  area: Boards and tiles
+  question: Cut two opposite corners off a chessboard. Can dominoes cover what's left?
+  shows: 30 dominoes go down and 2 squares are stranded
+  knob: board size, even sizes only
+  why: Each domino covers one dark and one light square, and the two corners are the same colour.
+- slug: corner-pieces
+  area: Boards and tiles
+  question: Take any one square off a chessboard. Can L-shaped pieces of three squares always cover the rest?
+  shows: A square is removed, L-pieces go down, and the attempt leaves gaps
+  knob: which square is removed
+  why: Split the board into four quarters, put one L-piece in the middle, and each quarter is the same problem at half the size.
+- slug: four-bars
+  area: Boards and tiles
+  question: A 10 by 10 board has 100 squares. Can 25 bars of four squares cover it?
+  shows: Bars fill row after row and a 2 by 2 gap is left
+  knob: board size
+  why: 'Colour the board in 2 by 2 blocks: every bar covers two of each colour, but the board has unequal amounts.'
+- slug: knight-corners
+  area: Boards and tiles
+  question: Can a chess knight start in one corner, visit every square once, and finish in the opposite corner?
+  shows: A knight hops around and ends on the wrong square
+  knob: board size, even sizes only
+  why: Every hop changes the colour of the square, 63 hops is odd, and opposite corners are the same colour.
+- slug: domino-strips
+  area: Boards and tiles
+  question: How many ways can dominoes cover a strip 2 squares tall and 10 long?
+  shows: Every covering of strips 1, 2, 3 and 4 long, counted
+  knob: strip length
+  why: A covering ends in one upright domino or two flat ones, so each count is the sum of the two before.
+- slug: clean-cut
+  area: Boards and tiles
+  question: Cover a 6 by 6 board with dominoes. Can you do it so that no straight cut gets through without slicing a domino?
+  shows: A covering with one cut line that slices nothing, lit up
+  knob: which covering
+  why: Every one of the 10 cut lines would need at least two dominoes across it, and 18 dominoes are not enough.
+- slug: four-shapes
+  area: Boards and tiles
+  question: There are five shapes made of four squares. Can one of each fill a 4 by 5 rectangle?
+  shows: Four shapes go in and the last one does not fit the gap
+  knob: which arrangement
+  why: On a chessboard colouring four shapes cover two of each colour, but the T covers three and one.
+- slug: root-two
+  area: Numbers
+  question: Can two equal squares of tiles be rebuilt into one square?
+  shows: 50 tiles, and the closest square takes 49
+  knob: size of the small squares
+  why: If one size worked, sliding the small squares into the big one would give a smaller size that works, forever.
+- slug: primes
+  area: Numbers
+  question: Primes get rarer the further you count. Do they ever run out?
+  shows: 'Numbers to 100 greyed out: 4 primes in the first row, 1 in the last'
+  knob: how many rows
+  why: The product plus 1 leaves remainder 1 for every prime on the list, so it has a prime factor that is missing.
+- slug: odd-numbers
+  area: Numbers
+  question: Add up the odd numbers, starting from 1. Why is the total always a square number?
+  shows: Rows of 1, 3, 5, 7 dots with totals 1, 4, 9, 16
+  knob: how many rows
+  why: Each odd number is an L-shaped border that grows a square of dots into the next square.
+- slug: staircase
+  area: Numbers
+  question: Add 1 + 2 + 3 all the way up to 100. Is there a faster way than adding them one by one?
+  shows: A staircase of blocks, counted the slow way
+  knob: how many steps
+  why: Two copies of the staircase fit together into a rectangle that is n by n + 1.
+- slug: cubes
+  area: Numbers
+  question: Add up 1, 8, 27, 64, the cube numbers. Why is the total always a square?
+  shows: Totals 1, 9, 36, 100 beside 1, 3, 6, 10 squared
+  knob: how many cubes
+  why: Each cube can be laid flat as an L-shaped border around the square before it.
+- slug: digit-sums
+  area: Numbers
+  question: Why can you tell a number divides by 9 just by adding up its digits?
+  shows: A number, its digit sum, and both remainders matching
+  knob: the number
+  why: 10, 100 and 1000 are each one more than a multiple of 9, so each digit counts as itself.
+- slug: prime-squares
+  area: Numbers
+  question: Square any prime bigger than 3 and take away 1. Why does 24 always divide the answer?
+  shows: 25, 49, 121, 169 each one more than a multiple of 24
+  knob: which prime
+  why: The numbers either side of the prime are both even with one a multiple of 4, and one is a multiple of 3.
+- slug: point-nine
+  area: Numbers
+  question: Is 0.999 with nines forever a little less than 1, or exactly 1?
+  shows: A bar filled to 0.9, 0.99, 0.999 with the gap shrinking
+  knob: how many nines
+  why: The gap is smaller than every positive number, so the gap is zero.
+- slug: repeating-decimals
+  area: Numbers
+  question: Why does every fraction turn into a decimal that stops or repeats?
+  shows: 1/7 and 1/8 written out as decimals
+  knob: the bottom of the fraction
+  why: Dividing by n leaves only n possible remainders, so one must come round again.
+- slug: stamps
+  area: Numbers
+  question: With only 3-cent and 5-cent stamps you can never make 7 cents. Why can you make every amount after that?
+  shows: Amounts 1 to 10, each made from stamps or marked impossible
+  knob: the amount
+  why: Once three amounts in a row can be made, adding 3s makes everything after.
+- slug: ten-eighty-nine
+  area: Numbers
+  question: Take a three-digit number whose first and last digits differ by 2 or more. Reverse it and subtract the smaller from the bigger, then reverse that and add. Why do you always get 1089?
+  shows: The steps played out on one number
+  knob: the number
+  why: The subtraction always gives a multiple of 99 with a 9 in the middle, and those all finish the same way.
+- slug: lockers
+  area: Numbers
+  question: '100 closed lockers, 100 students: student n flips every nth locker, open to shut or shut to open. Which lockers end up open?'
+  shows: The first three students walk past and the doors flip
+  knob: how many lockers
+  why: A locker is flipped once for each divisor, and only square numbers have an odd number of divisors.
+- slug: biggest-tile
+  area: Numbers
+  question: A floor is 21 by 15. What is the biggest square tile that fits it exactly, and how would you find it for any floor?
+  shows: Two tile sizes that fail to fit the floor
+  knob: the two sides of the floor
+  why: Anything that measures both sides also measures what is left after cutting a square off.
+- slug: fibonacci-squares
+  area: Numbers
+  question: In 1, 1, 2, 3, 5, 8 each number is the two before it added together. Square them and add them up. Why is the total the last number times the next one?
+  shows: 'The sums: 1 + 1 + 4 + 9 = 15 = 3 x 5'
+  knob: how many numbers
+  why: Each new square fits exactly along the long side of the rectangle so far.
+- slug: triangle-pairs
+  area: Numbers
+  question: 1, 3, 6, 10 are the triangle numbers. Why do two neighbours always add to a square?
+  shows: Two triangles of dots, sizes side by side
+  knob: which pair
+  why: The smaller triangle, flipped over, fills in the larger one to make a square.
+- slug: whole-triangles
+  area: Numbers
+  question: 3, 4, 5 makes a right triangle. Do whole-number right triangles that aren't just bigger copies of another ever run out?
+  shows: A list of triples found so far with their triangles
+  knob: how far to search
+  why: The gap between neighbouring squares is every odd number, and some odd numbers are themselves squares.
+- slug: doubling-weights
+  area: Numbers
+  question: Weights of 1, 2, 4 and 8 can balance every whole number up to 15. Why is there exactly one way for each?
+  shows: A target on one pan and the weights that match it
+  knob: the target
+  why: Each weight is one more than all the smaller ones together, so there is exactly one way to make each number.
+- slug: half-and-half
+  area: Numbers
+  question: Colour half a square, then half of what is left, and keep going. What does it all add up to?
+  shows: Five pieces fill 31/32 with 1/32 empty
+  knob: how many pieces
+  why: The empty part halves every time, so no amount short of the whole square is left out.
+- slug: shrinking-pieces
+  area: Numbers
+  question: 1 + 1/2 + 1/3 + 1/4 keeps adding smaller pieces. Does the total ever pass 10?
+  shows: A bar creeping along a number line, slower and slower
+  knob: how many pieces
+  why: The pieces can be grouped into runs that each add to more than a half, and there are endless runs.
+- slug: neighbours-times
+  area: Numbers
+  question: Why is a number times itself always 1 more than its two neighbours multiplied together?
+  shows: A 7 by 7 square of tiles beside a 6 by 8 rectangle
+  knob: the number
+  why: Move one row of the square to the side and a single tile is left over.
+- slug: pairs-to-eleven
+  area: Numbers
+  question: Pick any six numbers from 1 to 10. Can you avoid two that add up to 11?
+  shows: Six picked numbers with a pair that makes 11 lit up
+  knob: which six
+  why: 1 to 10 splits into five pairs that each make 11, and six picks cannot all come from different pairs.
+- slug: three-to-three
+  area: Numbers
+  question: Pick any five whole numbers. Can you avoid having three that add up to a multiple of 3?
+  shows: Five numbers, with three that sum to a multiple of 3 lit up
+  knob: the five numbers
+  why: 'Sort them by remainder: either three share a remainder, or all three remainders appear.'
+- slug: four-in-a-row
+  area: Numbers
+  question: Multiply four numbers in a row and add 1. Why is the answer always a square?
+  shows: 1x2x3x4 + 1 = 25, 2x3x4x5 + 1 = 121, 3x4x5x6 + 1 = 361
+  knob: the first number
+  why: 'Pair the outer two and the inner two: the products differ by 2, so their product is one less than a square.'
+- slug: prime-machine
+  area: Numbers
+  question: n times n, plus n, plus 41 gives a prime for n = 0, 1, 2, 3. Does it ever fail?
+  shows: The formula's outputs, each checked and marked prime
+  knob: n, up to 39
+  why: At n = 40 the answer is 41 times 41.
+- slug: ones-and-zeros
+  area: Numbers
+  question: Every whole number has a multiple written with only 1s and 0s. Why?
+  shows: 'Examples: 3 goes into 111, 7 goes into 1001, 4 goes into 100'
+  knob: the number
+  why: Two of the numbers 1, 11, 111 must leave the same remainder, and their difference is all 1s then 0s.
+- slug: right-triangle
+  area: Shapes
+  question: Draw a square on each side of a right triangle. Why do the two small ones add up to the big one?
+  shows: Squares of area 9, 16 and 25
+  knob: the two short sides
+  why: Four copies of the triangle in one frame leave either the big square or the two small ones uncovered.
+- slug: triangle-corners
+  area: Shapes
+  question: Tear the three corners off any triangle. Why do they always fit together into a straight line?
+  shows: The corners slide together along a line
+  knob: the shape of the triangle
+  why: A line through the top corner parallel to the base shows the other two angles beside it.
+- slug: half-circle
+  area: Shapes
+  question: Pick any point on a half circle and join it to the two ends. Why is the corner always a right angle?
+  shows: A point slides round the arc and the corner stays square
+  knob: where the point is
+  why: A line from the centre to the point makes two triangles with two equal sides each.
+- slug: pizza-rectangle
+  area: Shapes
+  question: Cut a circle into thin slices and lay them head to tail. They make a near rectangle. What does that tell you about the area of a circle?
+  shows: Slices rearranged into a wobbly strip
+  knob: how many slices
+  why: The strip is half the edge long and one radius tall, and its wobble shrinks as slices get thinner.
+- slug: full-turn
+  area: Shapes
+  question: Walk around any shape with straight sides and no dents. Why do your turns always add up to one full spin?
+  shows: A walker turning at each corner with the turns collected
+  knob: how many sides
+  why: You end up facing the way you started, having turned the same way throughout.
+- slug: three-distances
+  area: Shapes
+  question: From any point inside a triangle with equal sides, the distances to the three sides add to the same total. Why?
+  shows: A point moves and three lines change but their sum does not
+  knob: where the point is
+  why: The point splits the triangle into three with the same base, so the heights must add to the whole height.
+- slug: middle-points
+  area: Shapes
+  question: Join the middles of the sides of any four-sided shape. Why is it always a parallelogram?
+  shows: A lopsided shape with a tidy one inside
+  knob: where one corner is
+  why: Each new side is parallel to a diagonal of the outer shape, and half as long.
+- slug: river-detour
+  area: Shapes
+  question: You must fetch water from a straight river on the way to your tent. Where should you touch the river for the shortest walk?
+  shows: Several routes to the bank with their lengths
+  knob: where you touch the bank
+  why: 'Reflect the tent in the river: the shortest route to the reflection is a straight line.'
+- slug: sliding-corner
+  area: Shapes
+  question: Slide the top corner of a triangle along a line parallel to its base. Why does the area stay the same?
+  shows: A triangle leaning further and further over
+  knob: how far it slides
+  why: Cut into thin strips, each strip keeps its length and only moves sideways.
+- slug: moons
+  area: Shapes
+  question: Draw half circles on the sides of a right triangle. Why do the two moons together have exactly the triangle's area?
+  shows: Two crescent shapes and a triangle
+  knob: the two short sides
+  why: The half circles on the short sides add up to the one on the long side, and the overlap is shared.
+- slug: star-points
+  area: Shapes
+  question: Add up the five sharp corners of a five-pointed star. Why is it always 180 degrees?
+  shows: A star with its five corners marked
+  knob: the shape of the star, with the tips kept pointing outwards
+  why: A pencil slid along the star, turning at each point, ends up pointing backwards.
+- slug: squares-in-a-square
+  area: Shapes
+  question: A square can be cut into 4, 6, 7 or 8 smaller squares of any sizes. Why does every number from 6 up work?
+  shows: Cuttings into 4, 6, 7 and 8 squares
+  knob: how many squares
+  why: Cutting one square into four adds three, so 6, 7 and 8 lead to every bigger number.
+- slug: two-colours
+  area: Shapes
+  question: Draw any straight lines across a page. Why can you always colour the regions with two colours so that no two sharing an edge match?
+  shows: Three lines, and a colouring attempt where two neighbours end up the same colour
+  knob: how many lines
+  why: When a new line arrives, swap every colour on one side of it.
+- slug: circle-regions
+  area: Shapes
+  question: 'Join points on a circle and count the regions: 1, 2, 4, 8, 16. What comes next?'
+  shows: 'Circles with 1 to 5 unevenly placed points and their region counts: 1, 2, 4, 8, 16'
+  knob: how many points, up to 5
+  why: 'With six points there are at most 31 regions, not 32: each new line adds one region, plus one more for every line it crosses.'
+- slug: dots-lines-regions
+  area: Shapes
+  question: Draw dots joined by lines that never cross, all in one piece, and count the outside as a region. Why is dots minus lines plus regions always 2?
+  shows: A drawing with the three counts and the answer
+  knob: which drawing
+  why: Adding a line either adds a dot or splits a region, and both leave the answer alone.
+- slug: three-houses
+  area: Shapes
+  question: Three houses each need water, gas and power. Can you connect them all without any pipes crossing?
+  shows: Eight pipes go in and the ninth has no way through
+  knob: the order the pipes go in
+  why: Without crossings the drawing would need 5 regions, each with at least 4 edges, which needs more than 9 pipes.
+- slug: gallery-guards
+  area: Shapes
+  question: Whatever the shape of a gallery with 12 corners, why are 4 guards always enough to see every wall?
+  shows: A zig-zag gallery where 3 guards leave a wall unseen
+  knob: where the guards stand
+  why: Cut the floor into triangles, colour corners with three colours, and guard the rarest colour.
+- slug: pentagon-floor
+  area: Shapes
+  question: Triangles, squares and hexagons can each tile a floor. Why can't regular pentagons?
+  shows: Floors of triangles, squares and hexagons, then a pile of loose pentagons
+  knob: how many sides
+  why: A pentagon's corner is 108 degrees, and no whole number of those makes 360.
+- slug: rope-round-earth
+  area: Shapes
+  question: A rope fits snugly round the Earth. Add one metre. How high can it now be lifted all the way round?
+  shows: A circle with a slightly longer rope around it
+  knob: how big the circle is
+  why: The extra height is the extra length over 2 pi, whatever the circle's size.
+- slug: missing-square
+  area: Shapes
+  question: Cut an 8 by 8 square into four pieces and rebuild it as 5 by 13. Where did the extra square come from?
+  shows: The four pieces move and the count changes from 64 to 65
+  knob: 8 by 8, or 21 by 21
+  why: 'The pieces do not quite meet along the diagonal: there is a thin gap with area 1.'
+- slug: most-room
+  area: Shapes
+  question: With a fixed length of fence, which rectangle holds the most?
+  shows: Rectangles with the same fence and their areas
+  knob: the width
+  why: Move a strip from the long side to the short side of any other rectangle and it gains area.
+- slug: paper-shape
+  area: Shapes
+  question: What shape of paper keeps the same shape when you fold it in half?
+  shows: A sheet folded with its two shapes compared
+  knob: how long the sheet is
+  why: Long over short must equal short over half the long, so the ratio squared is 2.
+- slug: red-and-blue
+  area: Shapes
+  question: Paint every point of a page red or blue. Why are there always two points of one colour exactly 1 cm apart?
+  shows: A colouring with a same-colour pair 1 cm apart lit up
+  knob: which colouring
+  why: A triangle with 1 cm sides has three corners and only two colours.
+- slug: snowflake
+  area: Shapes
+  question: Add a bump to every side of a triangle, again and again. The edge grows by a third each round. Does the area grow forever too?
+  shows: A triangle growing bumps on bumps, with the edge length counted
+  knob: how many rounds
+  why: Each round multiplies the edge by 4/3 while the added area shrinks fast enough to stay under a limit.
+- slug: party
+  area: Counting
+  question: At a party, could everyone have a different number of friends there?
+  shows: Six people, friend counts written, two matching counts lit
+  knob: people, and which party
+  why: Having no friends and being friends with everyone cannot both happen, so there are too few counts to go round.
+- slug: friends-and-strangers
+  area: Counting
+  question: In a room of six people, are there always three who are all friends or all strangers?
+  shows: Every pair joined blue or red, with a one-colour triangle lit
+  knob: people, and which room
+  why: One person has three lines of one colour; look at the three people on the other ends.
+- slug: three-friends-each
+  area: Counting
+  question: Can seven people each be friends with exactly three of the others?
+  shows: Friendships added one by one until someone is stuck on two
+  knob: how many people
+  why: Adding up everyone's friends counts each friendship twice, so the total must be even, and 21 is not.
+- slug: triangle-rows
+  area: Counting
+  question: Build a triangle of numbers where each one is the sum of the two above it. Why does each row add up to double the row before?
+  shows: The triangle with row totals 1, 2, 4, 8
+  knob: how many rows
+  why: Every number is passed down to two numbers below it.
+- slug: city-routes
+  area: Counting
+  question: How many shortest routes are there across a city grid 4 blocks by 4?
+  shows: A few routes drawn, each the same length
+  knob: the size of the grid
+  why: Every route into a corner comes from the corner above or the one to the left.
+- slug: same-hairs
+  area: Counting
+  question: Nobody has more than about 150,000 hairs on their head. Why must two people in London have exactly the same number?
+  shows: A few people with their hair counts, all different so far
+  knob: how many people
+  why: There are far more people than possible hair counts.
+- slug: tower-moves
+  area: Counting
+  question: Move a tower of discs to another peg, one at a time, never big on small. Why does each extra disc double the moves and add one?
+  shows: Three discs moved in seven moves
+  knob: how many discs
+  why: To move the biggest disc you must first move everything above it, and then move it all back on.
+- slug: knockout
+  area: Counting
+  question: A knockout tournament has 64 players. Why are there exactly 63 matches?
+  shows: A bracket with matches counted round by round
+  knob: how many players
+  why: Every match knocks out exactly one player, and all but one must go.
+- slug: chocolate-snaps
+  area: Counting
+  question: Snap a chocolate bar into its squares, one piece at a time. Whatever order you choose, it takes the same number of snaps. Why?
+  shows: Two different orders of snapping, both counted
+  knob: the size of the bar
+  why: Every snap turns one piece into two, so the number of pieces goes up by exactly one.
+- slug: ups-and-downs
+  area: Counting
+  question: Write any five different numbers in a row. Is there always a climbing three or a falling three among them, not necessarily next to each other?
+  shows: Four numbers with no climbing or falling three, then a fifth added
+  knob: the order
+  why: 'Label each number with its longest climb and longest fall ending there: no two labels can match.'
+- slug: grid-midpoints
+  area: Counting
+  question: Pick any five dots on a grid. Why is the halfway point of some two of them also a grid dot?
+  shows: Five dots with one midpoint landing on the grid
+  knob: which dots
+  why: Each dot is odd or even across and up, which gives four types, so two dots share a type.
+- slug: five-in-a-square
+  area: Counting
+  question: Drop five points in a square. Can you keep every pair more than half a diagonal apart?
+  shows: Five points with the closest pair measured
+  knob: where the points are
+  why: 'Cut the square into four smaller ones: two points share one, and its diagonal is the limit.'
+- slug: take-three
+  area: Games and logic
+  question: 'A pile of 20 counters: take 1, 2 or 3 each turn, and taking the last one wins. Why can the second player always win?'
+  shows: A game played out with the pile shrinking
+  knob: the size of the pile
+  why: Whatever the first player takes, take enough to make 4, and the pile stays a multiple of 4.
+- slug: chomp
+  area: Games and logic
+  question: In Chomp, players take turns eating a square of a chocolate bar and everything above and to the right of it. Whoever eats the bottom-left square loses. Why can the first player always win?
+  shows: A chocolate grid being chomped from the corner
+  knob: the size of the grid
+  why: If the second player had a winning plan, the first could take one corner square and then use that plan first.
+- slug: coin-flips
+  area: Games and logic
+  question: Seven coins show heads. Turn over exactly two at a time. Can you ever get them all showing tails?
+  shows: Pairs of coins flipped, getting close but never all tails
+  knob: how many coins
+  why: Each move changes the number of tails by 2, 0 or -2, so it stays even, and 7 is odd.
+- slug: last-number
+  area: Games and logic
+  question: Write the numbers 1 to 10. Keep replacing two of them with their difference. Can the last number be 0?
+  shows: Numbers being replaced until one is left
+  knob: how many numbers
+  why: Each step keeps the total odd or even as it was, and 1 to 10 adds up to an odd number.
+- slug: seven-bridges
+  area: Games and logic
+  question: A city has seven bridges. Can you take a walk that crosses each one exactly once?
+  shows: A walk crosses 6 bridges and gets stuck
+  knob: where you start
+  why: Passing through a piece of land uses two bridges, and all four pieces of land have an odd number.
+- slug: round-robin
+  area: Games and logic
+  question: Everyone plays everyone once, with no draws. Why can you always line the players up so each one beat the next?
+  shows: Arrows between players and a chain through all of them
+  knob: how many players
+  why: A new player can always be slotted in just before the first player they beat.
+- slug: hat-line
+  area: Games and logic
+  question: 100 people stand in a line in red or blue hats, each seeing only the hats in front. Starting from the back, each guesses their own colour out loud. With a plan agreed beforehand, how can 99 be sure to get it right?
+  shows: A line of hats, and the person at the back guessing with nothing to go on
+  knob: how many people
+  why: The first person says whether they see an odd or even number of red hats, and everyone else can work theirs out.
+- slug: poisoned-bottle
+  area: Games and logic
+  question: One bottle in 1000 is poisoned and you have 10 test strips. How do you find it with one round of tests?
+  shows: 'One strip per bottle: the strips run out after ten bottles'
+  knob: how many strips
+  why: Give each bottle a number in binary and put a drop on each strip where it has a 1.
+- slug: nine-coins
+  area: Games and logic
+  question: One of nine coins is heavier. Why are two weighings on a balance enough to find it?
+  shows: 4 coins against 4 on a balance, a plan that can need three weighings
+  knob: how many coins
+  why: A weighing has three results, so it can pick between three piles.
+- slug: ants-on-a-stick
+  area: Games and logic
+  question: Ants walk along a metre stick at 1 cm a second and turn round when they bump. What is the longest it can take for all of them to fall off?
+  shows: Ants bouncing along a stick with a clock
+  knob: how many ants
+  why: Two ants bouncing looks exactly like two ants walking through each other, so no ant's journey outlasts 100 seconds.
+- slug: mountain-path
+  area: Games and logic
+  question: You climb a mountain path one day and come down the same path the next, setting off at the same time. Why is there a spot you pass at the same time on both days?
+  shows: Two separate height-against-time charts, one for each day
+  knob: your speed each day
+  why: 'Picture both walks on the same day: the climber and the descender must meet.'
+- slug: map-on-the-floor
+  area: Games and logic
+  question: Lay a map of your town flat on the ground somewhere in the town. Why is one point on the map exactly over the place it shows?
+  shows: A map lying inside the town it shows
+  knob: where the map lands
+  why: The town's image on the map contains a smaller image, and they shrink to a single point.
+- slug: three-doors
+  area: Chance
+  question: A prize is behind one of three doors. You pick one, and the host, who knows where the prize is, opens an empty one. Should you switch?
+  shows: Your door, the opened door, and an arrow to the other
+  knob: the door you pick
+  why: Your first pick is wrong two times in three, and each time switching wins.
+- slug: three-boxes
+  area: Chance
+  question: One box has two gold coins, one has two silver, one has one of each. You draw gold. How likely is the other coin gold?
+  shows: Three boxes, six coins, and one gold coin taken out
+  knob: which coin you draw
+  why: There are three gold coins you could be holding, and two of them are in the all-gold box.
+- slug: better-in-both
+  area: Chance
+  question: A treatment does better than another for mild cases and for severe cases. Can it still do worse overall?
+  shows: Two groups with success bars, the treatment ahead in both
+  knob: how big the groups are
+  why: The groups are different sizes, so the overall figures weigh them differently.
+- slug: dice-circle
+  area: Chance
+  question: 'Three dice: A usually beats B, and B usually beats C. Must A usually beat C?'
+  shows: Three dice with their faces, and A against B, B against C rolled
+  knob: the faces
+  why: Each die wins by having slightly bigger numbers in more of the 36 pairings.
+- slug: bent-coin
+  area: Chance
+  question: How can you get a fair heads or tails from a coin that is bent?
+  shows: A bent coin landing heads about 7 times in 10
+  knob: how bent the coin is
+  why: Heads then tails is exactly as likely as tails then heads.
+- slug: popular-friends
+  area: Chance
+  question: Why do your friends have more friends than you do, on average?
+  shows: A friendship web with each person's count and their friends' average
+  knob: which web
+  why: A person with many friends gets counted in many people's averages. (It is a tie only when everyone has the same number of friends.)
+- slug: accurate-test
+  area: Chance
+  question: 1 person in 1000 has an illness. A test that is 99% accurate says you have it. Why are you probably fine?
+  shows: A crowd of 1000 dots, one of them ill, with the test about to be run on everyone
+  knob: how accurate the test is
+  why: The few wrong results among the many healthy people outnumber the right results among the few ill.
+- slug: full-hotel
+  area: Infinity
+  question: A hotel with endless rooms is full. How does it fit one more guest?
+  shows: A full hotel and one new guest at the door
+  knob: how many new guests
+  why: Everyone moves to the next room, and nobody is left without one.
+- slug: every-fraction
+  area: Infinity
+  question: Can you write every fraction in one list, one after another, without missing any?
+  shows: Listing the fractions row by row, and never getting past the first row
+  knob: how many rows
+  why: Sweep the grid diagonal by diagonal and every fraction is reached after finitely many steps.
+- slug: endless-decimals
+  area: Infinity
+  question: Can you write every endless decimal in one list?
+  shows: A list of endless decimals that looks as if it could go on to include them all
+  knob: which list
+  why: Change the nth digit of the nth decimal (using only digits 1 to 8) and the result differs from every one on the list.
+- slug: short-and-long
+  area: Infinity
+  question: Does a long line have more points on it than a short one?
+  shows: A short line and a long line with a few points marked on each
+  knob: the two lengths
+  why: Lines fanned from a single point pair every point of one with exactly one of the other.

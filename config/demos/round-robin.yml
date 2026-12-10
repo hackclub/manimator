@@ -1,0 +1,75 @@
+slug: round-robin
+question: Everyone plays everyone once, with no draws. Why can you always line the players up so each one beat the next?
+problem:
+  id: round-robin-problem
+  title: The problem
+  uses: Dot Arrow Text LaggedStart np.random FadeIn FadeOut Write
+  code: |
+    players = [[5:3:7]]  # how many players there are
+    results = [[1:1:20]]  # another number gives other results
+
+    np.random.seed(results)
+    names = "ABCDEFG"
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    # the players stand in a ring
+    middle = np.array([0, 0.25, 0])
+    spots = [middle + 1.9 * np.array([math.cos(PI / 2 - TAU * i / players), math.sin(PI / 2 - TAU * i / players), 0])
+             for i in range(players)]
+    dots = [Dot(s, radius=0.12) for s in spots]
+    letters = [Text(names[i], font_size=30).move_to(middle + (spots[i] - middle) * 1.22) for i in range(players)]
+
+    # every pair plays once and a coin flip picks the winner; beat[i][j] is True when i beat j
+    beat = [[False] * players for _ in range(players)]
+    arrows = {}
+    for i in range(players):
+        for j in range(i + 1, players):
+            winner, loser = (i, j) if np.random.random() < 0.5 else (j, i)
+            beat[winner][loser] = True
+            arrows[winner, loser] = Arrow(spots[winner], spots[loser], buff=0.25, color=GRAY, stroke_width=3, tip_length=0.2)
+
+    def grow(line):
+        # try every way of adding one more player to the end of the line, until everyone is in it
+        if len(line) == players:
+            return line
+        for p in range(players):
+            if p not in line and beat[line[-1]][p]:
+                longer = grow(line + [p])
+                if longer:
+                    return longer
+        return None
+
+    line = None
+    for first in range(players):
+        line = line or grow([first])
+
+    top = Text(f"Suppose {players} players each play everyone else once.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(*[FadeIn(d) for d in dots], *[FadeIn(l) for l in letters], run_time=1.5)
+    self.wait()
+
+    top = say(top, "No draws. Each arrow points from the winner to the loser.")
+    self.play(LaggedStart(*[FadeIn(a) for a in arrows.values()], lag_ratio=0.2), run_time=2.5)
+    self.wait()
+
+    top = say(top, "Now line them up so each player beat the next one.")
+    self.play(dots[line[0]].animate.set_color(YELLOW), letters[line[0]].animate.set_color(YELLOW), run_time=0.5)
+    for a, b in zip(line, line[1:]):
+        self.play(arrows[a, b].animate.set_color(YELLOW), dots[b].animate.set_color(YELLOW),
+                  letters[b].animate.set_color(YELLOW), run_time=0.7)
+    self.wait()
+
+    result = "Here " + ", ".join(f"{names[a]} beat {names[b]}" for a, b in zip(line, line[1:])) + "."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why can you always make a line like this?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

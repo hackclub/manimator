@@ -1,0 +1,67 @@
+slug: point-nine
+question: Is 0.999 with nines forever a little less than 1, or exactly 1?
+problem:
+  id: point-nine-problem
+  title: The problem
+  uses: Rectangle DashedLine VGroup Text Create FadeIn FadeOut Write
+  code: |
+    nines = [[3:2:6]]  # how many nines to write after the point
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    left, right, tall = -6.5, -0.1, 0.4  # where a bar starts and ends, and how tall it is
+    wide = right - left
+    row_gap = min(1.3, 4.0 / nines)  # how far apart the bars are, so they all fit
+
+    def height(i):
+        # the height on screen of bar number i, counting from 0 at the top
+        return 0.2 + ((nines - 1) / 2 - i) * row_gap
+
+    def bar(i):
+        # a bar with nine tenths of it filled in, and the gap at the end outlined in red
+        y = height(i)
+        return VGroup(
+            Rectangle(width=wide * 0.9, height=tall, color=BLUE, fill_opacity=0.7).move_to([left + wide * 0.45, y, 0]),
+            Rectangle(width=wide * 0.1, height=tall, color=RED).move_to([right - wide * 0.05, y, 0]))
+
+    def labels(i):
+        # what the number is so far, and how much is still missing
+        y = height(i)
+        number = "0." + "9" * (i + 1)
+        missing = "0." + "0" * i + "1"
+        return VGroup(Text(number, font_size=30, color=BLUE).move_to([0.4, y, 0], aligned_edge=LEFT),
+                      Text(f"gap {missing}", font_size=30, color=RED).move_to([3.3, y, 0], aligned_edge=LEFT))
+
+    top = Text("Suppose you fill a bar that runs from 0 to 1, up to 0.9.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    ends = VGroup(Text("0", font_size=28).move_to([left, height(0) + 0.5, 0]),
+                  Text("1", font_size=28).move_to([right, height(0) + 0.5, 0]))
+    self.play(FadeIn(bar(0)), FadeIn(ends))
+    self.play(Write(labels(0)))
+    self.wait()
+
+    if nines > 1:
+        top = say(top, "Stretch the gap 10 times wider, and fill it the same way.")
+    for i in range(1, nines):
+        # dashed lines show that the next bar is the red gap, stretched
+        above, below = height(i - 1) - tall / 2, height(i) + tall / 2
+        self.play(Create(DashedLine([right - wide * 0.1, above, 0], [left, below, 0], color=GRAY, stroke_width=2)),
+                  Create(DashedLine([right, above, 0], [right, below, 0], color=GRAY, stroke_width=2)), run_time=0.6)
+        self.play(FadeIn(bar(i)), run_time=0.6)
+        self.play(Write(labels(i)), run_time=0.8)
+    self.wait()
+
+    missing = "0." + "0" * (nines - 1) + "1"
+    result = f"With {nines} nines, the gap left is {missing}." if nines > 1 else "With 1 nine, the gap left is 0.1."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, do nines forever make exactly 1, or less?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

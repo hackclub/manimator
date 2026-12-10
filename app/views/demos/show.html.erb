@@ -13,12 +13,13 @@
     <h1 class="demo__question"><%= @demo["question"] %></h1>
     <section class="demo__part">
       <h2>The problem</h2>
-      <p>π sets it up and leaves it open. Drag the <span class="knob knob--demo">yellow</span> number to make it yours. Your video answers it.</p>
+      <p>π's scene asks the question and stops. Drag the <span class="knob knob--demo">yellow</span> number to change it. Your video answers it.</p>
       <%= docs_live @demo["problem"], layout: "hero" %>
     </section>
+    <% if @demo["tools"].present? %>
     <section class="demo__part">
       <h2>Your tools</h2>
-      <p>Everything you need to answer it. None of them answers it for you.</p>
+      <p>Scenes to build your answer from. Working out the answer is up to you.</p>
       <% @demo["tools"].each do |tool| %>
         <div class="demo__tool">
           <h3><%= tool["title"] %></h3>
@@ -27,5 +28,6 @@
         </div>
       <% end %>
     </section>
+    <% end %>
   </main>
 </div>

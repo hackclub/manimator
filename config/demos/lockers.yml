@@ -1,0 +1,61 @@
+slug: lockers
+question: "100 closed lockers, 100 students: student n flips every nth locker, open to shut or shut to open. Which lockers end up open?"
+problem:
+  id: lockers-problem
+  title: The problem
+  uses: Square Text FadeIn FadeOut Write
+  code: |
+    lockers = [[20:10:30]]  # how many lockers, and how many students
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    # the lockers stand in two rows, numbered from 1
+    per_row = (lockers + 1) // 2
+    size = min(1.2, 12.6 / per_row)  # how wide a locker is on screen, so a row always fits
+    doors = {}
+    numbers = []
+    for n in range(1, lockers + 1):
+        row, col = (n - 1) // per_row, (n - 1) % per_row
+        at = [(col - (per_row - 1) / 2) * size, 1.1 - row * (size + 0.5), 0]
+        doors[n] = Square(side_length=size * 0.9, color=GRAY, fill_opacity=0.5).move_to(at)
+        numbers.append(Text(f"{n}", font_size=24).move_to(at))
+    is_open = {n: False for n in doors}
+
+    def flip(step):
+        # one student walks past and flips every locker they count to: blue is open, grey is shut
+        moves = []
+        for n in range(step, lockers + 1, step):
+            is_open[n] = not is_open[n]
+            moves.append(doors[n].animate.set_color(BLUE if is_open[n] else GRAY))
+        self.play(*moves, run_time=1.5)
+
+    top = Text(f"Suppose a hallway has {lockers} lockers, all shut.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(*[FadeIn(d) for d in doors.values()], *[FadeIn(t) for t in numbers], run_time=1.5)
+    self.wait()
+
+    top = say(top, "Student 1 flips every locker. Blue means open.")
+    flip(1)
+    self.wait()
+    top = say(top, "Student 2 flips every 2nd locker.")
+    flip(2)
+    self.wait()
+    top = say(top, "Student 3 flips every 3rd locker.")
+    flip(3)
+    self.wait()
+
+    top = say(top, f"Student 4 flips every 4th, and so on up to student {lockers}.")
+    count = sum(is_open.values())
+    result = f"After 3 students, {count} lockers are open."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=1.5)
+    self.wait(2)
+
+    question = Text(f"The question is, which lockers are open after all {lockers} students?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

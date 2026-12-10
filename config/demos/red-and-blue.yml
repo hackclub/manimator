@@ -1,0 +1,70 @@
+slug: red-and-blue
+question: Paint every point of a page red or blue. Why are there always two points of one colour exactly 1 cm apart?
+problem:
+  id: red-and-blue-problem
+  title: The problem
+  uses: Rectangle Dot Line VGroup Text np.random Create FadeIn FadeOut Write
+  code: |
+    pattern = "[[stripes|squares|halves]]"  # how the page is painted
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def colour(x, y):
+        # the colour of the point (x, y) on the page; the page is 9 cm wide and 4.5 cm tall, 1 cm is 1 on screen
+        if pattern == "stripes":
+            return RED if int(x // 0.75) % 2 == 0 else BLUE
+        if pattern == "squares":
+            return RED if (int(x // 0.75) + int(y // 0.75)) % 2 == 0 else BLUE
+        return RED if x < 4.5 else BLUE
+
+    corner = np.array([-4.5, -2.05, 0])  # the bottom left corner of the page
+    # paint the page in small tiles, each one the colour of its middle
+    page = VGroup()
+    for i in range(12):
+        for j in range(6):
+            x, y = (i + 0.5) * 0.75, (j + 0.5) * 0.75
+            page.add(Rectangle(width=0.75, height=0.75, color=colour(x, y), fill_opacity=0.7, stroke_width=0).move_to(corner + [x, y, 0]))
+
+    top = Text("Suppose you paint every point of a page red or blue.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(FadeIn(page), run_time=1.5)
+    self.wait()
+
+    top = say(top, "Look for two points of one colour, exactly 1 cm apart.")
+    # try pairs of points 1 cm apart until both are the same colour
+    np.random.seed(5)
+    tries = []
+    while True:
+        x, y = np.random.uniform(1.2, 7.8), np.random.uniform(1.2, 3.3)
+        angle = np.random.uniform(0, TAU)
+        other = (x + math.cos(angle), y + math.sin(angle))
+        tries.append(((x, y), other))
+        if colour(x, y) == colour(*other):
+            break
+    # show the last few tries; only the final one is a pair of one colour
+    for a, b in tries[-3:]:
+        same = colour(*a) == colour(*b)
+        a, b = corner + [a[0], a[1], 0], corner + [b[0], b[1], 0]
+        pair = VGroup(Line(a, b, color=WHITE, stroke_width=4), Dot(a, radius=0.1, color=WHITE), Dot(b, radius=0.1, color=WHITE))
+        self.play(FadeIn(pair), run_time=0.6)
+        self.wait(0.6)
+        if not same:
+            self.play(FadeOut(pair), run_time=0.4)
+    self.play(pair.animate.set_color(YELLOW))
+    self.play(Write(Text("1 cm", font_size=28, color=YELLOW).next_to(pair, UP, buff=0.15)))
+    self.wait()
+
+    name = "red" if colour(*tries[-1][0]) == RED else "blue"
+    result = f"Here are two {name} points exactly 1 cm apart."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why does every painting have such a pair?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

@@ -1,0 +1,62 @@
+slug: coin-flips
+question: Seven coins show heads. Turn over exactly two at a time. Can you ever get them all showing tails?
+problem:
+  id: coin-flips-problem
+  title: The problem
+  uses: Circle VGroup Text FadeIn FadeOut Write
+  code: |
+    pairs = [[3:1:4]]  # the number of coins is twice this, plus one
+    coins = 2 * pairs + 1  # 7 coins to start with
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def face(k, letter):
+        # coin number k showing H (heads, gold) or T (tails, grey)
+        disc = Circle(radius=0.5, color=GOLD if letter == "H" else GRAY, fill_opacity=0.6)
+        return VGroup(disc, Text(letter, font_size=36)).move_to([(k - (coins - 1) / 2) * 1.3, 0.3, 0])
+
+    showing = ["H"] * coins  # what each coin shows
+    faces = [face(k, "H") for k in range(coins)]  # the drawing of each coin
+
+    def turn(a, b):
+        # one move: turn over coin a and coin b together
+        moves = []
+        for k in (a, b):
+            showing[k] = "T" if showing[k] == "H" else "H"
+            new = face(k, showing[k])
+            moves += [FadeOut(faces[k]), FadeIn(new)]
+            faces[k] = new
+        self.play(*moves, run_time=0.8)
+        self.wait(0.3)
+
+    top = Text(f"Suppose {coins} coins all show heads.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(*[FadeIn(f) for f in faces], run_time=1.5)
+    self.wait()
+
+    top = say(top, "A move turns over exactly two coins.")
+    turn(0, 1)
+    self.wait()
+
+    top = say(top, "Keep going. Try to get them all showing tails.")
+    for k in range(1, pairs):
+        turn(2 * k, 2 * k + 1)
+    self.wait()
+
+    # the last head cannot be turned on its own, so a tail has to turn with it
+    top = say(top, "One head is left. Turn it over with another coin.")
+    turn(coins - 2, coins - 1)
+
+    result = f"Still {coins - 1} tails and 1 head."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text(f"The question is, can you ever get all {coins} showing tails?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

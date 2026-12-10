@@ -1,0 +1,59 @@
+slug: full-hotel
+question: A hotel with endless rooms is full. How does it fit one more guest?
+problem:
+  id: full-hotel-problem
+  title: The problem
+  uses: Square Dot VGroup Text FadeIn FadeOut Write
+  code: |
+    new_guests = [[1:1:5]]  # how many new guests turn up
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    shown = 8  # how many rooms fit on screen; the rest carry on to the right
+
+    def room_x(number):
+        return -5.3 + 1.3 * (number - 1)
+
+    rooms = VGroup(*[Square(side_length=1.1, color=WHITE).move_to([room_x(n), 0.7, 0]) for n in range(1, shown + 1)])
+    numbers = VGroup(*[Text(f"{n}", font_size=30).move_to([room_x(n), 1.65, 0]) for n in range(1, shown + 1)])
+    more = Text("...", font_size=40).move_to([room_x(shown + 1) - 0.1, 0.7, 0])
+    guests = VGroup(*[Dot([room_x(n), 0.7, 0], radius=0.25, color=BLUE) for n in range(1, shown + 1)])
+
+    # the new guests wait in a line at the door, bottom left
+    arrivals = [Dot([room_x(1) + 0.7 * i, -1.6, 0], radius=0.25, color=YELLOW) for i in range(new_guests)]
+
+    top = Text("Suppose a hotel has endless rooms: 1, 2, 3 and so on.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(FadeIn(rooms), FadeIn(numbers))
+    self.play(Write(more))
+    self.wait()
+
+    top = say(top, "Every room has a guest in it. The hotel is full.")
+    self.play(FadeIn(guests))
+    self.wait()
+
+    one = new_guests == 1
+    top = say(top, "One more guest arrives." if one else f"{new_guests} more guests arrive.")
+    self.play(*[FadeIn(g) for g in arrivals])
+
+    # the first new guest walks along the corridor, looking in each room
+    top = say(top, "The new guest looks for an empty room." if one else "The first one looks for an empty room.")
+    walker = arrivals[0]
+    for n in range(1, shown + 1):
+        self.play(walker.animate.move_to([room_x(n), -0.5, 0]), run_time=0.45)
+    self.wait(0.5)
+
+    result = f"Rooms 1 to {shown} are taken, and so is every room after them."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    ask = "one more guest" if one else f"{new_guests} more guests"
+    question = Text(f"The question is, how can the hotel fit {ask}?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

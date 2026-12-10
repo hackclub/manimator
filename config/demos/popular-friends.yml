@@ -1,0 +1,73 @@
+slug: popular-friends
+question: Why do your friends have more friends than you do, on average?
+problem:
+  id: popular-friends-problem
+  title: The problem
+  uses: Dot Line Text LaggedStart np.random Create FadeIn FadeOut Write
+  code: |
+    web = [[1:1:20]]  # another number gives another web of friends
+
+    np.random.seed(web)
+    people = 7
+    names = "ABCDEFG"
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    # each pair is friends about a third of the time
+    friends = [[] for i in range(people)]
+    for i in range(people):
+        for j in range(i + 1, people):
+            if np.random.random() < 0.35:
+                friends[i].append(j)
+                friends[j].append(i)
+    # nobody is left out: anyone with no friends gets the next person round as a friend
+    for i in range(people):
+        if not friends[i]:
+            j = (i + 1) % people
+            friends[i].append(j)
+            friends[j].append(i)
+
+    # everyone stands in a ring on the left
+    middle = np.array([-3.7, 0.3, 0])
+    spots = [middle + 2.0 * np.array([math.cos(TAU * i / people + PI / 2), math.sin(TAU * i / people + PI / 2), 0])
+             for i in range(people)]
+    dots = [Dot(s, radius=0.14, color=WHITE) for s in spots]
+    labels = [Text(names[i], font_size=28).move_to(middle + (spots[i] - middle) * 1.2) for i in range(people)]
+    lines = [Line(spots[i], spots[j], color=BLUE, stroke_width=3) for i in range(people) for j in friends[i] if i < j]
+
+    top = Text("Suppose seven people are joined by friendships.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(*[FadeIn(d) for d in dots], *[FadeIn(l) for l in labels])
+    self.play(LaggedStart(*[Create(l) for l in lines], lag_ratio=0.2), run_time=2)
+    self.wait()
+
+    # a table on the right: each person's friends, then the average for those friends
+    def cell(words, column, row, color=WHITE):
+        return Text(words, font_size=28, color=color).move_to([[1.0, 2.9, 5.2][column], 2.4 - 0.55 * row, 0])
+
+    top = say(top, "Count each person's friends.")
+    self.play(Write(cell("friends", 1, 0)))
+    own = [len(friends[i]) for i in range(people)]
+    self.play(LaggedStart(*[FadeIn(cell(names[i], 0, i + 1)) for i in range(people)],
+                          *[FadeIn(cell(f"{own[i]}", 1, i + 1)) for i in range(people)], lag_ratio=0.1), run_time=2)
+    self.wait()
+
+    top = say(top, "Now find how many friends their friends have, on average.")
+    theirs = [sum(own[j] for j in friends[i]) / own[i] for i in range(people)]
+    self.play(Write(cell("their friends", 2, 0, BLUE)))
+    self.play(LaggedStart(*[FadeIn(cell(f"{theirs[i]:.1f}", 2, i + 1, BLUE)) for i in range(people)], lag_ratio=0.2), run_time=2)
+    self.wait()
+
+    result = f"On average: {sum(own) / people:.1f} friends each. Their friends: {sum(theirs) / people:.1f} each."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why do your friends have more friends?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

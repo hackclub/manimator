@@ -1,0 +1,80 @@
+slug: ants-on-a-stick
+question: Ants walk along a metre stick at 1 cm a second and turn round when they bump. What is the longest it can take for all of them to fall off?
+problem:
+  id: ants-on-a-stick-problem
+  title: The problem
+  uses: Rectangle Dot Arrow VGroup Text ValueTracker always_redraw np.random FadeIn FadeOut Write
+  code: |
+    ants = [[4:2:8]]  # how many ants are on the stick
+    start = [[1:1:20]]  # another number gives other starting places
+
+    np.random.seed(start)
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    # where each ant starts, in cm from the left end, and which way it walks: 1 is right, -1 is left
+    places = [float(p) for p in sorted(np.random.choice(range(10, 100, 10), ants, replace=False))]
+    ways = [1 if np.random.random() < 0.5 else -1 for _ in range(ants)]
+
+    # work the whole walk out first, half a second at a time
+    step = 0.5
+    now, going = list(places), list(ways)
+    where = [list(now)]  # where every ant is after each step
+    while any(0 < p < 100 for p in now):
+        for i in range(ants):
+            if 0 < now[i] < 100:  # an ant that has reached an end has fallen off
+                now[i] += going[i] * step
+        for i in range(ants - 1):
+            # two ants that have walked into each other both turn round
+            if now[i] >= now[i + 1] and going[i] == 1 and going[i + 1] == -1:
+                going[i], going[i + 1] = -1, 1
+        where.append(list(now))
+    total = (len(where) - 1) * step  # seconds until the last ant falls off
+
+    def on_screen(cm):
+        # the stick is 10 wide on screen, so 10 cm is 1 across
+        return -5 + cm / 10
+
+    stick = Rectangle(width=10, height=0.16, color=LIGHT_BROWN, fill_opacity=1)
+    marks = [Text("0 cm", font_size=28).move_to([-5, -0.55, 0]), Text("100 cm", font_size=28).move_to([5, -0.55, 0])]
+    arrows = [Arrow([on_screen(p), 0.8, 0], [on_screen(p) + 0.45 * w, 0.8, 0], buff=0, stroke_width=4, tip_length=0.2)
+              for p, w in zip(places, ways)]
+
+    clock = ValueTracker(0)  # seconds since the ants set off
+
+    def draw_ants():
+        # the ants still on the stick at the time on the clock
+        row = where[min(int(clock.get_value() / step), len(where) - 1)]
+        return VGroup(*[Dot([on_screen(p), 0.25, 0], radius=0.13, color=ORANGE) for p in row if 0 < p < 100])
+
+    top = Text(f"Suppose {ants} ants are on a metre stick.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(FadeIn(stick), FadeIn(marks[0]), FadeIn(marks[1]))
+    dots = always_redraw(draw_ants)
+    self.play(FadeIn(dots))
+    self.wait()
+
+    top = say(top, "Each ant walks left or right at 1 cm a second.")
+    self.play(*[FadeIn(a) for a in arrows])
+    self.wait()
+
+    top = say(top, "When two ants bump, both turn round. Off the end, they fall.")
+    timer = always_redraw(lambda: Text(f"{int(clock.get_value())} seconds", font_size=36).move_to([0, 1.8, 0]))
+    self.play(*[FadeOut(a) for a in arrows], FadeIn(timer))
+    # the clock runs twelve times faster than real time
+    self.play(clock.animate.set_value(total), run_time=total / 12, rate_func=linear)
+    self.wait()
+
+    result = f"This time the last ant fell off after {total:g} seconds."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, what is the longest it can ever take?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

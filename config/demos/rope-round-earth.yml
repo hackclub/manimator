@@ -1,0 +1,54 @@
+slug: rope-round-earth
+question: A rope fits snugly round the Earth. Add one metre. How high can it now be lifted all the way round?
+problem:
+  id: rope-round-earth-problem
+  title: The problem
+  uses: Circle Arc DoubleArrow Text Create FadeIn FadeOut Write
+  code: |
+    around = [[40:1:40]]  # how far it is round the ball, in thousands of km (the Earth is 40)
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    # a bigger ball is drawn bigger, but the picture is not to scale
+    size = 0.9 + 1.2 * around / 40
+    middle = np.array([-2.6, 0.2, 0])
+    ball = Circle(radius=size, color=BLUE, fill_opacity=0.4).move_to(middle)
+    rope = Circle(radius=size, color=YELLOW, stroke_width=6).move_to(middle)
+
+    if around == 40:
+        first = "Suppose a rope fits snugly round the Earth."
+    else:
+        first = f"Suppose a rope fits snugly round a ball {around},000 km round."
+    top = Text(first, font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(FadeIn(ball))
+    self.play(Create(rope), run_time=2)
+    before = Text(f"Rope: {around},000,000 metres", font_size=30).move_to([3.6, 1.2, 0])
+    self.play(Write(before))
+    self.wait()
+
+    # the extra metre, drawn far bigger than it is so you can see it
+    top = say(top, "Cut the rope and add one metre.")
+    extra = Arc(radius=size, start_angle=80 * DEGREES, angle=20 * DEGREES, arc_center=middle, color=RED, stroke_width=10)
+    self.play(Create(extra))
+    after = Text(f"Now: {around},000,001 metres", font_size=30, color=RED).move_to([3.6, 0.5, 0])
+    self.play(Write(after))
+    self.wait()
+
+    top = say(top, "Now lift the rope the same height all the way round.")
+    self.play(FadeOut(extra))
+    self.play(rope.animate.scale((size + 0.35) / size), run_time=2)
+    # the gap between the ball and the rope
+    gap = DoubleArrow(middle + [size, 0, 0], middle + [size + 0.35, 0, 0], buff=0, color=WHITE, stroke_width=3)
+    self.play(FadeIn(gap), Write(Text("how high?", font_size=30).move_to([3.6, -0.6, 0])))
+    self.wait(2)
+
+    question = Text("The question is, how high is the rope all the way round?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

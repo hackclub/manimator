@@ -1,0 +1,66 @@
+slug: three-boxes
+question: One box has two gold coins, one has two silver, one has one of each. You draw gold. How likely is the other coin gold?
+problem:
+  id: three-boxes-problem
+  title: The problem
+  uses: Rectangle Circle VGroup Text np.random FadeIn FadeOut Write
+  code: |
+    draw = [[1:1:3]]  # which of the gold coins you take out
+
+    np.random.seed(draw)
+    places = [-4, 0, 4]  # where the three boxes sit, left to right
+    kinds = ["GG", "SS", "GS"]  # the coins in each box: G is gold, S is silver
+    notes = ["two gold", "two silver", "one of each"]
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    def coin(letter, at):
+        disc = Circle(radius=0.42, color=GOLD if letter == "G" else LIGHT_GRAY, fill_opacity=0.7)
+        return VGroup(disc, Text(letter, font_size=30)).move_to(at)
+
+    boxes, lids, words = [], [], []
+    for x, kind, note in zip(places, kinds, notes):
+        frame = Rectangle(width=2.6, height=1.5, color=WHITE).move_to([x, 0.2, 0])
+        boxes.append(VGroup(frame, coin(kind[0], [x - 0.6, 0.2, 0]), coin(kind[1], [x + 0.6, 0.2, 0])))
+        lids.append(Rectangle(width=2.6, height=1.5, color=WHITE, fill_color=DARK_GRAY, fill_opacity=1).move_to([x, 0.2, 0]))
+        words.append(Text(note, font_size=28).move_to([x, -0.95, 0]))
+
+    top = Text("Suppose three boxes hold two coins each.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(*[FadeIn(b) for b in boxes], *[FadeIn(w) for w in words], run_time=1.5)
+    self.wait(2)
+
+    top = say(top, "The boxes are shut and mixed up.")
+    self.play(*[FadeIn(l) for l in lids], *[FadeOut(w) for w in words])
+    at = [0, 1, 2]  # which place each box is in
+    for _ in range(4):
+        # two boxes swap places
+        a, b = [int(k) for k in np.random.choice(3, 2, replace=False)]
+        at[a], at[b] = at[b], at[a]
+        self.play(*[thing.animate.move_to([places[at[k]], 0.2, 0]) for k in (a, b) for thing in (boxes[k], lids[k])],
+                  run_time=0.6)
+    self.wait(0.5)
+
+    top = say(top, "You pick a box and take out one coin without looking in.")
+    # gold coins 1 and 2 are in the first box, and gold coin 3 is in the box with one of each
+    box = 0 if draw <= 2 else 2
+    x = places[at[box]]
+    out = coin("G", [x, 0.2, 0])
+    self.play(FadeIn(out))
+    self.play(out.animate.move_to([x, 1.9, 0]))
+    self.play(Write(Text("?", font_size=40).move_to([x, 0.2, 0])))
+    self.wait()
+
+    result = "You took out a gold coin. One coin is still in that box."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, how likely is that other coin to be gold?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

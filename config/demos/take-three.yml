@@ -1,0 +1,62 @@
+slug: take-three
+question: "A pile of 20 counters: take 1, 2 or 3 each turn, and taking the last one wins. Why can the second player always win?"
+problem:
+  id: take-three-problem
+  title: The problem
+  uses: Circle Text np.random FadeIn FadeOut Write
+  code: |
+    pile = [[20|12|16|24]]  # how many counters are in the pile
+    game = [[1:1:20]]  # another number gives another game
+
+    np.random.seed(game)
+    colors = [BLUE, ORANGE]  # player 1 is blue, player 2 is orange
+    sides = [-5.2, 5.2]  # player 1 keeps counters on the left, player 2 on the right
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    # the pile sits in the middle, ten counters to a row
+    counters = [Circle(radius=0.2, color=WHITE, fill_opacity=0.8).move_to([(k % 10 - 4.5) * 0.55, 0.8 - (k // 10) * 0.55, 0])
+                for k in range(pile)]
+    names = [Text(f"Player {p + 1}", font_size=30, color=colors[p]).move_to([sides[p], 1.7, 0]) for p in range(2)]
+
+    top = Text(f"Suppose you have a pile of {pile} counters.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(*[FadeIn(c) for c in counters], run_time=1.5)
+    self.wait()
+
+    top = say(top, "Two players take turns. Each turn you take 1, 2 or 3.")
+    self.play(FadeIn(names[0]), FadeIn(names[1]))
+    top = say(top, "Whoever takes the last counter wins.")
+    self.wait()
+
+    left = pile  # counters still in the pile
+    taken = [0, 0]  # how many each player has taken
+    player = 0
+    while left > 0:
+        # take the lot if 3 or fewer are left, or else 1, 2 or 3 picked at random
+        take = left if left <= 3 else np.random.randint(1, 4)
+        moves = []
+        for _ in range(take):
+            left -= 1
+            # the counter goes to the next free place under the player's name, four to a row
+            place = [sides[player] + (taken[player] % 4 - 1.5) * 0.45, 1.1 - (taken[player] // 4) * 0.45, 0]
+            moves.append(counters[left].animate.move_to(place).set_color(colors[player]))
+            taken[player] += 1
+        self.play(*moves, run_time=0.7)
+        winner = player
+        player = 1 - player
+    self.wait()
+
+    result = f"Player {winner + 1} took the last counter and wins this game."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, why can Player 2 always win?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

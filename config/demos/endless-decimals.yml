@@ -1,0 +1,56 @@
+slug: endless-decimals
+question: Can you write every endless decimal in one list?
+problem:
+  id: endless-decimals-problem
+  title: The problem
+  uses: Text VGroup np.random FadeIn FadeOut Write
+  code: |
+    which = [[1:1:20]]  # another number gives another list
+
+    np.random.seed(which)
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    shown = 6  # how many decimals of the list fit on screen
+    places = 14  # how many digits of each one are written out
+
+    def place_name(n):
+        return {1: "1st", 2: "2nd", 3: "3rd"}.get(n, f"{n}th")
+
+    # each decimal starts 0. and then has digits picked by chance; the dots mean the digits carry on forever
+    entries = []
+    for n in range(1, shown + 1):
+        digits = "".join(f"{d}" for d in np.random.randint(0, 10, places))
+        y = 2.6 - 0.72 * (n - 1)
+        entry = VGroup(Text(place_name(n), font_size=30, color=BLUE).move_to([-3.6, y, 0]),
+                       Text(f"0.{digits}...", font_size=34).move_to([0.6, y, 0]))
+        entries.append(entry)
+    onward = Text("and so on, forever", font_size=30, color=BLUE).move_to([0, 2.6 - 0.72 * shown, 0])
+
+    top = Text("Suppose you start a list of endless decimals.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(FadeIn(entries[0]))
+    self.wait()
+
+    top = say(top, "The digits of each one go on forever.")
+    self.wait()
+
+    top = say(top, "The list goes on forever too.")
+    for entry in entries[1:]:
+        self.play(FadeIn(entry), run_time=0.6)
+    self.play(Write(onward))
+    self.wait()
+
+    result = "The list has a 1st decimal, a 2nd, a 3rd, and never runs out."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, can one list hold every endless decimal?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

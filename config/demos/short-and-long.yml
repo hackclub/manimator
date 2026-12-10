@@ -1,0 +1,56 @@
+slug: short-and-long
+question: Does a long line have more points on it than a short one?
+problem:
+  id: short-and-long-problem
+  title: The problem
+  uses: Line Dot Text FadeIn FadeOut Create Write
+  code: |
+    short = [[3:1:4]]  # how long the short line is
+    long = [[9:5:12]]  # how long the long line is
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    short_y, long_y = 1.3, -0.7  # how high up each line is drawn
+
+    def points(length, y, gap, skip):
+        # dots along a line, one every `gap`; `skip` leaves out the places that already have a dot
+        steps = round(length / gap)
+        return [Dot([-length / 2 + i * gap, y, 0], radius=0.07, color=YELLOW)
+                for i in range(steps + 1) if not (skip and i % 2 == 0)]
+
+    short_line = Line([-short / 2, short_y, 0], [short / 2, short_y, 0], color=BLUE)
+    long_line = Line([-long / 2, long_y, 0], [long / 2, long_y, 0], color=GREEN)
+
+    top = Text("Suppose you draw a short line and a long line.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(Create(short_line))
+    self.play(Create(long_line))
+    self.wait()
+
+    # mark points in three rounds, each round halfway between the points already there
+    on_short, on_long = 0, 0
+    rounds = [(1, False, "Mark a point at each end, and at every step of 1."),
+              (0.5, True, "Mark the points halfway between those."),
+              (0.25, True, "Then halfway again. There is always room for more.")]
+    for gap, skip, words in rounds:
+        top = say(top, words)
+        new_short = points(short, short_y, gap, skip)
+        new_long = points(long, long_y, gap, skip)
+        self.play(*[FadeIn(d, scale=2) for d in new_short], *[FadeIn(d, scale=2) for d in new_long])
+        on_short += len(new_short)
+        on_long += len(new_long)
+        self.wait(0.5)
+
+    result = f"Marked so far: {on_short} on the short line and {on_long} on the long line."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, does the long line have more points on it?", font_size=32, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

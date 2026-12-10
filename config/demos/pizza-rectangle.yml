@@ -1,0 +1,64 @@
+slug: pizza-rectangle
+question: Cut a circle into thin slices and lay them head to tail. They make a near rectangle. What does that tell you about the area of a circle?
+problem:
+  id: pizza-rectangle-problem
+  title: The problem
+  uses: Sector VGroup Text UpdateFromAlphaFunc FadeIn FadeOut Write
+  code: |
+    pairs = [[4:2:12]]  # how many pairs of slices the circle is cut into
+    slices = 2 * pairs  # an even number, so half can point up and half down
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    middle = np.array([-4.7, 0.3, 0])
+    radius = 1.7
+    wide = TAU / slices  # the angle of one slice
+
+    def slice_at(i):
+        return Sector(radius=radius, start_angle=i * wide, angle=wide, arc_center=middle,
+                      color=BLUE if i % 2 == 0 else ORANGE, fill_opacity=0.8)
+
+    pizza = VGroup(*[slice_at(i) for i in range(slices)])
+
+    # where each slice ends up: its tip goes to a spot in a row, and it turns to point up or down
+    gap = radius * math.sin(wide / 2)  # how far apart the tips sit along the row
+    tall = radius * math.cos(wide / 2)  # how far the upper tips sit above the lower tips
+    row_start = np.array([2.3 - gap * (slices - 1) / 2, 0.3 - tall / 2, 0])
+    moves = []
+    for i in range(slices):
+        facing = (i + 0.5) * wide  # the way the slice points to begin with
+        if i % 2 == 0:
+            moves.append((PI / 2 - facing, row_start + RIGHT * gap * i))  # tip down, crust up
+        else:
+            moves.append((-PI / 2 - facing, row_start + RIGHT * gap * i + UP * tall))  # tip up, crust down
+
+    def lay_out(group, how_far):
+        # turn and slide every slice part of the way to its spot
+        for i, piece in enumerate(group):
+            turn, tip = moves[i]
+            piece.become(slice_at(i).rotate(how_far * turn, about_point=middle).shift(how_far * (tip - middle)))
+
+    words = Text(f"Suppose you cut a circle into {slices} slices.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(words))
+    self.play(FadeIn(pizza), run_time=1.5)
+    self.wait()
+
+    words = say(words, "Lay them in a row: one tip down, the next tip up.")
+    ghost = pizza.copy().set_opacity(0.2)  # a faint copy stays behind to show where the slices came from
+    self.add(ghost)
+    self.play(UpdateFromAlphaFunc(pizza, lay_out), run_time=4)
+    self.wait()
+
+    result = Text("The same slices now make a shape close to a rectangle.", font_size=30, color=RED)
+    self.play(Write(result.move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text("The question is, what does that tell you about the circle's area?", font_size=32, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

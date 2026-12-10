@@ -1,0 +1,51 @@
+slug: neighbours-times
+question: Why is a number times itself always 1 more than its two neighbours multiplied together?
+problem:
+  id: neighbours-times-problem
+  title: The problem
+  uses: Square Text FadeIn FadeOut Write
+  code: |
+    number = [[7:3:10]]  # the number to try
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    below, above = number - 1, number + 1  # the two neighbours
+    tile = min(0.6, 3.6 / number, 5.4 / above)  # how wide a tile is on screen, so both shapes fit
+
+    def tiles(across, up, x, color):
+        # a block of tiles, this many across and this many up, centred at x
+        block = []
+        for row in range(up):
+            for col in range(across):
+                at = [x + (col - (across - 1) / 2) * tile, 0.9 + (row - (up - 1) / 2) * tile, 0]
+                block.append(Square(side_length=tile * 0.88, color=color, fill_opacity=0.6, stroke_width=2).move_to(at))
+        return block
+
+    square = tiles(number, number, -3.4, BLUE)
+    oblong = tiles(above, below, 3.4, GREEN)
+    label_y = 0.9 - number * tile / 2 - 0.45  # just under the taller shape
+
+    top = Text(f"Suppose you pick a number, say {number}, and multiply it by itself.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(*[FadeIn(t) for t in square], run_time=1.5)
+    self.play(Write(Text(f"{number} × {number} = {number * number}", font_size=32, color=BLUE).move_to([-3.4, label_y, 0])))
+    self.wait()
+
+    top = say(top, f"Its neighbours are {below} and {above}. Multiply those instead.")
+    self.play(*[FadeIn(t) for t in oblong], run_time=1.5)
+    self.play(Write(Text(f"{below} × {above} = {below * above}", font_size=32, color=GREEN).move_to([3.4, label_y, 0])))
+    self.wait(2)
+
+    result = f"{number * number} is 1 more than {below * above}."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=1.5)
+    self.wait(2)
+
+    question = Text("The question is, why is it exactly 1 more for every number?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

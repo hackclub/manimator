@@ -1,0 +1,62 @@
+slug: three-friends-each
+question: Can seven people each be friends with exactly three of the others?
+problem:
+  id: three-friends-each-problem
+  title: The problem
+  uses: Dot Line Text Create FadeIn FadeOut Write
+  code: |
+    people = [[7|5|9]]  # how many people there are
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    # everyone stands in a ring
+    middle = np.array([0, 0.25, 0])
+    spots = [middle + 1.9 * np.array([math.cos(TAU * i / people + PI / 2), math.sin(TAU * i / people + PI / 2), 0])
+             for i in range(people)]
+    dots = [Dot(s, radius=0.14, color=WHITE) for s in spots]
+
+    # one way to try: go through the pairs in order, and make two people friends if both have fewer than 3
+    friends = [0] * people
+    lines = []
+
+    def join(i, j):
+        lines.append(Line(spots[i], spots[j], color=BLUE, stroke_width=3))
+        friends[i] += 1
+        friends[j] += 1
+
+    for i in range(people):
+        join(i, (i + 1) % people)  # first, everyone with the person next to them
+    for i in range(people):
+        for j in range(i + 2, people):
+            if friends[i] < 3 and friends[j] < 3 and (i, j) != (0, people - 1):
+                join(i, j)
+
+    counts = [Text(f"{friends[i]}", font_size=30).move_to(middle + (spots[i] - middle) * 1.22) for i in range(people)]
+    short = [i for i in range(people) if friends[i] < 3]  # whoever could not get to 3
+
+    top = Text(f"Suppose {people} people each want exactly 3 friends.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(*[FadeIn(d) for d in dots], run_time=1.5)
+    self.wait()
+
+    top = say(top, "A line makes two people friends. Add them one at a time.")
+    for l in lines:
+        self.play(Create(l), run_time=0.6)
+    self.wait()
+
+    top = say(top, "Count how many friends each person has.")
+    self.play(*[FadeIn(c) for c in counts], run_time=1.5)
+    self.play(*[m.animate.set_color(RED) for i in short for m in [dots[i], counts[i]]])
+    stuck = f"One person has only {friends[short[0]]} friends. Everyone else already has 3."
+    self.play(Write(Text(stuck, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=2)
+    self.wait(2)
+
+    question = Text(f"The question is, can all {people} have exactly 3 friends?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []

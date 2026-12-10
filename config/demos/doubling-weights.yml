@@ -1,0 +1,66 @@
+slug: doubling-weights
+question: Weights of 1, 2, 4 and 8 can balance every whole number up to 15. Why is there exactly one way for each?
+problem:
+  id: doubling-weights-problem
+  title: The problem
+  uses: Line Square Triangle Text FadeIn FadeOut Write
+  code: |
+    target = [[11:1:15]]  # how heavy the thing on the left pan is
+
+    def say(old, words):
+        # swap the sentence at the top of the screen for the next one
+        new = Text(words, font_size=34).move_to([0, 3.4, 0])
+        self.play(FadeOut(old), run_time=0.5)
+        self.play(Write(new))
+        return new
+
+    # the scale: a beam resting on a stand, with the two pans at its ends
+    stand = Triangle(color=GRAY, fill_opacity=0.6).scale(0.6).move_to([0, -0.15, 0])
+    beam = Line([-5.6, 0.3, 0], [5.6, 0.3, 0], color=WHITE)
+    pans = [Line([x - 1.9, 0.38, 0], [x + 1.9, 0.38, 0], color=YELLOW_E, stroke_width=8) for x in [-3.6, 3.6]]
+
+    load = Square(side_length=1.4, color=YELLOW, fill_opacity=0.6).move_to([-3.6, 1.15, 0])
+    load_label = Text(f"{target}", font_size=40).move_to(load)
+
+    # the four weights wait on a shelf underneath
+    sizes = [1, 2, 4, 8]
+    blocks, labels = {}, {}
+    for i, size in enumerate(sizes):
+        blocks[size] = Square(side_length=0.8, color=BLUE, fill_opacity=0.7).move_to([(i - 1.5) * 1.2, -1.6, 0])
+        labels[size] = Text(f"{size}", font_size=30).move_to(blocks[size])
+
+    # choose the weights: go from the biggest down, and take each one that still fits
+    chosen, left = [], target
+    for size in [8, 4, 2, 1]:
+        if size <= left:
+            chosen.append(size)
+            left -= size
+
+    top = Text("Suppose you have a scale and four weights: 1, 2, 4 and 8.", font_size=34).move_to([0, 3.4, 0])
+    self.play(Write(top))
+    self.play(FadeIn(stand), FadeIn(beam), *[FadeIn(p) for p in pans])
+    self.play(*[FadeIn(blocks[s]) for s in sizes], *[FadeIn(labels[s]) for s in sizes])
+    self.wait()
+
+    top = say(top, f"Something that weighs {target} goes on the left pan.")
+    self.play(FadeIn(load), FadeIn(load_label))
+    self.wait()
+
+    top = say(top, "Put weights on the right pan until it balances.")
+    for i, size in enumerate(chosen):
+        # each chosen weight slides up to its place on the right pan
+        place = np.array([3.6 + (i - (len(chosen) - 1) / 2) * 0.9, 0.85, 0])
+        self.play(blocks[size].animate.move_to(place), labels[size].animate.move_to(place), run_time=0.8)
+    self.wait()
+
+    if len(chosen) == 1:
+        result = f"The {target} on its own balances it."
+    else:
+        result = " + ".join(f"{s}" for s in chosen) + f" = {target}. It balances."
+    self.play(Write(Text(result, font_size=30, color=RED).move_to([0, -2.85, 0])), run_time=1.5)
+    self.wait(2)
+
+    question = Text("The question is, why is there only one way for each number?", font_size=34, color=YELLOW)
+    self.play(Write(question.move_to([0, -3.5, 0])), run_time=2)
+    self.wait(5)
+tools: []
