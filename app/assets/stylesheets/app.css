@@ -55,6 +55,13 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 
 /* Top bar */
 .app__bar { height: var(--bar); flex: none; display: flex; align-items: center; gap: 16px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+.app__bar { justify-content: space-between; }
+.app__group { display: flex; align-items: center; gap: inherit; min-width: 0; }
+.app__group--left { flex: 0 1 auto; }
+.app__group--right { flex: none; }
+.app__title { position: relative; flex: none; }
+/* Saving failed: a small red line hung under the title, out of the bar's way */
+.app__saved { position: absolute; left: 1px; top: calc(100% + 3px); font: 10.5px var(--mono); color: var(--red); white-space: nowrap; }
 .app__brand { font-style: italic; font-size: 26px; line-height: 1; color: var(--ink); }
 .app__brand:hover { color: var(--yellow); }
 .app__slash { font: 15px var(--mono); color: var(--ink-ghost); }
@@ -74,12 +81,24 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
   position: relative; flex: 1; min-height: 0; display: grid;
   grid-template-columns: var(--rail) var(--left) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) var(--tl);
 }
-/* Writing: while the code has focus it gets most of the screen, and the timeline shrinks. Clicking the canvas,
-   the timeline or the rail hands the room back to the animation. */
+/* Writing: once you type in the code it gets most of the screen, and the timeline shrinks (editor_controller sets
+   .app--writing). Focus leaving the code hands the room back. Arriving at a line from the canvas or the timeline
+   only scrolls the code, never resizes it. */
 @media (min-width: 961px) {
   .app__main { transition: grid-template-columns .3s ease, grid-template-rows .3s ease; }
-  .app:has(.app__pane--code:focus-within) { --left: clamp(520px, 58vw, 960px); --tl: 150px; }
+  .app--writing { --left: clamp(520px, 58vw, 960px); --tl: 150px; }
 }
+/* Resize handles: thin strips on the borders between the panes (editor_controller resizeDown). A drag sets --left or
+   --tl on .app__main, which then outranks writing mode's sizes until a double-click hands them back. */
+.app__split { position: absolute; z-index: 4; touch-action: none; }
+.app__split::after { content: ""; position: absolute; background: var(--blue); opacity: 0; transition: opacity .12s; }
+.app__split:hover::after, .app__split--on::after { opacity: 1; }
+.app__split--left { top: 0; bottom: var(--tl); left: calc(var(--rail) + var(--left) - 4px); width: 8px; cursor: col-resize; }
+.app__split--left::after { top: 0; bottom: 0; left: 3px; width: 2px; }
+.app__split--tl { left: var(--rail); right: 0; top: calc(100% - var(--tl) - 4px); height: 8px; cursor: row-resize; }
+.app__split--tl::after { left: 0; right: 0; top: 3px; height: 2px; }
+.app__main--resizing { transition: none !important; }
+.app__main--resizing * { user-select: none; }
 .app__rail { grid-row: 1 / 3; display: flex; flex-direction: column; gap: 2px; padding: 10px 0 16px; border-right: 1px solid var(--line); background: var(--bg-footer); }
 .app__rail .avatar, .app__me-form { align-self: center; }
 .app__rail-item {
@@ -100,11 +119,21 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
   display: flex; flex-direction: column; gap: 16px; padding: 22px 24px; overflow: auto;
 }
 .app__code { flex: 1; min-height: 0; overflow: hidden; }
-.app__hint { padding: 9px 16px; border-top: 1px solid var(--line); font: 12px var(--mono); color: var(--ink-faint); }
+/* The handle under a hovered number in the code (code_editor numberScrubber) */
+.cm-scrub {
+  position: absolute; z-index: 5; height: 14px; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 3px; border-radius: 0 0 7px 7px; background: var(--bg); border: 1px solid var(--line-hover); border-top: 0;
+  color: var(--ink-faint); font: 11px/1 var(--mono); cursor: ew-resize; user-select: none; touch-action: none;
+}
+.cm-scrub[hidden] { display: none; }
+.cm-scrub:hover, .cm-scrub--on { border-color: var(--blue); color: var(--blue); }
+.cm-scrub__grip { flex: 1; height: 4px; margin: 0 3px; border-radius: 2px; background: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 4px); opacity: .7; }
 .app__error { max-height: 40%; overflow: auto; border-top: 1px solid var(--red); background: rgba(252, 98, 85, .07); }
 .app__error-head { padding: 12px 16px 6px; font-size: 18px; color: var(--red); cursor: pointer; }
 .app__error-head:hover { text-decoration: underline; }
 .app__error pre { margin: 0; padding: 0 16px 14px; font: 13px/1.5 var(--mono); color: #f2b0aa; white-space: pre-wrap; }
+.app__error-caret { display: none; }
+.app__error:not(.app__error--on) { display: none; }
 
 /* Buddies and the board, not built yet: their friend says so. */
 .soon { display: flex; align-items: flex-start; gap: 14px; }
@@ -142,12 +171,20 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 }
 .tl__play:hover { background: #8bd8ea; }
 .tl__time { font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.tl__chapter { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--ink-muted); }
-.tl__status { font-size: 13px; color: var(--ink-faint); white-space: nowrap; }
-.tl__status[data-kind="ok"] { color: var(--green); }
-.tl__status[data-kind="error"] { color: var(--red); }
+.tl__transport { display: flex; align-items: center; gap: 14px; flex: none; }
+/* The timeline's zoom: a hairline track and a small knob */
+.tl__zoom { width: 96px; flex: 0 1 96px; min-width: 48px; height: 14px; margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: ew-resize; }
+.tl__zoom::-webkit-slider-runnable-track { height: 2px; border-radius: 1px; background: var(--line-hover); }
+.tl__zoom::-moz-range-track { height: 2px; border-radius: 1px; background: var(--line-hover); }
+.tl__zoom::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 10px; margin-top: -4px; border: 0; border-radius: 50%; background: var(--ink-muted); transition: background .15s, transform .15s; }
+.tl__zoom::-moz-range-thumb { width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--ink-muted); }
+.tl__zoom:hover::-webkit-slider-thumb, .tl__zoom:active::-webkit-slider-thumb { background: var(--blue); transform: scale(1.2); }
+.tl__zoom:hover::-moz-range-thumb, .tl__zoom:active::-moz-range-thumb { background: var(--blue); }
+.tl__zoom:focus-visible { outline: none; }
+.tl__zoom:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 40%, transparent); }
+.tl__out { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.app__out { display: none; }
 .tl__reset { font-size: 13px; white-space: nowrap; }
-.tl__hint { font-size: 13px; color: var(--ink-faint); white-space: nowrap; }
 .tl__select {
   height: 30px; padding: 0 26px 0 10px; border-radius: 8px; border: 1px solid var(--line-hover); appearance: none; cursor: pointer;
   background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a9aeb5' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 9px center;
@@ -159,15 +196,38 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .tl__export:hover:not(:disabled) { background: var(--blue); color: var(--bg); }
 .tl__export:disabled { cursor: progress; border-color: var(--line-hover); color: var(--ink-muted); }
 
-.tl__body { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: start; padding: 0 20px 16px 0; }
-.tl__names { display: flex; flex-direction: column; gap: 4px; padding: 24px 0 0 20px; font-size: 13px; }
+/* Scrolls both ways: the lane names stay pinned at the left while the track (as wide as sizeTrack makes it) moves */
+.tl__frame { --names: 120px; transition: grid-template-columns .15s ease; flex: 1; min-height: 0; display: grid; grid-template-columns: var(--names) minmax(0, 1fr); grid-template-rows: 24px minmax(0, 1fr); }
+/* The ruler's row stays put; its strip is moved sideways with the lanes (timelineScrolled), so the lanes' own
+   scrollbars run only beside and under the lanes */
+.tl__corner { background: var(--bg-footer); border-right: 1px solid var(--line); }
+.tl__rulerbox { position: relative; overflow: hidden; cursor: pointer; touch-action: none; user-select: none; }
+.tl__strip { position: relative; height: 24px; }
+.tl__body { min-width: 0; min-height: 0; overflow: auto; display: grid; grid-template-columns: max-content; align-items: start; padding: 0 20px 16px 0; }
+/* The labels sit beside the scrolling track, not in it, so its scrollbar spans only the track. They follow its
+   vertical scroll (editor_controller timelineScrolled); contain: size lets the track alone set the height. */
+.tl__names {
+  min-width: 0; box-sizing: border-box; contain: size; overflow: hidden; display: flex; flex-direction: column; gap: 4px;
+  padding: 0 10px 40px 20px; font-size: 13px; background: var(--bg-footer); min-height: 0;
+  border-right: 1px solid var(--line); /* the labels are one area, the track another */
+}
 .tl__name {
+  flex: none;
+  /* Too long for the column: it fades out at the right edge rather than stopping dead (a short one never reaches it) */
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
   height: 26px; display: flex; align-items: center; gap: 8px; padding: 0; background: none; border: 0; text-align: left;
   font: 13px var(--mono) !important; color: var(--ink-muted) !important; cursor: pointer; white-space: nowrap; overflow: hidden;
 }
-.tl__name:hover { color: var(--ink) !important; }
+.tl__name:hover, .tl__name--cursor { color: var(--ink) !important; }
+/* Pointed at, or being renamed: the column has widened to fit it, so it shows whole */
+.tl__name--open { -webkit-mask-image: none; mask-image: none; color: var(--ink) !important; }
+.tl__name-input {
+  width: 100%; min-width: 0; box-sizing: border-box; margin-left: -5px; padding: 0 4px; cursor: text;
+  border: 1px solid var(--blue) !important; border-radius: 5px; background: var(--bg-raised) !important; outline: none;
+}
+.tl__name-input--bad { border-color: var(--red) !important; }
 .tl__name--tall { height: 40px; }
-.tl__name-line { color: var(--ink-ghost); }
 .tl__track { position: relative; min-height: 100%; cursor: pointer; touch-action: none; user-select: none; }
 .tl__waits { position: absolute; inset: 0; pointer-events: none; }
 .tl__wait {
@@ -175,7 +235,10 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
   background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .025) 0 6px, transparent 6px 12px);
 }
 .tl__wait-label { position: absolute; top: 0; left: 6px; font-size: 11px; line-height: 16px; color: var(--ink-faint); white-space: nowrap; }
-.tl__ruler { position: relative; height: 24px; }
+.tl__ruler { position: absolute; inset: 0; }
+.tl__tick--after { opacity: .45; }
+/* The scene's end: past it the track is shaded (it goes on, so you can scroll as far as you like) */
+.tl__end { position: absolute; top: 0; bottom: 0; right: 0; border-left: 1px solid var(--line-hover); background: rgba(0, 0, 0, .22); }
 .tl__tick { position: absolute; top: 0; height: 24px; padding-left: 5px; border-left: 1px solid var(--line-strong); font-size: 11px; line-height: 16px; color: var(--ink-ghost); }
 .tl__lanes { display: flex; flex-direction: column; gap: 4px; }
 .tl__lane { position: relative; height: 26px; border-radius: 6px; background: rgba(255, 255, 255, .015); }
@@ -186,6 +249,8 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .tl__redraw-label { flex: none; font-size: 11px; color: var(--ink-ghost); }
 .tl__redraw-line { flex: 1; border-top: 2px dotted var(--line-hover); }
 .tl__head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--yellow); pointer-events: none; z-index: 2; }
+.tl__head--ruler { z-index: 3; }
+.tl__body .tl__head::before { display: none; } /* the knob is on the ruler's piece of the playhead */
 .tl__head::before {
   content: ""; position: absolute; top: 0; left: -5px; width: 12px; height: 12px; border-radius: 50%;
   background: var(--yellow); box-shadow: 0 0 0 4px rgba(244, 211, 69, .22);
@@ -198,6 +263,8 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 }
 .clip--on { background: color-mix(in srgb, var(--c) 30%, var(--bg-raised)); }
 .clip:hover { border-color: var(--c); }
+/* The cursor's line in the code */
+.clip--cursor { border-color: var(--c); box-shadow: 0 0 0 1px var(--c), 0 0 12px color-mix(in srgb, var(--c) 35%, transparent); }
 .clip--ghost { background: color-mix(in srgb, var(--c) 8%, transparent); }
 .clip--ghost.clip--on { background: color-mix(in srgb, var(--c) 14%, transparent); }
 .clip--blue { --c: var(--blue); }
@@ -205,9 +272,9 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .clip--purple { --c: var(--purple); }
 .clip--yellow { --c: var(--yellow); }
 .clip--muted { --c: var(--ink-muted); }
-.clip__label { overflow: hidden; text-overflow: ellipsis; }
+.clip__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* cut short to fit (sizeClip) */
 .clip__dur { flex: none; opacity: .65; }
-.clip__handle { position: absolute; right: 0; top: 0; bottom: 0; width: 12px; display: flex; align-items: center; justify-content: flex-end; padding-right: 2px; cursor: ew-resize; }
+.clip__handle { touch-action: none; position: absolute; right: 0; top: 0; bottom: 0; width: 12px; display: flex; align-items: center; justify-content: flex-end; padding-right: 2px; cursor: ew-resize; }
 .clip__handle::after { content: ""; width: 3px; height: 60%; border-radius: 2px; background: color-mix(in srgb, var(--c) 55%, var(--bg-raised)); }
 .clip__handle:hover::after { background: var(--c); }
 
@@ -269,6 +336,7 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .app .tok-punct { color: var(--ink-muted); }
 
 /* Line marks in the code */
+.app .cm-value-scrub { background: rgba(88, 196, 221, .22); box-shadow: 0 0 0 1px var(--blue); border-radius: 3px; }
 .app .cm-line-playing { background: rgba(88, 196, 221, .07); box-shadow: inset 2px 0 0 var(--blue); }
 .app .cm-line-hover { background: rgba(244, 211, 69, .14) !important; }
 .app .cm-line-error { background: rgba(252, 98, 85, .12); box-shadow: inset 2px 0 0 var(--red); }
@@ -280,25 +348,97 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
   .home { grid-template-columns: minmax(0, 1fr) 320px; }
 }
 @media (max-width: 960px) {
-  .app { position: static; min-height: 100vh; --tl: auto; }
+  /* Stacked, the editor fits the screen: code, timeline and preview a third of the height each, nothing to scroll
+     the page by. Home is a page of its own, and scrolls. */
+  .app { --tl: auto; }
+  .app[data-view="home"] { position: static; min-height: 100vh; }
   .app__bar { position: sticky; top: 0; z-index: 10; background: var(--bg); gap: 10px; padding: 0 14px; }
+  /* A narrow bar: no time-on-this-video, and the title and Ship a size down so the rest has room */
+  .app .app__video-time { display: none; }
+  .app .app__brand { font-size: 21px; }
+  .app .app__slash, .app .app__crumb { font-size: 13px; }
+  .app .app__ship { height: 26px; padding: 0 10px; border-radius: 7px; font-size: 12px; }
+  .app__group > * { flex: none; }
+  .app .app__crumb { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* the one that gives way */
   .app__main { display: flex; flex-direction: column; }
-  .app__rail { flex-direction: row; justify-content: space-around; padding: 0; border-right: 0; border-bottom: 1px solid var(--line); }
+  /* Stacked, the tools are tabs, as a browser's: the friend before the name, like a favicon, and the open one joined
+     to the pane under it */
+  .app__rail { flex-direction: row; align-items: flex-end; gap: 2px; padding: 4px 8px 0; border-right: 0; border-bottom: 1px solid var(--line); }
   .app__rail > .app__spacer, .app__rail > .avatar, .app__me-form { display: none; }
-  .app__rail-item { flex: 1; height: 56px; border-left: 0; border-bottom: 2px solid transparent; }
-  .app__rail-item--on { border-bottom-color: var(--blue); }
-  .app__left { height: 50vh; border-right: 0; border-bottom: 1px solid var(--line); }
-  .app[data-view="home"] .app__left, .app[data-view="home"] .app__stage, .app[data-view="home"] .app__timeline { display: none; }
-  .app__stage { aspect-ratio: 16 / 9; padding: 10px; }
-  .app__timeline { min-height: 220px; }
-  .tl__bar { flex-wrap: wrap; height: auto; padding: 10px 14px; gap: 8px 12px; }
-  .tl__body { grid-template-columns: 84px minmax(0, 1fr); padding-right: 14px; }
-  .tl__names { padding-left: 14px; }
+  .app__rail-item {
+    flex: 1 1 0; min-width: 0; height: 30px; flex-direction: row; gap: 6px; padding: 0 8px; margin-bottom: -1px;
+    border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0;
+  }
+  .app__rail-item:hover { background: rgba(255, 255, 255, .03); }
+  .app__rail-item--on { background: var(--bg-raised); border-color: var(--line); box-shadow: inset 0 2px 0 var(--blue); }
+  .app__rail-item .app__glyph { font-size: 15px; }
+  .app__rail-label { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .app__split { display: none; } /* stacked: the panes split the height themselves, not resizable */
+  .app__left, .app__timeline { flex: 1 1 0; min-height: 0; transition: flex-grow .25s ease; }
+  /* Stacked, an error is first a slim bar sliding in under the code, one line long, a caret at its left */
+  .app__error {
+    flex: none; max-height: 26px; overflow: hidden; border-top-width: 1px; cursor: pointer;
+    transition: max-height .25s ease, opacity .25s ease, border-top-width .25s ease;
+  }
+  .app__error:not(.app__error--on) { display: block; max-height: 0; opacity: 0; border-top-width: 0; pointer-events: none; }
+  .app__error-head { display: flex; align-items: center; gap: 8px; height: 25px; padding: 0 12px; font-size: 12.5px; }
+  .app__error-head:hover { text-decoration: none; }
+  .app__error-caret { display: block; flex: none; width: 12px; font: 11px var(--mono); color: var(--red); transition: transform .2s ease; }
+  .app__error-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .app__error pre { display: none; }
+  /* Opened: the timeline and preview halve, to a sixth each of the room between the bars at the top and bottom; the
+     error takes up to a sixth (a quarter of the code's two thirds), scrolling past that; the code keeps half at least */
+  .app--error-open .app__error { max-height: 25%; overflow: auto; cursor: auto; }
+  .app--error-open .app__error-head { height: auto; min-height: 25px; padding: 5px 12px 4px; align-items: flex-start; line-height: 1.35; }
+  .app--error-open .app__error-caret { transform: rotate(90deg); cursor: pointer; line-height: 17px; }
+  .app--error-open .app__error-text { white-space: normal; cursor: pointer; }
+  .app--error-open .app__error-text:hover { text-decoration: underline; }
+  .app--error-open .app__error pre { display: block; padding: 0 12px 8px 32px; font-size: 11px; line-height: 1.45; }
+  .app--error-open .app__left { flex-grow: 4; }
+  .app--error-open .app__stage { max-height: calc((100% - 72px) / 6); } /* 72px: the tabs and the bottom row */
+  .app__left { border-right: 0; border-bottom: 1px solid var(--line); }
+  .app[data-view="home"] .app__left, .app[data-view="home"] .app__stage, .app[data-view="home"] .app__timeline, .app[data-view="home"] .app__out { display: none; }
+  /* Stacked, the timeline sits between the code and the preview, so the clips are right under what you're editing */
+  /* The preview is just the video, edge to edge: as tall as the width makes it, up to a third of the height */
+  .app__stage { order: 1; flex: 0 1 auto; width: 100%; aspect-ratio: 16 / 9; max-height: 33%; min-height: 0; padding: 0; background: #000; transition: max-height .25s ease; }
+  .app__stage canvas { border: 0; border-radius: 0; }
+  .app__timeline { border-bottom: 1px solid var(--line); }
+  /* Stacked: the timeline has no bar. Its controls are in the bottom row, and the zoom sits in the corner above the
+     lane names, level with the ruler */
+  .tl__bar { display: none; }
+  .tl__corner { display: flex; align-items: center; min-width: 0; padding: 0 8px 0 12px; }
+  .tl__corner > .tl__zoom { width: 100%; min-width: 0; flex: 1; }
+  /* Stacked: play, time and export go at the very bottom, under the preview, on one low line */
+  .app__out { order: 2; display: flex; align-items: center; gap: 10px; height: 38px; flex: none; padding: 0 10px; border-top: 1px solid var(--line); background: var(--bg-footer); font-family: var(--mono); }
+  .tl__out { flex: 1; gap: 10px; justify-content: flex-end; overflow: hidden; }
+  .tl__out > * { flex-shrink: 0; }
+  .app__out .tl__transport { gap: 8px; }
+  .app__out .tl__play { width: 28px; height: 28px; font-size: 11px !important; }
+  .app__out .tl__time { font-size: 13px; }
+  .app__out .tl__export, .app__out .tl__select { height: 26px; font-size: 12px; }
+  .tl__reset { flex-shrink: 1 !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* Stacked: the lanes that don't fit its third scroll inside, by the labels or the track */
+  .tl__body { padding-right: 14px; }
+  .tl__frame { --names: 84px; }
+  .tl__names { padding-left: 14px; touch-action: none; }
+  .tl__track { touch-action: pan-x pan-y; }
   .home { position: static; padding: 20px 16px; gap: 20px; grid-template-columns: 1fr; }
   .home__title { font-size: 32px; }
   .home__top { flex-wrap: wrap; }
   .resume, .home__scenes { grid-template-columns: 1fr; }
   .resume__code { border-right: 0; border-bottom: 1px solid var(--line); }
+}
+/* A phone: the bottom row drops the word "Export" and the scene's total time, and only the open tab is named */
+@media (max-width: 520px) {
+  .app .app__bar { gap: 7px; padding: 0 10px; }
+  .app .app__brand { font-size: 18px; }
+  .app .app__slash, .app .app__crumb { font-size: 12px; }
+  .app .app__ship { height: 24px; padding: 0 8px; font-size: 11px; }
+  .app__out .tl__wide { display: none; }
+  .tl__export { padding: 0 10px; }
+  .app__rail-item { flex: 0 1 auto; padding: 0 10px; }
+  .app__rail-item:not(.app__rail-item--on) .app__rail-label { display: none; }
+  .app__rail-item--on { flex: 1 1 auto; }
 }
 
 /* π's tips under the code (coach_controller) */
