@@ -1,7 +1,10 @@
 """Bakes every scene on the docs pages (config/docs.yml) in manimator's own manim, the way the page does, with every
 draggable number at its start, its least and its most, and every clickable word at each of its choices.
 
-    python3 script/docs/check_scenes.py [--sheets dir]
+    python3 script/docs/check_scenes.py [--sheets dir] [file.yml]
+
+The file is config/docs.yml unless you name another: a demo (config/demos/*.yml) is checked the same way, its
+problem and each of its tools.
 
 Prints one line a scene: how long it runs, how long it took to bake, and anything wrong (it raises, text runs off the
 frame, or it bakes too slowly to feel live). Exits 1 if any scene has a problem. --sheets draws a contact sheet of
@@ -59,8 +62,11 @@ def source(name, code, values):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--sheets")
+    ap.add_argument("file", nargs="?", default=os.path.join(ROOT, "config", "docs.yml"))
     args = ap.parse_args()
-    doc = yaml.safe_load(open(os.path.join(ROOT, "config", "docs.yml")))
+    doc = yaml.safe_load(open(args.file))
+    if "groups" not in doc:
+        doc = {"groups": [{"recipes": [doc["problem"], *doc["tools"]]}]}
     bad = 0
     for path, name, code in scenes(doc):
         problems, seconds, slowest = [], 0, 0
