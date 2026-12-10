@@ -1,0 +1,5252 @@
+[
+ {
+  "slug": "odd-one-out-pays",
+  "title": "Odd one out pays. How many flips till someone loses?",
+  "name": "Odd One Out",
+  "area": "money",
+  "number": {
+   "var": "friends",
+   "guess": 3,
+   "note": "how many of you are flipping",
+   "range": [
+    3,
+    12,
+    1
+   ],
+   "ask": "I drew {v} of you flipping. How many are in your group?",
+   "go": "That's us",
+   "unit": "{v} friends"
+  },
+  "whatifs": [
+   {
+    "mode": "crowd",
+    "whatif": "ten of you play?",
+    "mystery": "With three of you it's over in a flip or two. Ten coins in the air, and one has to be the only odd one.",
+    "search": "odd man out coin game probability",
+    "bet": {
+     "q": "Ten friends, everyone flips. On average, is it settled in about 5 rounds or about 50?",
+     "sides": [
+      "About 5",
+      "About 50"
+     ],
+     "answer": 1
+    },
+    "next": "add one friend at a time and plot the average number of rounds",
+    "own": null
+   },
+   {
+    "mode": "bent",
+    "whatif": "the coin is bent and lands heads 7 times in 10?",
+    "mystery": "Everyone flips the same dodgy coin. Does that tilt who ends up paying, or only how long it takes?",
+    "search": "fair result from a biased coin",
+    "bet": {
+     "q": "One bent coin, passed round. Is the game still fair?",
+     "sides": [
+      "Yes, still fair",
+      "No, someone's favoured"
+     ],
+     "answer": 0
+    },
+    "next": "set heads to 0.9 and count the rounds it takes now",
+    "own": {
+     "var": "heads",
+     "guess": 0.7,
+     "note": "how often the coin lands heads",
+     "range": [
+      0.5,
+      0.95,
+      0.05
+     ],
+     "ask": "I bent it to land heads {v} of the time. How bent is yours?"
+    }
+   },
+   {
+    "mode": "knockout",
+    "whatif": "heads are safe and the tails flip again, until one is left?",
+    "mystery": "Same coins, different rule. Now every round sends about half of you home free.",
+    "search": "expected rounds coin elimination game",
+    "bet": {
+     "q": "Ten friends, knockout style. About 4 rounds, or about 50 like before?",
+     "sides": [
+      "About 4",
+      "About 50"
+     ],
+     "answer": 0
+    },
+    "next": "run both rules side by side for the same group and race the two round counters",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "With n friends flipping fair coins, exactly one is the odd one out with chance n / 2^(n-1) per round: 75% at 3, 50% at 4, 18.75% at 6, 1.95% at 10. So the average number of rounds is 2^(n-1) / n: 1.33 at 3, 5.33 at 6, 51.2 at 10.",
+    "how": "Count: n ways to pick the odd one, times 2 for which face they show, out of 2^n. Average of a geometric wait is 1/p. 100,000-game simulation at n = 3 gives 1.33 rounds.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "With a coin that lands heads with chance p (same coin for everyone), each of 3 friends still pays exactly 1/3 of the time; only the wait changes: 1/(3p(1-p)) rounds, 1.59 at p = 0.7 and 3.70 at p = 0.9.",
+    "how": "Symmetry between players, and a 100,000-game seeded simulation at p = 0.5, 0.7, 0.9: each player paid 33.1% to 33.6% of games, average rounds 1.33, 1.59, 3.70.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Knockout rule (everyone left flips, tails stay in, if nobody gets tails that round is replayed, last one in pays): the average is 2.33 rounds for 3 friends, 3.19 for 6 and 3.90 for 10.",
+    "how": "100,000 seeded simulated games for each group size.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "split-the-bill",
+  "title": "We split the bill evenly. Should I order the expensive thing?",
+  "name": "Even Split",
+  "area": "money",
+  "number": {
+   "var": "friends",
+   "guess": 6,
+   "note": "how many of you are at the table",
+   "range": [
+    2,
+    20,
+    1
+   ],
+   "ask": "I sat {v} of you down. How many are usually at your table?",
+   "go": "That's our table",
+   "unit": "{v} at the table"
+  },
+  "whatifs": [
+   {
+    "mode": "everyone",
+    "whatif": "everyone at the table thinks the same way?",
+    "mystery": "Your $12 upgrade only cost you $2. So what does it cost when all six of you do it?",
+    "search": "unscrupulous diner's dilemma",
+    "bet": {
+     "q": "All six of you add the $12 upgrade. What does each of you pay extra?",
+     "sides": [
+      "$2, like before",
+      "The full $12"
+     ],
+     "answer": 1
+    },
+    "next": "give each friend their own upgrade switch and watch your share as they flip on one by one",
+    "own": null
+   },
+   {
+    "mode": "water",
+    "whatif": "one of you only has water?",
+    "mystery": "Five meals at $15 and one free glass of water. The bill doesn't know who ate.",
+    "search": "splitting the bill evenly fairness",
+    "bet": {
+     "q": "Six of you, five $15 meals, one water, split evenly. Does the water friend overpay by more or less than $10?",
+     "sides": [
+      "Less than $10",
+      "More than $10"
+     ],
+     "answer": 1
+    },
+    "next": "change one friend's order to 0 and show each person's overpay as a bar",
+    "own": null
+   },
+   {
+    "mode": "roulette",
+    "whatif": "one random person pays the whole bill each time?",
+    "mystery": "Card roulette. Over enough dinners it should even out. How many dinners is enough?",
+    "search": "credit card roulette expected value",
+    "bet": {
+     "q": "20 dinners, 6 friends, one random payer each time. Chance that somebody never pays at all?",
+     "sides": [
+      "Under 1 in 20",
+      "About 1 in 7"
+     ],
+     "answer": 1
+    },
+    "next": "run 20 dinners a hundred times and count the runs where someone got away free",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Splitting evenly among n, adding an item that costs $12 raises your own share by 12/n: $2 with 6 at the table. If all n add it, the bill rises by 12n and each share by the full $12.",
+    "how": "12/6 = 2; 12 × 6 / 6 = 12.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Five $15 meals and one water split six ways is $12.50 each, so the water drinker overpays by $12.50.",
+    "how": "75 / 6 = 12.5.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "With one of 6 friends picked at random to pay for each of 20 dinners, the chance at least one friend never pays is 15.2% (about 1 in 7). The chance one named friend never pays is (5/6)^20 = 2.6%.",
+    "how": "Inclusion-exclusion over which friends are missed: sum over k of (-1)^(k+1) C(6,k) ((6-k)/6)^20 = 0.152.",
+    "source": "https://en.wikipedia.org/wiki/Coupon_collector%27s_problem"
+   }
+  ]
+ },
+ {
+  "slug": "settle-up",
+  "title": "After the trip, who has to pay who back?",
+  "name": "Settling Up",
+  "area": "money",
+  "number": {
+   "var": "friends",
+   "guess": 5,
+   "note": "how many of you went",
+   "range": [
+    3,
+    10,
+    1
+   ],
+   "ask": "I drew {v} of you. How many went on your last trip?",
+   "go": "That's us",
+   "unit": "{v} friends"
+  },
+  "whatifs": [
+   {
+    "mode": "tangle",
+    "whatif": "everyone owes everyone something?",
+    "mystery": "Six friends, fifteen different IOUs, arrows everywhere. How many payments does it really take to clear the lot?",
+    "search": "simplify debts minimum transactions",
+    "bet": {
+     "q": "Six friends, 15 IOUs. What's the fewest payments that squares everyone up?",
+     "sides": [
+      "5 or fewer",
+      "At least 8"
+     ],
+     "answer": 0
+    },
+    "next": "add up what each friend is owed overall, then let the biggest ower pay the biggest owed",
+    "own": null
+   },
+   {
+    "mode": "circle",
+    "whatif": "you count the money that moves, not the payments?",
+    "mystery": "You owe Ana $10, Ana owes Ben $10, Ben owes you $10. Thirty dollars of debt.",
+    "search": "debt cancellation netting",
+    "bet": {
+     "q": "Three friends each owe the next one $10, round in a circle. How much money has to move?",
+     "sides": [
+      "$30",
+      "Nothing"
+     ],
+     "answer": 1
+    },
+    "next": "draw the three arrows, then shrink every arrow in the loop by the same amount",
+    "own": null
+   },
+   {
+    "mode": "fewer",
+    "whatif": "two of you happen to owe each other exactly the same?",
+    "mystery": "One fewer payment than friends always works. Can you ever beat it? Finding out is harder than it looks.",
+    "search": "splitwise debt simplification NP-complete",
+    "bet": {
+     "q": "Six friends. Can it ever be settled in fewer than 5 payments?",
+     "sides": [
+      "Never, it's always 5",
+      "Sometimes"
+     ],
+     "answer": 1
+    },
+    "next": "split the friends into two groups whose balances cancel inside each group and count the payments",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Any set of IOUs among n friends can be settled with at most n - 1 payments: work out each person's net balance, then repeatedly have the person who owes most pay the person owed most. Each payment clears at least one person.",
+    "how": "Seeded simulation: 3,000 random IOU tangles for each n from 3 to 10, settled greedily. The most payments ever needed was exactly n - 1 each time (5 for 6 friends).",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "If three friends each owe the next $10 in a circle, every net balance is zero, so no money needs to move.",
+    "how": "-10 + 10 = 0 for each friend.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Fewer than n - 1 payments is possible exactly when the friends split into groups whose balances each sum to zero (for example two pairs who owe each other the same). Finding the best split is the subset-sum problem, which is NP-complete.",
+    "how": "Example: balances +10, -10, +7, -7, +3, -3 settle in 3 payments, not 5.",
+    "source": "https://en.wikipedia.org/wiki/Subset_sum_problem"
+   }
+  ]
+ },
+ {
+  "slug": "lottery-ticket",
+  "title": "Is a lottery ticket ever worth the $2?",
+  "name": "Two Dollar Dream",
+  "area": "money",
+  "number": {
+   "var": "jackpot",
+   "guess": 100,
+   "note": "this week's jackpot, in millions of dollars",
+   "range": [
+    20,
+    2000,
+    10
+   ],
+   "ask": "I guessed a ${v} million jackpot. What is it this week?",
+   "go": "That's the jackpot",
+   "unit": "${v} million"
+  },
+  "whatifs": [
+   {
+    "mode": "weekly",
+    "whatif": "you buy one every week for 50 years?",
+    "mystery": "2,600 tickets. That has to add up to a decent chance by the time you're old. Doesn't it?",
+    "search": "odds of winning Powerball",
+    "bet": {
+     "q": "A ticket a week for 50 years. Is your chance of ever hitting the jackpot about 1 in 100, or about 1 in 100,000?",
+     "sides": [
+      "About 1 in 100",
+      "About 1 in 100,000"
+     ],
+     "answer": 1
+    },
+    "next": "draw one dot per ticket you'd ever buy next to a bar for all 292 million combinations",
+    "own": null
+   },
+   {
+    "mode": "everything",
+    "whatif": "you buy every single combination?",
+    "mystery": "$584 million buys every ticket there is. Then you can't lose. Can you?",
+    "search": "Stefan Mandel lottery",
+    "bet": {
+     "q": "Every combination costs $584 million. The jackpot is $800 million. One other person also wins. Did you come out ahead?",
+     "sides": [
+      "Yes, still ahead",
+      "No, you lost $184 million"
+     ],
+     "answer": 1
+    },
+    "next": "add a number of other winners and split the jackpot bar between them",
+    "own": null
+   },
+   {
+    "mode": "pattern",
+    "whatif": "you pick 1, 2, 3, 4, 5 and 6?",
+    "mystery": "It looks like it could never come up. The machine doesn't know what looks random.",
+    "search": "most popular lottery numbers",
+    "bet": {
+     "q": "1-2-3-4-5 with Powerball 6. Worse odds than a messy-looking pick?",
+     "sides": [
+      "Worse odds",
+      "Exactly the same"
+     ],
+     "answer": 1
+    },
+    "next": "draw the balls a thousand times and count how often any one fixed ticket matches",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Powerball draws 5 of 69 white balls and 1 of 26 red, so there are C(69,5) × 26 = 292,201,338 equally likely combinations. A ticket costs $2, so every combination costs $584,402,676.",
+    "how": "math.comb(69, 5) * 26 in Python; the same odds are on the Powerball page.",
+    "source": "https://en.wikipedia.org/wiki/Powerball"
+   },
+   {
+    "claim": "Counting only the jackpot, before tax and with nobody else winning, a $100 million jackpot is worth 34 cents per $2 ticket on average; it takes about $584 million to reach $2.",
+    "how": "100e6 / 292,201,338 = 0.342.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "2,600 tickets (one a week for 50 years) give about a 1 in 112,000 chance of ever winning the jackpot.",
+    "how": "292,201,338 / 2,600 = 112,385.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "If you hold every combination and one other ticket also wins an $800 million jackpot, you get $400 million for $584 million spent (smaller prizes and tax ignored).",
+    "how": "800 / 2 = 400 < 584.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "double-or-nothing",
+  "title": "A dollar a flip against a friend with more money. Who goes broke?",
+  "name": "Who Goes Broke",
+  "area": "money",
+  "number": {
+   "var": "my_money",
+   "guess": 5,
+   "note": "how many dollars you bring",
+   "range": [
+    1,
+    40,
+    1
+   ],
+   "ask": "I gave you ${v} against their $20. How much would you bring?",
+   "go": "That's my money",
+   "unit": "${v} against $20"
+  },
+  "whatifs": [
+   {
+    "mode": "long",
+    "whatif": "you count how long the game lasts?",
+    "mystery": "A dollar a flip, your $5 against their $20, until one of you has nothing.",
+    "search": "gambler's ruin expected duration",
+    "bet": {
+     "q": "$5 against $20, a dollar a flip. Is it over in about 20 flips or about 100?",
+     "sides": [
+      "About 20",
+      "About 100"
+     ],
+     "answer": 1
+    },
+    "next": "plot the game length for every starting amount from 1 to 24",
+    "own": null
+   },
+   {
+    "mode": "edge",
+    "whatif": "you win 55 flips in 100?",
+    "mystery": "They've got four times your money. You've got a small edge. Which matters more?",
+    "search": "gambler's ruin unfair coin",
+    "bet": {
+     "q": "You win 55% of flips, they start with 4 times your money. Who's more likely to go broke?",
+     "sides": [
+      "Me",
+      "Them"
+     ],
+     "answer": 1
+    },
+    "next": "slide the win chance from 50 to 60 and watch the chance you clean them out",
+    "own": {
+     "var": "win_chance",
+     "guess": 55,
+     "note": "how many flips in 100 you win",
+     "range": [
+      40,
+      70,
+      1
+     ],
+     "ask": "I gave you {v} wins in 100. How good are you really?"
+    }
+   },
+   {
+    "mode": "double",
+    "whatif": "you double your bet after every loss?",
+    "mystery": "One win and you're a dollar up, every time. It feels like a cheat code.",
+    "search": "martingale betting system",
+    "bet": {
+     "q": "Start at $1, double after each loss, with $63 to burn. Does this beat a fair coin?",
+     "sides": [
+      "Yes, you always end up ahead",
+      "No, one bad run wipes it out"
+     ],
+     "answer": 1
+    },
+    "next": "play a thousand nights with $63 each and add up all the wins and wipeouts",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Fair coin, $1 a flip, you start with a and your friend with b, play until one is broke: you win everything with chance a/(a+b) and the game lasts a × b flips on average. With $5 against $20 that's 20% and 100 flips.",
+    "how": "Standard gambler's ruin result, plus a 20,000-game seeded simulation: 19.8% and 100.4 flips.",
+    "source": "https://en.wikipedia.org/wiki/Gambler%27s_ruin"
+   },
+   {
+    "claim": "If you win each flip with chance 0.55, $5 against $20 makes you the winner 63.8% of the time.",
+    "how": "(1 - r^5) / (1 - r^25) with r = 0.45/0.55 gives 0.638; simulation gives 64.0%.",
+    "source": "https://en.wikipedia.org/wiki/Gambler%27s_ruin"
+   },
+   {
+    "claim": "Doubling after each loss from $1 with $63: you win $1 unless you lose 6 flips in a row (chance 1/64), which loses all $63. The average is (63/64)(1) - (1/64)(63) = 0, the same as not using a system.",
+    "how": "63/64 - 63/64 = 0.",
+    "source": "https://en.wikipedia.org/wiki/Martingale_(betting_system)"
+   }
+  ]
+ },
+ {
+  "slug": "raffle-tickets",
+  "title": "Should I buy more raffle tickets?",
+  "name": "Raffle Odds",
+  "area": "money",
+  "number": {
+   "var": "sold",
+   "guess": 200,
+   "note": "how many tickets everyone else bought",
+   "range": [
+    20,
+    2000,
+    10
+   ],
+   "ask": "I guessed {v} tickets sold. How many get sold at your school raffle?",
+   "go": "That's our raffle",
+   "unit": "{v} tickets sold"
+  },
+  "whatifs": [
+   {
+    "mode": "ninety",
+    "whatif": "you want to be almost sure of winning?",
+    "mystery": "Ten tickets is ten times better than one. So when does buying more stop being worth it?",
+    "search": "diminishing returns probability",
+    "bet": {
+     "q": "Others hold 200 tickets. For a 90% chance, do you need 180 tickets or 1,800?",
+     "sides": [
+      "180",
+      "1,800"
+     ],
+     "answer": 1
+    },
+    "next": "plot your chance of winning for every number of tickets from 1 to 2,000",
+    "own": null
+   },
+   {
+    "mode": "everyone",
+    "whatif": "everyone else buys ten times as many too?",
+    "mystery": "You bought 10 to get ahead. So did the whole school.",
+    "search": "arms race game theory",
+    "bet": {
+     "q": "Everyone buys 10 instead of 1, you included. What happened to your chance?",
+     "sides": [
+      "10 times better",
+      "Same as before"
+     ],
+     "answer": 1
+    },
+    "next": "multiply everyone's tickets by the same number and watch your slice of the bar",
+    "own": null
+   },
+   {
+    "mode": "money",
+    "whatif": "tickets are $1, the prize is $100, and you count the money?",
+    "mystery": "Each ticket you add is one more ticket yours have to beat.",
+    "search": "expected value of a raffle ticket",
+    "bet": {
+     "q": "$100 prize, $1 tickets, 200 sold to others. Is each ticket worth more to you if you buy 10 instead of 1?",
+     "sides": [
+      "Worth more each",
+      "Worth a bit less each"
+     ],
+     "answer": 1
+    },
+    "next": "draw what one ticket wins on average as you buy 1, 10, 50 and 200",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "With N tickets held by others and k by you, one prize: your chance is k/(N+k). At N = 200: 0.5% with 1 ticket, 4.8% with 10. Reaching 90% needs k = 9N = 1,800; 180 tickets gives 47%.",
+    "how": "1/201, 10/210, 1800/2000 = 0.9, 180/380 = 0.474.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "If every buyer multiplies their tickets by 10, k/(N+k) is unchanged.",
+    "how": "10k / (10N + 10k) = k / (N + k).",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "With a $100 prize, each of your tickets wins 100/(200+k) dollars on average: 49.8 cents if you hold 1, 47.6 cents each if you hold 10. Every $1 ticket loses money on average here.",
+    "how": "100/201 = 0.4975; 100/210 = 0.4762.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "pay-the-minimum",
+  "title": "I'll just pay $25 a month. When is it paid off?",
+  "name": "Twenty-Five a Month",
+  "area": "money",
+  "number": {
+   "var": "price",
+   "guess": 800,
+   "note": "the price of the thing you want",
+   "range": [
+    100,
+    3000,
+    50
+   ],
+   "ask": "I put ${v} on the card. What does the thing you want cost?",
+   "go": "That's the price",
+   "unit": "a ${v} buy"
+  },
+  "whatifs": [
+   {
+    "mode": "never",
+    "whatif": "it costs $1,300?",
+    "mystery": "Same card, same $25 a month. At some price the payments stop winning.",
+    "search": "credit card minimum payment trap",
+    "bet": {
+     "q": "$1,300 on the card, $25 a month. Is it paid off in ten years?",
+     "sides": [
+      "Yes, in the end",
+      "Never. The debt grows"
+     ],
+     "answer": 1
+    },
+    "next": "find the exact price where $25 a month only just keeps up",
+    "own": null
+   },
+   {
+    "mode": "ten",
+    "whatif": "you pay $10 more each month?",
+    "mystery": "$35 instead of $25. It doesn't sound like much of a change.",
+    "search": "how extra payments reduce credit card interest",
+    "bet": {
+     "q": "$800 at $35 a month instead of $25. Done a few months sooner, or about 20 months sooner?",
+     "sides": [
+      "A few months",
+      "About 20 months"
+     ],
+     "answer": 1
+    },
+    "next": "draw both payoff curves on the same axes and mark where each hits zero",
+    "own": {
+     "var": "monthly",
+     "guess": 35,
+     "note": "what you pay each month",
+     "range": [
+      20,
+      200,
+      5
+     ],
+     "ask": "I paid ${v} a month. What could you manage?"
+    }
+   },
+   {
+    "mode": "payday",
+    "whatif": "it's a two-week loan: borrow $100, pay back $115?",
+    "mystery": "$15 doesn't sound like much to borrow $100. Stretch it over a year.",
+    "search": "payday loan APR",
+    "bet": {
+     "q": "$15 to borrow $100 for two weeks. As a yearly rate, is that 15% or nearer 400%?",
+     "sides": [
+      "15%",
+      "Nearer 400%"
+     ],
+     "answer": 1
+    },
+    "next": "roll the loan over every two weeks for a year and watch what you owe",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: a card charging 24% a year, added as 2% of the balance each month, with a fixed payment and nothing else bought. $800 at $25 a month takes 52 months and costs $1,290 in all. At $35 a month it takes 31 months and $1,080.",
+    "how": "Month-by-month loop in Python: balance × 1.02, minus the payment, until zero.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Under the same model the first month's interest on $1,300 is $26, more than the $25 payment, so the balance rises every month and is never paid off. The break-even price is $1,250.",
+    "how": "1300 × 0.02 = 26 > 25; the loop never reaches zero in 2,000 months.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "A $15 fee on a two-week $100 loan is 15% per two weeks: 26 × 15% = 390% a year as a simple rate.",
+    "how": "0.15 × 26 = 3.9. (Rolled over with compounding it is 1.15^26, about 38 times the loan.)",
+    "source": "https://en.wikipedia.org/wiki/Payday_loan"
+   }
+  ]
+ },
+ {
+  "slug": "million-in-a-backpack",
+  "title": "Could I carry a million dollars in my backpack?",
+  "name": "Carrying a Million",
+  "area": "money",
+  "number": {
+   "var": "carry_kg",
+   "guess": 10,
+   "note": "the heaviest your school bag gets, in kg",
+   "range": [
+    2,
+    40,
+    1
+   ],
+   "ask": "I guessed your bag tops out at {v} kg. What's the heaviest yours gets?",
+   "go": "That's my bag",
+   "unit": "{v} kg"
+  },
+  "whatifs": [
+   {
+    "mode": "singles",
+    "whatif": "it's all in $1 bills?",
+    "mystery": "Every bill weighs the same gram, whatever's printed on it.",
+    "search": "how much does a million dollars weigh",
+    "bet": {
+     "q": "A million dollars in $1 bills. About as heavy as you, or as heavy as a small car?",
+     "sides": [
+      "About as heavy as me",
+      "As heavy as a small car"
+     ],
+     "answer": 1
+    },
+    "next": "swap the bill from 100 to 20 to 1 and watch the weight bar",
+    "own": null
+   },
+   {
+    "mode": "stack",
+    "whatif": "you stack it instead of weighing it?",
+    "mystery": "A million in $100 bills stands about waist high. Now make it a billion.",
+    "search": "how tall is a stack of a billion dollars",
+    "bet": {
+     "q": "A billion dollars in $100 bills, in one stack. As tall as a house, or over a kilometre?",
+     "sides": [
+      "As tall as a house",
+      "Over a kilometre"
+     ],
+     "answer": 1
+    },
+    "next": "stack a thousand, a million and a billion side by side on a height axis",
+    "own": null
+   },
+   {
+    "mode": "pennies",
+    "whatif": "it's all in pennies?",
+    "mystery": "A hundred million coins. Forget the backpack. What would you even need?",
+    "search": "how much does a million dollars in pennies weigh",
+    "bet": {
+     "q": "A million dollars in pennies. 2.5 tonnes or 250 tonnes?",
+     "sides": [
+      "2.5 tonnes",
+      "250 tonnes"
+     ],
+     "answer": 1
+    },
+    "next": "change the coin to a quarter and see how many tonnes come off",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "A US bill of any value weighs about 1 gram and measures 6.14 × 2.61 × 0.0043 inches. So $1 million is 10,000 bills = 10 kg in $100s, 50 kg in $20s and 1,000 kg in $1s.",
+    "how": "Bill weight and size from the one-dollar bill page (which cites uscurrency.gov), then 1,000,000 / 100 × 1 g and so on.",
+    "source": "https://en.wikipedia.org/wiki/United_States_one-dollar_bill"
+   },
+   {
+    "claim": "10,000 bills stack 43 inches (1.09 m) high; a billion dollars in $100 bills is 10 million bills, 1.09 km.",
+    "how": "10,000 × 0.0043 in = 43 in = 1.092 m; × 1,000 = 1,092 m.",
+    "source": "https://en.wikipedia.org/wiki/United_States_one-dollar_bill"
+   },
+   {
+    "claim": "A penny weighs 2.5 g and a quarter 5.67 g, so $1 million is 250 tonnes of pennies or 22.7 tonnes of quarters.",
+    "how": "100,000,000 × 2.5 g = 250,000 kg; 4,000,000 × 5.67 g = 22,680 kg.",
+    "source": "https://en.wikipedia.org/wiki/Penny_(United_States_coin)"
+   }
+  ]
+ },
+ {
+  "slug": "phone-insurance",
+  "title": "Is phone insurance worth it?",
+  "name": "Cracked Screen Maths",
+  "area": "phones",
+  "number": {
+   "var": "crack_chance",
+   "guess": 25,
+   "note": "your chance of cracking your screen in a year, in percent",
+   "range": [
+    5,
+    100,
+    5
+   ],
+   "ask": "I guessed a {v}% chance you crack your screen this year. What's it really, going by your record?",
+   "go": "That's my record",
+   "unit": "{v}% a year"
+  },
+  "whatifs": [
+   {
+    "mode": "clumsy",
+    "whatif": "you crack one every single year?",
+    "mystery": "For most people the company wins. Somewhere there's a level of clumsy where you do.",
+    "search": "expected value of insurance",
+    "bet": {
+     "q": "You crack a screen every year. Is the $8 a month worth it now?",
+     "sides": [
+      "Still not worth it",
+      "Yes, by a lot"
+     ],
+     "answer": 1
+    },
+    "next": "slide crack_chance up until the two cost bars cross and note where",
+    "own": null
+   },
+   {
+    "mode": "jar",
+    "whatif": "you put the $8 a month in a jar instead?",
+    "mystery": "Be your own insurance company. The jar fills slowly, and screens don't wait.",
+    "search": "self insurance vs insurance",
+    "bet": {
+     "q": "A jar instead of insurance, 25% crack chance a year. Is your first crack more likely to come before the jar can pay for it?",
+     "sides": [
+      "No, the jar gets there first",
+      "Yes, the crack comes first"
+     ],
+     "answer": 1
+    },
+    "next": "drop a crack at a random month and check the jar, a thousand times over",
+    "own": null
+   },
+   {
+    "mode": "company",
+    "whatif": "you're the company, with 1,000 customers?",
+    "mystery": "A quarter of them will cost you $251 each. You still sleep fine. Why?",
+    "search": "how insurance companies make money law of large numbers",
+    "bet": {
+     "q": "1,000 customers, 25% crack a screen. Is the company's profit closer to $3,000 or $30,000 a year?",
+     "sides": [
+      "$3,000",
+      "$30,000"
+     ],
+     "answer": 1
+    },
+    "next": "simulate the 1,000 customers for 50 different years and see how little the profit moves",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Made-up plan (not a real one): $8 a month, a $29 fee per repair, and a repair that costs $280 without cover. With a crack chance p per year, insured costs 96 + 29p and uninsured 280p on average. At 25% that is $103 against $70; they tie at p = 38%; at one crack a year it is $125 against $280.",
+    "how": "96 / (280 - 29) = 0.382; 96 + 29 × 0.25 = 103.25; 280 × 0.25 = 70.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "An $8-a-month jar reaches $280 after 35 months. With a 25% crack chance per year (a constant rate), the first crack arrives before month 35 with chance 57%.",
+    "how": "1 - 0.75^(35/12) = 0.568.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "With 1,000 customers and 250 cracks the company takes in 1,000 × 96 + 250 × 29 = $103,250 and pays 250 × 280 = $70,000, keeping about $33,000.",
+    "how": "103,250 - 70,000 = 33,250.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "coin-roll",
+  "title": "Roll one coin round another. How many times does it spin?",
+  "name": "The Extra Spin",
+  "area": "money",
+  "number": {
+   "var": "times_wider",
+   "guess": 1,
+   "note": "how many times wider the still coin is",
+   "range": [
+    1,
+    6,
+    1
+   ],
+   "ask": "I made the still coin {v} times as wide as the rolling one. Try it with two coins you've got. How do yours compare?",
+   "go": "Those are my coins",
+   "unit": "{v} times as wide"
+  },
+  "whatifs": [
+   {
+    "mode": "big",
+    "whatif": "the still coin is three times as wide?",
+    "mystery": "Three times the edge to roll along. So three spins. Count them anyway.",
+    "search": "coin rotation paradox",
+    "bet": {
+     "q": "Rolling round a coin three times as wide. 3 spins or 4?",
+     "sides": [
+      "3",
+      "4"
+     ],
+     "answer": 1
+    },
+    "next": "put an arrow on the rolling coin and count each time it points up again",
+    "own": null
+   },
+   {
+    "mode": "inside",
+    "whatif": "it rolls round the inside of a ring?",
+    "mystery": "Outside, you get one spin more than you'd think. Inside the ring, something else happens.",
+    "search": "hypocycloid rolling inside a circle",
+    "bet": {
+     "q": "Inside a ring three times its size. 3 spins or 2?",
+     "sides": [
+      "3",
+      "2"
+     ],
+     "answer": 1
+    },
+    "next": "move the coin's centre to the inside track and count the arrow again",
+    "own": null
+   },
+   {
+    "mode": "earth",
+    "whatif": "the coin is the Earth going round the Sun?",
+    "mystery": "You get 365 sunrises a year. The Earth is rolling round something too.",
+    "search": "sidereal day vs solar day",
+    "bet": {
+     "q": "365 sunrises in a year. How many times does the Earth actually spin?",
+     "sides": [
+      "365",
+      "366"
+     ],
+     "answer": 1
+    },
+    "next": "give the coin 365 spins per lap and count the turns against the far-off stars",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "A coin of radius r rolling without slipping once round a fixed coin of radius R turns R/r + 1 times: 2 for equal coins, 4 when the fixed coin is three times as wide.",
+    "how": "The rolling coin's centre travels a circle of radius R + r, which is (R + r)/r of its own circumference. Stated on the paradox's page.",
+    "source": "https://en.wikipedia.org/wiki/Coin_rotation_paradox"
+   },
+   {
+    "claim": "Rolling inside a ring of radius R, the coin turns R/r - 1 times: 2 for a ring three times its size.",
+    "how": "Same argument: the centre travels a circle of radius R - r.",
+    "source": "https://en.wikipedia.org/wiki/Coin_rotation_paradox"
+   },
+   {
+    "claim": "In a 365-day year the Earth turns about 366 times relative to the stars, one more than the number of sunrises.",
+    "how": "Stated on the sidereal time page; it is the same plus-one as the coin.",
+    "source": "https://en.wikipedia.org/wiki/Sidereal_time"
+   }
+  ]
+ },
+ {
+  "slug": "hundred-envelopes",
+  "title": "The 100 envelope challenge: how much is that really?",
+  "name": "A Hundred Envelopes",
+  "area": "money",
+  "number": {
+   "var": "envelopes",
+   "guess": 100,
+   "note": "how many envelopes you'd number",
+   "range": [
+    10,
+    365,
+    1
+   ],
+   "ask": "I numbered {v} envelopes. How many would you really do?",
+   "go": "That's my stack",
+   "unit": "{v} envelopes"
+  },
+  "whatifs": [
+   {
+    "mode": "order",
+    "whatif": "you fill them in order, 1 then 2 then 3?",
+    "mystery": "Envelope 1 is easy. Envelope 100 is a hundred dollars in one go. Where does the money pile up?",
+    "search": "sum of 1 to 100 Gauss",
+    "bet": {
+     "q": "You're halfway through the envelopes, in order. Have you saved half the money?",
+     "sides": [
+      "About half",
+      "Only a quarter"
+     ],
+     "answer": 1
+    },
+    "next": "colour the first half of the staircase and compare its area to the rest",
+    "own": null
+   },
+   {
+    "mode": "double",
+    "whatif": "you do 200 envelopes instead?",
+    "mystery": "Twice the envelopes. Your gut says twice the money.",
+    "search": "triangular numbers",
+    "bet": {
+     "q": "200 envelopes instead of 100. Twice the money, or four times?",
+     "sides": [
+      "Twice",
+      "Four times"
+     ],
+     "answer": 1
+    },
+    "next": "double envelopes and stack the new total next to the old one",
+    "own": null
+   },
+   {
+    "mode": "penny",
+    "whatif": "you do it in pennies, one more every day for a year?",
+    "mystery": "A penny on day 1, two on day 2. It sounds like nothing.",
+    "search": "365 day penny challenge",
+    "bet": {
+     "q": "A penny more each day for a year. Do you end up with less than $100, or way more?",
+     "sides": [
+      "Less than $100",
+      "Way more"
+     ],
+     "answer": 1
+    },
+    "next": "set envelopes to 365 and switch the unit from dollars to cents",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Envelopes numbered 1 to n hold n(n+1)/2 dollars in total: $5,050 for 100 and $20,100 for 200, which is 3.98 times as much.",
+    "how": "100 × 101 / 2 = 5050; 200 × 201 / 2 = 20100.",
+    "source": "https://en.wikipedia.org/wiki/Triangular_number"
+   },
+   {
+    "claim": "Filled in order, the first 50 of 100 envelopes hold $1,275, which is 25% of the total.",
+    "how": "50 × 51 / 2 = 1275; 1275 / 5050 = 0.252.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "One more penny every day for 365 days adds up to 66,795 cents, $667.95.",
+    "how": "365 × 366 / 2 = 66,795.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "start-saving-early",
+  "title": "Does it matter when I start saving?",
+  "name": "Ten Years Early",
+  "area": "money",
+  "number": {
+   "var": "monthly",
+   "guess": 20,
+   "note": "dollars you could put away each month",
+   "range": [
+    5,
+    200,
+    5
+   ],
+   "ask": "I guessed ${v} a month. What could you actually put away?",
+   "go": "That's what I can save",
+   "unit": "${v} a month"
+  },
+  "whatifs": [
+   {
+    "mode": "race",
+    "whatif": "you save for ten years and then stop?",
+    "mystery": "Ana saves from 15 to 25 and never adds another cent. Ben starts at 25 and saves the same amount every year until 65.",
+    "search": "start saving early compound interest",
+    "bet": {
+     "q": "Both get 7% a year. Ben puts in four times as much as Ana. Who has more at 65?",
+     "sides": [
+      "Ben",
+      "Ana"
+     ],
+     "answer": 1
+    },
+    "next": "move Ana's start a year later at a time until Ben catches her",
+    "own": null
+   },
+   {
+    "mode": "low",
+    "whatif": "the money only earns 3% a year?",
+    "mystery": "The race was close at 7%. A bank account pays a lot less than that.",
+    "search": "effect of interest rate on compound growth",
+    "bet": {
+     "q": "Same race at 3% a year. Is Ana still ahead at 65?",
+     "sides": [
+      "Still Ana",
+      "Ben now"
+     ],
+     "answer": 1
+    },
+    "next": "slide the rate from 3 to 8 and find where the two lines swap",
+    "own": {
+     "var": "rate",
+     "guess": 3,
+     "note": "percent your savings grow each year",
+     "range": [
+      1,
+      10,
+      1
+     ],
+     "ask": "I set it to {v}% a year. Try the rate on a real savings account."
+    }
+   },
+   {
+    "mode": "prices",
+    "whatif": "prices go up 3% a year the whole time?",
+    "mystery": "The number at 65 looks huge. So will the price of a sandwich.",
+    "search": "real vs nominal value inflation",
+    "bet": {
+     "q": "50 years of prices rising 3% a year. Does the pile buy about half as much as it sounds, or under a quarter?",
+     "sides": [
+      "About half",
+      "Under a quarter"
+     ],
+     "answer": 1
+    },
+    "next": "divide the pile by the price level each year and draw both lines",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: the same amount goes in at the start of each year and everything grows 7% a year (an assumed long-run return, not a promise). Ana (10 deposits, ages 15 to 24) ends at 65 with 221 times one year's deposit; Ben (40 deposits, ages 25 to 64) ends with 214 times. Ana wins while putting in a quarter as much.",
+    "how": "Python sum of (1.07)^(65 - age) over each saver's deposit years: 221.4 and 213.6. The scene's yearly deposit is 12 × monthly.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "At 3% the same race gives Ana 38.5 and Ben 77.7, so Ben wins. The swap happens between 6% and 7%.",
+    "how": "Same sum at 3%, 5%, 6%, 7%, 8%: Ana 38.5, 93.0, 143.7, 221.4, 339.9; Ben 77.7, 126.8, 164.0, 213.6, 279.8.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Prices rising 3% a year for 50 years multiply by 4.38, so a dollar then buys what 23 cents buys now.",
+    "how": "1.03^50 = 4.384; 1/4.384 = 0.228.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "save-the-change",
+  "title": "If I save the change from everything I buy, what do I get?",
+  "name": "Keep the Change",
+  "area": "money",
+  "number": {
+   "var": "buys",
+   "guess": 10,
+   "note": "how many things you pay for in a week",
+   "range": [
+    1,
+    40,
+    1
+   ],
+   "ask": "I guessed you buy {v} things a week. How many is it really?",
+   "go": "That's my week",
+   "unit": "{v} buys a week"
+  },
+  "whatifs": [
+   {
+    "mode": "ninety-nine",
+    "whatif": "every price ends in .99?",
+    "mystery": "Round-ups work because prices land anywhere. Shops don't put them anywhere.",
+    "search": "why do prices end in 99",
+    "bet": {
+     "q": "Every price ends in .99. Is a year of round-ups about $250 or about $5?",
+     "sides": [
+      "About $250",
+      "About $5"
+     ],
+     "answer": 1
+    },
+    "next": "make every price end in 99 and rerun the year",
+    "own": null
+   },
+   {
+    "mode": "tax",
+    "whatif": "the till adds 8% tax to those .99 prices?",
+    "mystery": "$9.99 was one cent from a round number. After tax it's $10.79.",
+    "search": "sales tax rounding",
+    "bet": {
+     "q": "Prices end in .99, then 8% tax goes on. Are the round-ups still tiny?",
+     "sides": [
+      "Still tiny",
+      "Back to about 50¢ each"
+     ],
+     "answer": 1
+    },
+    "next": "multiply each price by 1.08 before rounding and plot the cents left over",
+    "own": null
+   },
+   {
+    "mode": "nearest",
+    "whatif": "the app rounds to the nearest dollar, up or down?",
+    "mystery": "Half the time it takes a bit, half the time it gives a bit back.",
+    "search": "rounding errors cancel out",
+    "bet": {
+     "q": "Round to the nearest dollar for a year. Do you end up way ahead, or about even?",
+     "sides": [
+      "Way ahead",
+      "About even"
+     ],
+     "answer": 1
+    },
+    "next": "keep a running total of the ups and downs and watch it wander round zero",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: the cents on each price are equally likely to be anything from 00 to 99, and a .00 price rounds up by nothing. The average round-up is 49.5 cents, so 10 buys a week saves about $257 a year.",
+    "how": "Average of (100 - c) mod 100 over c = 0..99 is 49.5; 10 × 52 × 0.495 = 257.4.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "If every price ends in .99 the round-up is 1 cent each: $5.20 a year at 10 buys a week.",
+    "how": "10 × 52 × 0.01 = 5.2.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Adding 8% tax to prices of $0.99, $1.99, ... $48.99 and rounding to the cent spreads the cents out again: the average round-up is 50 cents.",
+    "how": "Python: round(price × 1.08) for the 49 prices, average of the round-ups = 49.98 cents.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Rounding to the nearest dollar (under 50 cents down, 50 and over up) moves you 0.5 cents per buy on average, so the yearly total stays near zero.",
+    "how": "Average of the signed change over c = 0..99 is +0.5 cents.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "dimes-or-quarters",
+  "title": "Is a jar of quarters worth more than a jar of dimes?",
+  "name": "Dimes vs Quarters",
+  "area": "money",
+  "number": {
+   "var": "pounds",
+   "guess": 5,
+   "note": "how many pounds your coin jar weighs",
+   "range": [
+    1,
+    50,
+    1
+   ],
+   "ask": "I guessed a {v}-pound jar. Pick yours up. How heavy is it?",
+   "go": "That's my jar",
+   "unit": "a {v}-pound jar"
+  },
+  "whatifs": [
+   {
+    "mode": "weigh",
+    "whatif": "you weigh them instead of counting?",
+    "mystery": "A quarter is worth two and a half dimes. Put a pound of each on the scales.",
+    "search": "dime and quarter weight ratio silver",
+    "bet": {
+     "q": "A pound of dimes or a pound of quarters. Which is worth more?",
+     "sides": [
+      "The quarters",
+      "Exactly the same"
+     ],
+     "answer": 1
+    },
+    "next": "drop coins on each side of a scale until both read one pound, counting the money",
+    "own": null
+   },
+   {
+    "mode": "nickels",
+    "whatif": "the jar is all nickels?",
+    "mystery": "The nickel is the fat one. It's worth half a dime and weighs more than two.",
+    "search": "value per pound of US coins",
+    "bet": {
+     "q": "A pound of nickels against a pound of dimes. Worth half as much, or less than a quarter as much?",
+     "sides": [
+      "Half as much",
+      "Less than a quarter"
+     ],
+     "answer": 1
+    },
+    "next": "add a bar for pennies and nickels and sort the four coins by dollars per pound",
+    "own": null
+   },
+   {
+    "mode": "stack",
+    "whatif": "you stack them as tall as you are?",
+    "mystery": "Dimes are thinner, so more fit in the stack. Quarters are worth more each.",
+    "search": "how many coins in a stack",
+    "bet": {
+     "q": "Two stacks as tall as you, one of dimes, one of quarters. Which is worth more?",
+     "sides": [
+      "Dimes, there are more of them",
+      "Quarters"
+     ],
+     "answer": 1
+    },
+    "next": "set the stack height to your own height and count both stacks",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "A dime weighs 2.268 g and a quarter 5.670 g, exactly 2.5 times as much, so a pound of either is worth the same: $20.00 (200 dimes or 80 quarters).",
+    "how": "453.592 / 2.268 × 0.10 = 20.00; 453.592 / 5.670 × 0.25 = 20.00. Weights from the coins' pages.",
+    "source": "https://en.wikipedia.org/wiki/Dime_(United_States_coin)"
+   },
+   {
+    "claim": "A nickel weighs 5.000 g and a penny 2.5 g, so a pound of nickels is worth $4.54 (23% of a pound of dimes) and a pound of pennies $1.81.",
+    "how": "453.592 / 5 × 0.05 = 4.54; 453.592 / 2.5 × 0.01 = 1.81.",
+    "source": "https://en.wikipedia.org/wiki/Nickel_(United_States_coin)"
+   },
+   {
+    "claim": "A dime is 1.35 mm thick and a quarter 1.75 mm. A 170 cm stack holds 1,259 dimes ($125.90) or 971 quarters ($242.90).",
+    "how": "1700 / 1.35 = 1259; 1700 / 1.75 = 971.",
+    "source": "https://en.wikipedia.org/wiki/Quarter_(United_States_coin)"
+   }
+  ]
+ },
+ {
+  "slug": "interest-every-second",
+  "title": "Would interest paid every second make me rich?",
+  "name": "Interest Every Second",
+  "area": "money",
+  "number": {
+   "var": "savings",
+   "guess": 100,
+   "note": "dollars you have saved",
+   "range": [
+    10,
+    5000,
+    10
+   ],
+   "ask": "I started you on ${v}. How much have you really got saved?",
+   "go": "That's my savings",
+   "unit": "${v} saved"
+  },
+  "whatifs": [
+   {
+    "mode": "second",
+    "whatif": "the bank adds interest every second instead of once a year?",
+    "mystery": "Interest on your interest, 31 million times a year. That has to snowball.",
+    "search": "continuous compounding",
+    "bet": {
+     "q": "5% a year, added every second instead of once. Way more money, or pennies more?",
+     "sides": [
+      "Way more",
+      "Pennies more"
+     ],
+     "answer": 1
+    },
+    "next": "split the year into 1, 12, 365 and then a million pieces and plot the year-end total",
+    "own": null
+   },
+   {
+    "mode": "hundred",
+    "whatif": "the rate was 100% a year, added every instant?",
+    "mystery": "Once a year, $1 becomes $2. Chop the year finer and finer and it climbs. Where does it stop?",
+    "search": "e compound interest Bernoulli",
+    "bet": {
+     "q": "100% a year, added non-stop. Does $1 grow without limit, or stop short of $3?",
+     "sides": [
+      "No limit",
+      "Stops short of $3"
+     ],
+     "answer": 1
+    },
+    "next": "set the rate to 100 and keep doubling the number of pieces",
+    "own": null
+   },
+   {
+    "mode": "double",
+    "whatif": "you count the years until it doubles?",
+    "mystery": "5% a year. A hundred divided by five says twenty years.",
+    "search": "rule of 72",
+    "bet": {
+     "q": "At 5% a year, when has your money doubled: 20 years, or about 14?",
+     "sides": [
+      "20 years",
+      "About 14"
+     ],
+     "answer": 1
+    },
+    "next": "grow the bar a year at a time and stop it when it's twice as tall",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "$100 at 5% a year ends the year at $105.00 if interest is added once, $105.12 monthly, $105.13 daily and $105.13 every second (the limit is 100 × e^0.05 = 105.127).",
+    "how": "100 × (1 + 0.05/n)^n for n = 1, 12, 365, 31,536,000.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "At 100% a year, $1 becomes $2 added once, $2.71 added daily, and never passes e = 2.718... however finely the year is cut.",
+    "how": "(1 + 1/n)^n for n = 365 is 2.7146; the limit is e.",
+    "source": "https://en.wikipedia.org/wiki/E_(mathematical_constant)"
+   },
+   {
+    "claim": "Money growing 5% a year doubles in 14.2 years (the rule of 72 says 72/5 = 14.4).",
+    "how": "ln 2 / ln 1.05 = 14.21.",
+    "source": "https://en.wikipedia.org/wiki/Rule_of_72"
+   }
+  ]
+ },
+ {
+  "slug": "subscriptions",
+  "title": "What do my subscriptions really cost me?",
+  "name": "The Monthly Drip",
+  "area": "money",
+  "number": {
+   "var": "monthly",
+   "guess": 30,
+   "note": "what your subscriptions add up to each month, in dollars",
+   "range": [
+    5,
+    150,
+    1
+   ],
+   "ask": "I guessed ${v} a month. Add yours up. What do you get?",
+   "go": "That's my total",
+   "unit": "${v} a month"
+  },
+  "whatifs": [
+   {
+    "mode": "yearly",
+    "whatif": "you pay yearly and get 2 months free?",
+    "mystery": "Twelve months for the price of ten. A deal, as long as you stay.",
+    "search": "annual vs monthly subscription break even",
+    "bet": {
+     "q": "You take the yearly deal, then stop using it after 9 months. Did yearly still win?",
+     "sides": [
+      "Yes",
+      "No, monthly was cheaper"
+     ],
+     "answer": 1
+    },
+    "next": "draw both plans as lines over 12 months and mark where they cross",
+    "own": null
+   },
+   {
+    "mode": "rises",
+    "whatif": "the price goes up 10% every year?",
+    "mystery": "A dollar or two more each year. You barely notice it happen.",
+    "search": "subscription price increases compound",
+    "bet": {
+     "q": "Up 10% a year. Over ten years do you pay a bit more than planned, or over half as much again?",
+     "sides": [
+      "A bit more",
+      "Over half as much again"
+     ],
+     "answer": 1
+    },
+    "next": "stack ten yearly bars with the rise and ten without and compare the two totals",
+    "own": null
+   },
+   {
+    "mode": "hours",
+    "whatif": "you count it in hours of work?",
+    "mystery": "Dollars a month is the shop's way of saying it. What's yours?",
+    "search": "time cost of money",
+    "bet": {
+     "q": "At $12 an hour, is a year of $30 a month about a day's work or most of a week's?",
+     "sides": [
+      "About a day's",
+      "Most of a week's"
+     ],
+     "answer": 1
+    },
+    "next": "divide the yearly total by an hourly wage and draw it as blocks of hours on a week",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "$30 a month is $360 a year and $3,600 over ten years.",
+    "how": "30 × 12 = 360.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "A yearly plan priced at 10 months costs the same as paying monthly for 10 months, so quitting after 9 months means monthly would have cost less.",
+    "how": "10 × 30 = 300 > 9 × 30 = 270.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "If the price rises 10% each year, ten years cost $5,737 instead of $3,600: 59% more.",
+    "how": "360 × (1.1^10 - 1) / 0.1 = 5737.5; 5737.5 / 3600 = 1.59.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "$360 at $12 an hour is 30 hours of work, three quarters of a 40-hour week.",
+    "how": "360 / 12 = 30.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "doubling-penny",
+  "title": "A penny that doubles every day for a month, or a million dollars?",
+  "name": "The Doubling Penny",
+  "area": "money",
+  "number": {
+   "var": "days",
+   "guess": 30,
+   "note": "how many days the deal runs",
+   "range": [
+    1,
+    31,
+    1
+   ],
+   "ask": "I ran it for {v} days. How many days are in this month?",
+   "go": "That's this month",
+   "unit": "{v} days"
+  },
+  "whatifs": [
+   {
+    "mode": "february",
+    "whatif": "the month is February?",
+    "mystery": "28 days instead of 30. You lose two days out of thirty.",
+    "search": "penny doubled every day for 30 days",
+    "bet": {
+     "q": "Two days shorter. Does that cost you a little, or three quarters of the money?",
+     "sides": [
+      "A little",
+      "Three quarters"
+     ],
+     "answer": 1
+    },
+    "next": "set days to 28 and compare the last bar with day 30's",
+    "own": null
+   },
+   {
+    "mode": "halfway",
+    "whatif": "you check in halfway, on day 15?",
+    "mystery": "Half the month gone. You'd hope to be at least a few thousand in.",
+    "search": "exponential growth second half of the chessboard",
+    "bet": {
+     "q": "Day 15 of 30. Is that day's payment over $1,000?",
+     "sides": [
+      "Yes",
+      "No, about $164"
+     ],
+     "answer": 1
+    },
+    "next": "mark the first day the bar passes 100 dollars, then the first day it passes a million",
+    "own": null
+   },
+   {
+    "mode": "fold",
+    "whatif": "you fold a banknote in half that many times instead?",
+    "mystery": "Same doubling, but with thickness. A bill is about a tenth of a millimetre.",
+    "search": "folding paper 42 times to the moon",
+    "bet": {
+     "q": "Fold a bill in half 30 times, if you could. Taller than a house, or higher than planes fly?",
+     "sides": [
+      "Taller than a house",
+      "Higher than planes fly"
+     ],
+     "answer": 1
+    },
+    "next": "swap cents for millimetres and plot the stack's height on a ladder of landmarks",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "A penny doubled every day pays 2^(d-1) cents on day d: $5,368,709.12 on day 30 alone, and $10,737,418.23 over the 30 days.",
+    "how": "2^29 / 100 and (2^30 - 1) / 100.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "On day 28 the payment is $1,342,177.28, a quarter of day 30's, so stopping two days early loses 75%.",
+    "how": "2^27 / 2^29 = 0.25.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "On day 15 the payment is $163.84; it first passes $100 that day.",
+    "how": "2^14 = 16,384 cents; 2^13 = 8,192 cents.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "A US bill is 0.0043 inches (0.109 mm) thick. Doubling that 30 times gives 117 km, about ten times the height airliners cruise at.",
+    "how": "0.0043 × 25.4 mm × 2^30 = 117.3 km. Bill thickness from the one-dollar bill page.",
+    "source": "https://en.wikipedia.org/wiki/United_States_one-dollar_bill"
+   }
+  ]
+ },
+ {
+  "slug": "roll-for-allowance",
+  "title": "Roll a die for my allowance, or take a sure $3?",
+  "name": "Roll for It",
+  "area": "money",
+  "number": {
+   "var": "sure",
+   "guess": 3,
+   "note": "the sure amount on offer, in dollars",
+   "range": [
+    1,
+    6,
+    1
+   ],
+   "ask": "I offered a sure ${v}. What do you actually get a week?",
+   "go": "That's my allowance",
+   "unit": "a sure ${v}"
+  },
+  "whatifs": [
+   {
+    "mode": "reroll",
+    "whatif": "you get one reroll if you hate your number?",
+    "mystery": "A second chance has to be worth something. But when do you use it?",
+    "search": "expected value with one reroll",
+    "bet": {
+     "q": "With one reroll allowed, is the die worth more than $4 a week on average?",
+     "sides": [
+      "No",
+      "Yes"
+     ],
+     "answer": 1
+    },
+    "next": "try rerolling on a 1, then on 1 or 2, and so on, and plot the average for each rule",
+    "own": null
+   },
+   {
+    "mode": "lower",
+    "whatif": "you roll two dice and keep the lower one?",
+    "mystery": "Two dice sounds generous. Read the small print.",
+    "search": "expected minimum of two dice",
+    "bet": {
+     "q": "Two dice, keep the lower. Still better than the sure $3?",
+     "sides": [
+      "Still better",
+      "Worse now"
+     ],
+     "answer": 1
+    },
+    "next": "fill a 6 by 6 grid with the lower of each pair and take the average",
+    "own": null
+   },
+   {
+    "mode": "petersburg",
+    "whatif": "the pot starts at $1 and doubles on every heads until the first tails?",
+    "mystery": "On average this game pays more than any number you can name. Play it and see what you get.",
+    "search": "St. Petersburg paradox",
+    "bet": {
+     "q": "Doubling pot, yours at the first tails. How often do you walk away with more than $8?",
+     "sides": [
+      "About half the time",
+      "About 1 time in 16"
+     ],
+     "answer": 1
+    },
+    "next": "play it a thousand times and draw how many times each payout shows up",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "One fair die pays $3.50 on average. With one optional reroll the best rule is to reroll a 1, 2 or 3, which averages $4.25.",
+    "how": "Average for each cut-off k (reroll if the roll is k or less): 3.92, 4.17, 4.25, 4.17, 3.92 for k = 1..5.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "The lower of two dice averages 91/36 = $2.53; the higher averages 161/36 = $4.47.",
+    "how": "Enumerated all 36 pairs.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Pot starts at $1, doubles on each heads, paid at the first tails: you get more than $8 only with four or more heads in a row, chance 1/16. The median payout is $1 or $2 even though the average has no limit.",
+    "how": "P(4 heads first) = 1/16; 200,000-game seeded simulation gives 6.3% above $8 and median $2.",
+    "source": "https://en.wikipedia.org/wiki/St._Petersburg_paradox"
+   }
+  ]
+ },
+ {
+  "slug": "allowance-by-age",
+  "title": "My sister's older so she gets more. Does the gap ever close?",
+  "name": "A Dollar a Year",
+  "area": "money",
+  "number": {
+   "var": "age",
+   "guess": 13,
+   "note": "how old you are",
+   "range": [
+    5,
+    17,
+    1
+   ],
+   "ask": "I made you {v}. How old are you?",
+   "go": "That's my age",
+   "unit": "{v} years old"
+  },
+  "whatifs": [
+   {
+    "mode": "total",
+    "whatif": "you add up everything you each get by 18?",
+    "mystery": "A dollar a week for every year of your age. She's 3 years older, so every week she gets $3 more.",
+    "search": "arithmetic series sum",
+    "bet": {
+     "q": "Add up every week until you each turn 18. Who was paid more in total?",
+     "sides": [
+      "She was",
+      "Exactly the same"
+     ],
+     "answer": 1
+    },
+    "next": "draw both staircases from age 5 to 18 and slide hers three years to the right",
+    "own": null
+   },
+   {
+    "mode": "twice",
+    "whatif": "you look back to when she was twice your age?",
+    "mystery": "When you were 3 she was 6, twice as old. She has been catching down ever since.",
+    "search": "age ratio puzzle",
+    "bet": {
+     "q": "She was twice your age when you were 3. Will she ever be twice your age again?",
+     "sides": [
+      "Yes, later on",
+      "Never"
+     ],
+     "answer": 1
+    },
+    "next": "plot her age divided by yours from age 1 to 80",
+    "own": null
+   },
+   {
+    "mode": "percent",
+    "whatif": "the rule is 10% more for every year older?",
+    "mystery": "Now she always gets the same number of times your amount. Watch the dollars instead.",
+    "search": "linear vs exponential growth",
+    "bet": {
+     "q": "With 10% more per year of age, does the dollar gap between you stay the same or grow?",
+     "sides": [
+      "Stays the same",
+      "Grows every year"
+     ],
+     "answer": 1
+    },
+    "next": "switch the rule from plus 1 to times 1.1 and draw the gap as its own bar",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "With $1 a week per year of age and a sister 3 years older, she gets 1.6 times your allowance when you are 5, 1.23 times at 13 and 1.18 times at 17. The gap is always $3.",
+    "how": "8/5, 16/13, 20/17.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "If the rule runs from the same starting age until each of you turns 18, both of you collect the same total; hers just arrives 3 years sooner.",
+    "how": "Both sums run over the same ages.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "An age gap of 3 makes her exactly twice your age only when you are 3; after that the ratio falls towards 1 and never returns to 2.",
+    "how": "(a + 3)/a = 2 only at a = 3.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "If each year of age multiplies the allowance by 1.1, she always gets 1.331 times yours, so the dollar gap grows as you both do.",
+    "how": "1.1^3 = 1.331.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "weekly-or-monthly",
+  "title": "Is $20 a month the same as $5 a week?",
+  "name": "Four Weeks a Month",
+  "area": "money",
+  "number": {
+   "var": "weekly",
+   "guess": 5,
+   "note": "dollars of allowance a week",
+   "range": [
+    1,
+    50,
+    1
+   ],
+   "ask": "I guessed ${v} a week. What do you get, or what would you ask for?",
+   "go": "That's my allowance",
+   "unit": "${v} a week"
+  },
+  "whatifs": [
+   {
+    "mode": "saturdays",
+    "whatif": "you count the Saturdays in each month?",
+    "mystery": "Four weeks in a month, everyone says. Count the paydays on a real calendar.",
+    "search": "months with five Saturdays",
+    "bet": {
+     "q": "How many months in a year have five Saturdays?",
+     "sides": [
+      "One or two",
+      "Four or five"
+     ],
+     "answer": 1
+    },
+    "next": "lay out all twelve months and colour every Saturday",
+    "own": null
+   },
+   {
+    "mode": "february",
+    "whatif": "it's February?",
+    "mystery": "Every other month has a few days hanging off the end. One month is different.",
+    "search": "28 days exactly four weeks",
+    "bet": {
+     "q": "Is there any month where $5 a week and $20 a month come out the same?",
+     "sides": [
+      "No, weekly always wins",
+      "Yes, one"
+     ],
+     "answer": 1
+    },
+    "next": "step through the months and print weekly pay minus monthly pay for each",
+    "own": null
+   },
+   {
+    "mode": "thirteen",
+    "whatif": "the year had 13 months of exactly 4 weeks?",
+    "mystery": "Every month the same: 28 days, starting on a Sunday. People really proposed this.",
+    "search": "International Fixed Calendar",
+    "bet": {
+     "q": "13 months of exactly 4 weeks. Does that fill a whole year?",
+     "sides": [
+      "Exactly",
+      "One day short"
+     ],
+     "answer": 1
+    },
+    "next": "draw 13 rows of 28 squares and count how many days of the year are left over",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "A year has 52 weeks and 1 or 2 days, so $5 a week is $260 a year against $240 for $20 a month.",
+    "how": "52 × 5 = 260; 12 × 20 = 240.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Each year has 52 or 53 Saturdays, so 4 or 5 months have five of them.",
+    "how": "Python calendar module for 2025 to 2033: 4 such months in most years, 5 in 2028 and 2033.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "February in a non-leap year is exactly 4 weeks, so it has exactly four of every weekday. It is the only month where weekly and monthly pay match.",
+    "how": "28 = 4 × 7; every other month has 30 or 31 days.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "13 months of 28 days make 364 days, one short of a normal year. The International Fixed Calendar added a day that belonged to no week.",
+    "how": "13 × 28 = 364.",
+    "source": "https://en.wikipedia.org/wiki/International_Fixed_Calendar"
+   }
+  ]
+ },
+ {
+  "slug": "two-envelopes",
+  "title": "Two envelopes of birthday money. Should I swap?",
+  "name": "Swap or Stick",
+  "area": "money",
+  "number": {
+   "var": "mine",
+   "guess": 20,
+   "note": "dollars in the envelope you picked",
+   "range": [
+    2,
+    100,
+    1
+   ],
+   "ask": "I put ${v} in yours. What's the most you've found in a birthday card?",
+   "go": "That's my envelope",
+   "unit": "${v} in mine"
+  },
+  "whatifs": [
+   {
+    "mode": "always",
+    "whatif": "you always swap?",
+    "mystery": "One holds double the other. Yours has $20, so the other has $40 or $10. That averages $25. More than $20.",
+    "search": "two envelopes problem",
+    "bet": {
+     "q": "Does swapping every time get you more money?",
+     "sides": [
+      "Yes, about 25% more",
+      "No difference"
+     ],
+     "answer": 1
+    },
+    "next": "play a thousand rounds of always-swap and never-swap and compare the two piles",
+    "own": null
+   },
+   {
+    "mode": "odd",
+    "whatif": "you peek and it's an odd number of dollars?",
+    "mystery": "Grandma only uses whole dollars. Your envelope says $15.",
+    "search": "two envelopes problem with peeking",
+    "bet": {
+     "q": "You see $15, and it's whole dollars only. Swap?",
+     "sides": [
+      "Doesn't matter",
+      "Swap. Yours must be the small one"
+     ],
+     "answer": 1
+    },
+    "next": "list every pair Grandma could have made with whole dollars and cross out the ones without a 15",
+    "own": null
+   },
+   {
+    "mode": "line",
+    "whatif": "you make up a number first and swap only if yours is below it?",
+    "mystery": "A number you invented can't know anything about the envelopes. It helps anyway.",
+    "search": "two envelopes threshold strategy",
+    "bet": {
+     "q": "Swap only when your envelope is under your made-up number. Can that beat a coin flip?",
+     "sides": [
+      "No way",
+      "Yes, a little"
+     ],
+     "answer": 1
+    },
+    "next": "slide your made-up number from 1 to 100 and plot how often you end with the bigger envelope",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: Grandma picks a small amount from $5, $10, $20, $40, puts double in the other envelope, and you pick one at random. Always swapping and never swapping both average $28.12 and both get the bigger envelope half the time.",
+    "how": "200,000 seeded rounds of each: $28.12 and $28.12; 50.0% and 50.0%.",
+    "source": "https://en.wikipedia.org/wiki/Two_envelopes_problem"
+   },
+   {
+    "claim": "With whole-dollar amounts, an odd amount cannot be double anything, so it must be the smaller envelope and swapping doubles it.",
+    "how": "15 / 2 is not a whole number.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "In the same model, swapping only when your envelope holds less than $25 ends with the bigger envelope 62% of the time and averages $30.55. A line that falls outside every possible amount (below $5 or above $80) gives 50% again.",
+    "how": "200,000 seeded rounds: 62.4% with a $25 line, 50.0% with a $3 or $1,000 line.",
+    "source": "https://en.wikipedia.org/wiki/Two_envelopes_problem"
+   }
+  ]
+ },
+ {
+  "slug": "chore-rota",
+  "title": "We take turns on the dishes. Will I always get stuck with Sunday?",
+  "name": "Whose Turn Is It",
+  "area": "home",
+  "number": {
+   "var": "people",
+   "guess": 3,
+   "note": "how many of you take turns",
+   "range": [
+    2,
+    8,
+    1
+   ],
+   "ask": "I put {v} of you on the rota. How many take turns at yours?",
+   "go": "That's our rota",
+   "unit": "{v} on the rota"
+  },
+  "whatifs": [
+   {
+    "mode": "two",
+    "whatif": "there are just two of you?",
+    "mystery": "Mine, yours, mine, yours. The week has seven days and you can't halve seven.",
+    "search": "odd and even days rotation",
+    "bet": {
+     "q": "Two of you, swapping every day. Do you get the same weekdays every week?",
+     "sides": [
+      "Same days every week",
+      "They flip every week"
+     ],
+     "answer": 1
+    },
+    "next": "colour four weeks of the calendar by whose turn it is and compare the rows",
+    "own": null
+   },
+   {
+    "mode": "seven",
+    "whatif": "there are seven of you?",
+    "mystery": "One day each. It sounds like the fairest rota there is.",
+    "search": "modular arithmetic clock",
+    "bet": {
+     "q": "Seven on the rota, one a day. Does your day ever move?",
+     "sides": [
+      "It moves round",
+      "Never. Same day forever"
+     ],
+     "answer": 1
+    },
+    "next": "step people from 2 up to 8 and count how many weeks pass before the pattern repeats",
+    "own": null
+   },
+   {
+    "mode": "three-jobs",
+    "whatif": "there are three chores on different rhythms?",
+    "mystery": "Dishes every 2nd day, bins every 3rd, bathroom every 5th. Some day they all land together.",
+    "search": "least common multiple cicadas",
+    "bet": {
+     "q": "Dishes every 2 days, bins every 3, bathroom every 5. How often do all three hit the same day?",
+     "sides": [
+      "Every 10 days",
+      "Every 30 days"
+     ],
+     "answer": 1
+    },
+    "next": "draw the three chores as rows of dots and mark the days where the dots line up",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "With n people taking one day each in turn, the pattern of who has which weekday repeats after lcm(n, 7) days: n weeks, unless n is 7, when everyone keeps the same day forever.",
+    "how": "lcm(n, 7) / 7 for n = 2..8 gives 2, 3, 4, 5, 6, 1, 8 weeks.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "With two people alternating days, your days swap every week (7 is odd), and over a year each of you gets 26 Sundays. With three, the 52 Sundays split 18, 17, 17.",
+    "how": "Counted over 364 days in Python.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Chores every 2, 3 and 5 days all fall on the same day once every 30 days.",
+    "how": "lcm(2, 3, 5) = 30.",
+    "source": "https://en.wikipedia.org/wiki/Least_common_multiple"
+   }
+  ]
+ },
+ {
+  "slug": "mowing-together",
+  "title": "I mow the lawn in 60 minutes, my friend in 40. How long together?",
+  "name": "Two Mowers",
+  "area": "money",
+  "number": {
+   "var": "my_minutes",
+   "guess": 60,
+   "note": "minutes the job takes you on your own",
+   "range": [
+    20,
+    180,
+    5
+   ],
+   "ask": "I gave you {v} minutes for the job alone. How long does it really take you?",
+   "go": "That's my time",
+   "unit": "{v} minutes alone"
+  },
+  "whatifs": [
+   {
+    "mode": "slow",
+    "whatif": "a slow third friend joins, who'd take 2 hours alone?",
+    "mystery": "They're slower than both of you. Surely they drag the average down.",
+    "search": "work rate problems adding rates",
+    "bet": {
+     "q": "A friend who'd take 2 hours alone joins you two. Does the lawn get done faster or slower?",
+     "sides": [
+      "Slower",
+      "Faster"
+     ],
+     "answer": 1
+    },
+    "next": "add a third mower with its own minutes and watch the finish line move",
+    "own": null
+   },
+   {
+    "mode": "pay",
+    "whatif": "you split the $30 evenly?",
+    "mystery": "Teaming up finishes sooner. Sooner for both of you. Better for both of you?",
+    "search": "splitting pay fairly by work rate",
+    "bet": {
+     "q": "$30 for the lawn, split evenly. Who earns more per hour by teaming up?",
+     "sides": [
+      "Both of you",
+      "Only the slower one"
+     ],
+     "answer": 1
+    },
+    "next": "draw each person's dollars per hour alone and together as four bars",
+    "own": null
+   },
+   {
+    "mode": "one-mower",
+    "whatif": "there's only one mower and you each do half the lawn?",
+    "mystery": "Now you're taking turns. Your gut still wants to say 24 minutes.",
+    "search": "average speed harmonic mean",
+    "bet": {
+     "q": "One mower, half the lawn each. How long does it take?",
+     "sides": [
+      "24 minutes",
+      "50 minutes"
+     ],
+     "answer": 1
+    },
+    "next": "give each person a share of the lawn and slide the share from 0 to 1",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Working at the same time, rates add: 1/60 + 1/40 of a lawn per minute gives 24 minutes. Adding someone who would take 120 minutes alone brings it to 20 minutes. Model: nobody gets in anyone's way.",
+    "how": "1 / (1/60 + 1/40) = 24; 1 / (1/60 + 1/40 + 1/120) = 20.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "$30 split evenly for a 24-minute job is $37.50 an hour each. Alone, the 60-minute mower earns $30 an hour and the 40-minute mower $45 an hour, so only the slower one gains per hour.",
+    "how": "15 / (24/60) = 37.5; 30 / (40/60) = 45.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "With one mower and half the lawn each, the job takes 30 + 20 = 50 minutes.",
+    "how": "60/2 + 40/2 = 50.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "delivery-route",
+  "title": "What's the shortest way round my delivery route?",
+  "name": "The Paper Route",
+  "area": "travel",
+  "number": {
+   "var": "houses",
+   "guess": 8,
+   "note": "how many stops are on your route",
+   "range": [
+    4,
+    10,
+    1
+   ],
+   "ask": "I gave you {v} stops. How many would your route have?",
+   "go": "That's my route",
+   "unit": "{v} stops"
+  },
+  "whatifs": [
+   {
+    "mode": "nearest",
+    "whatif": "you always go to the nearest house you haven't done?",
+    "mystery": "It's what anyone would do on foot. Each step is the best step. Is the whole walk the best walk?",
+    "search": "nearest neighbour travelling salesman",
+    "bet": {
+     "q": "Always walk to the nearest house left. Is that the shortest route?",
+     "sides": [
+      "Yes",
+      "Usually not"
+     ],
+     "answer": 1
+    },
+    "next": "draw the nearest-house route in red over the best route and compare the two lengths",
+    "own": null
+   },
+   {
+    "mode": "crossing",
+    "whatif": "your route crosses over itself?",
+    "mystery": "Somewhere your path makes an X. It feels like it shouldn't matter.",
+    "search": "2-opt uncrossing travelling salesman",
+    "bet": {
+     "q": "A route that crosses itself. Can it be the shortest one?",
+     "sides": [
+      "Sure, it could be",
+      "Never"
+     ],
+     "answer": 1
+    },
+    "next": "find a crossing, swap the two streets so the X becomes two side-by-side lines, and measure again",
+    "own": null
+   },
+   {
+    "mode": "count",
+    "whatif": "you check every possible route for 15 houses?",
+    "mystery": "Eight houses is 2,520 routes. A computer eats that. Add seven more houses.",
+    "search": "how many routes travelling salesman factorial",
+    "bet": {
+     "q": "15 houses, a million routes checked per second. Done in a minute, or half a day?",
+     "sides": [
+      "A minute",
+      "Half a day"
+     ],
+     "answer": 1
+    },
+    "next": "print the number of routes for 4 houses up to 15 and plot it on the same axes as the houses",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "A round trip through n houses has (n-1)!/2 different routes: 2,520 for 8, 181,440 for 10 and 43,589,145,600 for 15, which is 12.1 hours at a million routes a second.",
+    "how": "factorial(n-1) / 2 in Python.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "For 8 houses at random spots (straight-line distances, start and end at house 1), 'always go to the nearest house left' found the shortest route in 22% of 400 seeded layouts and was 8% longer on average.",
+    "how": "Brute force over all orders against the nearest-neighbour route, 400 seeded layouts.",
+    "source": "https://en.wikipedia.org/wiki/Nearest_neighbour_algorithm"
+   },
+   {
+    "claim": "With straight-line distances, the shortest route never crosses itself: uncrossing two crossing legs always makes the route shorter. None of the 400 best routes had a crossing; half of the nearest-house routes did.",
+    "how": "Segment-crossing test on every best route and nearest-neighbour route in the same simulation.",
+    "source": "https://en.wikipedia.org/wiki/2-opt"
+   }
+  ]
+ },
+ {
+  "slug": "which-raise",
+  "title": "A $1 raise every year, or 40¢ every six months?",
+  "name": "Pick Your Raise",
+  "area": "money",
+  "number": {
+   "var": "months",
+   "guess": 12,
+   "note": "how many months you think you'll stay at the job",
+   "range": [
+    1,
+    60,
+    1
+   ],
+   "ask": "I guessed you'd stay {v} months. How long do you think you'll really last?",
+   "go": "That's how long",
+   "unit": "{v} months"
+  },
+  "whatifs": [
+   {
+    "mode": "stay",
+    "whatif": "you stay four years?",
+    "mystery": "40¢ twice a year is only 80¢ a year. But it starts sooner. Which wins depends on when you quit.",
+    "search": "salary raise puzzle every six months",
+    "bet": {
+     "q": "You start at $12 an hour. Over four years, which raise pays more in total?",
+     "sides": [
+      "40¢ every six months",
+      "$1 every year"
+     ],
+     "answer": 1
+    },
+    "next": "add up the pay half-year by half-year and mark the point where the two totals swap",
+    "own": null
+   },
+   {
+    "mode": "bonus",
+    "whatif": "the boss offers $300 today instead of the $1 raise?",
+    "mystery": "Cash in your hand now, or a dollar more for every hour to come.",
+    "search": "bonus vs raise which is better",
+    "bet": {
+     "q": "$300 now, or $1 more an hour for a year at 10 hours a week?",
+     "sides": [
+      "The $300",
+      "The raise"
+     ],
+     "answer": 1
+    },
+    "next": "set your real hours a week and find how many weeks the raise takes to beat the bonus",
+    "own": null
+   },
+   {
+    "mode": "hours",
+    "whatif": "you take two more hours a week instead of the raise?",
+    "mystery": "More money without a raise at all. You pay for it another way.",
+    "search": "hourly wage vs hours worked",
+    "bet": {
+     "q": "A $1 raise on 10 hours a week, or 12 hours at the old $12?",
+     "sides": [
+      "The raise",
+      "The extra hours"
+     ],
+     "answer": 1
+    },
+    "next": "draw weekly pay as a rectangle, hours wide and wage tall, and grow one side at a time",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Starting at $12 an hour with the same hours every half-year: with +40¢ every six months you are ahead in total through year 2, tied through year 3, and behind the +$1-a-year plan from then on.",
+    "how": "Running totals of the hourly rate by half-year: 12, 24.4, 37.2, 50.4, 64, 78, 92.4, 107.2 against 12, 24, 37, 50, 64, 78, 93, 108.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "A $1 raise at 10 hours a week is worth $520 over a year, more than a $300 bonus; it passes $300 after 30 weeks.",
+    "how": "10 × 52 × 1 = 520; 300 / 10 = 30.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "12 hours at $12 pays $144 a week; 10 hours at $13 pays $130.",
+    "how": "12 × 12 = 144; 10 × 13 = 130.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "tax-bracket",
+  "title": "If a raise bumps me into a higher tax bracket, do I take home less?",
+  "name": "The Bracket Myth",
+  "area": "money",
+  "number": {
+   "var": "pay",
+   "guess": 40,
+   "note": "yearly pay in thousands of dollars",
+   "range": [
+    5,
+    100,
+    1
+   ],
+   "ask": "I set your pay to ${v},000 a year. What do you hope to earn one day?",
+   "go": "That's my number",
+   "unit": "${v},000 a year"
+  },
+  "whatifs": [
+   {
+    "mode": "dollar",
+    "whatif": "one more dollar tips you over the line?",
+    "mystery": "You're right on the edge of the 30% bracket. One dollar more and you're in it.",
+    "search": "how tax brackets actually work",
+    "bet": {
+     "q": "You earn $40,000, right at the line. Does one extra dollar cost you money?",
+     "sides": [
+      "Yes, now it's all taxed at 30%",
+      "No, you keep 70¢ of it"
+     ],
+     "answer": 1
+    },
+    "next": "raise pay a dollar at a time across the line and plot take-home pay",
+    "own": null
+   },
+   {
+    "mode": "share",
+    "whatif": "you count what share of your whole pay goes to tax?",
+    "mystery": "You're 'in the 30% bracket'. That sounds like 30% of everything.",
+    "search": "marginal vs effective tax rate",
+    "bet": {
+     "q": "In the 30% bracket on $50,000. Is 30% of your pay gone?",
+     "sides": [
+      "Yes, 30%",
+      "No, 20%"
+     ],
+     "answer": 1
+    },
+    "next": "colour each slice of your pay by its rate and work out the tax as a share of the whole bar",
+    "own": null
+   },
+   {
+    "mode": "cliff",
+    "whatif": "there's a $1,000 grant that vanishes above the line?",
+    "mystery": "Brackets never punish a raise. Some rules do.",
+    "search": "benefits cliff",
+    "bet": {
+     "q": "A $1,000 grant only if you earn under $40,000. Can a raise leave you poorer now?",
+     "sides": [
+      "No",
+      "Yes"
+     ],
+     "answer": 1
+    },
+    "next": "add the grant below the line and look for the drop in the take-home graph",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Made-up brackets for the scene (real ones work the same way): 10% on the first $10,000, 20% on the part from $10,000 to $40,000, 30% on the part above. Only the dollars above each line get the higher rate, so take-home pay never falls when pay rises: $40,000 keeps $33,000 and $40,001 keeps $33,000.70.",
+    "how": "Python tax function over each slice.",
+    "source": "https://en.wikipedia.org/wiki/Tax_bracket"
+   },
+   {
+    "claim": "Under those brackets $50,000 pays $10,000, which is 20% overall, though its top slice is taxed at 30%.",
+    "how": "1,000 + 6,000 + 3,000 = 10,000.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "A $1,000 grant that stops at $40,000 makes $40,001 worth $1,000 less than $39,999 in hand: a real cliff, unlike a bracket.",
+    "how": "33,000 - 0.80 + 1,000 at $39,999 against 33,000.70 at $40,001.",
+    "source": "https://en.wikipedia.org/wiki/Welfare_trap"
+   }
+  ]
+ },
+ {
+  "slug": "average-pay",
+  "title": "The average pay here is $30 an hour. So why do I get $12?",
+  "name": "Below Average",
+  "area": "money",
+  "number": {
+   "var": "workers",
+   "guess": 9,
+   "note": "how many of you work there, not counting the boss",
+   "range": [
+    2,
+    50,
+    1
+   ],
+   "ask": "I counted {v} of you plus the boss. How many work at your place?",
+   "go": "That's our crew",
+   "unit": "{v} workers"
+  },
+  "whatifs": [
+   {
+    "mode": "middle",
+    "whatif": "you line everyone up and count who's below average?",
+    "mystery": "Nine of you on $12 and one boss on $200. Add it up, divide by ten.",
+    "search": "mean vs median income",
+    "bet": {
+     "q": "Nine on $12, one on $200. How many of the ten earn below the average?",
+     "sides": [
+      "About half",
+      "Nine of them"
+     ],
+     "answer": 1
+    },
+    "next": "line the ten up by pay and drop a marker on the average and one on the middle person",
+    "own": null
+   },
+   {
+    "mode": "hire",
+    "whatif": "someone new starts on $20 an hour?",
+    "mystery": "They earn more than you and everyone you work with. That has to lift the average.",
+    "search": "how outliers affect the mean",
+    "bet": {
+     "q": "A new hire on $20, more than all nine of you. Does the average go up?",
+     "sides": [
+      "Up",
+      "Down"
+     ],
+     "answer": 1
+    },
+    "next": "add the new person and watch which way the average marker slides",
+    "own": null
+   },
+   {
+    "mode": "star",
+    "whatif": "a football star on $10,000 an hour joins the staff?",
+    "mystery": "Nobody got a raise. Read the new average out loud anyway.",
+    "search": "Bill Gates walks into a bar average",
+    "bet": {
+     "q": "A star on $10,000 an hour joins the ten of you. Is the average wage now about $40 or over $900?",
+     "sides": [
+      "About $40",
+      "Over $900"
+     ],
+     "answer": 1
+    },
+    "next": "set the star's pay to anything you like and see that the middle person never moves",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Nine workers on $12 and one boss on $200 average $30.80 an hour, so nine of the ten earn below average. The median is $12.",
+    "how": "(9 × 12 + 200) / 10 = 30.8.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Adding someone on $20 lowers the average to $29.82, because $20 is below $30.80.",
+    "how": "(308 + 20) / 11 = 29.82.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Adding someone on $10,000 an hour instead makes the average $937 while the median stays $12.",
+    "how": "(308 + 10,000) / 11 = 937.1.",
+    "source": "https://en.wikipedia.org/wiki/Median"
+   }
+  ]
+ },
+ {
+  "slug": "fewest-coins",
+  "title": "What's the fewest coins I can hand back as change?",
+  "name": "Counting Back Change",
+  "area": "money",
+  "number": {
+   "var": "change",
+   "guess": 68,
+   "note": "cents of change from the last thing you bought",
+   "range": [
+    1,
+    99,
+    1
+   ],
+   "ask": "I picked {v}¢ in change. What did you get back last time you paid cash?",
+   "go": "That's my change",
+   "unit": "{v}¢ in change"
+  },
+  "whatifs": [
+   {
+    "mode": "no-nickel",
+    "whatif": "there were no nickels?",
+    "mystery": "Biggest coin first, then the next biggest. It works every time at the till. Take one coin out of the drawer.",
+    "search": "greedy algorithm coin change",
+    "bet": {
+     "q": "No nickels. Does 'biggest coin first' still give the fewest coins?",
+     "sides": [
+      "Yes, always",
+      "No"
+     ],
+     "answer": 1
+    },
+    "next": "take 5 out of the coin list and find the amounts where biggest-first loses",
+    "own": null
+   },
+   {
+    "mode": "eighteen",
+    "whatif": "the dime was swapped for an 18¢ coin?",
+    "mystery": "It sounds like a joke coin. A mathematician worked out which four coins would be best.",
+    "search": "Shallit what this country needs is an 18 cent piece",
+    "bet": {
+     "q": "Swap the dime for an 18¢ coin. More coins in your change on average, or fewer?",
+     "sides": [
+      "More",
+      "Fewer"
+     ],
+     "answer": 1
+    },
+    "next": "change the coin list to 1, 5, 18, 25 and average the best count over every amount",
+    "own": null
+   },
+   {
+    "mode": "worst",
+    "whatif": "you hunt for the worst amount?",
+    "mystery": "Some change is one coin. Some fills your pocket.",
+    "search": "most coins needed for change under a dollar",
+    "bet": {
+     "q": "Which change needs the most coins: only 99¢, or does another amount tie it?",
+     "sides": [
+      "Only 99¢",
+      "94¢ ties it"
+     ],
+     "answer": 1
+    },
+    "next": "plot the coin count for every amount from 1 to 99 and mark the tallest bars",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "With US coins (1, 5, 10, 25), taking the biggest coin first always gives the fewest coins. 68¢ needs 7, the average over 0 to 99 cents is 4.7, and the worst cases are 94¢ and 99¢ with 9 coins each.",
+    "how": "Greedy count against a dynamic-programming best count for every amount 0..99 in Python: identical.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Without the nickel (1, 10, 25), biggest-first fails: 30¢ comes out as a quarter and five pennies (6 coins) when three dimes do it.",
+    "how": "Same comparison; first failures at 30 to 34 and 40 cents.",
+    "source": "https://en.wikipedia.org/wiki/Change-making_problem"
+   },
+   {
+    "claim": "Among all sets of four coins that include a penny, {1, 5, 18, 25} needs the fewest coins on average, 3.89 against 4.7 (if the cashier finds the best combination, which biggest-first no longer does).",
+    "how": "Brute force over every 4-coin set with coins under 100; ties with {1, 5, 18, 29}. Matches Shallit's 2003 result.",
+    "source": "https://cs.uwaterloo.ca/~shallit/Papers/change2.pdf"
+   }
+  ]
+ },
+ {
+  "slug": "real-hourly-wage",
+  "title": "How much do I really make an hour?",
+  "name": "The Real Wage",
+  "area": "money",
+  "number": {
+   "var": "commute",
+   "guess": 20,
+   "note": "minutes it takes you to get to work, one way",
+   "range": [
+    0,
+    90,
+    5
+   ],
+   "ask": "I guessed {v} minutes each way. How long is your trip to work, or to school?",
+   "go": "That's my trip",
+   "unit": "{v} minutes each way"
+  },
+  "whatifs": [
+   {
+    "mode": "short",
+    "whatif": "the shift is only 2 hours?",
+    "mystery": "Same job, same pay, same trip. Shorter shift.",
+    "search": "true hourly wage including commute",
+    "bet": {
+     "q": "Two 2-hour shifts or one 4-hour shift. Same pay per hour of your day?",
+     "sides": [
+      "The same",
+      "The long shift wins"
+     ],
+     "answer": 1
+    },
+    "next": "slide the shift from 1 hour to 8 and plot dollars per hour away from home",
+    "own": null
+   },
+   {
+    "mode": "bus",
+    "whatif": "the bus costs $2.50 each way?",
+    "mystery": "$12 an hour on the payslip. Time and money both leak out before you get home.",
+    "search": "real hourly wage calculator",
+    "bet": {
+     "q": "$12 an hour, 4-hour shift, 20 minutes each way, $2.50 a ride. Above or below $10 an hour really?",
+     "sides": [
+      "Above",
+      "Below"
+     ],
+     "answer": 1
+    },
+    "next": "take the fares off the pay first, then divide by the hours away from home",
+    "own": null
+   },
+   {
+    "mode": "next-door",
+    "whatif": "there's a $10 job right next door?",
+    "mystery": "Less on the payslip, zero travel. Somewhere there's a trip length where the two jobs tie.",
+    "search": "commute time vs higher pay",
+    "bet": {
+     "q": "$10 an hour next door, or $12 a 30-minute ride away, 4-hour shifts. Which pays more per hour of your day?",
+     "sides": [
+      "The $12 job",
+      "The $10 job"
+     ],
+     "answer": 1
+    },
+    "next": "slide the commute until the two bars are level and read off the minutes",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: $12 an hour, 4-hour shifts, travel both ways unpaid. With 20 minutes each way you are away 4 h 40 min for $48: $10.29 an hour. With a 2-hour shift it is $9.00.",
+    "how": "48 / (4 + 40/60) = 10.29; 24 / (2 + 40/60) = 9.00.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Adding $2.50 fares each way brings the 4-hour shift to $9.21 an hour.",
+    "how": "(48 - 5) / 4.667 = 9.21.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "A $12 job 30 minutes away pays $9.60 per hour of your day on a 4-hour shift, less than a $10 job with no travel. They tie at 24 minutes each way.",
+    "how": "48 / 5 = 9.6; 48 / 10 - 4 = 0.8 hours of travel = 24 minutes each way.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "customer-rush",
+  "title": "Why do customers all show up at once?",
+  "name": "Dead, Then Slammed",
+  "area": "food",
+  "number": {
+   "var": "per_hour",
+   "guess": 30,
+   "note": "customers an hour on a normal shift",
+   "range": [
+    6,
+    120,
+    2
+   ],
+   "ask": "I guessed {v} customers an hour. How many come through where you work, or where you eat?",
+   "go": "That's our rush",
+   "unit": "{v} an hour"
+  },
+  "whatifs": [
+   {
+    "mode": "gaps",
+    "whatif": "you time the gaps between customers?",
+    "mystery": "One every two minutes on average. So most gaps should be about two minutes.",
+    "search": "exponential distribution waiting times",
+    "bet": {
+     "q": "Which gap do you see more often: under 1 minute, or between 2 and 3 minutes?",
+     "sides": [
+      "Under 1 minute",
+      "2 to 3 minutes"
+     ],
+     "answer": 0
+    },
+    "next": "draw every gap as a bar, sort them into one-minute bins and see which bin is tallest",
+    "own": null
+   },
+   {
+    "mode": "dead",
+    "whatif": "you wait for a dead spell?",
+    "mystery": "Thirty an hour sounds steady. Nobody told the customers.",
+    "search": "Poisson process clumping",
+    "bet": {
+     "q": "A 4-hour shift at 30 an hour. Will you get 8 straight minutes with nobody?",
+     "sides": [
+      "Almost never",
+      "Almost always"
+     ],
+     "answer": 1
+    },
+    "next": "scatter the arrivals along a 4-hour line and colour the longest gap",
+    "own": null
+   },
+   {
+    "mode": "dots",
+    "whatif": "it's dots thrown at a grid?",
+    "mystery": "Throw 100 dots at random onto 100 squares. Even would be one each.",
+    "search": "clustering illusion",
+    "bet": {
+     "q": "100 random dots on a 10 by 10 grid. How many squares stay empty?",
+     "sides": [
+      "Hardly any",
+      "About a third"
+     ],
+     "answer": 1
+    },
+    "next": "scatter the dots, shade the empty squares and count them",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: customers arrive at random, independently, at a steady average rate (a Poisson process). At 30 an hour, 39% of gaps are under 1 minute and 14% are between 2 and 3 minutes; 5% are longer than 6 minutes.",
+    "how": "1 - e^-0.5 = 0.393; e^-1 - e^-1.5 = 0.145; e^-3 = 0.050.",
+    "source": "https://en.wikipedia.org/wiki/Poisson_point_process"
+   },
+   {
+    "claim": "Under the same model a 4-hour shift at 30 an hour contains at least one 8-minute gap 90% of the time (and a 10-minute gap 55% of the time).",
+    "how": "20,000 seeded simulated shifts.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "100 dots dropped at random on 100 squares leave about 37 squares empty.",
+    "how": "100 × 0.99^100 = 36.6; 2,000 seeded trials average 36.5.",
+    "source": "https://en.wikipedia.org/wiki/Clustering_illusion"
+   }
+  ]
+ },
+ {
+  "slug": "outfits",
+  "title": "How many outfits are in my closet?",
+  "name": "Outfit Count",
+  "area": "shopping",
+  "number": {
+   "var": "tops",
+   "guess": 8,
+   "note": "how many tops you actually wear",
+   "range": [
+    1,
+    40,
+    1
+   ],
+   "ask": "I gave you {v} tops. How many do you actually wear?",
+   "go": "That's my closet",
+   "unit": "{v} tops"
+  },
+  "whatifs": [
+   {
+    "mode": "one-more",
+    "whatif": "you can buy one new thing?",
+    "mystery": "Eight tops, four bottoms, two pairs of shoes. You've got money for one more piece.",
+    "search": "rule of product counting",
+    "bet": {
+     "q": "One new thing. Do you get more new outfits from a top or from a pair of shoes?",
+     "sides": [
+      "A top",
+      "Shoes"
+     ],
+     "answer": 1
+    },
+    "next": "add 1 to each pile in turn and print how many outfits that makes",
+    "own": null
+   },
+   {
+    "mode": "year",
+    "whatif": "you want a new outfit every school day?",
+    "mystery": "180 days, never the same combination twice. That sounds like a room full of clothes.",
+    "search": "multiplication principle combinatorics",
+    "bet": {
+     "q": "A different outfit for all 180 school days. Do you need about 60 pieces of clothing, or under 20?",
+     "sides": [
+      "About 60",
+      "Under 20"
+     ],
+     "answer": 1
+    },
+    "next": "try different sizes for the three piles and find the smallest total that reaches 180",
+    "own": null
+   },
+   {
+    "mode": "six",
+    "whatif": "you count jackets, hats and socks too?",
+    "mystery": "Five of each of six things. Thirty items. Multiply them out.",
+    "search": "combinatorial explosion",
+    "bet": {
+     "q": "Five each of six kinds of thing. Could you wear every combination before you turn 50?",
+     "sides": [
+      "Easily",
+      "No, it takes over 40 years"
+     ],
+     "answer": 1
+    },
+    "next": "add a fourth, fifth and sixth pile and watch the count jump each time",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Outfits multiply: 8 tops × 4 bottoms × 2 pairs of shoes = 64. One more top makes 72; one more pair of shoes makes 96.",
+    "how": "8 × 4 × 2; 9 × 4 × 2; 8 × 4 × 3.",
+    "source": "https://en.wikipedia.org/wiki/Rule_of_product"
+   },
+   {
+    "claim": "The fewest pieces in three piles whose product reaches 180 is 17 (5, 6 and 6).",
+    "how": "Brute force over pile sizes 1..29.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Five each of six kinds of clothing makes 5^6 = 15,625 combinations, 42.8 years at one a day.",
+    "how": "15,625 / 365.25 = 42.8.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "barcode-check",
+  "title": "How does the till know it scanned a barcode wrong?",
+  "name": "The Last Digit",
+  "area": "shopping",
+  "number": {
+   "var": "first_digit",
+   "guess": 0,
+   "note": "the first digit of a barcode near you",
+   "range": [
+    0,
+    9,
+    1
+   ],
+   "ask": "I started mine with {v}. Find a barcode near you. What's its first digit?",
+   "go": "That's my barcode",
+   "unit": "starts with {v}"
+  },
+  "whatifs": [
+   {
+    "mode": "random",
+    "whatif": "you make up 12 digits?",
+    "mystery": "The last digit isn't part of the product number. It's worked out from the other eleven.",
+    "search": "UPC check digit",
+    "bet": {
+     "q": "Type 12 random digits. What's the chance the till takes it as a real barcode?",
+     "sides": [
+      "1 in 10",
+      "1 in a million"
+     ],
+     "answer": 0
+    },
+    "next": "change one digit at a time and watch the check sum turn red",
+    "own": null
+   },
+   {
+    "mode": "swap",
+    "whatif": "the scanner swaps two digits that sit next to each other?",
+    "mystery": "One wrong digit always gets caught. Two digits trading places is sneakier.",
+    "search": "check digit transposition error",
+    "bet": {
+     "q": "Two neighbouring digits swap. Is that always caught?",
+     "sides": [
+      "Always",
+      "Not if they differ by 5"
+     ],
+     "answer": 1
+    },
+    "next": "swap each neighbouring pair in turn and list the swaps that slip through",
+    "own": null
+   },
+   {
+    "mode": "book",
+    "whatif": "it's the number on the back of an old book?",
+    "mystery": "Old book numbers divide by 11, not 10, and sometimes end in an X.",
+    "search": "ISBN-10 check digit X",
+    "bet": {
+     "q": "Book numbers use 11 and an X for ten. Does that catch every swap?",
+     "sides": [
+      "Yes",
+      "No"
+     ],
+     "answer": 0
+    },
+    "next": "switch the weights to 10, 9, 8 down to 1 and the divisor to 11, then try every swap again",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "A 12-digit UPC is valid when 3 × (digits in odd places) + (digits in even places) is a multiple of 10; the 12th digit is chosen to make that true. For 03600029145 it is 2, so exactly 1 in 10 random 12-digit strings is valid.",
+    "how": "Python check on Wikipedia's example barcode 036000291452.",
+    "source": "https://en.wikipedia.org/wiki/Universal_Product_Code"
+   },
+   {
+    "claim": "Changing any one digit of a valid UPC always breaks the check. Swapping two neighbours is missed only when they differ by 5 (10 of the 90 ordered pairs of different digits), so 89% of swaps are caught.",
+    "how": "Brute force: all 108 single-digit changes to the example, and all 90 digit pairs.",
+    "source": "https://en.wikipedia.org/wiki/Universal_Product_Code"
+   },
+   {
+    "claim": "ISBN-10 (weights 10 down to 1, total a multiple of 11, X standing for 10) catches every single wrong digit and every swap of two neighbours.",
+    "how": "Brute force over 300 seeded random ISBNs: every single change and every neighbour swap failed the check.",
+    "source": "https://en.wikipedia.org/wiki/ISBN"
+   }
+  ]
+ },
+ {
+  "slug": "cart-total",
+  "title": "I round every price in my head. How far off is my total?",
+  "name": "Close Enough",
+  "area": "shopping",
+  "number": {
+   "var": "items",
+   "guess": 12,
+   "note": "how many things are in your basket",
+   "range": [
+    1,
+    60,
+    1
+   ],
+   "ask": "I put {v} things in the basket. How many do you usually leave with?",
+   "go": "That's my basket",
+   "unit": "{v} items"
+  },
+  "whatifs": [
+   {
+    "mode": "more",
+    "whatif": "you buy four times as many things?",
+    "mystery": "Each rounding is off by a few cents, some up, some down. More items, more mistakes.",
+    "search": "random walk square root of n",
+    "bet": {
+     "q": "48 items instead of 12. Is your guess four times as far off, or about twice?",
+     "sides": [
+      "Four times",
+      "About twice"
+     ],
+     "answer": 1
+    },
+    "next": "run a hundred baskets at each size and plot the typical miss against the number of items",
+    "own": null
+   },
+   {
+    "mode": "chop",
+    "whatif": "you just ignore the cents?",
+    "mystery": "$4.99 is 'four dollars'. Quicker. Every mistake now points the same way.",
+    "search": "truncation vs rounding error",
+    "bet": {
+     "q": "Ignore the cents on 12 items. Are you about $1 short at the till, or about $6?",
+     "sides": [
+      "About $1",
+      "About $6"
+     ],
+     "answer": 1
+    },
+    "next": "switch from rounding to chopping and watch the error march off in one direction",
+    "own": null
+   },
+   {
+    "mode": "ninety-nine",
+    "whatif": "every price ends in .99 and you round up?",
+    "mystery": "You're wrong on every single item. Always by one cent.",
+    "search": "systematic error vs random error",
+    "bet": {
+     "q": "Everything ends in .99 and you round up. Are you further off than with mixed prices, or closer?",
+     "sides": [
+      "Further off",
+      "Closer"
+     ],
+     "answer": 1
+    },
+    "next": "make every price end in 99 and compare the miss with the mixed basket",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: the cents on each price are equally likely to be 00 to 99 and you round each to the nearest dollar. The total's typical miss grows with the square root of the number of items: about $1.00 for 12 items and $2.00 for 48 (root-mean-square), not $4.",
+    "how": "40,000 seeded baskets at each size: RMS error 1.01 and 2.00, average absolute error 0.81 and 1.60. Theory: 0.289 × sqrt(n).",
+    "source": "https://en.wikipedia.org/wiki/Random_walk"
+   },
+   {
+    "claim": "Dropping the cents instead undercounts by 49.5 cents an item on average: $5.94 for 12 items.",
+    "how": "12 × 0.495 = 5.94.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "If every price ends in .99 and you round up, you are over by exactly 1 cent an item: 12 cents for 12 items, less than the 81-cent typical miss with mixed prices.",
+    "how": "12 × 0.01 = 0.12.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "free-shipping",
+  "title": "Should I add something to get free shipping?",
+  "name": "Free Shipping Trap",
+  "area": "shopping",
+  "number": {
+   "var": "cart",
+   "guess": 31,
+   "note": "dollars in your cart right now",
+   "range": [
+    1,
+    60,
+    1
+   ],
+   "ask": "I put ${v} in your cart. What was in it last time you nearly paid for shipping?",
+   "go": "That's my cart",
+   "unit": "${v} in the cart"
+  },
+  "whatifs": [
+   {
+    "mode": "filler",
+    "whatif": "you add a $4 thing you don't need?",
+    "mystery": "Shipping is $6, free over $35. You're $4 short.",
+    "search": "free shipping threshold",
+    "bet": {
+     "q": "Cart at $31. You add a $4 filler. Did you pay more or less overall?",
+     "sides": [
+      "More",
+      "Less"
+     ],
+     "answer": 1
+    },
+    "next": "plot what you pay against what's in the cart and look for the place it drops",
+    "own": null
+   },
+   {
+    "mode": "percent",
+    "whatif": "the deal is 20% off when you spend $50?",
+    "mystery": "Same trick with a bigger number. Now there's a whole stretch of carts that make no sense.",
+    "search": "discount threshold spend more save more",
+    "bet": {
+     "q": "20% off at $50. Is there a cart that costs more than a bigger cart?",
+     "sides": [
+      "No",
+      "Yes, everything from $40 to $50"
+     ],
+     "answer": 1
+    },
+    "next": "draw the price you pay for every cart from 30 to 60 and shade where it's above the $50 cart's price",
+    "own": null
+   },
+   {
+    "mode": "coupon",
+    "whatif": "you split $80 of stuff into two orders to use a $10 coupon twice?",
+    "mystery": "$10 off any order over $40. Two orders, two coupons. But shipping is watching.",
+    "search": "order splitting coupon stacking",
+    "bet": {
+     "q": "$80 of stuff, a $10-off-$40 coupon per order, $6 shipping under $35. One order or two?",
+     "sides": [
+      "Two orders",
+      "One order"
+     ],
+     "answer": 1
+    },
+    "next": "work out both totals step by step as stacked bars: goods, coupon, shipping",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "With $6 shipping under $35: a $31 cart costs $37, and adding a $4 item makes it $35 with free shipping, $2 less.",
+    "how": "31 + 6 = 37 > 35.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "With 20% off at $50, a $50 cart costs $40, so any cart from just over $40 up to $49.99 costs more than the $50 cart.",
+    "how": "50 × 0.8 = 40.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "$80 in one order with $10 off is $70 with free shipping. Two $40 orders are $30 each after the coupon, under the $35 line, so each pays $6 shipping: $72 in all. (Model: the shipping line is checked after the coupon.)",
+    "how": "80 - 10 = 70; 2 × (40 - 10 + 6) = 72.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "two-bags",
+  "title": "Can I get all this home in two bags?",
+  "name": "Bag It Right",
+  "area": "shopping",
+  "number": {
+   "var": "bag_holds",
+   "guess": 10,
+   "note": "pounds you can carry in one bag",
+   "range": [
+    8,
+    20,
+    1
+   ],
+   "ask": "I let each bag hold {v} pounds. How much can you carry in one hand?",
+   "go": "That's my limit",
+   "unit": "{v} pounds a bag"
+  },
+  "whatifs": [
+   {
+    "mode": "heaviest",
+    "whatif": "you pack the heaviest things first?",
+    "mystery": "Stuff comes down the belt in any old order: 4, 1, 3, 5, 1, 3 and 3 pounds. You fill a bag, then start the next.",
+    "search": "first fit decreasing bin packing",
+    "bet": {
+     "q": "Same seven items, heaviest packed first. Same number of bags, or fewer?",
+     "sides": [
+      "Same number",
+      "Fewer"
+     ],
+     "answer": 1
+    },
+    "next": "sort the items big to small before packing and count the bags again",
+    "own": null
+   },
+   {
+    "mode": "beaten",
+    "whatif": "even heaviest-first gets it wrong?",
+    "mystery": "Six items: 4, 4, 3, 3, 3 and 3 pounds. Twenty pounds, two bags of ten. Should be easy.",
+    "search": "bin packing problem",
+    "bet": {
+     "q": "4, 4, 3, 3, 3, 3 into bags of 10. Heaviest-first uses 3 bags. Can you do it in 2?",
+     "sides": [
+      "No, 3 is the best",
+      "Yes"
+     ],
+     "answer": 1
+    },
+    "next": "drag the items between two bags by hand until both read exactly 10",
+    "own": null
+   },
+   {
+    "mode": "ways",
+    "whatif": "you count every way to split 20 items between two bags?",
+    "mystery": "Each item goes left or right. That's one choice, twenty times.",
+    "search": "powers of two subsets",
+    "bet": {
+     "q": "20 items, two bags. How many ways to split them: about 400, or about a million?",
+     "sides": [
+      "About 400",
+      "About a million"
+     ],
+     "answer": 1
+    },
+    "next": "print the number of splits for 1 item up to 20 and plot it",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Items of 4, 1, 3, 5, 1, 3, 3 pounds (20 in all) into bags that hold 10: putting each item in the first bag it fits uses 3 bags in belt order and 2 bags if you sort heaviest-first.",
+    "how": "First-fit in Python: [4,1,3,1], [5,3], [3] against [5,4,1], [3,3,3,1].",
+    "source": "https://en.wikipedia.org/wiki/First-fit-decreasing_bin_packing"
+   },
+   {
+    "claim": "Items of 4, 4, 3, 3, 3, 3 into bags of 10: heaviest-first gives [4,4], [3,3,3], [3], three bags, but [4,3,3] and [4,3,3] fits in two.",
+    "how": "First-fit run plus brute force over all assignments.",
+    "source": "https://en.wikipedia.org/wiki/Bin_packing_problem"
+   },
+   {
+    "claim": "20 items can be split between a left and a right bag in 2^20 = 1,048,576 ways (524,288 if the bags are interchangeable).",
+    "how": "2 ** 20.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "bottle-returns",
+  "title": "Five empties get you a free bottle. How many drinks from 25?",
+  "name": "Empties for Free",
+  "area": "shopping",
+  "number": {
+   "var": "bought",
+   "guess": 25,
+   "note": "how many bottles you buy",
+   "range": [
+    5,
+    100,
+    1
+   ],
+   "ask": "I bought {v} bottles. How many would your group get through?",
+   "go": "That's our order",
+   "unit": "{v} bottles"
+  },
+  "whatifs": [
+   {
+    "mode": "two",
+    "whatif": "it's 2 empties for a free one?",
+    "mystery": "The free bottle leaves an empty too. And that one counts.",
+    "search": "bottle exchange puzzle",
+    "bet": {
+     "q": "2 empties for 1 free. You buy 25. About 37 drinks, or 49?",
+     "sides": [
+      "About 37",
+      "49"
+     ],
+     "answer": 1
+    },
+    "next": "set the trade rate to 2 and follow the empties round until you can't trade",
+    "own": null
+   },
+   {
+    "mode": "borrow",
+    "whatif": "you're one empty short and borrow one?",
+    "mystery": "Four empties. You need five. A friend lends you one and wants it back.",
+    "search": "borrow a bottle puzzle",
+    "bet": {
+     "q": "Borrow one empty, trade 5, drink, hand the empty back. So what is a drink really worth?",
+     "sides": [
+      "5 empties",
+      "4 empties"
+     ],
+     "answer": 1
+    },
+    "next": "let the count of empties dip to minus one and see how many more drinks that unlocks",
+    "own": null
+   },
+   {
+    "mode": "discount",
+    "whatif": "you call it a discount?",
+    "mystery": "One free for every five. A fifth free sounds like 20% off. More drinks sounds like 25% more.",
+    "search": "buy 4 get 1 free percent discount",
+    "bet": {
+     "q": "5 empties for a free bottle, over a long run. Is that 20% off each drink, or 25% off?",
+     "sides": [
+      "20% off",
+      "25% off"
+     ],
+     "answer": 0
+    },
+    "next": "divide bottles paid for by drinks drunk as the order grows, and watch where it settles",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Buying n bottles with k empties per free bottle gives n + floor((n-1)/(k-1)) drinks: 25 bought at 5-for-1 gives 31, and at 2-for-1 gives 49.",
+    "how": "Loop that trades empties until fewer than k remain, checked against the formula for n = 5, 9, 10, 24, 25, 100.",
+    "source": "https://en.wikipedia.org/wiki/Geometric_series"
+   },
+   {
+    "claim": "24 bottles at 5-for-1 gives 29 drinks with 4 empties left. Borrowing one empty, trading 5, and returning the new empty gives a 30th drink, so 4 empties are worth one drink (without the bottle).",
+    "how": "Same loop; 4 empties + 1 borrowed = 1 full bottle, which leaves 1 empty to return.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "In the long run 4 bought bottles give 5 drinks, so each drink costs 80% of a bottle: 20% off, or 25% more drinks for the money. For 25 bought it is 25/31 = 81%.",
+    "how": "25 / 31 = 0.806; limit 4/5.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "tax-dodge",
+  "title": "Can I dodge sales tax by buying sweets one at a time?",
+  "name": "One at a Time",
+  "area": "shopping",
+  "number": {
+   "var": "price",
+   "guess": 9,
+   "note": "price in cents of the cheapest thing you buy a lot of",
+   "range": [
+    1,
+    100,
+    1
+   ],
+   "ask": "I priced it at {v}¢. What's the cheapest thing you buy a lot of?",
+   "go": "That's my snack",
+   "unit": "a {v}¢ sweet"
+  },
+  "whatifs": [
+   {
+    "mode": "ten",
+    "whatif": "the sweet costs 10¢ instead of 9¢?",
+    "mystery": "Tax on a 9¢ sweet is under half a cent, so it rounds to nothing. One cent more changes everything.",
+    "search": "sales tax rounding rules",
+    "bet": {
+     "q": "A 10¢ sweet at 5% tax, bought one at a time. Do you still dodge the tax?",
+     "sides": [
+      "Yes",
+      "No, you pay double tax"
+     ],
+     "answer": 1
+    },
+    "next": "step the price from 1¢ to 30¢ and plot the tax on one sweet",
+    "own": null
+   },
+   {
+    "mode": "dollar",
+    "whatif": "the thing costs $1.09?",
+    "mystery": "The trick isn't only for penny sweets. Any price leaves a fraction of a cent on the table.",
+    "search": "rounding to nearest cent",
+    "bet": {
+     "q": "A $1.09 item, bought one at a time instead of 100 at once. Do you save anything?",
+     "sides": [
+      "Nothing",
+      "45¢ per hundred"
+     ],
+     "answer": 1
+    },
+    "next": "compare tax on one times 100 with tax on a hundred at once for prices up to $2",
+    "own": null
+   },
+   {
+    "mode": "million",
+    "whatif": "a programmer shaves those fractions off a million payments?",
+    "mystery": "Under half a cent each. Nobody misses it. It's a famous movie plot.",
+    "search": "salami slicing",
+    "bet": {
+     "q": "Under half a cent, a million times. What's the most that can add up to?",
+     "sides": [
+      "About $50",
+      "Up to $5,000"
+     ],
+     "answer": 1
+    },
+    "next": "draw the leftover fraction on each of a thousand random payments and add them up",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: 5% tax, worked out per transaction and rounded to the nearest cent with halves going up (real rules vary by place). A 9¢ item has 0.45¢ tax, which rounds to 0, so 100 bought one at a time pay no tax and 100 bought together pay 45¢. Prices from 1¢ to 9¢ all round to zero.",
+    "how": "Integer cents in Python: (price × 5 + 50) // 100.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Under the same rule a 10¢ item has 0.5¢ tax, which rounds up to 1¢: one at a time you pay $1 on a hundred, double the 50¢ you'd pay buying them together.",
+    "how": "(10 × 5 + 50) // 100 = 1; (1000 × 5 + 50) // 100 = 50.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "A $1.09 item has 5.45¢ tax, rounded to 5¢: 100 singles pay $5.00 against $5.45 together.",
+    "how": "(109 × 5 + 50) // 100 = 5; (10900 × 5 + 50) // 100 = 545.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "A rounded-off fraction is always under half a cent, so a million of them come to less than $5,000.",
+    "how": "0.5¢ × 1,000,000 = $5,000.",
+    "source": "https://en.wikipedia.org/wiki/Salami_slicing_tactics"
+   }
+  ]
+ },
+ {
+  "slug": "shoe-sizes",
+  "title": "Why isn't a size 9 shoe 9 inches long?",
+  "name": "What Size 9 Means",
+  "area": "shopping",
+  "number": {
+   "var": "size",
+   "guess": 9,
+   "note": "your shoe size (US men's)",
+   "range": [
+    1,
+    15,
+    1
+   ],
+   "ask": "I guessed a size {v}. What size are you?",
+   "go": "That's my size",
+   "unit": "size {v}"
+  },
+  "whatifs": [
+   {
+    "mode": "double",
+    "whatif": "your friend wears a size twice as big as yours?",
+    "mystery": "Size 6 and size 12. One number is double the other.",
+    "search": "how are shoe sizes calculated barleycorn",
+    "bet": {
+     "q": "Is a size 12 foot twice as long as a size 6?",
+     "sides": [
+      "Twice as long",
+      "Just 2 inches longer"
+     ],
+     "answer": 1
+    },
+    "next": "draw both feet to scale from the heel and measure the gap",
+    "own": null
+   },
+   {
+    "mode": "zero",
+    "whatif": "there was a size 0?",
+    "mystery": "Zero sounds like no shoe at all. The scale doesn't start where you'd think.",
+    "search": "shoe size zero",
+    "bet": {
+     "q": "How long is the foot for a size 0?",
+     "sides": [
+      "Almost nothing",
+      "Over 7 inches"
+     ],
+     "answer": 1
+    },
+    "next": "run the size down to 0 and read the foot length off the ruler",
+    "own": null
+   },
+   {
+    "mode": "europe",
+    "whatif": "you buy shoes in Europe?",
+    "mystery": "There a 9 is about a 42. The numbers are bigger. Are the steps?",
+    "search": "Paris point shoe size",
+    "bet": {
+     "q": "One size up in the US, or one size up in Europe. Which is the bigger step?",
+     "sides": [
+      "Europe's",
+      "The US one"
+     ],
+     "answer": 1
+    },
+    "next": "draw both rulers under the same foot, one marked in thirds of an inch and one in two-thirds of a centimetre",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "US men's shoe size is about 3 × foot length in inches - 22, because each size is one barleycorn, a third of an inch. A size 9 foot is about 10.3 inches.",
+    "how": "(9 + 22) / 3 = 10.33. Formula as given on the shoe size page.",
+    "source": "https://en.wikipedia.org/wiki/Shoe_size"
+   },
+   {
+    "claim": "By the same formula a size 6 foot is about 9.33 inches and a size 12 about 11.33 inches: 2 inches (21%) longer. Size 0 would be about 7.33 inches.",
+    "how": "(6 + 22)/3, (12 + 22)/3, 22/3.",
+    "source": "https://en.wikipedia.org/wiki/Shoe_size"
+   },
+   {
+    "claim": "European sizes step by one Paris point, 2/3 cm (6.67 mm); US sizes step by 1/3 inch (8.47 mm), so a US size is the bigger step.",
+    "how": "25.4 / 3 = 8.47 mm.",
+    "source": "https://en.wikipedia.org/wiki/Shoe_size"
+   }
+  ]
+ },
+ {
+  "slug": "stacked-discounts",
+  "title": "20% off, then an extra 30% off. Is that half price?",
+  "name": "Stacked Discounts",
+  "area": "shopping",
+  "number": {
+   "var": "price",
+   "guess": 60,
+   "note": "the price on the tag, in dollars",
+   "range": [
+    5,
+    500,
+    5
+   ],
+   "ask": "I put ${v} on the tag. What does the thing you're eyeing cost?",
+   "go": "That's the tag",
+   "unit": "a ${v} tag"
+  },
+  "whatifs": [
+   {
+    "mode": "order",
+    "whatif": "the till takes the 30% off first?",
+    "mystery": "Two discounts. The second one only bites what the first one left. So the order should matter.",
+    "search": "successive percentage discounts",
+    "bet": {
+     "q": "20% then 30%, or 30% then 20%. Does the order change the price?",
+     "sides": [
+      "Yes, bigger first is better",
+      "No, same price"
+     ],
+     "answer": 1
+    },
+    "next": "swap the two discounts and watch the two shrinking bars land in the same place",
+    "own": null
+   },
+   {
+    "mode": "dollars",
+    "whatif": "one coupon is $10 off instead of a percent?",
+    "mystery": "A percent doesn't care when it goes. A flat $10 does.",
+    "search": "percent off vs dollar off coupon order",
+    "bet": {
+     "q": "$10 off and 20% off the same thing. Which do you want taken off first?",
+     "sides": [
+      "The $10",
+      "The 20%"
+     ],
+     "answer": 1
+    },
+    "next": "apply the two coupons both ways round and put the final prices side by side",
+    "own": null
+   },
+   {
+    "mode": "tax",
+    "whatif": "there's 20% tax on top of 20% off?",
+    "mystery": "Twenty down, twenty up. Feels like you're back where you started.",
+    "search": "percent increase then decrease",
+    "bet": {
+     "q": "20% off, then 20% tax added. Do they cancel?",
+     "sides": [
+      "They cancel",
+      "You end up 4% under"
+     ],
+     "answer": 1
+    },
+    "next": "slide both percents together from 0 to 50 and plot what's left",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "20% off then 30% off leaves 0.8 × 0.7 = 56% of the price: 44% off, not 50%. The order makes no difference.",
+    "how": "0.8 × 0.7 = 0.7 × 0.8 = 0.56.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "On a $60 tag, 20% off then $10 off gives $38; $10 off then 20% off gives $40. Percent first is better for the shopper.",
+    "how": "60 × 0.8 - 10 = 38; (60 - 10) × 0.8 = 40.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "20% off then 20% added leaves 96% of the price.",
+    "how": "0.8 × 1.2 = 0.96.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "bogo-or-percent",
+  "title": "Buy one get one free, or 40% off everything?",
+  "name": "Which Deal Wins",
+  "area": "shopping",
+  "number": {
+   "var": "how_many",
+   "guess": 3,
+   "note": "how many you actually want",
+   "range": [
+    1,
+    12,
+    1
+   ],
+   "ask": "I had you buying {v}. How many do you actually want?",
+   "go": "That's what I want",
+   "unit": "buying {v}"
+  },
+  "whatifs": [
+   {
+    "mode": "three",
+    "whatif": "you only want three?",
+    "mystery": "Buy one get one free sounds like half price. It is, if you wanted an even number.",
+    "search": "buy one get one free actual discount",
+    "bet": {
+     "q": "You want exactly 3. Which is cheaper: BOGO or 40% off?",
+     "sides": [
+      "BOGO",
+      "40% off"
+     ],
+     "answer": 1
+    },
+    "next": "plot the real discount of each deal for 1 item up to 12",
+    "own": null
+   },
+   {
+    "mode": "cheaper-free",
+    "whatif": "the free one is always the cheaper one?",
+    "mystery": "A $30 hoodie and a $10 cap. One of them is free. Guess which.",
+    "search": "BOGO lesser value free",
+    "bet": {
+     "q": "$30 hoodie and $10 cap on buy one get one free. How much do you really save?",
+     "sides": [
+      "50%",
+      "25%"
+     ],
+     "answer": 1
+    },
+    "next": "set the two prices yourself and draw the saving as a slice of the total",
+    "own": null
+   },
+   {
+    "mode": "stamps",
+    "whatif": "it's a stamp card: buy 9, get the 10th free?",
+    "mystery": "One free in ten. Or is it one free for nine?",
+    "search": "loyalty card discount percentage",
+    "bet": {
+     "q": "Buy 9 coffees, 10th free. Is that 10% off or 11% off?",
+     "sides": [
+      "10% off",
+      "11% off"
+     ],
+     "answer": 0
+    },
+    "next": "change the card to buy 4 get 1 and buy 1 get 1 and print each as a percent off",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Buy one get one free means paying for ceil(n/2) of n items: 0% off for 1, 50% for 2, 33% for 3, 50% for 4, 40% for 5. So a flat 40% off is cheaper for 1 or 3 items and ties at 5.",
+    "how": "1 - ceil(n/2)/n for n = 1..8.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "If the cheaper item is the free one, a $30 and a $10 item cost $30 instead of $40: 25% off.",
+    "how": "10 / 40 = 0.25.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Paying for 9 and getting 10 is 10% off each coffee (and 11.1% more coffee for the money).",
+    "how": "1/10 = 0.1; 10/9 - 1 = 0.111.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "wait-for-sale",
+  "title": "Should I wait for it to get cheaper?",
+  "name": "Buy Now or Wait",
+  "area": "shopping",
+  "number": {
+   "var": "worth",
+   "guess": 60,
+   "note": "what it's worth to you, in dollars",
+   "range": [
+    50,
+    150,
+    5
+   ],
+   "ask": "The tag says $50 and I guessed it's worth ${v} to you. What would you really pay at most?",
+   "go": "That's my limit",
+   "unit": "worth ${v} to me"
+  },
+  "whatifs": [
+   {
+    "mode": "gone",
+    "whatif": "you count how often you go home with nothing?",
+    "mystery": "It drops $10 every week. Each week there's a 3 in 10 chance your size is gone. On average, waiting two weeks is the best plan.",
+    "search": "optimal stopping clearance sale",
+    "bet": {
+     "q": "The best plan on average is to wait 2 weeks. How often does it leave you with nothing?",
+     "sides": [
+      "About 1 time in 4",
+      "About half the time"
+     ],
+     "answer": 1
+    },
+    "next": "run the two-week plan a hundred times and count the empty-handed runs",
+    "own": null
+   },
+   {
+    "mode": "love",
+    "whatif": "you want it more?",
+    "mystery": "Wanting it more means more to gain from a low price. And more to lose.",
+    "search": "risk and reward waiting for a sale",
+    "bet": {
+     "q": "It's worth $100 to you, not $60. Should you wait longer, or buy sooner?",
+     "sides": [
+      "Wait longer",
+      "Buy sooner"
+     ],
+     "answer": 1
+    },
+    "next": "slide worth from 50 to 150 and mark the best week to buy for each value",
+    "own": null
+   },
+   {
+    "mode": "risky",
+    "whatif": "your size is likelier to sell out?",
+    "mystery": "Popular size, small shop. Now it's 6 in 10 each week.",
+    "search": "Dutch auction",
+    "bet": {
+     "q": "A 6 in 10 chance each week that it's gone. Still worth waiting even one week?",
+     "sides": [
+      "Yes, one week",
+      "No, buy now"
+     ],
+     "answer": 1
+    },
+    "next": "raise the sell-out chance a step at a time until waiting stops paying",
+    "own": {
+     "var": "gone_chance",
+     "guess": 60,
+     "note": "percent chance each week that your size sells out",
+     "range": [
+      5,
+      90,
+      5
+     ],
+     "ask": "I set a {v}% chance it's gone each week. How fast does your size go?"
+    }
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model (made up for the scene): the tag is $50 and drops $10 each week; each week your size sells out with chance 30%; your gain is what it's worth to you minus what you pay, or zero if it's gone. With worth $60 the average gain for buying in week 0, 1, 2, 3, 4 is 10, 14, 14.7, 13.7, 12, so week 2 is best.",
+    "how": "0.7^t × (60 - (50 - 10t)) for t = 0..5.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Waiting two weeks leaves you with nothing 51% of the time.",
+    "how": "1 - 0.7^2 = 0.51.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "With worth $100 the averages are 50, 42, 34.3, so buying now is best. With worth $60 and a 60% sell-out chance they are 10, 8, 4.8, so again buy now.",
+    "how": "Same formula with V = 100, and with 0.4^t.",
+    "source": "https://en.wikipedia.org/wiki/Optimal_stopping"
+   }
+  ]
+ },
+ {
+  "slug": "more-or-off",
+  "title": "50% extra free, or a third off the price?",
+  "name": "Extra Free or Money Off",
+  "area": "shopping",
+  "number": {
+   "var": "price",
+   "guess": 3,
+   "note": "the price of your usual snack, in dollars",
+   "range": [
+    1,
+    20,
+    1
+   ],
+   "ask": "I priced the snack at ${v}. What does your usual one cost?",
+   "go": "That's my snack",
+   "unit": "a ${v} snack"
+  },
+  "whatifs": [
+   {
+    "mode": "same",
+    "whatif": "you work out the price per bite?",
+    "mystery": "One pack is half as big again for the same money. The other is the same pack for a third less. People nearly always grab one of them.",
+    "search": "50% more free vs 33% off",
+    "bet": {
+     "q": "50% extra free or a third off. Which is cheaper per bite?",
+     "sides": [
+      "The third off",
+      "Exactly the same"
+     ],
+     "answer": 1
+    },
+    "next": "draw each deal as a rectangle of snack over a rectangle of money and divide",
+    "own": null
+   },
+   {
+    "mode": "ninety",
+    "whatif": "the sale goes from 80% off to 90% off?",
+    "mystery": "Ten more points of discount, on top of eighty. It hardly sounds different.",
+    "search": "percent off price you pay",
+    "bet": {
+     "q": "Is 90% off just a little better than 80% off?",
+     "sides": [
+      "A little better",
+      "Twice as good"
+     ],
+     "answer": 1
+    },
+    "next": "plot what you pay, not what you save, as the discount slides from 0 to 99",
+    "own": null
+   },
+   {
+    "mode": "fake",
+    "whatif": "the shop puts prices up 25% and then runs a 20% off sale?",
+    "mystery": "Big red sign, crossed-out price. Check what the price was last week.",
+    "search": "percent up then down same price",
+    "bet": {
+     "q": "Up 25% last week, 20% off today. How much are you saving?",
+     "sides": [
+      "A little",
+      "Nothing"
+     ],
+     "answer": 1
+    },
+    "next": "find the percent off that exactly undoes a 50% rise, then a 100% rise",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "A third off means paying 2/3 of the price for the same amount. 50% extra free means the same price for 1.5 times as much, which is also 2/3 of the price per bite.",
+    "how": "1 / 1.5 = 0.667 = 1 - 1/3.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "At 80% off you pay 20% of the price; at 90% off you pay 10%, half as much, so the same money buys twice as many.",
+    "how": "0.1 / 0.2 = 0.5.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "A 25% rise followed by 20% off returns exactly to the old price. A 50% rise is undone by 33% off, a 100% rise by 50% off.",
+    "how": "1.25 × 0.8 = 1; 1.5 × 2/3 = 1; 2 × 0.5 = 1.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "three-for-two",
+  "title": "3 for 2, cheapest one free. Does it matter how I pay?",
+  "name": "Three for Two",
+  "area": "shopping",
+  "number": {
+   "var": "top_price",
+   "guess": 30,
+   "note": "dollars for the most expensive thing in your basket",
+   "range": [
+    10,
+    100,
+    5
+   ],
+   "ask": "I made your priciest thing ${v}. What's the most expensive thing in your basket?",
+   "go": "That's my basket",
+   "unit": "${v} at the top"
+  },
+  "whatifs": [
+   {
+    "mode": "split",
+    "whatif": "you pay in two lots of three?",
+    "mystery": "Six things: $30, $25, $20, $15, $10 and $5. All at once, the till gives you the two cheapest free.",
+    "search": "3 for 2 cheapest free how to group",
+    "bet": {
+     "q": "Pay for all six together, or in two lots of three. Can splitting save more?",
+     "sides": [
+      "Same either way",
+      "Two lots can save more"
+     ],
+     "answer": 1
+    },
+    "next": "try every way of splitting the six into two threes and list what each saves",
+    "own": null
+   },
+   {
+    "mode": "friend",
+    "whatif": "you and a friend put your baskets together?",
+    "mystery": "You've got the three expensive things, they've got the three cheap ones. Sharing a till feels friendly.",
+    "search": "mix and match offers cheapest item free",
+    "bet": {
+     "q": "Your three and their three, rung up as one basket. Can the discount get smaller?",
+     "sides": [
+      "No, never",
+      "Yes"
+     ],
+     "answer": 1
+    },
+    "next": "merge the two baskets and see which two items the till now gives away",
+    "own": null
+   },
+   {
+    "mode": "ways",
+    "whatif": "you count the ways to group 12 things into threes?",
+    "mystery": "With six things there are 10 ways to try. Double the basket.",
+    "search": "ways to partition a set into groups",
+    "bet": {
+     "q": "12 things into four lots of three. About 50 ways, or over 15,000?",
+     "sides": [
+      "About 50",
+      "Over 15,000"
+     ],
+     "answer": 1
+    },
+    "next": "print the count for 3, 6, 9 and 12 items and plot it",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: in each transaction, for every three items the cheapest ones are free (one free per three, taken from the bottom). Six items at 30, 25, 20, 15, 10, 5 rung together save $15. Split into two lots of three, the saving is $15, $20 or $25 depending on the split; the best is {30, 25, 20} and {15, 10, 5}.",
+    "how": "Enumerated all 10 splits in Python.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Sorting by price and grouping from the top down is always the best split.",
+    "how": "Brute force over every split of 9 random prices into three threes, 30 seeded baskets: the sorted grouping matched the best each time.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "The number of ways to split 3k items into lots of three is (3k)! / (6^k × k!): 10 for 6 items, 280 for 9, 15,400 for 12.",
+    "how": "factorial(n) // (6**k * factorial(k)).",
+    "source": "https://en.wikipedia.org/wiki/Partition_of_a_set"
+   }
+  ]
+ },
+ {
+  "slug": "clearance-weeks",
+  "title": "Another 25% off every week. When is it free?",
+  "name": "Never Quite Free",
+  "area": "shopping",
+  "number": {
+   "var": "price",
+   "guess": 40,
+   "note": "the starting price, in dollars",
+   "range": [
+    5,
+    300,
+    5
+   ],
+   "ask": "I started it at ${v}. What's the price on the thing you're waiting for?",
+   "go": "That's the price",
+   "unit": "starts at ${v}"
+  },
+  "whatifs": [
+   {
+    "mode": "four",
+    "whatif": "you wait four weeks?",
+    "mystery": "A quarter off, four times. Four quarters make a whole.",
+    "search": "repeated percentage decrease",
+    "bet": {
+     "q": "'Another 25% off' four weeks running. Is it free?",
+     "sides": [
+      "Free",
+      "Still about a third of the price"
+     ],
+     "answer": 1
+    },
+    "next": "draw each week's price as a bar and watch how much smaller each cut gets",
+    "own": null
+   },
+   {
+    "mode": "dollar",
+    "whatif": "you wait until it's under a dollar?",
+    "mystery": "Every cut is a quarter of what's left, so the cuts keep shrinking.",
+    "search": "exponential decay half life",
+    "bet": {
+     "q": "A $40 hoodie, 25% off the current price every week. Under $1 in about 2 months or about 3?",
+     "sides": [
+      "About 2 months",
+      "About 3 months"
+     ],
+     "answer": 1
+    },
+    "next": "count the weeks until the bar drops under 1, then try it from $80",
+    "own": null
+   },
+   {
+    "mode": "cents",
+    "whatif": "the till rounds to the nearest cent?",
+    "mystery": "On paper it shrinks forever and never hits zero. A till can't charge a quarter of a cent.",
+    "search": "rounding fixed point",
+    "bet": {
+     "q": "With rounding to the cent, does the price ever reach zero?",
+     "sides": [
+      "Yes, in the end",
+      "No, it gets stuck at 2¢"
+     ],
+     "answer": 1
+    },
+    "next": "round to whole cents after every cut and print the price until it stops changing",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "25% off the current price each week leaves 0.75^t of the price after t weeks: 31.6% after 4 weeks. (25% of the original price each week would reach zero in 4.)",
+    "how": "0.75^4 = 0.316.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "A $40 price first drops under $1 in week 13 ($0.95); week 12 is $1.27.",
+    "how": "40 × 0.75^12 = 1.267; 40 × 0.75^13 = 0.950.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "If each new price is rounded to the nearest cent (halves up), $40.00 falls until it reaches 2¢ and stays there, because three quarters of 2¢ is 1.5¢, which rounds back up to 2¢. A price that reaches 1¢ stays at 1¢.",
+    "how": "Integer-cent loop in Python: (c × 75 + 50) // 100, from 4000 and from other starts.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "average-discount",
+  "title": "The sign says 'average 30% off'. Did I save 30%?",
+  "name": "Average 30% Off",
+  "area": "shopping",
+  "number": {
+   "var": "big_price",
+   "guess": 200,
+   "note": "dollars for the most expensive thing you're buying",
+   "range": [
+    20,
+    1000,
+    10
+   ],
+   "ask": "I made the big thing ${v}. What's the priciest thing on your list?",
+   "go": "That's my list",
+   "unit": "a ${v} thing"
+  },
+  "whatifs": [
+   {
+    "mode": "basket",
+    "whatif": "the big discount is on the cheap thing?",
+    "mystery": "Socks at 50% off, a console at 10% off. Halfway between 50 and 10 is 30.",
+    "search": "weighted average vs simple average",
+    "bet": {
+     "q": "$20 socks at 50% off and a $200 console at 10% off. Did you save 30% overall, or under 15%?",
+     "sides": [
+      "30%",
+      "Under 15%"
+     ],
+     "answer": 1
+    },
+    "next": "draw each item as a bar with its saving shaded and compare the shaded part to the whole",
+    "own": null
+   },
+   {
+    "mode": "dollars",
+    "whatif": "you count dollars saved instead of percent?",
+    "mystery": "A tiny percent on a big thing, or a huge percent on a small thing.",
+    "search": "percent vs absolute savings",
+    "bet": {
+     "q": "5% off a $400 phone or 50% off a $20 shirt. Which saves more money?",
+     "sides": [
+      "The shirt",
+      "The phone"
+     ],
+     "answer": 1
+    },
+    "next": "plot dollars saved for both as you slide the phone's price",
+    "own": null
+   },
+   {
+    "mode": "simpson",
+    "whatif": "one shop beats another in every department?",
+    "mystery": "Shop A has the bigger discount on clothes. And on electronics. So A has the bigger sale. Right?",
+    "search": "Simpson's paradox",
+    "bet": {
+     "q": "A beats B on clothes and on electronics. Can B's shoppers still save a bigger share overall?",
+     "sides": [
+      "Impossible",
+      "Yes"
+     ],
+     "answer": 1
+    },
+    "next": "give each shop its own mix of clothes and electronics spending and total up both",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "$20 at 50% off plus $200 at 10% off saves $30 on $220: 13.6%, though the two percents average 30%. Swap the discounts and it is 46%.",
+    "how": "(10 + 20) / 220 = 0.136; (100 + 2) / 220 = 0.464.",
+    "source": "https://en.wikipedia.org/wiki/Weighted_arithmetic_mean"
+   },
+   {
+    "claim": "5% of $400 is $20; 50% of $20 is $10.",
+    "how": "0.05 × 400 = 20; 0.5 × 20 = 10.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Example: at shop A people spend $20 on clothes at 50% off and $200 on electronics at 10% off (13.6% saved overall). At shop B they spend $200 on clothes at 45% off and $20 on electronics at 5% off (41.4% overall). A has the bigger discount in both departments and the smaller saving overall.",
+    "how": "(10 + 20)/220 = 0.136; (90 + 1)/220 = 0.414.",
+    "source": "https://en.wikipedia.org/wiki/Simpson%27s_paradox"
+   }
+  ]
+ },
+ {
+  "slug": "bake-sale-price",
+  "title": "What price makes the most money at a bake sale?",
+  "name": "The Right Price",
+  "area": "food",
+  "number": {
+   "var": "cost",
+   "guess": 0.5,
+   "note": "dollars it costs you to make one cookie",
+   "range": [
+    0,
+    1.5,
+    0.1
+   ],
+   "ask": "I guessed each cookie costs you ${v} to make. What do your ingredients come to?",
+   "go": "That's my cost",
+   "unit": "${v} a cookie"
+  },
+  "whatifs": [
+   {
+    "mode": "free",
+    "whatif": "the ingredients are free?",
+    "mystery": "Charge more and you make more on each one. Charge more and fewer people buy.",
+    "search": "revenue maximizing price linear demand",
+    "bet": {
+     "q": "Free ingredients. Is the best price as high as anyone will pay, or right in the middle?",
+     "sides": [
+      "As high as anyone will pay",
+      "Right in the middle"
+     ],
+     "answer": 1
+    },
+    "next": "slide the price from 0 to 2 dollars and draw the takings as a rectangle, price by buyers",
+    "own": null
+   },
+   {
+    "mode": "cost",
+    "whatif": "each cookie costs you 50¢ to make?",
+    "mystery": "Your costs went up 50¢. The obvious move is to charge 50¢ more.",
+    "search": "profit maximization cost pass-through",
+    "bet": {
+     "q": "Each cookie now costs you 50¢. Should your best price go up by the full 50¢?",
+     "sides": [
+      "Yes, all of it",
+      "No, only half"
+     ],
+     "answer": 1
+    },
+    "next": "plot profit against price for a few different costs and follow the peak",
+    "own": null
+   },
+   {
+    "mode": "thirty",
+    "whatif": "you only baked 30?",
+    "mystery": "At $1 you'd have 50 buyers and 30 cookies. Someone's going home sad either way.",
+    "search": "pricing with limited supply",
+    "bet": {
+     "q": "Only 30 cookies. Keep the $1 price or raise it?",
+     "sides": [
+      "Keep $1",
+      "Raise it"
+     ],
+     "answer": 1
+    },
+    "next": "cap the cookies sold at 30 and find the price where the last cookie only just sells",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model (made up for the scene): 100 people would take a free cookie and you lose 5 buyers for every 10¢ you charge, so nobody buys at $2. Takings are price × (100 - 50 × price), highest at $1.00: 50 sold, $50.",
+    "how": "Checked every price from $0.00 to $2.00 in 1¢ steps.",
+    "source": "https://en.wikipedia.org/wiki/Demand_curve"
+   },
+   {
+    "claim": "With a cost of c per cookie the best price is 1 + c/2: $1.25 at a 50¢ cost (profit $28.12) and $1.50 at a $1 cost. Half of the cost rise is passed on.",
+    "how": "Same sweep with profit = (price - cost) × buyers.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "With only 30 cookies, $1 takes in $30; raising the price to $1.40, where exactly 30 people still buy, takes in $42.",
+    "how": "(100 - 30) / 50 = 1.4; 1.4 × 30 = 42.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "first-digit",
+  "title": "Do more prices start with a 1 than with a 9?",
+  "name": "The First Digit",
+  "area": "shopping",
+  "number": {
+   "var": "start_price",
+   "guess": 7,
+   "note": "dollars for something you buy a lot",
+   "range": [
+    1,
+    99,
+    1
+   ],
+   "ask": "I started with something that costs ${v}. What's something you buy a lot?",
+   "go": "That's my thing",
+   "unit": "${v} today"
+  },
+  "whatifs": [
+   {
+    "mode": "currency",
+    "whatif": "you change every price into another currency?",
+    "mystery": "Prices creep up a few percent a year, and they spend a long time starting with 1. Now multiply every one of them by 149.",
+    "search": "Benford's law scale invariance",
+    "bet": {
+     "q": "Convert every price to another currency. Does 1 lose its lead?",
+     "sides": [
+      "Yes, it gets shuffled",
+      "No, still about 30%"
+     ],
+     "answer": 1
+    },
+    "next": "multiply every price by any number you like and redraw the nine bars",
+    "own": null
+   },
+   {
+    "mode": "second",
+    "whatif": "you look at the second digit instead?",
+    "mystery": "The first digit is lopsided: 1 shows up about six times as often as 9. Move one place along.",
+    "search": "Benford's law second digit",
+    "bet": {
+     "q": "Second digits. Still lopsided like the first, or nearly even?",
+     "sides": [
+      "Still lopsided",
+      "Nearly even"
+     ],
+     "answer": 1
+    },
+    "next": "pull out the second digit of every price and draw ten bars",
+    "own": null
+   },
+   {
+    "mode": "heights",
+    "whatif": "it's the heights of your class in centimetres?",
+    "mystery": "The pattern turns up in prices, populations, river lengths. Not in everything.",
+    "search": "when does Benford's law apply",
+    "bet": {
+     "q": "Do your classmates' heights in cm follow the same pattern?",
+     "sides": [
+      "Yes",
+      "No. Nearly all start with 1"
+     ],
+     "answer": 1
+    },
+    "next": "swap the growing prices for numbers between 140 and 195 and redraw the bars",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: a price that rises by the same percent every year. Over a long time it starts with the digit 1 for 30.1% of years and with 9 for 4.6%, wherever it began.",
+    "how": "100,000 steps of × 1.05 starting from 7: shares 0.301, 0.176, 0.125, 0.097, 0.079, 0.067, 0.058, 0.051, 0.046, matching log10(1 + 1/d).",
+    "source": "https://en.wikipedia.org/wiki/Benford%27s_law"
+   },
+   {
+    "claim": "Multiplying every value by a constant (149.3 in the check) leaves the share starting with 1 at 30.1%.",
+    "how": "Same run started from 7 × 149.3.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Under Benford's law second digits are nearly even: 12.0% are 0 and 8.5% are 9.",
+    "how": "Sum of log10(1 + 1/(10a + b)) over first digits a.",
+    "source": "https://en.wikipedia.org/wiki/Benford%27s_law"
+   },
+   {
+    "claim": "Numbers squeezed into a narrow range do not follow it: heights between 100 and 199 cm all start with 1.",
+    "how": "By definition of the range.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "shrinking-snack",
+  "title": "My chocolate bar got smaller. How much did I lose?",
+  "name": "The Shrinking Bar",
+  "area": "food",
+  "number": {
+   "var": "shrink",
+   "guess": 10,
+   "note": "percent shorter you think your snack got",
+   "range": [
+    1,
+    50,
+    1
+   ],
+   "ask": "I shrank it {v}% each way. How much smaller does your favourite snack look?",
+   "go": "That's how much",
+   "unit": "{v}% smaller"
+  },
+  "whatifs": [
+   {
+    "mode": "each-way",
+    "whatif": "it's 10% smaller in every direction?",
+    "mystery": "A bit shorter, a bit narrower, a bit thinner. Each one only 10%. You'd hardly notice.",
+    "search": "shrinkflation",
+    "bet": {
+     "q": "10% off the length, the width and the thickness. 10% less chocolate, or over a quarter less?",
+     "sides": [
+      "10% less",
+      "Over a quarter less"
+     ],
+     "answer": 1
+    },
+    "next": "shrink one side at a time and watch the amount of chocolate fall with each step",
+    "own": null
+   },
+   {
+    "mode": "wrapper",
+    "whatif": "you count the wrapper instead?",
+    "mystery": "Less chocolate needs less wrapper. But the wrapper only covers the outside.",
+    "search": "surface area to volume ratio",
+    "bet": {
+     "q": "The chocolate is down 27%. Is the wrapper down by more than that, or less?",
+     "sides": [
+      "More",
+      "Less"
+     ],
+     "answer": 1
+    },
+    "next": "draw the bar's faces flat, shrink them, and compare the wrapper lost with the chocolate lost",
+    "own": null
+   },
+   {
+    "mode": "giant",
+    "whatif": "you grew 10% in every direction instead?",
+    "mystery": "Run it backwards, on a person. Taller, wider and deeper, all by a tenth.",
+    "search": "square-cube law",
+    "bet": {
+     "q": "10% bigger every way. 10% heavier, or a third heavier?",
+     "sides": [
+      "10% heavier",
+      "A third heavier"
+     ],
+     "answer": 1
+    },
+    "next": "turn shrink into grow and plot weight against height",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Shrinking length, width and thickness by 10% each leaves 0.9^3 = 72.9% of the volume: 27.1% less.",
+    "how": "0.9 ** 3 = 0.729.",
+    "source": "https://en.wikipedia.org/wiki/Shrinkflation"
+   },
+   {
+    "claim": "The surface (the wrapper) shrinks to 0.9^2 = 81%, 19% less, so the wrapper shrinks less than the chocolate.",
+    "how": "0.9 ** 2 = 0.81.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Growing 10% in every direction multiplies volume, and so weight at the same density, by 1.331: a third more.",
+    "how": "1.1 ** 3 = 1.331.",
+    "source": "https://en.wikipedia.org/wiki/Square%E2%80%93cube_law"
+   }
+  ]
+ },
+ {
+  "slug": "coin-packs",
+  "title": "The skin costs 1,200 coins. Why can't I buy exactly 1,200?",
+  "name": "Leftover Coins",
+  "area": "games",
+  "number": {
+   "var": "skin",
+   "guess": 1200,
+   "note": "coins the thing you want costs",
+   "range": [
+    100,
+    5000,
+    100
+   ],
+   "ask": "I priced the skin at {v} coins. What does the thing you want cost?",
+   "go": "That's the one",
+   "unit": "{v} coins"
+  },
+  "whatifs": [
+   {
+    "mode": "leftover",
+    "whatif": "you count the coins left over?",
+    "mystery": "Packs come in 1,000 for $10 and 2,800 for $25. Nothing comes in 1,200.",
+    "search": "why game currency bundles don't match prices",
+    "bet": {
+     "q": "A 1,200 skin. The cheapest way to pay leaves how many coins stuck in your account?",
+     "sides": [
+      "200",
+      "800"
+     ],
+     "answer": 1
+    },
+    "next": "try every mix of packs that covers the skin and list the cost and the leftovers",
+    "own": null
+   },
+   {
+    "mode": "big-pack",
+    "whatif": "you buy the big pack because it's cheapest per coin?",
+    "mystery": "5,000 coins for $40. The best price per coin in the shop.",
+    "search": "unit price vs total cost",
+    "bet": {
+     "q": "The 5,000 pack has the best price per coin. For one 1,200 skin, is it the cheapest way?",
+     "sides": [
+      "Yes",
+      "No, it's double"
+     ],
+     "answer": 1
+    },
+    "next": "divide what you paid by the coins you actually used, for each pack",
+    "own": null
+   },
+   {
+    "mode": "exact",
+    "whatif": "the packs were 600 and 1,000 coins?",
+    "mystery": "With two pack sizes, some totals can never be hit exactly. At first. Then the gaps stop.",
+    "search": "Chicken McNugget theorem",
+    "bet": {
+     "q": "Packs of 600 and 1,000, prices in round 200s. Is there a biggest price you can't hit exactly?",
+     "sides": [
+      "No, the gaps go on forever",
+      "Yes: 1,400"
+     ],
+     "answer": 1
+    },
+    "next": "mark every total you can make on a number line up to 5,000 and look for the last hole",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Made-up packs (like many games' shops): 1,000 coins for $10, 2,800 for $25, 5,000 for $40. The cheapest way to cover a 1,200 skin is two 1,000 packs: $20, with 800 coins left over. The 5,000 pack costs $40.",
+    "how": "Brute force over pack mixes in Python.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "With packs of 600 and 1,000, the totals you cannot make exactly (among multiples of 200) are 200, 400, 800 and 1,400. Every multiple of 200 above 1,400 can be made.",
+    "how": "Enumerated 600a + 1000b; in units of 200 this is 3 and 5, whose largest unreachable number is 3 × 5 - 3 - 5 = 7.",
+    "source": "https://en.wikipedia.org/wiki/Coin_problem"
+   }
+  ]
+ },
+ {
+  "slug": "best-offer",
+  "title": "I'm selling my old bike. Which offer do I take?",
+  "name": "Take It or Wait",
+  "area": "money",
+  "number": {
+   "var": "offers",
+   "guess": 10,
+   "note": "how many buyers you think will message you",
+   "range": [
+    3,
+    50,
+    1
+   ],
+   "ask": "I guessed {v} buyers will message. How many did you get last time you sold something?",
+   "go": "That's how many",
+   "unit": "{v} offers"
+  },
+  "whatifs": [
+   {
+    "mode": "skip",
+    "whatif": "you turn down the first three no matter what?",
+    "mystery": "Offers come one at a time. Say no and that buyer is gone. Say yes and you never see the rest.",
+    "search": "secretary problem",
+    "bet": {
+     "q": "10 offers, no going back. With the best plan, what's your chance of landing the very top one?",
+     "sides": [
+      "About 1 in 10",
+      "Over 1 in 3"
+     ],
+     "answer": 1
+    },
+    "next": "try skipping 0, 1, 2 and so on up to 9 offers and plot how often you get the best",
+    "own": null
+   },
+   {
+    "mode": "top-three",
+    "whatif": "you'd be happy with any of the top three?",
+    "mystery": "The very best or nothing is a harsh way to score yourself.",
+    "search": "secretary problem top k",
+    "bet": {
+     "q": "Skip three, then take the first offer that beats them all. How often do you end up with a top-three offer?",
+     "sides": [
+      "About 40%",
+      "About 70%"
+     ],
+     "answer": 1
+    },
+    "next": "count a win whenever your pick is in the top three and rerun the skip plot",
+    "own": null
+   },
+   {
+    "mode": "hundred",
+    "whatif": "a hundred buyers message you?",
+    "mystery": "Ten times the offers. Ten times harder to spot the best one, surely.",
+    "search": "37 percent rule",
+    "bet": {
+     "q": "100 offers. Does your chance of getting the best one fall to about 1 in 100?",
+     "sides": [
+      "It falls a lot",
+      "It stays about 37%"
+     ],
+     "answer": 1
+    },
+    "next": "set offers to 100, skip 37, and run it a thousand times",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Rule: let the first r offers go, then take the first one better than everything so far (or the last offer if none is). With 10 offers in random order the best r is 3, and you get the top offer 39.9% of the time. With 100 offers the best r is 37 and the chance is 37.1%.",
+    "how": "Exact formula (r/n) × sum of 1/(i-1) for i = r+1..n, plus a 40,000-run seeded simulation (0.399 at r = 3).",
+    "source": "https://en.wikipedia.org/wiki/Secretary_problem"
+   },
+   {
+    "claim": "With 10 offers and r = 3 the same rule ends on one of the top three offers about 71% of the time.",
+    "how": "40,000-run seeded simulation: 0.707.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "auction-bid",
+  "title": "What should I bid in an online auction?",
+  "name": "Bid What It's Worth",
+  "area": "shopping",
+  "number": {
+   "var": "worth",
+   "guess": 50,
+   "note": "the most it's worth to you, in dollars",
+   "range": [
+    5,
+    100,
+    5
+   ],
+   "ask": "I guessed it's worth ${v} to you. What's the most you'd really pay for the thing you're watching?",
+   "go": "That's my limit",
+   "unit": "worth ${v} to me"
+  },
+  "whatifs": [
+   {
+    "mode": "low",
+    "whatif": "you bid less than it's worth to you?",
+    "mystery": "On auction sites the winner pays just over the second-highest bid, not their own. So what does bidding low save?",
+    "search": "Vickrey auction",
+    "bet": {
+     "q": "It's worth $50 to you. Which bid leaves you better off on average: $40 or $50?",
+     "sides": [
+      "$40, it saves money",
+      "$50"
+     ],
+     "answer": 1
+    },
+    "next": "slide your bid from 0 to 100 and plot your average gain against one random rival",
+    "own": null
+   },
+   {
+    "mode": "own",
+    "whatif": "the winner pays their own bid?",
+    "mystery": "A sealed envelope, highest bid wins and pays it. Now every dollar you bid is a dollar you pay.",
+    "search": "first-price sealed-bid auction bid shading",
+    "bet": {
+     "q": "Winner pays their own bid, one rival. Still bid your full $50?",
+     "sides": [
+      "Yes",
+      "No, about half"
+     ],
+     "answer": 1
+    },
+    "next": "switch the price you pay from the rival's bid to your own and find the new peak",
+    "own": null
+   },
+   {
+    "mode": "dollar",
+    "whatif": "both the winner and the runner-up have to pay?",
+    "mystery": "A $1 bill goes to the top bidder. The second-highest bidder pays too and gets nothing.",
+    "search": "dollar auction",
+    "bet": {
+     "q": "You bid 95¢, someone bids $1. Stop and lose 95¢, or bid $1.05 for a $1 bill?",
+     "sides": [
+      "Stop",
+      "Bid $1.05"
+     ],
+     "answer": 1
+    },
+    "next": "let two bidders each pick whichever move loses less and watch how high the bids climb",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: you pay the other bidder's bid if yours is higher (a second-price auction, which online proxy bidding works like), and the rival's bid is equally likely to be anything from $0 to $100. If it is worth $50 to you, bidding $50 gives the highest average gain ($12.50); bidding $40 gives $12.00 and bidding $60 gives $12.00.",
+    "how": "200,000-auction seeded simulation at bids of 30, 40, 50, 60, 70: 10.6, 12.0, 12.5, 12.0, 10.5. Bidding low never lowers the price in an auction you win either way.",
+    "source": "https://en.wikipedia.org/wiki/Vickrey_auction"
+   },
+   {
+    "claim": "If the winner pays their own bid, with the same single rival the best bid is half of what it's worth to you: $25 for $50.",
+    "how": "(50 - b) × b / 100 is highest at b = 25.",
+    "source": "https://en.wikipedia.org/wiki/First-price_sealed-bid_auction"
+   },
+   {
+    "claim": "In the dollar auction, a bidder at 95¢ who is outbid at $1 loses 95¢ by stopping and only 5¢ by winning at $1.05, so each next bid looks like the smaller loss and bids can pass $1.",
+    "how": "0.95 against 1.05 - 1.00 = 0.05.",
+    "source": "https://en.wikipedia.org/wiki/Dollar_auction"
+   }
+  ]
+ },
+ {
+  "slug": "higher-lower",
+  "title": "Guess the price: higher or lower. How many guesses do I need?",
+  "name": "Higher or Lower",
+  "area": "games",
+  "number": {
+   "var": "top",
+   "guess": 100,
+   "note": "the highest the price could be, in dollars",
+   "range": [
+    10,
+    10000,
+    10
+   ],
+   "ask": "I capped the price at ${v}. What's the most the mystery thing could cost?",
+   "go": "That's the cap",
+   "unit": "up to ${v}"
+  },
+  "whatifs": [
+   {
+    "mode": "car",
+    "whatif": "it's a car, up to $100,000?",
+    "mystery": "A thousand times more prices to hide in. It sounds like a thousand times more guessing.",
+    "search": "binary search",
+    "bet": {
+     "q": "From $100 to $100,000. Hundreds more guesses, or only 10 more?",
+     "sides": [
+      "Hundreds more",
+      "Only 10 more"
+     ],
+     "answer": 1
+    },
+    "next": "multiply top by 10 each time and plot the guesses needed",
+    "own": null
+   },
+   {
+    "mode": "over",
+    "whatif": "you're only allowed to guess too high once?",
+    "mystery": "Go over a second time and you're out. Jumping to the middle suddenly looks risky.",
+    "search": "two egg problem",
+    "bet": {
+     "q": "Only one guess may be too high. Is 7 guesses still enough for 1 to 100?",
+     "sides": [
+      "Still 7",
+      "No, it takes 14"
+     ],
+     "answer": 1
+    },
+    "next": "climb in steps of 14, 13, 12 and so on, then go one at a time after your one miss",
+    "own": null
+   },
+   {
+    "mode": "random",
+    "whatif": "you guess at random inside what's left?",
+    "mystery": "Halving is the clever way. What does not bothering cost you?",
+    "search": "random binary search expected comparisons",
+    "bet": {
+     "q": "Random guesses in the remaining range instead of the middle. Way worse, or a guess or two more?",
+     "sides": [
+      "Way worse",
+      "A guess or two more"
+     ],
+     "answer": 1
+    },
+    "next": "play both ways a thousand times and draw the two averages",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Halving the range each time finds any whole-dollar price from 1 to N in at most ceil(log2(N + 1)) guesses: 7 for $100, 10 for $1,000, 17 for $100,000.",
+    "how": "math.ceil(math.log2(N + 1)).",
+    "source": "https://en.wikipedia.org/wiki/Binary_search"
+   },
+   {
+    "claim": "If only one guess may be too high (after it you must creep up one at a time), the worst case for 1 to 100 is 14 guesses: the smallest k with k(k+1)/2 at least 100.",
+    "how": "14 × 15 / 2 = 105 ≥ 100; 13 × 14 / 2 = 91.",
+    "source": "https://en.wikipedia.org/wiki/Dynamic_programming#Egg_dropping_puzzle"
+   },
+   {
+    "claim": "For 1 to 100, guessing the middle takes 5.8 guesses on average; guessing uniformly at random within what's left takes 7.5.",
+    "how": "Exact recursions in Python over all 100 targets.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "meet-halfway",
+  "title": "If we keep meeting halfway, where do we end up?",
+  "name": "Meeting Halfway",
+  "area": "shopping",
+  "number": {
+   "var": "asking",
+   "guess": 30,
+   "note": "dollars the seller asks for",
+   "range": [
+    10,
+    500,
+    5
+   ],
+   "ask": "I had the seller ask ${v}. What was the asking price on the last thing you haggled for?",
+   "go": "That's the asking price",
+   "unit": "asking ${v}"
+  },
+  "whatifs": [
+   {
+    "mode": "middle",
+    "whatif": "you take turns splitting the difference?",
+    "mystery": "They say $30, you say $12. Then they come halfway to you, then you come halfway to them, on and on.",
+    "search": "geometric series limit",
+    "bet": {
+     "q": "Asked $30, offered $12, then halfway each turn. Do you end up in the middle at $21?",
+     "sides": [
+      "Yes, $21",
+      "No, $18"
+     ],
+     "answer": 1
+    },
+    "next": "draw each new offer as a dot hopping between the two sides and see where the dots pile up",
+    "own": null
+   },
+   {
+    "mode": "first",
+    "whatif": "you name your price first instead?",
+    "mystery": "Same two numbers, same halfway rule. Only who speaks first has changed.",
+    "search": "anchoring negotiation first offer",
+    "bet": {
+     "q": "You say $12 first, then they say $30, then halfway each turn. Better or worse for you than $18?",
+     "sides": [
+      "Better",
+      "Worse"
+     ],
+     "answer": 1
+    },
+    "next": "swap who speaks first and run the same hops again",
+    "own": null
+   },
+   {
+    "mode": "stubborn",
+    "whatif": "you only give up a third of the gap each turn?",
+    "mystery": "They keep coming halfway. You come a third of the way. It feels rude. Does it pay?",
+    "search": "concession rate bargaining",
+    "bet": {
+     "q": "You move a third of the gap each turn, they move half. Does the price land closer to your $12?",
+     "sides": [
+      "No, still $18",
+      "Yes"
+     ],
+     "answer": 1
+    },
+    "next": "give each side its own step size and plot where the deal lands for different pairs",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Seller opens at 30, buyer at 12, then each in turn moves to halfway between the two latest offers: 21, 16.5, 18.75, 17.625, ... which closes in on $18 = (30 + 2 × 12) / 3. The second opening offer counts twice as much as the first.",
+    "how": "60-step loop in Python; limit (x0 + 2 × x1) / 3.",
+    "source": "https://en.wikipedia.org/wiki/Geometric_series"
+   },
+   {
+    "claim": "If the buyer opens at 12 and the seller answers 30, the same rule lands on $24, worse for the buyer.",
+    "how": "(12 + 2 × 30) / 3 = 24.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "If the buyer moves only a third of the way each turn while the seller moves half (seller opens at 30, buyer at 12), the offers close in on $16.50.",
+    "how": "Same loop with step sizes 1/2 and 1/3.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "sticker-album",
+  "title": "How many stickers do I have to buy to finish the album?",
+  "name": "The Last Sticker",
+  "area": "games",
+  "number": {
+   "var": "stickers",
+   "guess": 100,
+   "note": "how many different stickers are in the set",
+   "range": [
+    10,
+    700,
+    10
+   ],
+   "ask": "I made a set of {v}. How many are in the one you're collecting?",
+   "go": "That's my album",
+   "unit": "a set of {v}"
+  },
+  "whatifs": [
+   {
+    "mode": "last-ten",
+    "whatif": "you count how long the last ten take?",
+    "mystery": "The first ninety fall into your lap. Then every pack is doubles.",
+    "search": "coupon collector's problem",
+    "bet": {
+     "q": "A set of 100. Which takes more stickers: getting the first 90, or the last 10?",
+     "sides": [
+      "The first 90",
+      "The last 10"
+     ],
+     "answer": 1
+    },
+    "next": "draw how many stickers each new one cost you, from the 1st to the 100th",
+    "own": null
+   },
+   {
+    "mode": "swap",
+    "whatif": "you and a friend swap doubles?",
+    "mystery": "Your doubles are their missing ones. Two albums, one pile.",
+    "search": "double dixie cup problem",
+    "bet": {
+     "q": "Two of you pooling everything to fill two albums. Does each of you save a little, or about a third?",
+     "sides": [
+      "A little",
+      "About a third"
+     ],
+     "answer": 1
+    },
+    "next": "fill two albums from one stream of stickers and count the total against two lonely collectors",
+    "own": null
+   },
+   {
+    "mode": "order",
+    "whatif": "you can order the last 20 straight from the company?",
+    "mystery": "Some album makers let you buy your missing stickers by number.",
+    "search": "coupon collector partial collection",
+    "bet": {
+     "q": "Buy at random until 20 are missing, then order those. Roughly how many random stickers is that: 400 or 160?",
+     "sides": [
+      "About 400",
+      "About 160"
+     ],
+     "answer": 1
+    },
+    "next": "stop the count when 20 are missing and compare it with going all the way",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: stickers come one at a time, each equally likely. Finishing a set of n takes n × (1 + 1/2 + ... + 1/n) on average: 519 for 100. The first 90 take 226 of those and the last 10 take 293.",
+    "how": "100 × H(100) = 518.7; 100 × H(10) = 292.9.",
+    "source": "https://en.wikipedia.org/wiki/Coupon_collector%27s_problem"
+   },
+   {
+    "claim": "Two collectors who pool everything need about 730 stickers between them for two sets of 100, 365 each: about 30% fewer than 519.",
+    "how": "4,000 seeded simulations of collecting until every sticker has turned up twice: average 729.6.",
+    "source": "https://en.wikipedia.org/wiki/Coupon_collector%27s_problem"
+   },
+   {
+    "claim": "Stopping when 20 of 100 are still missing takes 159 stickers on average.",
+    "how": "100 × (H(100) - H(20)) = 159.0.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "numbered-edition",
+  "title": "Mine is number 61. How many of these were made?",
+  "name": "How Many Exist",
+  "area": "games",
+  "number": {
+   "var": "highest",
+   "guess": 61,
+   "note": "the highest number you've seen on one",
+   "range": [
+    5,
+    500,
+    1
+   ],
+   "ask": "The highest I've seen is number {v}. What's the highest number you've seen on yours?",
+   "go": "That's the highest",
+   "unit": "number {v}"
+  },
+  "whatifs": [
+   {
+    "mode": "gap",
+    "whatif": "you've seen numbers 12, 47 and 61?",
+    "mystery": "Nobody tells you how many were made. But the numbers you've seen are clues. The biggest one most of all.",
+    "search": "German tank problem",
+    "bet": {
+     "q": "Two ways to guess the total: double the average, or the biggest plus the usual gap. Which lands closer more often?",
+     "sides": [
+      "Double the average",
+      "Biggest plus a gap"
+     ],
+     "answer": 1
+    },
+    "next": "deal three numbers from a made-up edition a thousand times and score both guesses",
+    "own": null
+   },
+   {
+    "mode": "one",
+    "whatif": "you've only ever seen one, number 37?",
+    "mystery": "One number. It's somewhere between 1 and however many exist. Where, on average?",
+    "search": "estimating maximum of uniform distribution",
+    "bet": {
+     "q": "One card, number 37. What's the fair guess for how many were made?",
+     "sides": [
+      "About 37",
+      "About 73"
+     ],
+     "answer": 1
+    },
+    "next": "pick the true total yourself, draw one number at random many times, and average 2 times the number minus 1",
+    "own": null
+   },
+   {
+    "mode": "tanks",
+    "whatif": "they're tanks, not cards?",
+    "mystery": "In World War 2, each captured tank had a serial number. Spies had one estimate. Statisticians had another.",
+    "search": "German tank problem World War 2",
+    "bet": {
+     "q": "Spies said 1,400 tanks a month. The serial-number maths said 246. Who was right?",
+     "sides": [
+      "The spies",
+      "The maths"
+     ],
+     "answer": 1
+    },
+    "next": "set the true total to 245 and see how close a handful of serial numbers gets you",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "If items are numbered 1 to N and you see k of them at random, a good estimate of N is m + m/k - 1 where m is the biggest number seen: 80 for 12, 47, 61. 'Double the average minus 1' gives 79 here but is noisier.",
+    "how": "Seeded simulation with N = 100, k = 3, 100,000 draws: both guesses average 100; typical miss 25.5 for biggest-plus-gap against 33.0 for double-the-average; biggest-plus-gap is closer 61% of the time, and double-the-average falls below a number you have actually seen 13% of the time.",
+    "source": "https://en.wikipedia.org/wiki/German_tank_problem"
+   },
+   {
+    "claim": "With a single number m the fair (unbiased) guess is 2m - 1: 73 for number 37.",
+    "how": "Simulation with N = 100, k = 1: average of 2m - 1 is 100.4.",
+    "source": "https://en.wikipedia.org/wiki/German_tank_problem"
+   },
+   {
+    "claim": "Allied intelligence estimated about 1,400 German tanks a month from June 1940 to September 1942; the serial-number estimate was 246; captured records later showed 245.",
+    "how": "Read on the German tank problem page.",
+    "source": "https://en.wikipedia.org/wiki/German_tank_problem"
+   }
+  ]
+ },
+ {
+  "slug": "sort-my-cards",
+  "title": "What's the fastest way to sort my card collection?",
+  "name": "Sorting the Pile",
+  "area": "games",
+  "number": {
+   "var": "cards",
+   "guess": 60,
+   "note": "how many cards are in your pile",
+   "range": [
+    5,
+    500,
+    5
+   ],
+   "ask": "I shuffled {v} cards. How many are in your collection?",
+   "go": "That's my pile",
+   "unit": "{v} cards"
+  },
+  "whatifs": [
+   {
+    "mode": "piles",
+    "whatif": "you split it into piles and merge them?",
+    "mystery": "One at a time into a sorted hand is how everyone does it. Halving the pile, sorting each half and zipping them together sounds like more fuss.",
+    "search": "merge sort vs insertion sort",
+    "bet": {
+     "q": "500 cards. Is merging piles a bit faster than one-at-a-time, or about 16 times faster?",
+     "sides": [
+      "A bit faster",
+      "About 16 times faster"
+     ],
+     "answer": 1
+    },
+    "next": "count the comparisons both ways for 10, 50, 100 and 500 cards and plot the two curves",
+    "own": null
+   },
+   {
+    "mode": "nearly",
+    "whatif": "the pile is almost sorted already?",
+    "mystery": "Someone only pulled three cards out and shoved them back in the wrong place.",
+    "search": "insertion sort nearly sorted",
+    "bet": {
+     "q": "500 cards with just 3 out of place. Which way wins now?",
+     "sides": [
+      "Merging piles",
+      "One at a time"
+     ],
+     "answer": 1
+    },
+    "next": "sort the pile first, move three cards, then run both counters",
+    "own": null
+   },
+   {
+    "mode": "buckets",
+    "whatif": "the cards are numbered and you deal them into ten piles by last digit?",
+    "mystery": "No holding two cards up and asking which is bigger. Just deal, stack, and deal again.",
+    "search": "radix sort",
+    "bet": {
+     "q": "Cards numbered 1 to 999. Can you sort them without ever comparing two cards?",
+     "sides": [
+      "No",
+      "Yes, in three deals"
+     ],
+     "answer": 1
+    },
+    "next": "deal by the last digit, stack the piles in order, then deal by the next digit",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Sorting by inserting one card at a time takes about n²/4 comparisons on a shuffled pile; merge sort takes about n × log2(n). For 60 cards that is about 960 against 280; for 500 it is about 63,600 against 3,850, 16 times fewer.",
+    "how": "Counted comparisons in Python over 40 seeded shuffles at each size: 958 and 281; 63,569 and 3,854.",
+    "source": "https://en.wikipedia.org/wiki/Merge_sort"
+   },
+   {
+    "claim": "On 500 sorted cards with 3 moved to random places, insertion takes about 1,030 comparisons and merge sort about 2,450.",
+    "how": "200 seeded trials: 1,035 against 2,447.",
+    "source": "https://en.wikipedia.org/wiki/Insertion_sort"
+   },
+   {
+    "claim": "Dealing into ten piles by the last digit, restacking in order, then repeating for the tens and the hundreds sorts numbers up to 999 in three passes with no comparisons.",
+    "how": "This is least-significant-digit radix sort.",
+    "source": "https://en.wikipedia.org/wiki/Radix_sort"
+   }
+  ]
+ },
+ {
+  "slug": "count-without-counting",
+  "title": "How many Lego bricks do I own, without counting them all?",
+  "name": "Count Without Counting",
+  "area": "home",
+  "number": {
+   "var": "marked",
+   "guess": 100,
+   "note": "how many bricks you mark",
+   "range": [
+    10,
+    300,
+    10
+   ],
+   "ask": "I marked {v} bricks. How many could you be bothered to mark?",
+   "go": "That's my patience",
+   "unit": "{v} marked"
+  },
+  "whatifs": [
+   {
+    "mode": "scoop",
+    "whatif": "you mark 100, mix them back in and pull out a scoop?",
+    "mystery": "Put a dot of tape on 100 bricks. Stir the tub. Grab 100 without looking. Ten have tape.",
+    "search": "mark and recapture",
+    "bet": {
+     "q": "100 marked, a scoop of 100, 10 of them marked. How many bricks are in the tub?",
+     "sides": [
+      "About 200",
+      "About 1,000"
+     ],
+     "answer": 1
+    },
+    "next": "change how many marked ones turn up in the scoop and watch the estimate swing",
+    "own": null
+   },
+   {
+    "mode": "ten",
+    "whatif": "you only mark 10?",
+    "mystery": "Less taping. But your scoop has to actually catch some.",
+    "search": "Lincoln index sample size",
+    "bet": {
+     "q": "Mark just 10 of 1,000 and scoop 100. What's the chance you see no marked bricks at all?",
+     "sides": [
+      "Under 5%",
+      "About a third"
+     ],
+     "answer": 1
+    },
+    "next": "repeat the scoop a thousand times and draw how many marked bricks each one caught",
+    "own": null
+   },
+   {
+    "mode": "no-mix",
+    "whatif": "you forget to mix?",
+    "mystery": "The marked ones are still sitting near the top, right where your hand goes in.",
+    "search": "sampling bias capture recapture",
+    "bet": {
+     "q": "Marked bricks sit near the top and you scoop from the top. Is your answer too big or too small?",
+     "sides": [
+      "Too big",
+      "Too small"
+     ],
+     "answer": 1
+    },
+    "next": "make marked bricks three times as likely to be scooped and compare the estimate with the truth",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "If M bricks are marked and a random scoop of n contains k marked, the tub holds about M × n / k: 100 × 100 / 10 = 1,000. Model: the scoop is a fair random sample.",
+    "how": "With a true 1,000 bricks, 20,000 seeded scoops give a median estimate of 1,000 and a middle-80% range of 714 to 1,667.",
+    "source": "https://en.wikipedia.org/wiki/Mark_and_recapture"
+   },
+   {
+    "claim": "With only 10 marked among 1,000, a scoop of 100 contains no marked bricks 34.7% of the time.",
+    "how": "C(990, 100) / C(1000, 100) = 0.347.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "If marked bricks are over-represented in the scoop, k is too large and M × n / k comes out too small.",
+    "how": "Follows from the formula.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "shelf-lineup",
+  "title": "How many ways can I line up my figures on the shelf?",
+  "name": "Shelf Shuffle",
+  "area": "home",
+  "number": {
+   "var": "figures",
+   "guess": 10,
+   "note": "how many figures are on your shelf",
+   "range": [
+    2,
+    20,
+    1
+   ],
+   "ask": "I lined up {v}. How many are on your shelf?",
+   "go": "That's my shelf",
+   "unit": "{v} figures"
+  },
+  "whatifs": [
+   {
+    "mode": "daily",
+    "whatif": "you try a new line-up every day?",
+    "mystery": "Ten figures in a row. Swap a couple, that's a new line-up. You could get through them all eventually.",
+    "search": "factorial growth",
+    "bet": {
+     "q": "10 figures, a new order every day. Done within a year, or not in 9,000 years?",
+     "sides": [
+      "Within a year",
+      "Not in 9,000 years"
+     ],
+     "answer": 1
+    },
+    "next": "add one figure at a time and plot the number of line-ups",
+    "own": null
+   },
+   {
+    "mode": "round",
+    "whatif": "they stand on a round stand that spins?",
+    "mystery": "On a turntable, giving the whole ring a spin doesn't make a new arrangement.",
+    "search": "circular permutations",
+    "bet": {
+     "q": "On a spinning round stand, is the number of really different line-ups the same, or a tenth as many?",
+     "sides": [
+      "The same",
+      "A tenth"
+     ],
+     "answer": 1
+    },
+    "next": "draw one ring ten times, each turned one place, and count them as one",
+    "own": null
+   },
+   {
+    "mode": "together",
+    "whatif": "two of them have to stand side by side?",
+    "mystery": "A hero and a sidekick. They don't get split up.",
+    "search": "permutations with adjacent items",
+    "bet": {
+     "q": "Two figures must stay next to each other. What share of all the line-ups still work?",
+     "sides": [
+      "About half",
+      "A fifth"
+     ],
+     "answer": 1
+    },
+    "next": "glue the pair into one block, count the line-ups, then let the pair swap places",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "n figures can be lined up in n! ways: 3,628,800 for 10, which is 9,935 years at one a day.",
+    "how": "factorial(10) / 365.25.",
+    "source": "https://en.wikipedia.org/wiki/Factorial"
+   },
+   {
+    "claim": "Round a ring, rotations count as the same, leaving (n-1)! = 362,880 for 10, a tenth as many.",
+    "how": "factorial(9).",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Line-ups of 10 with two particular figures side by side: 2 × 9! = 725,760, exactly a fifth.",
+    "how": "2 × factorial(9) / factorial(10) = 0.2.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "dollar-serials",
+  "title": "Is the serial number on my dollar bill a rare one?",
+  "name": "Fancy Serials",
+  "area": "money",
+  "number": {
+   "var": "bills",
+   "guess": 20,
+   "note": "how many bills pass through your hands in a month",
+   "range": [
+    1,
+    200,
+    1
+   ],
+   "ask": "I guessed {v} bills a month. How many do you actually handle?",
+   "go": "That's my month",
+   "unit": "{v} bills a month"
+  },
+  "whatifs": [
+   {
+    "mode": "repeat",
+    "whatif": "you look for a bill with no repeated digit?",
+    "mystery": "Eight digits, ten to choose from. There's room for them all to be different.",
+    "search": "probability all digits different",
+    "bet": {
+     "q": "A serial with eight different digits. Common, or rarer than 1 in 50?",
+     "sides": [
+      "Common",
+      "Rarer than 1 in 50"
+     ],
+     "answer": 1
+    },
+    "next": "deal eight random digits a thousand times and count the deals with no repeat",
+    "own": null
+   },
+   {
+    "mode": "triple",
+    "whatif": "you count any bill with three of the same digit in a row?",
+    "mystery": "Collectors pay for patterns. Some patterns are everywhere once you look.",
+    "search": "runs in random digits",
+    "bet": {
+     "q": "Three of the same digit in a row somewhere. About 1 bill in 20, or 1 in 200?",
+     "sides": [
+      "1 in 20",
+      "1 in 200"
+     ],
+     "answer": 0
+    },
+    "next": "scan each random serial for a run of three and tally them",
+    "own": null
+   },
+   {
+    "mode": "birthday",
+    "whatif": "your birthday is hiding in it?",
+    "mystery": "Four digits, like 0314 for March 14th, sitting somewhere inside the eight.",
+    "search": "probability of a substring in a random number",
+    "bet": {
+     "q": "Your birthday as four digits somewhere in a serial. About 1 bill in 2,000, or 1 in a million?",
+     "sides": [
+      "1 in 2,000",
+      "1 in a million"
+     ],
+     "answer": 0
+    },
+    "next": "slide a four-digit window along each serial and count the hits",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "A serial has 8 digits, so 100 million possibilities. One in 10,000 reads the same backwards (a 'radar'). At 20 bills a month for 60 years (14,400 bills) the chance of meeting at least one is 76%.",
+    "how": "10^4 / 10^8; 1 - (1 - 0.0001)^14400 = 0.763. Model: every serial equally likely.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Only 1.8% of serials have eight different digits (about 1 in 55).",
+    "how": "10 × 9 × 8 × 7 × 6 × 5 × 4 × 3 / 10^8 = 0.0181.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "5.4% of serials have the same digit three or more times in a row (about 1 in 18); 0.46% have four in a row.",
+    "how": "Exact count in Python of 8-digit strings with no run of 3.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "A given four-digit string like 0314 appears somewhere in about 1 in 2,000 serials.",
+    "how": "Five possible positions × 1/10,000 = 0.0005; a million seeded random serials gave 0.00047.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "lego-combos",
+  "title": "How many ways can two Lego bricks snap together?",
+  "name": "Two Bricks",
+  "area": "home",
+  "number": {
+   "var": "studs_long",
+   "guess": 4,
+   "note": "how many studs long your brick is (it's 2 wide)",
+   "range": [
+    1,
+    8,
+    1
+   ],
+   "ask": "I used the classic brick, 2 studs by {v}. How long is the one you've got most of?",
+   "go": "That's my brick",
+   "unit": "a 2 by {v} brick"
+  },
+  "whatifs": [
+   {
+    "mode": "tower",
+    "whatif": "you stack three in a tower?",
+    "mystery": "Two classic bricks go together 24 ways. Add a third on top and your gut says about three times that.",
+    "search": "how many ways to combine Lego bricks",
+    "bet": {
+     "q": "Three 2 by 4 bricks in a tower. About 70 ways, or over 1,000?",
+     "sides": [
+      "About 70",
+      "Over 1,000"
+     ],
+     "answer": 1
+    },
+    "next": "count the ways for the top brick, then multiply as each new brick goes on",
+    "own": null
+   },
+   {
+    "mode": "six",
+    "whatif": "you use six bricks, any shape you like?",
+    "mystery": "For years Lego said about 103 million. That only counted towers six bricks tall.",
+    "search": "915103765 Lego combinations",
+    "bet": {
+     "q": "Six 2 by 4 bricks. Was Lego's 103 million too high or too low?",
+     "sides": [
+      "Too high",
+      "Too low. It's 915 million"
+     ],
+     "answer": 1
+    },
+    "next": "let a brick sit beside another on the same layer and see the count leave the tower number behind",
+    "own": null
+   },
+   {
+    "mode": "square",
+    "whatif": "the bricks are little 2 by 2 squares?",
+    "mystery": "A square brick looks the same after a quarter turn. That eats a lot of arrangements.",
+    "search": "counting with symmetry Burnside's lemma",
+    "bet": {
+     "q": "Two 2 by 2 bricks. About 24 ways like the big ones, or just 3?",
+     "sides": [
+      "About 24",
+      "Just 3"
+     ],
+     "answer": 1
+    },
+    "next": "draw every way the top square can sit and cross out the ones that are a turn of another",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "One 2 by 4 brick can sit on another in 46 positions with at least one stud joined (21 lined up, 25 crossed). Counting two builds as the same when one is the other turned half way round leaves 24.",
+    "how": "Brute-force enumeration in Python: 46 placements, 24 up to a 180° turn.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Towers of three 2 by 4 bricks: (46² + 2²)/2 = 1,060. Towers of six: (46^5 + 2^5)/2 = 102,981,504, the number Lego used to quote as about 103 million.",
+    "how": "Counting towers up to a half turn; 46 ways per joint, 2 of them symmetric.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Allowing any shape, six 2 by 4 bricks combine in 915,103,765 ways (found by computer by Søren Eilers).",
+    "how": "Read on the Lego page.",
+    "source": "https://en.wikipedia.org/wiki/Lego"
+   },
+   {
+    "claim": "Two 2 by 2 bricks have 9 positions, which fall into 3 really different ones (fully on top, half on, one stud on) once quarter turns count as the same.",
+    "how": "Same enumeration with quarter-turn symmetry.",
+    "source": "exact calculation"
+   }
+  ]
+ }
+]

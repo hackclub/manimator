@@ -1,0 +1,3532 @@
+[
+ {
+  "slug": "chocolate-snaps",
+  "title": "How many snaps to break up a whole chocolate bar?",
+  "name": "Snap Count",
+  "area": "food",
+  "number": {
+   "var": "squares",
+   "guess": 24,
+   "note": "how many squares are in your bar",
+   "range": [
+    2,
+    60,
+    1
+   ],
+   "ask": "I drew a bar of {v} squares. How many are in yours?",
+   "go": "That's my bar",
+   "unit": "{v} squares"
+  },
+  "whatifs": [
+   {
+    "mode": "clever",
+    "whatif": "you snap it the clever way, halves first?",
+    "mystery": "Halves first, or one row at a time. One of them has to be quicker. Doesn't it?",
+    "search": "chocolate bar breaking puzzle",
+    "bet": {
+     "q": "Halves first or a row at a time: which takes fewer snaps?",
+     "sides": [
+      "Halves first",
+      "Neither. Always the same"
+     ],
+     "answer": 1
+    },
+    "next": "change the order the pieces get snapped in and watch where the counter lands",
+    "own": null
+   },
+   {
+    "mode": "stack",
+    "whatif": "you stack the pieces and snap through the pile?",
+    "mystery": "Now one snap can break lots of pieces at once. How low can the count go?",
+    "search": "chocolate bar stacking cuts log2",
+    "bet": {
+     "q": "A 4 by 6 bar, stacking allowed. Can you do it in fewer than 6 snaps?",
+     "sides": [
+      "Yes",
+      "No"
+     ],
+     "answer": 0
+    },
+    "next": "stack every piece after each snap and count the snaps until they're all single squares",
+    "own": null
+   },
+   {
+    "mode": "game",
+    "whatif": "it's a game and whoever makes the last snap wins?",
+    "mystery": "You take turns snapping any piece. Is there a clever move, or was it settled before you started?",
+    "search": "chocolate bar game parity",
+    "bet": {
+     "q": "A 4 by 6 bar. Who makes the last snap?",
+     "sides": [
+      "Whoever goes first, every time",
+      "Whoever plays smarter"
+     ],
+     "answer": 0
+    },
+    "next": "let two players snap at random a hundred times and count who makes the last snap",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Any bar of n squares takes exactly n - 1 snaps to break into single squares if you snap one piece at a time, whatever order you choose. 24 squares: 23.",
+    "how": "Each snap turns one piece into two, so pieces go up by one per snap. Checked with 2,000 seeded random snapping orders on a 4 by 6 bar: every one took 23.",
+    "source": "https://en.wikipedia.org/wiki/Chocolate_bar"
+   },
+   {
+    "claim": "With stacking, an a by b bar needs ceil(log2 a) + ceil(log2 b) snaps: a straight snap cuts each piece along one line, so each side has to be halved down separately. 4 by 6: 2 + 3 = 5.",
+    "how": "Exact count in Python.",
+    "source": "https://en.wikipedia.org/wiki/Binary_logarithm"
+   },
+   {
+    "claim": "In the last-snap game on 24 squares there are always 23 snaps, an odd number, so the first player makes snaps 1, 3, ... 23 and wins however anyone plays.",
+    "how": "Follows from the n - 1 count. Parity checked in Python.",
+    "source": "https://en.wikipedia.org/wiki/Parity_(mathematics)"
+   }
+  ]
+ },
+ {
+  "slug": "last-fry",
+  "title": "Can I make sure I get the last fry?",
+  "name": "The Last Fry",
+  "area": "food",
+  "number": {
+   "var": "fries",
+   "guess": 21,
+   "note": "how many fries are left on the tray",
+   "range": [
+    5,
+    60,
+    1
+   ],
+   "ask": "I counted {v} fries left. How many are on your tray?",
+   "go": "That's what's left",
+   "unit": "{v} fries"
+  },
+  "whatifs": [
+   {
+    "mode": "twenty",
+    "whatif": "there are exactly 20 left?",
+    "mystery": "You take turns grabbing 1, 2 or 3. One fewer fry on the tray and everything changes. Why?",
+    "search": "21 game strategy",
+    "bet": {
+     "q": "20 fries, grab 1 to 3, last fry wins. Do you want to go first?",
+     "sides": [
+      "Go first",
+      "Go second"
+     ],
+     "answer": 1
+    },
+    "next": "set fries to 20 and let the winner's trick play out one grab at a time",
+    "own": null
+   },
+   {
+    "mode": "loser",
+    "whatif": "whoever takes the last fry loses?",
+    "mystery": "Nobody wants to be the one who finishes them. Does the same trick work backwards?",
+    "search": "misere nim subtraction game",
+    "bet": {
+     "q": "Last fry loses. 21 left. Still want to go first?",
+     "sides": [
+      "Yes",
+      "No, go second"
+     ],
+     "answer": 1
+    },
+    "next": "flip the rule so the last fry loses and colour the piles you never want to face",
+    "own": null
+   },
+   {
+    "mode": "handful",
+    "whatif": "you can grab up to five at a time?",
+    "mystery": "Bigger handfuls. The bad piles to be left with move. Where to?",
+    "search": "subtraction game nim",
+    "bet": {
+     "q": "Grab 1 to 5, last fry wins. Which piles do you never want to face?",
+     "sides": [
+      "Multiples of 5",
+      "Multiples of 6"
+     ],
+     "answer": 1
+    },
+    "next": "change max_grab and colour every pile that loses for whoever's turn it is",
+    "own": {
+     "var": "max_grab",
+     "guess": 5,
+     "note": "the most you can grab in one go",
+     "range": [
+      2,
+      8,
+      1
+     ],
+     "ask": "I let you grab up to {v}. How greedy are you allowed to be?"
+    }
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Taking 1 to 3 with the last fry winning, the player to move loses exactly when the pile is a multiple of 4. So with 21 you go first (take 1), with 20 you go second.",
+    "how": "Worked out every pile up to 60 in Python by checking all moves.",
+    "source": "https://en.wikipedia.org/wiki/Nim#The_subtraction_game"
+   },
+   {
+    "claim": "If the last fry loses instead, the losing piles are 1, 5, 9, ... (one more than a multiple of 4), so going first on 21 loses.",
+    "how": "Same Python table with the end rule flipped.",
+    "source": "https://en.wikipedia.org/wiki/Mis%C3%A8re"
+   },
+   {
+    "claim": "Taking 1 to 5, the losing piles are the multiples of 6 (one more than the biggest grab).",
+    "how": "Same table with grabs up to 5: 6, 12, 18, 24, 30, 36.",
+    "source": "https://en.wikipedia.org/wiki/Nim#The_subtraction_game"
+   }
+  ]
+ },
+ {
+  "slug": "split-the-bill",
+  "title": "We split the bill evenly. Who got robbed?",
+  "name": "Even Split",
+  "area": "food",
+  "number": {
+   "var": "friends",
+   "guess": 6,
+   "note": "how many of you are at the table",
+   "range": [
+    2,
+    15,
+    1
+   ],
+   "ask": "I sat {v} of you down. How many are really at the table?",
+   "go": "That's our table",
+   "unit": "{v} friends"
+  },
+  "whatifs": [
+   {
+    "mode": "dessert",
+    "whatif": "you add a $9 dessert at the last second?",
+    "mystery": "You eat all of it. How much of it do you pay for?",
+    "search": "unscrupulous diner's dilemma",
+    "bet": {
+     "q": "Six of you split evenly. What does your $9 dessert cost you?",
+     "sides": [
+      "$9",
+      "$1.50"
+     ],
+     "answer": 1
+    },
+    "next": "add 9 dollars to your own order and watch every bar move a little",
+    "own": null
+   },
+   {
+    "mode": "everyone",
+    "whatif": "everyone has the same idea?",
+    "mystery": "Each dessert looks like a bargain. So everybody orders one. Now what?",
+    "search": "tragedy of the commons",
+    "bet": {
+     "q": "All six add a $9 dessert because it only costs them $1.50. How much extra does each one pay?",
+     "sides": [
+      "$1.50",
+      "$9"
+     ],
+     "answer": 1
+    },
+    "next": "add the dessert to one friend at a time and watch your own share climb",
+    "own": null
+   },
+   {
+    "mode": "count",
+    "whatif": "you count how many of you overpaid?",
+    "mystery": "You'd think half pay too much and half too little. One big order breaks that.",
+    "search": "mean vs median",
+    "bet": {
+     "q": "Five of you order $10 and one orders $40. How many pay more than they ate?",
+     "sides": [
+      "Three of the six",
+      "Five of the six"
+     ],
+     "answer": 1
+    },
+    "next": "make one order huge and count the bars that sit under the split line",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "In an even split among n people, an extra $9 on your order raises your own share by 9/n: $1.50 for six.",
+    "how": "Arithmetic, checked in Python.",
+    "source": "https://en.wikipedia.org/wiki/Unscrupulous_diner%27s_dilemma"
+   },
+   {
+    "claim": "If all six add the $9 item, each share goes up by the full $9.",
+    "how": "6 x 9 / 6 = 9.",
+    "source": "https://en.wikipedia.org/wiki/Unscrupulous_diner%27s_dilemma"
+   },
+   {
+    "claim": "Orders of 10, 10, 10, 10, 10 and 40 split evenly cost $15 each, so five of six pay more than they ordered: the mean sits above the median.",
+    "how": "Computed in Python: mean 15, five orders below it.",
+    "source": "https://en.wikipedia.org/wiki/Median"
+   }
+  ]
+ },
+ {
+  "slug": "sandwich-diagonal",
+  "title": "Is a sandwich cut diagonally actually bigger?",
+  "name": "Triangle Sandwich",
+  "area": "food",
+  "number": {
+   "var": "bread",
+   "guess": 10,
+   "note": "how wide your slice of bread is, in cm",
+   "range": [
+    8,
+    15,
+    1
+   ],
+   "ask": "I drew the bread {v} cm wide. How wide is yours?",
+   "go": "That's my bread",
+   "unit": "{v} cm bread"
+  },
+  "whatifs": [
+   {
+    "mode": "four",
+    "whatif": "you cut it into four?",
+    "mystery": "Four triangles or four squares. Same bread. So where does the crust go?",
+    "search": "sandwich cut diagonally math",
+    "bet": {
+     "q": "Four triangles or four squares: which piece has less crust on it?",
+     "sides": [
+      "The triangles",
+      "It's a tie"
+     ],
+     "answer": 1
+    },
+    "next": "cut it both ways and draw each piece's crust as a bar",
+    "own": null
+   },
+   {
+    "mode": "strips",
+    "whatif": "you cut it into three strips?",
+    "mystery": "More cuts, more soft edge with no crust. Do two straight cuts beat one diagonal?",
+    "search": "diagonal of a square root 2",
+    "bet": {
+     "q": "Three strips or two triangles: which has more soft cut edge?",
+     "sides": [
+      "Two triangles",
+      "Three strips"
+     ],
+     "answer": 1
+    },
+    "next": "add up the length of every cut for both ways and race the two bars",
+    "own": null
+   },
+   {
+    "mode": "corner",
+    "whatif": "both cuts start from the same corner?",
+    "mystery": "Two cuts from one corner, three pieces. Where do the cuts have to land for a fair share?",
+    "search": "dividing a square into three equal parts from a corner",
+    "bet": {
+     "q": "Three equal pieces from one corner. Do the cuts land in the middle of the far sides?",
+     "sides": [
+      "In the middle",
+      "Further along"
+     ],
+     "answer": 1
+    },
+    "next": "slide where the two cuts land until the three areas match",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "A diagonal cut gives the same amount of sandwich but a cut edge the square root of 2 times as long: 41% more soft edge than a straight cut.",
+    "how": "Pythagoras, computed in Python: 1.414.",
+    "source": "https://en.wikipedia.org/wiki/Square_root_of_2"
+   },
+   {
+    "claim": "Cut into four, each square quarter has two half-sides of crust and each triangle quarter has one full side: the same crust per piece.",
+    "how": "2 x s/2 = s. Checked by hand and in Python.",
+    "source": "https://en.wikipedia.org/wiki/Square"
+   },
+   {
+    "claim": "Two straight cuts (three strips) make 2 sides of cut edge, more than one diagonal's 1.41 sides.",
+    "how": "Computed in Python.",
+    "source": "https://en.wikipedia.org/wiki/Square_root_of_2"
+   },
+   {
+    "claim": "Two cuts from one corner make three equal areas when each lands two thirds of the way along a far side, not halfway.",
+    "how": "Triangle area t/2 = 1/3 gives t = 2/3. Checked with fractions in Python.",
+    "source": "https://en.wikipedia.org/wiki/Triangle#Area"
+   }
+  ]
+ },
+ {
+  "slug": "cake-cuts",
+  "title": "What's the most pieces I can get from 4 cuts?",
+  "name": "Lazy Slicer",
+  "area": "food",
+  "number": {
+   "var": "cuts",
+   "guess": 4,
+   "note": "how many straight cuts you make",
+   "range": [
+    1,
+    12,
+    1
+   ],
+   "ask": "I made {v} cuts. How many would you make?",
+   "go": "That's my cuts",
+   "unit": "{v} cuts"
+  },
+  "whatifs": [
+   {
+    "mode": "ring",
+    "whatif": "the cake has a hole in the middle?",
+    "mystery": "A ring cake has less cake. So fewer pieces. Right?",
+    "search": "lazy caterer's sequence annulus",
+    "bet": {
+     "q": "Three cuts: does a ring cake give fewer pieces than a whole one, or more?",
+     "sides": [
+      "Fewer",
+      "More"
+     ],
+     "answer": 1
+    },
+    "next": "punch a hole in the cake and count the pieces again",
+    "own": null
+   },
+   {
+    "mode": "stack",
+    "whatif": "you can stack the pieces between cuts?",
+    "mystery": "Stack everything, cut through the pile. How fast does the count grow now?",
+    "search": "cake cutting stacking powers of two",
+    "bet": {
+     "q": "Stacking allowed. What's the most from 4 cuts?",
+     "sides": [
+      "12",
+      "16"
+     ],
+     "answer": 1
+    },
+    "next": "stack the pieces after every cut and watch the count double",
+    "own": null
+   },
+   {
+    "mode": "double",
+    "whatif": "you make twice as many cuts?",
+    "mystery": "Twice the cuts on a flat cake. Twice the pieces?",
+    "search": "lazy caterer's sequence",
+    "bet": {
+     "q": "8 cuts instead of 4. How many times the pieces?",
+     "sides": [
+      "About twice",
+      "More than three times"
+     ],
+     "answer": 1
+    },
+    "next": "add cuts one at a time, each crossing all the others, and plot the pieces",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "The most pieces from n straight cuts of a flat round cake is n(n+1)/2 + 1: 2, 4, 7, 11 for 1 to 4 cuts, and 37 for 8 (3.4 times 11).",
+    "how": "Formula in Python, and a seeded search over thousands of random cuts on a pixel grid found at most 2, 4, 7, 11.",
+    "source": "https://en.wikipedia.org/wiki/Lazy_caterer%27s_sequence"
+   },
+   {
+    "claim": "A ring (annulus) can be cut into more pieces than a disc: up to 9 with three cuts against 7, because a cut that crosses the hole makes two separate chords.",
+    "how": "Seeded search over 12,000 random cut triples on a pixel grid: most pieces found 9 for the ring, 7 for the disc (5 against 4 with two cuts).",
+    "source": "https://oeis.org/A000096"
+   },
+   {
+    "claim": "If pieces can be stacked between cuts, each cut can double the count: 16 from 4 cuts.",
+    "how": "2^4 = 16.",
+    "source": "https://en.wikipedia.org/wiki/Power_of_two"
+   }
+  ]
+ },
+ {
+  "slug": "eeny-meeny",
+  "title": "Can I rig eeny meeny miny moe?",
+  "name": "Eeny Meeny",
+  "area": "food",
+  "number": {
+   "var": "kids",
+   "guess": 4,
+   "note": "how many of you want the last slice",
+   "range": [
+    2,
+    12,
+    1
+   ],
+   "ask": "I put {v} of you in the circle. How many are after the last slice?",
+   "go": "That's the circle",
+   "unit": "{v} of you"
+  },
+  "whatifs": [
+   {
+    "mode": "start",
+    "whatif": "you get to choose who you start on?",
+    "mystery": "The rhyme always has the same number of beats. So the end was decided when you picked the start.",
+    "search": "counting-out game",
+    "bet": {
+     "q": "Four of you, 16 beats. To land on yourself, where do you start pointing?",
+     "sides": [
+      "On yourself",
+      "On the person after you"
+     ],
+     "answer": 1
+    },
+    "next": "move the starting finger round the circle and see where moe lands each time",
+    "own": null
+   },
+   {
+    "mode": "out",
+    "whatif": "moe means you're out, and you go again until one is left?",
+    "mystery": "Round after round, someone drops out. Can you tell who's left before the first eeny?",
+    "search": "Josephus problem",
+    "bet": {
+     "q": "Four of you, start on yourself, out on moe each round. Who's the last one in?",
+     "sides": [
+      "You",
+      "The person after you"
+     ],
+     "answer": 1
+    },
+    "next": "take out whoever moe lands on and run the rhyme again until one is left",
+    "own": null
+   },
+   {
+    "mode": "syllables",
+    "whatif": "you point on every syllable instead?",
+    "mystery": "Now the rhyme is 28 points long instead of 16. Surely moe lands somewhere new.",
+    "search": "modular arithmetic clock",
+    "bet": {
+     "q": "Four of you. 28 points instead of 16. Does moe land on someone new?",
+     "sides": [
+      "Someone new",
+      "Same person"
+     ],
+     "answer": 1
+    },
+    "next": "change beats from 16 to 28 and compare where the finger stops",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: the rhyme (eeny meeny miny moe, catch a tiger by the toe, if he hollers let him go, eeny meeny miny moe) has 16 pointing beats, 4 a line. Starting on person 0 of n, moe lands on person 15 mod n. With 4 people that's person 3, so to land on yourself you start on the person after you.",
+    "how": "Counted in Python for 2 to 8 people.",
+    "source": "https://en.wikipedia.org/wiki/Eeny,_meeny,_miny,_moe"
+   },
+   {
+    "claim": "Knock-out version with 16 beats and 4 people, starting on yourself: the last one left is the person after you.",
+    "how": "Simulated the knock-out in Python for 2 to 8 people (survivor index 1 of 0..3 for four).",
+    "source": "https://en.wikipedia.org/wiki/Josephus_problem"
+   },
+   {
+    "claim": "Pointing on every syllable gives 28 points (7 a line). 27 mod 4 = 15 mod 4 = 3, so with four people moe lands on the same person.",
+    "how": "Computed in Python.",
+    "source": "https://en.wikipedia.org/wiki/Modular_arithmetic"
+   }
+  ]
+ },
+ {
+  "slug": "brownie-middle",
+  "title": "Why do I never get a middle brownie?",
+  "name": "Middle Piece",
+  "area": "food",
+  "number": {
+   "var": "across",
+   "guess": 4,
+   "note": "how many pieces across you cut the tray",
+   "range": [
+    3,
+    12,
+    1
+   ],
+   "ask": "I cut the tray {v} by {v}. How do you cut yours?",
+   "go": "That's my tray",
+   "unit": "{v} by {v}"
+  },
+  "whatifs": [
+   {
+    "mode": "tie",
+    "whatif": "you keep cutting smaller until the middles win?",
+    "mystery": "In a 4 by 4 tray only 4 of 16 pieces are middles. Cut finer. When do middles take over?",
+    "search": "perimeter vs area of a grid",
+    "bet": {
+     "q": "How many pieces across before middles outnumber edge pieces?",
+     "sides": [
+      "5 across",
+      "7 across"
+     ],
+     "answer": 1
+    },
+    "next": "raise across one at a time and race the two counters",
+    "own": null
+   },
+   {
+    "mode": "skinny",
+    "whatif": "it's a long skinny tray with the same 16 pieces?",
+    "mystery": "Same number of brownies, different tray. Where did the middles go?",
+    "search": "rectangle same area different perimeter",
+    "bet": {
+     "q": "A 2 by 8 tray has 16 pieces. How many are middles?",
+     "sides": [
+      "4",
+      "None"
+     ],
+     "answer": 1
+    },
+    "next": "squash the tray to 2 by 8 and count the gooey ones again",
+    "own": null
+   },
+   {
+    "mode": "zigzag",
+    "whatif": "the tray is one long zigzag?",
+    "mystery": "Someone sells a tray like this. Every brownie touches the side. How many sides?",
+    "search": "edge brownie pan",
+    "bet": {
+     "q": "One zigzag channel, 16 pieces in a row. How many get at least two crispy sides?",
+     "sides": [
+      "Only the two ends",
+      "All 16"
+     ],
+     "answer": 1
+    },
+    "next": "lay the 16 pieces out in one strip and colour each crispy side",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "In an n by n tray, (n-2)^2 pieces are middles and the rest touch the edge. 4 by 4: 4 middles, 12 edges. Middles first outnumber edges at 7 by 7 (25 against 24).",
+    "how": "Counted in Python for n = 3 to 8.",
+    "source": "https://en.wikipedia.org/wiki/Square_number"
+   },
+   {
+    "claim": "A 2 by 8 tray has 16 pieces and every one touches an edge: zero middles.",
+    "how": "(2-2) x (8-2) = 0.",
+    "source": "https://en.wikipedia.org/wiki/Rectangle"
+   },
+   {
+    "claim": "In a one-piece-wide strip of 16, every piece has two long sides on the tray wall and the two ends have three, so all 16 have at least two crispy sides.",
+    "how": "Counted by hand: each cell of a 1 by 16 grid has at least 2 boundary sides.",
+    "source": "https://en.wikipedia.org/wiki/Rectangle"
+   }
+  ]
+ },
+ {
+  "slug": "lunch-rush",
+  "title": "Why is the lunch line always long when I get there?",
+  "name": "Always Rush Hour",
+  "area": "school",
+  "number": {
+   "var": "rush",
+   "guess": 40,
+   "note": "how many are in line right after the bell",
+   "range": [
+    5,
+    100,
+    5
+   ],
+   "ask": "I put {v} in line at the bell. How long does yours get?",
+   "go": "That's our rush",
+   "unit": "{v} in line"
+  },
+  "whatifs": [
+   {
+    "mode": "staff",
+    "whatif": "you ask the lunch staff how long the line is?",
+    "mystery": "They see it all lunch and say it's short. You see it once and it's huge. Who's lying?",
+    "search": "inspection paradox",
+    "bet": {
+     "q": "Staff watch the line all lunch. You join it once. Who sees the longer line on average?",
+     "sides": [
+      "The staff",
+      "The students"
+     ],
+     "answer": 1
+    },
+    "next": "draw the line minute by minute, then mark where each student actually joined",
+    "own": null
+   },
+   {
+    "mode": "classes",
+    "whatif": "it's class sizes instead?",
+    "mystery": "The school says the average class is 30. Almost nobody sits in one that small. How?",
+    "search": "class size paradox",
+    "bet": {
+     "q": "Classes of 10, 20 and 60. The school's average is 30. What does the average student sit in?",
+     "sides": [
+      "30",
+      "About 46"
+     ],
+     "answer": 1
+    },
+    "next": "ask every student their class size and average those answers",
+    "own": null
+   },
+   {
+    "mode": "even",
+    "whatif": "everyone showed up spread evenly?",
+    "mystery": "No rush, no lull. Does the line still feel longer than it is?",
+    "search": "inspection paradox",
+    "bet": {
+     "q": "Kids arrive evenly all lunch. Does the line still look longer to students than to staff?",
+     "sides": [
+      "Yes",
+      "No, same for both"
+     ],
+     "answer": 1
+    },
+    "next": "flatten the rush so the line is the same every minute and compare the two averages",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: the line is 40, 30, 20, 10, 5, 2, 1, 1, 1, 0 people long over ten equal slots of lunch, and each slot's joiners are in proportion to its line. The average over time is 11, but the average line a student stands in is 27.6, because most students are there in the busy slots.",
+    "how": "Sum of squares over sum, in Python: 27.56 against 11.0.",
+    "source": "https://en.wikipedia.org/wiki/Inspection_paradox"
+   },
+   {
+    "claim": "Classes of 10, 20 and 60: the average class is 30 but the average student is in a class of 45.6.",
+    "how": "(100 + 400 + 3600) / 90 in Python.",
+    "source": "https://en.wikipedia.org/wiki/Class-size_paradox"
+   },
+   {
+    "claim": "If the line is the same length all lunch, the two averages are equal.",
+    "how": "Sum of squares over sum equals the mean when every value is the same.",
+    "source": "https://en.wikipedia.org/wiki/Inspection_paradox"
+   }
+  ]
+ },
+ {
+  "slug": "just-a-milk",
+  "title": "Should the kid with just a milk get to cut the line?",
+  "name": "Just a Milk",
+  "area": "school",
+  "number": {
+   "var": "line",
+   "guess": 8,
+   "note": "how many are in your lunch line",
+   "range": [
+    3,
+    30,
+    1
+   ],
+   "ask": "I put {v} in line. How long is yours?",
+   "go": "That's our line",
+   "unit": "{v} in line"
+  },
+  "whatifs": [
+   {
+    "mode": "sorted",
+    "whatif": "everyone lines up quickest order first?",
+    "mystery": "Shuffling the line can't serve anyone faster. So how could the waiting shrink?",
+    "search": "shortest job first scheduling",
+    "bet": {
+     "q": "Sort the whole line by how long each order takes. Does total waiting drop?",
+     "sides": [
+      "It drops",
+      "It just moves around"
+     ],
+     "answer": 0
+    },
+    "next": "sort the line by order time and add up everyone's wait again",
+    "own": null
+   },
+   {
+    "mode": "last",
+    "whatif": "you count when the very last person eats?",
+    "mystery": "Whatever order you pick, somebody's last. Can a clever order get them fed sooner?",
+    "search": "makespan scheduling",
+    "bet": {
+     "q": "Shuffle the line any way you like. Can the last person eat sooner?",
+     "sides": [
+      "Yes",
+      "No"
+     ],
+     "answer": 1
+    },
+    "next": "try a few orders and mark the minute the last tray is filled",
+    "own": null
+   },
+   {
+    "mode": "big",
+    "whatif": "it's the kid ordering for the whole team who cuts in?",
+    "mystery": "One 5-minute order at the front of 8 people. Only 5 minutes. For each of them.",
+    "search": "shortest job first scheduling",
+    "bet": {
+     "q": "A 5-minute order jumps ahead of 8 people who take a minute each. How much waiting does that add in total?",
+     "sides": [
+      "5 minutes",
+      "Over half an hour"
+     ],
+     "answer": 1
+    },
+    "next": "move the big order from the back to the front and watch the total-wait counter",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: each person takes a fixed time at the counter and waits for everyone ahead. 7 people at 60 seconds and one milk at 10 seconds: milk at the back gives 1,680 seconds of waiting in total, milk at the front 1,330. Letting the milk cut saves 350 seconds overall.",
+    "how": "Summed the waits in Python.",
+    "source": "https://en.wikipedia.org/wiki/Shortest_job_next"
+   },
+   {
+    "claim": "Serving quickest orders first gives the least total waiting of any order.",
+    "how": "Checked 2,000 seeded random lines of 8 in Python: the sorted order never lost to a shuffled one.",
+    "source": "https://en.wikipedia.org/wiki/Shortest_job_next"
+   },
+   {
+    "claim": "The time the last person is served is the sum of all the order times, whatever the order.",
+    "how": "A sum doesn't depend on order.",
+    "source": "https://en.wikipedia.org/wiki/Makespan"
+   },
+   {
+    "claim": "A 300-second order moved from the back to the front of 8 people at 60 seconds each adds 1,920 seconds (32 minutes) to the total wait.",
+    "how": "Summed in Python.",
+    "source": "https://en.wikipedia.org/wiki/Shortest_job_next"
+   }
+  ]
+ },
+ {
+  "slug": "beat-the-rush",
+  "title": "Should I sprint to the lunch line or wait it out?",
+  "name": "Beat the Rush",
+  "area": "school",
+  "number": {
+   "var": "students",
+   "guess": 200,
+   "note": "how many eat in your lunch period",
+   "range": [
+    50,
+    600,
+    10
+   ],
+   "ask": "I guessed {v} students. How many eat in your lunch?",
+   "go": "That's our lunch",
+   "unit": "{v} students"
+  },
+  "whatifs": [
+   {
+    "mode": "late",
+    "whatif": "you show up five minutes after the rush on purpose?",
+    "mystery": "The line's shorter by then. So you eat sooner. Or do you?",
+    "search": "bottleneck model queue",
+    "bet": {
+     "q": "Arrive at minute 5 (end of the rush) or minute 10. Who gets their food first?",
+     "sides": [
+      "Minute 10",
+      "They eat at the same time"
+     ],
+     "answer": 1
+    },
+    "next": "move your arrival later a minute at a time and plot when you eat",
+    "own": null
+   },
+   {
+    "mode": "window",
+    "whatif": "they open a second serving window?",
+    "mystery": "Twice the servers. Half the wait, surely.",
+    "search": "fluid queue model",
+    "bet": {
+     "q": "Serving twice as fast. Is the worst wait half as long?",
+     "sides": [
+      "Half",
+      "Under a third"
+     ],
+     "answer": 1
+    },
+    "next": "double the serving speed and watch the hump of the line shrink",
+    "own": null
+   },
+   {
+    "mode": "sprint",
+    "whatif": "you sprint and beat just ten people there?",
+    "mystery": "Ten places in a long line. What's that worth in minutes?",
+    "search": "queue service rate",
+    "bet": {
+     "q": "Ten places ahead, 12 served a minute. How much sooner do you eat?",
+     "sides": [
+      "50 seconds",
+      "5 minutes"
+     ],
+     "answer": 0
+    },
+    "next": "move yourself ten places up the line and time the difference",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: 200 students arrive evenly over the first 5 minutes, 12 are served per minute, first come first served. The last of the rush (minute 5) waits 11.7 minutes and eats at minute 16.7. Someone who turns up at minute 10 joins behind all 200 and also eats at minute 16.7.",
+    "how": "Worked out in Python: eat time = max(arrival, people ahead / 12).",
+    "source": "https://en.wikipedia.org/wiki/Bottleneck_(traffic)"
+   },
+   {
+    "claim": "In the same model with 24 served a minute, the worst wait is 3.3 minutes, 29% of 11.7: less than a third, because the line builds slower and clears faster.",
+    "how": "Same Python function with the rate doubled.",
+    "source": "https://en.wikipedia.org/wiki/Fluid_queue"
+   },
+   {
+    "claim": "Ten places at 12 a minute is 10/12 of a minute: 50 seconds.",
+    "how": "Arithmetic.",
+    "source": "https://en.wikipedia.org/wiki/Queueing_theory"
+   }
+  ]
+ },
+ {
+  "slug": "boba-menu",
+  "title": "Could I order a different boba every day?",
+  "name": "Never the Same Order",
+  "area": "food",
+  "number": {
+   "var": "teas",
+   "guess": 12,
+   "note": "how many teas your boba shop has",
+   "range": [
+    2,
+    40,
+    1
+   ],
+   "ask": "I guessed {v} teas on the menu. How many has your shop got?",
+   "go": "That's my shop",
+   "unit": "{v} teas"
+  },
+  "whatifs": [
+   {
+    "mode": "mix",
+    "whatif": "you can pile on any mix of toppings?",
+    "mystery": "One topping or none gives 7 choices. Any mix of the 6 gives a lot more. How many?",
+    "search": "power set number of subsets",
+    "bet": {
+     "q": "6 toppings, any mix you like. How many topping choices is that?",
+     "sides": [
+      "12",
+      "64"
+     ],
+     "answer": 1
+    },
+    "next": "let each topping be on or off and count the mixes",
+    "own": null
+   },
+   {
+    "mode": "drop",
+    "whatif": "the shop drops one sweetness level?",
+    "mystery": "Five levels become four. One tiny line off the menu. How many drinks just vanished?",
+    "search": "rule of product counting",
+    "bet": {
+     "q": "One sweetness level goes. How many different drinks disappear?",
+     "sides": [
+      "12",
+      "Over a thousand"
+     ],
+     "answer": 1
+    },
+    "next": "take one sweetness level out and watch the total fall",
+    "own": null
+   },
+   {
+    "mode": "onechange",
+    "whatif": "you only change one thing from yesterday's order?",
+    "mystery": "Same drink as yesterday, one thing different. Can you get through the whole menu that way, no repeats?",
+    "search": "Gray code",
+    "bet": {
+     "q": "Change one thing a day. Can you reach every drink without repeating?",
+     "sides": [
+      "Yes",
+      "No, you get stuck"
+     ],
+     "answer": 0
+    },
+    "next": "walk the menu like a snake, one change a step, and tick off each drink",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model menu: 12 teas, 3 sizes, 5 sweetness levels, 4 ice levels, and one of 6 toppings or none. That's 12 x 3 x 5 x 4 x 7 = 5,040 drinks: one a day for 13.8 years.",
+    "how": "Multiplied in Python.",
+    "source": "https://en.wikipedia.org/wiki/Rule_of_product"
+   },
+   {
+    "claim": "Any mix of 6 toppings is 2^6 = 64 choices.",
+    "how": "2**6 in Python.",
+    "source": "https://en.wikipedia.org/wiki/Power_set"
+   },
+   {
+    "claim": "Dropping one of 5 sweetness levels removes a fifth of the menu: 1,008 drinks.",
+    "how": "5,040 - 4,032 in Python.",
+    "source": "https://en.wikipedia.org/wiki/Rule_of_product"
+   },
+   {
+    "claim": "You can order all 5,040 drinks changing exactly one option each day (a snake-order path through the menu).",
+    "how": "Built the path in Python (reflected mixed-radix Gray code) and checked: 5,040 distinct drinks, one change between each pair of days.",
+    "source": "https://en.wikipedia.org/wiki/Gray_code"
+   }
+  ]
+ },
+ {
+  "slug": "nugget-number",
+  "title": "Which nugget orders are impossible?",
+  "name": "Can't Order 43",
+  "area": "food",
+  "number": {
+   "var": "want",
+   "guess": 43,
+   "note": "how many nuggets you want",
+   "range": [
+    1,
+    100,
+    1
+   ],
+   "ask": "I tried to order {v}. How many do you want?",
+   "go": "That's my order",
+   "unit": "{v} nuggets"
+  },
+  "whatifs": [
+   {
+    "mode": "four",
+    "whatif": "they add a 4-piece box?",
+    "mystery": "With boxes of 6, 9 and 20 you can't order 43. A small box fixes a lot. How much?",
+    "search": "Chicken McNugget theorem",
+    "bet": {
+     "q": "Add a 4 box. What's the biggest order you still can't make?",
+     "sides": [
+      "11",
+      "23"
+     ],
+     "answer": 0
+    },
+    "next": "add 4 to the box sizes and light up every order that works",
+    "own": null
+   },
+   {
+    "mode": "two",
+    "whatif": "they stop selling the 20 box?",
+    "mystery": "Only 6 and 9 left. Does the list of impossible orders still end somewhere?",
+    "search": "Frobenius coin problem",
+    "bet": {
+     "q": "Only 6 and 9 boxes. Does the list of impossible orders ever end?",
+     "sides": [
+      "Yes",
+      "No, never"
+     ],
+     "answer": 1
+    },
+    "next": "take the 20 out and scroll the number line to the right",
+    "own": null
+   },
+   {
+    "mode": "seven",
+    "whatif": "the boxes are 5 and 7 instead?",
+    "mystery": "Two box sizes again. This time the impossible list does stop. What's different?",
+    "search": "Frobenius number two coins",
+    "bet": {
+     "q": "Boxes of 5 and 7. Is the biggest impossible order under 30 or over 30?",
+     "sides": [
+      "Under 30",
+      "Over 30"
+     ],
+     "answer": 0
+    },
+    "next": "swap the boxes for 5 and 7 and find the last grey number",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "With boxes of 6, 9 and 20, the largest order you can't make exactly is 43 (22 orders are impossible in all).",
+    "how": "Checked every order up to 300 in Python.",
+    "source": "https://en.wikipedia.org/wiki/Coin_problem#McNugget_numbers"
+   },
+   {
+    "claim": "Adding a box of 4 leaves only 1, 2, 3, 5, 7 and 11 impossible.",
+    "how": "Same Python check.",
+    "source": "https://en.wikipedia.org/wiki/Coin_problem"
+   },
+   {
+    "claim": "With only 6 and 9, every order that isn't a multiple of 3 is impossible, so the list never ends.",
+    "how": "Both sizes are multiples of 3. Python found 201 impossible orders below 300.",
+    "source": "https://en.wikipedia.org/wiki/Coin_problem"
+   },
+   {
+    "claim": "With 5 and 7 the largest impossible order is 23 (5 x 7 - 5 - 7).",
+    "how": "Checked in Python.",
+    "source": "https://en.wikipedia.org/wiki/Coin_problem"
+   }
+  ]
+ },
+ {
+  "slug": "stop-the-popcorn",
+  "title": "When do I stop the microwave popcorn?",
+  "name": "Stop the Popcorn",
+  "area": "food",
+  "number": {
+   "var": "kernels",
+   "guess": 400,
+   "note": "about how many kernels are in a bag",
+   "range": [
+    100,
+    1000,
+    50
+   ],
+   "ask": "I guessed {v} kernels in the bag. Count a handful and guess yours.",
+   "go": "That's my bag",
+   "unit": "{v} kernels"
+  },
+  "whatifs": [
+   {
+    "mode": "gap",
+    "whatif": "you wait for a 5-second gap instead of 2?",
+    "mystery": "The bag says stop when pops are 2 seconds apart. Waiting longer must rescue more kernels. How many?",
+    "search": "popcorn popping time distribution",
+    "bet": {
+     "q": "Wait for a 5-second gap instead of 2. How many more of the 400 pop?",
+     "sides": [
+      "About 9",
+      "About 90"
+     ],
+     "answer": 0
+    },
+    "next": "change gap from 2 to 5 and count the kernels still unpopped at the stop",
+    "own": null
+   },
+   {
+    "mode": "half",
+    "whatif": "you count the moment half the bag has popped?",
+    "mystery": "The popping builds, peaks and fades. Where on that hill is the halfway kernel?",
+    "search": "normal distribution bell curve",
+    "bet": {
+     "q": "Half the bag has popped. Is the popping at its loudest, or still building?",
+     "sides": [
+      "At its loudest",
+      "Still building"
+     ],
+     "answer": 0
+    },
+    "next": "mark the moment the counter hits half and see where it sits on the hill",
+    "own": null
+   },
+   {
+    "mode": "small",
+    "whatif": "it's a mini bag with a quarter of the kernels?",
+    "mystery": "Fewer kernels, same microwave, same 2-second rule. Does the rule still work?",
+    "search": "sample size gaps between random events",
+    "bet": {
+     "q": "A quarter of the kernels. Does the 2-second gap show up earlier or later?",
+     "sides": [
+      "Earlier",
+      "Later"
+     ],
+     "answer": 0
+    },
+    "next": "drop kernels to 100 and see how many are left when the gap shows up",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: each kernel pops at its own time, spread like a bell curve around 120 seconds with a standard deviation of 20 seconds. With 400 kernels, the first 2-second gap after the peak comes at about 160 seconds with about 11 unpopped. Waiting for a 5-second gap stops at about 173 seconds with about 2 unpopped: roughly 9 more.",
+    "how": "Seeded simulation, 400 bags each, in Python. Real bags vary. The model only says pops bunch in the middle.",
+    "source": "https://en.wikipedia.org/wiki/Normal_distribution"
+   },
+   {
+    "claim": "In a bell curve the pop rate is highest at the middle time, which is also when half have popped.",
+    "how": "The normal density peaks at its mean, and half the area is on each side.",
+    "source": "https://en.wikipedia.org/wiki/Normal_distribution"
+   },
+   {
+    "claim": "Same model with 100 kernels: the 2-second gap shows up at about 135 seconds, 25 seconds earlier, with about 24 kernels (a quarter of the bag) still unpopped.",
+    "how": "Same seeded simulation.",
+    "source": "https://en.wikipedia.org/wiki/Normal_distribution"
+   }
+  ]
+ },
+ {
+  "slug": "collect-the-toys",
+  "title": "How many boxes until I get all the toys?",
+  "name": "Collect Them All",
+  "area": "food",
+  "number": {
+   "var": "toys",
+   "guess": 6,
+   "note": "how many toys are in the set",
+   "range": [
+    2,
+    30,
+    1
+   ],
+   "ask": "I guessed {v} toys in the set. How many are in yours?",
+   "go": "That's the set",
+   "unit": "{v} toys"
+  },
+  "whatifs": [
+   {
+    "mode": "last",
+    "whatif": "you only count the wait for the last toy?",
+    "mystery": "The first toy takes one box. The last one takes a while. How much of the whole wait is that?",
+    "search": "coupon collector's problem",
+    "bet": {
+     "q": "6 toys. Is the last one more than a third of all the boxes you buy?",
+     "sides": [
+      "Under a third",
+      "Over a third"
+     ],
+     "answer": 1
+    },
+    "next": "colour the boxes by which new toy they were waiting for",
+    "own": null
+   },
+   {
+    "mode": "swap",
+    "whatif": "you and a friend swap doubles?",
+    "mystery": "Two full sets, one pile of boxes between you. Twice the boxes of one set?",
+    "search": "double dixie cup problem",
+    "bet": {
+     "q": "Two of you swap doubles until both sets are full. Twice the boxes of one set, or fewer?",
+     "sides": [
+      "Twice",
+      "Fewer"
+     ],
+     "answer": 1
+    },
+    "next": "pool the boxes and stop when there are two of every toy",
+    "own": null
+   },
+   {
+    "mode": "rare",
+    "whatif": "one toy is rarer than the rest?",
+    "mystery": "One toy shows up half as often as the others. How much does that cost you?",
+    "search": "coupon collector unequal probabilities",
+    "bet": {
+     "q": "One toy is half as common. How many more boxes on average?",
+     "sides": [
+      "About 2 more",
+      "Twice as many"
+     ],
+     "answer": 0
+    },
+    "next": "halve one toy's chance and run it again",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "With 6 equally likely toys you need 14.7 boxes on average to get them all. The last toy alone takes 6 on average, 41% of the total.",
+    "how": "Exact: 6 x (1 + 1/2 + ... + 1/6) with fractions in Python.",
+    "source": "https://en.wikipedia.org/wiki/Coupon_collector%27s_problem"
+   },
+   {
+    "claim": "Two full sets from one shared pile take about 24.1 boxes on average, well under twice 14.7.",
+    "how": "Seeded simulation of 40,000 runs in Python.",
+    "source": "https://en.wikipedia.org/wiki/Coupon_collector%27s_problem#Extensions_and_generalizations"
+   },
+   {
+    "claim": "If one toy is half as likely as each of the other five, the average rises to 16.6 boxes, about 2 more.",
+    "how": "Exact inclusion-exclusion in Python.",
+    "source": "https://en.wikipedia.org/wiki/Coupon_collector%27s_problem"
+   }
+  ]
+ },
+ {
+  "slug": "short-on-reds",
+  "title": "Why are there never enough red Skittles?",
+  "name": "Short on Reds",
+  "area": "food",
+  "number": {
+   "var": "sweets",
+   "guess": 56,
+   "note": "how many sweets are in your bag",
+   "range": [
+    10,
+    200,
+    1
+   ],
+   "ask": "I guessed {v} in a bag. Count yours.",
+   "go": "That's my bag",
+   "unit": "{v} sweets"
+  },
+  "whatifs": [
+   {
+    "mode": "even",
+    "whatif": "you wait for a perfectly even bag?",
+    "mystery": "If the factory is fair, an even bag should turn up all the time. Shouldn't it?",
+    "search": "multinomial distribution",
+    "bet": {
+     "q": "55 sweets, 5 colours. How often are there exactly 11 of each?",
+     "sides": [
+      "About 1 bag in 20",
+      "Rarer than 1 in 1,000"
+     ],
+     "answer": 1
+    },
+    "next": "fill bag after bag and count the ones that come out dead even",
+    "own": null
+   },
+   {
+    "mode": "missing",
+    "whatif": "it's a fun-size bag of 15?",
+    "mystery": "Small bag, five colours. Could a whole colour just not show up?",
+    "search": "probability of a missing colour",
+    "bet": {
+     "q": "15 sweets. Is a whole colour missing more often than 1 bag in 10?",
+     "sides": [
+      "Yes",
+      "No"
+     ],
+     "answer": 0
+    },
+    "next": "drop sweets to 15 and count the bags with a colour missing",
+    "own": null
+   },
+   {
+    "mode": "worst",
+    "whatif": "you count the unluckiest colour, whichever it is?",
+    "mystery": "A fair share of 56 is about 11 each. Some colour always comes up short. How short?",
+    "search": "expected minimum multinomial",
+    "bet": {
+     "q": "In a bag of 56, how many of its scarcest colour, on average?",
+     "sides": [
+      "About 10",
+      "About 7 or 8"
+     ],
+     "answer": 1
+    },
+    "next": "sort each bag's colours and track the shortest bar",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: every sweet is equally likely to be each of 5 colours. A bag of 55 has exactly 11 of each about once in 2,215 bags.",
+    "how": "Exact multinomial in Python: 0.00045.",
+    "source": "https://en.wikipedia.org/wiki/Multinomial_distribution"
+   },
+   {
+    "claim": "A bag of 15 is missing at least one colour 17% of the time.",
+    "how": "Exact inclusion-exclusion in Python.",
+    "source": "https://en.wikipedia.org/wiki/Inclusion%E2%80%93exclusion_principle"
+   },
+   {
+    "claim": "In a bag of 56 the scarcest colour has about 7.5 sweets on average, and red has 8 or fewer in 18% of bags.",
+    "how": "Seeded simulation of 200,000 bags in Python.",
+    "source": "https://en.wikipedia.org/wiki/Multinomial_distribution"
+   }
+  ]
+ },
+ {
+  "slug": "cookie-tray",
+  "title": "How many cookies fit on one tray?",
+  "name": "Tray Tetris",
+  "area": "food",
+  "number": {
+   "var": "cookie",
+   "guess": 6,
+   "note": "how wide your cookies spread, in cm",
+   "range": [
+    3,
+    12,
+    1
+   ],
+   "ask": "I made them {v} cm wide. How big do yours spread?",
+   "go": "That's my cookie",
+   "unit": "{v} cm cookies"
+  },
+  "whatifs": [
+   {
+    "mode": "stagger",
+    "whatif": "you stagger the rows like a honeycomb?",
+    "mystery": "Shift every other row half a cookie across. The rows sit closer. How much do you gain?",
+    "search": "circle packing hexagonal",
+    "bet": {
+     "q": "On a huge tray, staggered rows fit how many more cookies?",
+     "sides": [
+      "About 15% more",
+      "About 50% more"
+     ],
+     "answer": 0
+    },
+    "next": "shift every second row half a cookie and count again",
+    "own": null
+   },
+   {
+    "mode": "small",
+    "whatif": "the tray is only two cookies deep?",
+    "mystery": "Honeycomb is the best packing there is. On a small tray, does it still win?",
+    "search": "circle packing in a rectangle",
+    "bet": {
+     "q": "A tray two cookies deep. Does staggering ever fit more?",
+     "sides": [
+      "Yes",
+      "No, same or fewer"
+     ],
+     "answer": 1
+    },
+    "next": "shrink the tray to two rows and try both layouts",
+    "own": null
+   },
+   {
+    "mode": "scraps",
+    "whatif": "you cut round cookies from rolled dough and count the scraps?",
+    "mystery": "Circles leave gaps. How much dough ends up back in the bowl?",
+    "search": "area of circle in square pi/4",
+    "bet": {
+     "q": "Circles cut in neat rows and columns. How much of the dough is scrap?",
+     "sides": [
+      "About a tenth",
+      "About a fifth"
+     ],
+     "answer": 1
+    },
+    "next": "shade the dough between the circles and add it up",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: round cookies that can touch, on a 40 by 30 cm tray. Rows and columns fit 30 cookies 6 cm wide. Staggered rows fit 30 too. At 5 cm it's 48 against 45 (staggering loses), at 8 cm 15 against 18, at 3 cm 130 against 138.",
+    "how": "Counted rows and row lengths in Python.",
+    "source": "https://en.wikipedia.org/wiki/Circle_packing"
+   },
+   {
+    "claim": "On a very large tray staggered rows fit 2/sqrt(3) = 1.155 times as many: 15.5% more.",
+    "how": "Python count on a 4000 by 3000 tray gave 1.154.",
+    "source": "https://en.wikipedia.org/wiki/Circle_packing"
+   },
+   {
+    "claim": "On a tray exactly two cookies deep, staggering never fits more than straight rows, because the second row is the same length or one shorter.",
+    "how": "Checked every tray width from 1 to 40 cookies in Python.",
+    "source": "https://en.wikipedia.org/wiki/Circle_packing_in_a_rectangle"
+   },
+   {
+    "claim": "Circles cut on a square grid leave 1 - pi/4 = 21.5% of the dough as scrap (9.3% for a honeycomb).",
+    "how": "Computed in Python.",
+    "source": "https://en.wikipedia.org/wiki/Circle_packing"
+   }
+  ]
+ },
+ {
+  "slug": "guess-the-jar",
+  "title": "Can my whole class out-guess me on the sweet jar?",
+  "name": "Guess the Jar",
+  "area": "food",
+  "number": {
+   "var": "guessers",
+   "guess": 25,
+   "note": "how many people are guessing",
+   "range": [
+    2,
+    100,
+    1
+   ],
+   "ask": "I asked {v} people. How many are in your class?",
+   "go": "That's my class",
+   "unit": "{v} guessers"
+  },
+  "whatifs": [
+   {
+    "mode": "average",
+    "whatif": "you average everyone's guesses?",
+    "mystery": "Nobody knows the answer. So how can the average of a lot of bad guesses be any good?",
+    "search": "wisdom of the crowd Galton ox",
+    "bet": {
+     "q": "The average of 25 guesses: does it beat about half the class, or nearly everyone?",
+     "sides": [
+      "About half",
+      "Nearly everyone"
+     ],
+     "answer": 1
+    },
+    "next": "drop the guesses in one at a time and watch the average settle",
+    "own": null
+   },
+   {
+    "mode": "copy",
+    "whatif": "everyone hears the first guess out loud?",
+    "mystery": "One loud guess and everybody shifts toward it. Does the crowd get smarter or dumber?",
+    "search": "wisdom of crowds social influence",
+    "bet": {
+     "q": "Everyone hears the first guess before making theirs. Does the average get better or worse?",
+     "sides": [
+      "Better",
+      "Worse"
+     ],
+     "answer": 1
+    },
+    "next": "pull every guess halfway toward the first one and compare the miss",
+    "own": null
+   },
+   {
+    "mode": "five",
+    "whatif": "only your five best friends guess?",
+    "mystery": "Five guessers or twenty-five. Five times the people, five times as close?",
+    "search": "standard error square root of n",
+    "bet": {
+     "q": "25 guessers instead of 5. How much closer is the average?",
+     "sides": [
+      "5 times closer",
+      "About twice as close"
+     ],
+     "answer": 1
+    },
+    "next": "run 5 guessers and 25 side by side and compare the average miss",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: each guess is the true count plus an independent error, bell-shaped, with a standard deviation of 30% of the count. The average of 25 such guesses is closer than 88% of the individual guesses.",
+    "how": "Seeded simulation of 20,000 classes in Python.",
+    "source": "https://en.wikipedia.org/wiki/Wisdom_of_the_crowd"
+   },
+   {
+    "claim": "In that model the average of 25 misses by about 4.8% and the average of 5 by about 10.7%: 2.24 times closer, the square root of 5, not 5 times.",
+    "how": "Same simulation.",
+    "source": "https://en.wikipedia.org/wiki/Standard_error"
+   },
+   {
+    "claim": "Model for copying: every later guess is halfway between the first guess and the person's own. The crowd's average miss goes from about 4.8% to about 12.6%, because one person's error no longer cancels.",
+    "how": "Same simulation. Real crowds lose accuracy this way in experiments (Lorenz et al. 2011); the halfway rule is our simplification.",
+    "source": "https://en.wikipedia.org/wiki/Wisdom_of_the_crowd"
+   }
+  ]
+ },
+ {
+  "slug": "lollipop-licks",
+  "title": "How many licks to finish a lollipop?",
+  "name": "Lick Count",
+  "area": "food",
+  "number": {
+   "var": "width",
+   "guess": 30,
+   "note": "how wide your lollipop is, in mm",
+   "range": [
+    10,
+    60,
+    1
+   ],
+   "ask": "I drew it {v} mm wide. How big is yours?",
+   "go": "That's my lolly",
+   "unit": "{v} mm lolly"
+  },
+  "whatifs": [
+   {
+    "mode": "half",
+    "whatif": "you stop halfway through the licks?",
+    "mystery": "Half the licks done. So half the lolly's gone. Look at what's left.",
+    "search": "volume of a sphere scaling",
+    "bet": {
+     "q": "A ball lollipop, half the licks done. How much candy is left?",
+     "sides": [
+      "Half",
+      "An eighth"
+     ],
+     "answer": 1
+    },
+    "next": "stop at half the licks and compare what's left with the start",
+    "own": null
+   },
+   {
+    "mode": "flat",
+    "whatif": "it's a flat disc lolly?",
+    "mystery": "A flat lolly gets thinner, not smaller. Does the halfway point look different?",
+    "search": "surface area to volume",
+    "bet": {
+     "q": "A flat lolly licked on both faces, half the licks done. How much is left?",
+     "sides": [
+      "Nearer a half",
+      "An eighth"
+     ],
+     "answer": 0
+    },
+    "next": "swap the ball for a flat disc and lick it to the halfway mark",
+    "own": null
+   },
+   {
+    "mode": "giant",
+    "whatif": "it's a giant one, twice as wide?",
+    "mystery": "Twice as wide is eight times the candy. Eight times the licks?",
+    "search": "square cube law",
+    "bet": {
+     "q": "Twice as wide. How many times the licks?",
+     "sides": [
+      "Twice",
+      "Eight times"
+     ],
+     "answer": 0
+    },
+    "next": "double the width and count licks until it's gone",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: every lick takes the same thin layer (0.015 mm) off the whole surface, so licks to finish = radius / layer. A 30 mm ball takes 1,000 licks, and a ball twice as wide takes twice as many even though it has 8 times the candy.",
+    "how": "Arithmetic in Python. The layer thickness is our guess, set so 30 mm gives a round number.",
+    "source": "https://en.wikipedia.org/wiki/Square%E2%80%93cube_law"
+   },
+   {
+    "claim": "After half the licks a ball has half its radius and so 1/8 of its volume.",
+    "how": "0.5^3 in Python.",
+    "source": "https://en.wikipedia.org/wiki/Sphere#Enclosed_volume"
+   },
+   {
+    "claim": "A flat disc 30 mm wide and 6 mm thick, licked the same way, still has 40% of its candy after half the licks (50% if you ignore the rim).",
+    "how": "(13.5/15)^2 x 3/6 in Python.",
+    "source": "https://en.wikipedia.org/wiki/Cylinder#Volume"
+   }
+  ]
+ },
+ {
+  "slug": "ice-melt-overflow",
+  "title": "My glass is full to the brim with ice. Will it spill when it melts?",
+  "name": "Brim Full",
+  "area": "food",
+  "number": {
+   "var": "cubes",
+   "guess": 4,
+   "note": "how many ice cubes you put in",
+   "range": [
+    1,
+    12,
+    1
+   ],
+   "ask": "I dropped in {v} cubes. How many do you use?",
+   "go": "That's my drink",
+   "unit": "{v} cubes"
+  },
+  "whatifs": [
+   {
+    "mode": "juice",
+    "whatif": "the drink is juice, heavier than water?",
+    "mystery": "In plain water the level doesn't move at all when the ice melts. Sugar makes the drink heavier. Now what?",
+    "search": "ice melting in salt water level",
+    "bet": {
+     "q": "Ice floating in a sugary drink melts. Does the level stay or go up?",
+     "sides": [
+      "Stays the same",
+      "Goes up"
+     ],
+     "answer": 1
+    },
+    "next": "make the drink a little heavier than water and compare the two volumes",
+    "own": null
+   },
+   {
+    "mode": "coin",
+    "whatif": "there's a coin frozen inside the cube?",
+    "mystery": "The cube still floats, coin and all. Then it melts and the coin sinks. Which way does the level go?",
+    "search": "boat anchor lake level puzzle",
+    "bet": {
+     "q": "A coin frozen in floating ice. The ice melts and the coin sinks. Level up or down?",
+     "sides": [
+      "Up",
+      "Down"
+     ],
+     "answer": 1
+    },
+    "next": "freeze a heavy coin into the cube and track the level as it melts",
+    "own": null
+   },
+   {
+    "mode": "held",
+    "whatif": "you hold the cube under with your straw?",
+    "mystery": "Pushed under, the cube takes up more room than it does floating. What happens when it melts?",
+    "search": "Archimedes principle buoyancy",
+    "bet": {
+     "q": "Hold the ice under water until it melts. Does the level drop or stay?",
+     "sides": [
+      "It drops",
+      "It stays"
+     ],
+     "answer": 0
+    },
+    "next": "push the cube fully under and watch the level as it shrinks",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Floating ice pushes aside water equal to its own weight, and melts into exactly that much water, so in plain water the level doesn't change.",
+    "how": "20 g of ice displaces 20 ml and melts to 20 ml. Checked in Python.",
+    "source": "https://en.wikipedia.org/wiki/Archimedes%27_principle"
+   },
+   {
+    "claim": "In a drink denser than water (1.04 g/ml), 20 g of floating ice displaces 19.2 ml but melts to 20 ml, so the level rises a little. Model ignores mixing effects.",
+    "how": "Computed in Python.",
+    "source": "https://en.wikipedia.org/wiki/Archimedes%27_principle"
+   },
+   {
+    "claim": "A 5 g coin (8 g/ml) frozen in 20 g of floating ice displaces 25 ml. After melting, the water and sunken coin take 20.6 ml, so the level falls.",
+    "how": "Computed in Python.",
+    "source": "https://en.wikipedia.org/wiki/Archimedes%27_principle"
+   },
+   {
+    "claim": "Ice held fully under displaces its whole volume, 21.8 ml for 20 g, and melts to 20 ml, so the level falls.",
+    "how": "20 / 0.917 in Python.",
+    "source": "https://en.wikipedia.org/wiki/Ice#Density"
+   }
+  ]
+ },
+ {
+  "slug": "milk-now-or-later",
+  "title": "Should I add the cold milk now or later?",
+  "name": "Milk First",
+  "area": "food",
+  "number": {
+   "var": "wait",
+   "guess": 10,
+   "note": "how many minutes before you drink it",
+   "range": [
+    1,
+    30,
+    1
+   ],
+   "ask": "I guessed you leave it {v} minutes. How long do you really wait?",
+   "go": "That's my wait",
+   "unit": "{v} minutes"
+  },
+  "whatifs": [
+   {
+    "mode": "warm",
+    "whatif": "the milk has been sitting out at room temperature?",
+    "mystery": "From the fridge, adding milk first keeps your drink hotter. Does that still work with warm milk?",
+    "search": "coffee cooling problem",
+    "bet": {
+     "q": "Milk at room temperature. Does it matter when you add it?",
+     "sides": [
+      "Still add it first",
+      "No difference"
+     ],
+     "answer": 1
+    },
+    "next": "set the milk to room temperature and draw both cooling curves",
+    "own": null
+   },
+   {
+    "mode": "hurry",
+    "whatif": "you want it cool enough to drink right now?",
+    "mystery": "You're thirsty and it's too hot. Which order gets you to drinkable sooner?",
+    "search": "Newton's law of cooling",
+    "bet": {
+     "q": "In a hurry to get it down to 60 degrees. Milk first or milk last?",
+     "sides": [
+      "Milk first",
+      "Milk last"
+     ],
+     "answer": 1
+    },
+    "next": "draw a line at 60 and see which curve crosses it first",
+    "own": null
+   },
+   {
+    "mode": "frost",
+    "whatif": "you're outside and it's minus 10?",
+    "mystery": "Now the fridge milk is warmer than the air. Does the trick flip?",
+    "search": "Newton's law of cooling",
+    "bet": {
+     "q": "At minus 10 outside. Still add the milk first?",
+     "sides": [
+      "Yes",
+      "No, add it last"
+     ],
+     "answer": 1
+    },
+    "next": "drop the air to minus 10 and compare the two cups at the end",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: Newton's law of cooling (the drink loses heat in proportion to how much hotter it is than the room), same cooling rate either way, 200 ml at 90 C, 50 ml of milk at 5 C, room at 20 C, rate 0.05 a minute. After 10 minutes: milk first 52.2 C, milk last 51.0 C. Milk first stays hotter at every wait.",
+    "how": "Computed both orders in Python for 5, 10 and 20 minutes.",
+    "source": "https://en.wikipedia.org/wiki/Newton%27s_law_of_cooling"
+   },
+   {
+    "claim": "With milk at room temperature both orders give exactly the same temperature (54.0 C at 10 minutes).",
+    "how": "Same Python model.",
+    "source": "https://en.wikipedia.org/wiki/Newton%27s_law_of_cooling"
+   },
+   {
+    "claim": "To reach 60 C: milk first takes 5.6 minutes, waiting and adding milk at the end takes 5.3.",
+    "how": "Solved in Python.",
+    "source": "https://en.wikipedia.org/wiki/Newton%27s_law_of_cooling"
+   },
+   {
+    "claim": "With the air at -10 C, colder than the milk, milk last ends hotter (41.5 C against 40.3 C at 10 minutes). The gap is (milk share) x (room - milk temperature) x (1 - e^(-kt)), which changes sign.",
+    "how": "Same Python model.",
+    "source": "https://en.wikipedia.org/wiki/Newton%27s_law_of_cooling"
+   }
+  ]
+ },
+ {
+  "slug": "drink-swap",
+  "title": "We swapped splashes of our drinks. Whose is more ruined?",
+  "name": "Fair Swap",
+  "area": "food",
+  "number": {
+   "var": "splash",
+   "guess": 30,
+   "note": "how many ml got poured across",
+   "range": [
+    5,
+    150,
+    5
+   ],
+   "ask": "I poured {v} ml across and {v} back. How big was your splash?",
+   "go": "That's the splash",
+   "unit": "{v} ml"
+  },
+  "whatifs": [
+   {
+    "mode": "nostir",
+    "whatif": "nobody stirs before pouring back?",
+    "mystery": "A splash of cola into the lemonade, a splash of the mix back. Unstirred, anything could come back. Does that change who's worse off?",
+    "search": "wine and water mixing puzzle",
+    "bet": {
+     "q": "No stirring. Could one glass end up with more of the wrong drink than the other?",
+     "sides": [
+      "Yes",
+      "No, always equal"
+     ],
+     "answer": 1
+    },
+    "next": "pour back a random mix each time and compare the two wrong amounts",
+    "own": null
+   },
+   {
+    "mode": "again",
+    "whatif": "you keep swapping all lunch?",
+    "mystery": "Back and forth, again and again. Does one glass ever tip over into mostly the other drink?",
+    "search": "wine water problem repeated",
+    "bet": {
+     "q": "Swap ten times, stirring. Is your cola ever more than half lemonade?",
+     "sides": [
+      "Yes",
+      "No, it creeps toward half and stops"
+     ],
+     "answer": 1
+    },
+    "next": "loop the swap ten times and plot how much wrong drink is in each glass",
+    "own": null
+   },
+   {
+    "mode": "big",
+    "whatif": "your friend's glass is twice the size?",
+    "mystery": "Same splash each way. Same amount of wrong drink in each glass. So they taste equally wrong?",
+    "search": "concentration dilution",
+    "bet": {
+     "q": "Glasses of 300 and 600 ml. Same wrong amount in each. Which tastes worse?",
+     "sides": [
+      "The small glass",
+      "They taste the same"
+     ],
+     "answer": 0
+    },
+    "next": "make one glass twice as big and show the wrong drink as a share of each",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "After a splash goes over and the same volume comes back, both glasses hold their starting volume, so whatever cola is missing from one glass is in the other and has been replaced by exactly that much lemonade. The wrong amounts are equal, stirred or not. With 300 ml glasses and a 30 ml splash, stirred: 27.3 ml in each.",
+    "how": "Tracked both liquids in Python.",
+    "source": "https://en.wikipedia.org/wiki/Wine/water_paradox"
+   },
+   {
+    "claim": "Repeating the stirred swap moves both glasses toward half and half and never past it, even with a 150 ml splash (129.8 ml wrong after ten 30 ml swaps).",
+    "how": "Looped the swap 200 times in Python: the wrong share never passed 0.5.",
+    "source": "https://en.wikipedia.org/wiki/Wine/water_paradox"
+   },
+   {
+    "claim": "With glasses of 300 and 600 ml and a 30 ml splash, each ends with 28.6 ml of the wrong drink: 9.5% of the small glass, 4.8% of the big one.",
+    "how": "Same Python tracking.",
+    "source": "https://en.wikipedia.org/wiki/Concentration"
+   }
+  ]
+ },
+ {
+  "slug": "still-buzzing",
+  "title": "Is last night's energy drink still in me?",
+  "name": "Still Buzzing",
+  "area": "body",
+  "number": {
+   "var": "caffeine",
+   "guess": 160,
+   "note": "mg of caffeine in your can",
+   "range": [
+    30,
+    300,
+    10
+   ],
+   "ask": "I guessed {v} mg in the can. What does yours say?",
+   "go": "That's my can",
+   "unit": "{v} mg"
+  },
+  "whatifs": [
+   {
+    "mode": "bed",
+    "whatif": "you drink it at 4pm and go to bed at 11?",
+    "mystery": "Seven hours is a long time. Is it gone?",
+    "search": "caffeine half-life",
+    "bet": {
+     "q": "A 160 mg can at 4pm. At 11pm, is more or less than a third still in you?",
+     "sides": [
+      "Less than a third",
+      "More than a third"
+     ],
+     "answer": 1
+    },
+    "next": "draw the curve from 4pm and read it off at 11pm",
+    "own": null
+   },
+   {
+    "mode": "daily",
+    "whatif": "you have one every single day?",
+    "mystery": "Yesterday's leftovers plus today's can. Does it stack up day after day?",
+    "search": "drug accumulation steady state",
+    "bet": {
+     "q": "One can a day, every day. Does the level keep climbing?",
+     "sides": [
+      "Keeps climbing",
+      "Levels off almost at once"
+     ],
+     "answer": 1
+    },
+    "next": "add a new can every 24 hours and watch the peaks",
+    "own": null
+   },
+   {
+    "mode": "slow",
+    "whatif": "your body clears it half as fast?",
+    "mystery": "Some people take twice as long. Twice as much left at bedtime?",
+    "search": "half-life exponential decay",
+    "bet": {
+     "q": "Half-life of 10 hours instead of 5. At 11pm, is there twice as much left?",
+     "sides": [
+      "Twice as much",
+      "Less than twice"
+     ],
+     "answer": 1
+    },
+    "next": "change half_life from 5 to 10 and compare the two bedtime levels",
+    "own": {
+     "var": "half_life",
+     "guess": 5,
+     "note": "hours for your body to clear half",
+     "range": [
+      3,
+      10,
+      1
+     ],
+     "ask": "I used {v} hours to clear half. It runs from 3 to 7 for most adults. Pick yours."
+    }
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: caffeine leaves the body with a half-life of 5 hours (it's between 3 and 7 hours in healthy adults). Seven hours after a 160 mg can, 60.6 mg is left: 38%.",
+    "how": "160 x 2^(-7/5) in Python. Half-life range from the Caffeine article.",
+    "source": "https://en.wikipedia.org/wiki/Caffeine#Pharmacokinetics"
+   },
+   {
+    "claim": "One can every 24 hours: only 3.6% of each can is left a day later, so the peak settles at about 166 mg instead of climbing.",
+    "how": "Geometric series 160 / (1 - 2^(-24/5)) in Python.",
+    "source": "https://en.wikipedia.org/wiki/Half-life"
+   },
+   {
+    "claim": "With a 10-hour half-life, 98.5 mg is left after 7 hours: 1.62 times as much, not twice.",
+    "how": "160 x 2^(-0.7) in Python.",
+    "source": "https://en.wikipedia.org/wiki/Half-life"
+   }
+  ]
+ },
+ {
+  "slug": "can-pyramid",
+  "title": "How tall a pyramid can I build with my cans?",
+  "name": "Can Pyramid",
+  "area": "home",
+  "number": {
+   "var": "cans",
+   "guess": 30,
+   "note": "how many empty cans you've got",
+   "range": [
+    3,
+    300,
+    1
+   ],
+   "ask": "I gave you {v} cans. How many have you really got?",
+   "go": "That's my stash",
+   "unit": "{v} cans"
+  },
+  "whatifs": [
+   {
+    "mode": "double",
+    "whatif": "you get twice as many cans?",
+    "mystery": "Twice the cans. Twice the height?",
+    "search": "triangular numbers",
+    "bet": {
+     "q": "30 cans make 7 rows. What do 60 make?",
+     "sides": [
+      "14 rows",
+      "10 rows"
+     ],
+     "answer": 1
+    },
+    "next": "double cans and stack again",
+    "own": null
+   },
+   {
+    "mode": "square",
+    "whatif": "you build a real pyramid with square layers?",
+    "mystery": "A wall of cans is flat. A proper pyramid eats cans much faster. How much shorter is it?",
+    "search": "square pyramidal number",
+    "bet": {
+     "q": "30 cans in square layers. How many layers?",
+     "sides": [
+      "4",
+      "6"
+     ],
+     "answer": 0
+    },
+    "next": "stack square layers instead of rows and count how high 30 cans get",
+    "own": null
+   },
+   {
+    "mode": "pull",
+    "whatif": "you pull one can out of the bottom row?",
+    "mystery": "One can gone from the middle of the bottom. How much of the wall comes with it?",
+    "search": "triangular stack support",
+    "bet": {
+     "q": "Pull the middle bottom can from a 7-row wall. Does more than half the wall fall?",
+     "sides": [
+      "Under half",
+      "Over half"
+     ],
+     "answer": 1
+    },
+    "next": "take out one bottom can and drop every can that lost a can under it",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "A flat triangle wall with r rows uses r(r+1)/2 cans. 30 cans reach 7 rows (28 cans), 60 reach 10 rows (55), 120 reach 15: height grows like the square root.",
+    "how": "Counted in Python.",
+    "source": "https://en.wikipedia.org/wiki/Triangular_number"
+   },
+   {
+    "claim": "Square layers use 1 + 4 + 9 + 16 = 30 cans for 4 layers.",
+    "how": "Summed in Python.",
+    "source": "https://en.wikipedia.org/wiki/Square_pyramidal_number"
+   },
+   {
+    "claim": "Model: a can falls if either of the two cans under it is gone. Pulling the middle can of a 7-row wall's bottom row brings down 16 of the 28 cans (57%). Pulling a corner can brings down 7.",
+    "how": "Simulated row by row in Python.",
+    "source": "https://en.wikipedia.org/wiki/Triangular_number"
+   }
+  ]
+ },
+ {
+  "slug": "no-chips",
+  "title": "Why did I get the cookie with no chocolate chips?",
+  "name": "No Chips",
+  "area": "food",
+  "number": {
+   "var": "chips",
+   "guess": 4,
+   "note": "chocolate chips per cookie, on average",
+   "range": [
+    1,
+    12,
+    1
+   ],
+   "ask": "I mixed in {v} chips per cookie. What does your recipe work out to?",
+   "go": "That's my recipe",
+   "unit": "{v} chips each"
+  },
+  "whatifs": [
+   {
+    "mode": "sure",
+    "whatif": "you want nobody to get a bare cookie?",
+    "mystery": "On average every cookie has plenty. Averages don't promise anything. How many chips does it take?",
+    "search": "raisin cookie Poisson distribution",
+    "bet": {
+     "q": "24 cookies. To make a bare cookie rare (under 1 batch in 10), how many chips per cookie?",
+     "sides": [
+      "3",
+      "6"
+     ],
+     "answer": 1
+    },
+    "next": "raise chips until batches with a bare cookie are rare",
+    "own": null
+   },
+   {
+    "mode": "lucky",
+    "whatif": "you count the luckiest cookie instead?",
+    "mystery": "Somebody got none. Somebody else got loads. How many?",
+    "search": "Poisson distribution maximum",
+    "bet": {
+     "q": "4 chips a cookie on average, 24 cookies. How many in the luckiest one, usually?",
+     "sides": [
+      "5 or 6",
+      "8 or 9"
+     ],
+     "answer": 1
+    },
+    "next": "find the cookie with the most chips in each batch and track it",
+    "own": null
+   },
+   {
+    "mode": "giant",
+    "whatif": "you make giant cookies, half as many?",
+    "mystery": "Same dough, same chips, 12 big cookies instead of 24. Bare cookies should be half as common. Are they?",
+    "search": "Poisson distribution zero probability",
+    "bet": {
+     "q": "12 giant cookies instead of 24. Are chipless ones half as common, or far rarer?",
+     "sides": [
+      "Half as common",
+      "Far rarer"
+     ],
+     "answer": 1
+    },
+    "next": "halve the number of cookies and count the bare ones again",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: 96 chips stirred into dough for 24 cookies, each chip equally likely to land in any cookie. A cookie gets no chips with chance (23/24)^96 = 1.7% (the Poisson estimate e^-4 is 1.8%).",
+    "how": "Computed in Python.",
+    "source": "https://en.wikipedia.org/wiki/Poisson_distribution"
+   },
+   {
+    "claim": "Chance at least one of 24 cookies is bare: about 71% at 3 chips per cookie, 34% at 4, 14% at 5 and 5% at 6.",
+    "how": "Seeded simulation of 20,000 batches each in Python.",
+    "source": "https://en.wikipedia.org/wiki/Poisson_distribution"
+   },
+   {
+    "claim": "At 4 chips per cookie the luckiest of 24 cookies has 8 chips in the median batch (8.3 on average).",
+    "how": "Same simulation.",
+    "source": "https://en.wikipedia.org/wiki/Poisson_distribution"
+   },
+   {
+    "claim": "With 12 giant cookies from the same dough, a bare one has chance (11/12)^96 = 0.024%: about 70 times rarer, not half.",
+    "how": "Computed in Python.",
+    "source": "https://en.wikipedia.org/wiki/Poisson_distribution"
+   }
+  ]
+ },
+ {
+  "slug": "pulled-noodles",
+  "title": "How do they pull thousands of noodles by hand?",
+  "name": "Noodle Doubling",
+  "area": "food",
+  "number": {
+   "var": "pulls",
+   "guess": 7,
+   "note": "how many times the dough is folded and pulled",
+   "range": [
+    1,
+    14,
+    1
+   ],
+   "ask": "I pulled it {v} times. How many would you do?",
+   "go": "That's my pulls",
+   "unit": "{v} pulls"
+  },
+  "whatifs": [
+   {
+    "mode": "thin",
+    "whatif": "you count how thin each noodle gets?",
+    "mystery": "Same dough, more strands, each one thinner. How thin after 12 pulls?",
+    "search": "hand-pulled noodles doubling",
+    "bet": {
+     "q": "A rope of dough 3 cm thick, pulled 12 times. Are the noodles thinner than 0.5 mm?",
+     "sides": [
+      "Yes",
+      "No"
+     ],
+     "answer": 0
+    },
+    "next": "shrink each strand's width as the count doubles and print it",
+    "own": null
+   },
+   {
+    "mode": "thirds",
+    "whatif": "you fold in thirds like croissant dough?",
+    "mystery": "Bakers fold in three, not two. Fewer folds, more layers?",
+    "search": "laminated dough layers",
+    "bet": {
+     "q": "Fold in thirds 6 times or in half 9 times. Which makes more layers?",
+     "sides": [
+      "Thirds, 6 times",
+      "Halves, 9 times"
+     ],
+     "answer": 0
+    },
+    "next": "change fold from 2 to 3 and race the two counters",
+    "own": null
+   },
+   {
+    "mode": "million",
+    "whatif": "you want a million noodles?",
+    "mystery": "From 1 to a million by doubling. That must take hundreds of pulls.",
+    "search": "powers of two",
+    "bet": {
+     "q": "A million noodles. Under 25 pulls or over?",
+     "sides": [
+      "Under 25",
+      "Over 25"
+     ],
+     "answer": 0
+    },
+    "next": "keep pulling until the counter passes a million and count the pulls",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Each fold-and-pull doubles the strands: 7 pulls make 128, 12 make 4,096.",
+    "how": "2**n in Python.",
+    "source": "https://en.wikipedia.org/wiki/Lamian"
+   },
+   {
+    "claim": "Model: the dough keeps its volume and is stretched back to the same length each time, so each strand's cross-section area divides by the strand count and its width by the square root. A 30 mm rope after 12 pulls: 30 / 64 = 0.47 mm.",
+    "how": "Computed in Python.",
+    "source": "https://en.wikipedia.org/wiki/Power_of_two"
+   },
+   {
+    "claim": "Thirds 6 times is 729 layers. Halves 9 times is 512.",
+    "how": "3**6 and 2**9 in Python.",
+    "source": "https://en.wikipedia.org/wiki/Laminated_dough"
+   },
+   {
+    "claim": "A million strands takes 20 pulls (2^20 = 1,048,576).",
+    "how": "ceil(log2(10^6)) in Python.",
+    "source": "https://en.wikipedia.org/wiki/Power_of_two"
+   }
+  ]
+ },
+ {
+  "slug": "twice-as-thick",
+  "title": "Twice as thick. Does it take twice as long to cook?",
+  "name": "Thick and Slow",
+  "area": "food",
+  "number": {
+   "var": "thickness",
+   "guess": 2,
+   "note": "how thick your burger is, in cm",
+   "range": [
+    1,
+    8,
+    0.5
+   ],
+   "ask": "I made it {v} cm thick. How thick do you make yours?",
+   "go": "That's my burger",
+   "unit": "{v} cm thick"
+  },
+  "whatifs": [
+   {
+    "mode": "split",
+    "whatif": "you slice it into two thin ones?",
+    "mystery": "Heat has to crawl to the middle. Halve the distance and what happens to the time?",
+    "search": "heat diffusion time thickness squared",
+    "bet": {
+     "q": "Slice it into two thin patties, cooked side by side. Total time: half, or a quarter?",
+     "sides": [
+      "Half",
+      "A quarter"
+     ],
+     "answer": 1
+    },
+    "next": "halve the thickness and time the middle reaching the same heat",
+    "own": null
+   },
+   {
+    "mode": "heavy",
+    "whatif": "you go by weight, like a roast?",
+    "mystery": "Recipes say so many minutes per kilo. Does twice the weight mean twice the time?",
+    "search": "cooking time turkey weight two thirds power",
+    "bet": {
+     "q": "A roast twice as heavy, same shape. Does it need twice the time?",
+     "sides": [
+      "Twice",
+      "About 1.6 times"
+     ],
+     "answer": 1
+    },
+    "next": "scale the roast up to twice the weight and time its centre",
+    "own": null
+   },
+   {
+    "mode": "noflip",
+    "whatif": "you never flip it?",
+    "mystery": "Heat from one side only. The top is now twice as far from the heat as the middle used to be.",
+    "search": "heat equation one dimensional slab",
+    "bet": {
+     "q": "Never flip. How much longer until the top is as hot as the middle would have got?",
+     "sides": [
+      "Twice",
+      "Four times"
+     ],
+     "answer": 1
+    },
+    "next": "switch off the top heat and time the far side instead of the middle",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: heat spreads through the food by conduction only (the 1D heat equation), both faces held at the pan's temperature. The time for the middle to get halfway to that temperature goes up with the square of the thickness: twice as thick, 4 times as long. Half as thick, a quarter.",
+    "how": "Finite-difference simulation in Python: ratios 4.00 and 0.25. Real cooking adds water loss and flipping.",
+    "source": "https://en.wikipedia.org/wiki/Heat_equation"
+   },
+   {
+    "claim": "Same shape and twice the weight means every length is 2^(1/3) times bigger, so the time is 2^(2/3) = 1.59 times.",
+    "how": "Computed in Python from the thickness-squared rule.",
+    "source": "https://en.wikipedia.org/wiki/Square%E2%80%93cube_law"
+   },
+   {
+    "claim": "Heated from one side with the other side insulated, the far face takes about 4 times as long (3.95 in the simulation) as the middle did with heat on both sides.",
+    "how": "Same simulation with one face insulated.",
+    "source": "https://en.wikipedia.org/wiki/Heat_equation"
+   }
+  ]
+ },
+ {
+  "slug": "pancake-sort",
+  "title": "Can I sort a stack of pancakes with just a spatula?",
+  "name": "Flip Sort",
+  "area": "food",
+  "number": {
+   "var": "pancakes",
+   "guess": 5,
+   "note": "how many pancakes are in your stack",
+   "range": [
+    2,
+    9,
+    1
+   ],
+   "ask": "I stacked {v}. How many can you eat?",
+   "go": "That's my stack",
+   "unit": "{v} pancakes"
+  },
+  "whatifs": [
+   {
+    "mode": "worst",
+    "whatif": "the stack is in the worst possible order?",
+    "mystery": "Slide the spatula in anywhere and flip everything above it. Biggest at the bottom. How bad can it get?",
+    "search": "pancake sorting",
+    "bet": {
+     "q": "5 pancakes, worst mix-up. Can you always sort them in 5 flips?",
+     "sides": [
+      "Yes",
+      "No"
+     ],
+     "answer": 0
+    },
+    "next": "try every starting order and record the one that needs the most flips",
+    "own": null
+   },
+   {
+    "mode": "burnt",
+    "whatif": "one side of each is burnt and has to face down?",
+    "mystery": "Now a pancake can be in the right place and still wrong. How much harder is that?",
+    "search": "burnt pancake problem",
+    "bet": {
+     "q": "Burnt sides down too. Does the worst stack of 5 need twice the flips?",
+     "sides": [
+      "Twice",
+      "One or two more"
+     ],
+     "answer": 0
+    },
+    "next": "give each pancake a burnt side and sort until every one faces down",
+    "own": null
+   },
+   {
+    "mode": "simple",
+    "whatif": "you use the obvious way: biggest to the top, then flip it to the bottom?",
+    "mystery": "It always works. Is it the fastest?",
+    "search": "pancake sorting Bill Gates",
+    "bet": {
+     "q": "The obvious way on 5 pancakes. Is it ever slower than the best way?",
+     "sides": [
+      "Yes",
+      "No, it's the best"
+     ],
+     "answer": 0
+    },
+    "next": "run the obvious method on every order and compare its worst case",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Every stack of 5 pancakes can be sorted in 5 flips or fewer, and some need all 5. The worst cases for 2 to 7 pancakes are 1, 3, 4, 5, 7, 8 flips.",
+    "how": "Breadth-first search over every stack in Python.",
+    "source": "https://en.wikipedia.org/wiki/Pancake_sorting"
+   },
+   {
+    "claim": "With burnt sides that must face down, the worst stack of 5 needs 10 flips (1, 4, 6, 8, 10 for 1 to 5 pancakes).",
+    "how": "Breadth-first search over all 3,840 burnt stacks in Python.",
+    "source": "https://en.wikipedia.org/wiki/Pancake_sorting#The_burnt_pancake_problem"
+   },
+   {
+    "claim": "The obvious method (bring the biggest unsorted pancake to the top, flip it down) needs up to 7 flips on 5 pancakes, 2 more than the best.",
+    "how": "Ran it on all 120 orders in Python.",
+    "source": "https://en.wikipedia.org/wiki/Pancake_sorting"
+   }
+  ]
+ },
+ {
+  "slug": "three-burgers",
+  "title": "The pan fits two burgers. I've got three. What's fastest?",
+  "name": "Three Burgers",
+  "area": "food",
+  "number": {
+   "var": "burgers",
+   "guess": 3,
+   "note": "how many burgers you're cooking",
+   "range": [
+    1,
+    12,
+    1
+   ],
+   "ask": "I'm cooking {v}. How many are you making?",
+   "go": "That's my order",
+   "unit": "{v} burgers"
+  },
+  "whatifs": [
+   {
+    "mode": "one",
+    "whatif": "you're only cooking one?",
+    "mystery": "Three burgers take 12 minutes, not 16, if you juggle them. So one burger in a pan for two should be quicker than 8. Right?",
+    "search": "scheduling lower bound",
+    "bet": {
+     "q": "One burger, 4 minutes a side, pan for two. Can you beat 8 minutes?",
+     "sides": [
+      "Yes",
+      "No"
+     ],
+     "answer": 1
+    },
+    "next": "set burgers to 1 and watch the empty half of the pan do nothing",
+    "own": null
+   },
+   {
+    "mode": "gap",
+    "whatif": "you count how long the pan sits half empty?",
+    "mystery": "The slow way leaves a gap in the pan. Does the fast way?",
+    "search": "three pancakes two pans puzzle",
+    "bet": {
+     "q": "Three burgers the fast way. Is the pan ever half empty?",
+     "sides": [
+      "Yes",
+      "Never"
+     ],
+     "answer": 1
+    },
+    "next": "draw the pan as a timeline with two rows and shade the empty slots",
+    "own": null
+   },
+   {
+    "mode": "grill",
+    "whatif": "the grill fits three and four of you are eating?",
+    "mystery": "Eight sides to cook, three at a time. Can you really do it in three rounds?",
+    "search": "open shop scheduling",
+    "bet": {
+     "q": "4 burgers, grill fits 3. Can it be done in 3 rounds?",
+     "sides": [
+      "Yes",
+      "No, it takes 4"
+     ],
+     "answer": 0
+    },
+    "next": "set the grill to 3 and the burgers to 4 and fill in the rounds",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Three burgers, 4 minutes a side, pan fits two: round 1 cooks A and B, round 2 flips A and swaps B for C, round 3 finishes B and C. 3 rounds, 12 minutes, against 16 if you cook two then one.",
+    "how": "6 sides at 2 a round is 3 rounds, and that schedule uses every slot. Checked in Python.",
+    "source": "https://en.wikipedia.org/wiki/Scheduling_(production_processes)"
+   },
+   {
+    "claim": "The number of rounds is the larger of 2 and (2 x burgers / pan size) rounded up, because one burger can't cook both sides at once. One burger still takes 2 rounds.",
+    "how": "Formula in Python for 1 to 6 burgers: 2, 2, 3, 4, 5, 6.",
+    "source": "https://en.wikipedia.org/wiki/Open-shop_scheduling"
+   },
+   {
+    "claim": "4 burgers on a grill for 3: 8 sides in 3 rounds works (A B C, then A B D, then C D).",
+    "how": "8/3 rounded up is 3, and that schedule cooks each burger's two sides in different rounds.",
+    "source": "https://en.wikipedia.org/wiki/Open-shop_scheduling"
+   }
+  ]
+ },
+ {
+  "slug": "wrong-cups",
+  "title": "I need 4 cups but only have a 3 and a 5. Can I?",
+  "name": "Wrong Cups",
+  "area": "food",
+  "number": {
+   "var": "target",
+   "guess": 4,
+   "note": "how many cups the recipe needs",
+   "range": [
+    1,
+    8,
+    1
+   ],
+   "ask": "I need {v} cups. What does your recipe say?",
+   "go": "That's the recipe",
+   "unit": "{v} cups"
+  },
+  "whatifs": [
+   {
+    "mode": "sixnine",
+    "whatif": "your cups are a 6 and a 9?",
+    "mystery": "With a 3 and a 5 you can pour your way to any amount. Bigger cups should be just as good.",
+    "search": "water jug problem gcd",
+    "bet": {
+     "q": "A 6 cup and a 9 cup. Can you measure exactly 4?",
+     "sides": [
+      "Yes",
+      "No"
+     ],
+     "answer": 1
+    },
+    "next": "swap the cups for 6 and 9 and list every amount you can reach",
+    "own": null
+   },
+   {
+    "mode": "pours",
+    "whatif": "you count the pours?",
+    "mystery": "There are two ways to get 4. One starts with the big cup, one with the small. Same number of steps?",
+    "search": "Die Hard water jug puzzle",
+    "bet": {
+     "q": "Making 4 with the 3 and 5. Which first fill gets there in fewer steps?",
+     "sides": [
+      "Fill the 5 first",
+      "Fill the 3 first"
+     ],
+     "answer": 0
+    },
+    "next": "run both routes side by side and count the steps",
+    "own": null
+   },
+   {
+    "mode": "soup",
+    "whatif": "there's no tap, just 8 cups of soup in a pot?",
+    "mystery": "Nothing to refill from, nothing to pour away. Can two people still share it evenly?",
+    "search": "three jugs problem 8 5 3",
+    "bet": {
+     "q": "8 cups of soup, a 5 and a 3, no tap. Can you split it 4 and 4?",
+     "sides": [
+      "Yes",
+      "No"
+     ],
+     "answer": 0
+    },
+    "next": "pour between the pot, the 5 and the 3 until two of them hold 4",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "With a 3 cup and a 5 cup and a tap you can measure every whole amount from 1 to 5 in one cup. Getting 4 takes 6 steps if you fill the 5 first and 8 if you fill the 3 first.",
+    "how": "Breadth-first search over fill, empty and pour moves in Python.",
+    "source": "https://en.wikipedia.org/wiki/Water_pouring_puzzle"
+   },
+   {
+    "claim": "With a 6 and a 9 you can only ever make multiples of 3, so 4 is impossible.",
+    "how": "The same search finds no route to 4.",
+    "source": "https://en.wikipedia.org/wiki/B%C3%A9zout%27s_identity"
+   },
+   {
+    "claim": "8 cups in a pot with a 5 and a 3 and no tap can be split into 4 and 4 in 7 pours.",
+    "how": "Breadth-first search in Python.",
+    "source": "https://en.wikipedia.org/wiki/Water_pouring_puzzle"
+   }
+  ]
+ },
+ {
+  "slug": "fair-icing",
+  "title": "How do I cut a square cake so everyone gets the same icing?",
+  "name": "Fair Icing",
+  "area": "food",
+  "number": {
+   "var": "people",
+   "guess": 5,
+   "note": "how many people want cake",
+   "range": [
+    2,
+    12,
+    1
+   ],
+   "ask": "I cut it for {v}. How many are at your party?",
+   "go": "That's the party",
+   "unit": "{v} people"
+  },
+  "whatifs": [
+   {
+    "mode": "pizza",
+    "whatif": "you cut it like a pizza, equal angles?",
+    "mystery": "Equal angles work on a round cake. On a square one with 5 people, do they?",
+    "search": "cutting a square cake into equal pieces",
+    "bet": {
+     "q": "Equal angles from the centre, 5 people, square cake. Fair?",
+     "sides": [
+      "Fair",
+      "Someone gets more"
+     ],
+     "answer": 1
+    },
+    "next": "cut at equal angles and print each piece's area",
+    "own": null
+   },
+   {
+    "mode": "tray",
+    "whatif": "the cake is a long rectangle?",
+    "mystery": "The edge trick: mark the outside into equal lengths and cut to the centre. On a square, everyone gets equal cake and equal icing. On a rectangle?",
+    "search": "equal perimeter cake cutting",
+    "bet": {
+     "q": "Equal edge lengths, cuts to the centre, rectangle cake. Still equal cake?",
+     "sides": [
+      "Yes",
+      "No"
+     ],
+     "answer": 1
+    },
+    "next": "stretch the square into a rectangle and watch the areas drift apart",
+    "own": null
+   },
+   {
+    "mode": "triangle",
+    "whatif": "the cake is a triangle?",
+    "mystery": "A triangle has no obvious middle. Is there a point that makes the edge trick work anyway?",
+    "search": "incenter tangential polygon",
+    "bet": {
+     "q": "A triangle cake. Is there a centre point that makes the edge trick fair?",
+     "sides": [
+      "Yes",
+      "No"
+     ],
+     "answer": 0
+    },
+    "next": "move the centre point around inside the triangle until the areas match",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "On a square cake, marking the edge into n equal lengths and cutting from each mark to the centre gives n pieces of equal area (and equal side icing), for any n. Each piece is made of triangles with the same height, half the side.",
+    "how": "Computed the 5 areas with the shoelace formula in Python: all 0.2.",
+    "source": "https://en.wikipedia.org/wiki/Fair_cake-cutting"
+   },
+   {
+    "claim": "Equal angles from the centre of a square for 5 people give unequal pieces: from 18.2% to 20.9% of the cake.",
+    "how": "Seeded Monte Carlo with 2 million points in Python.",
+    "source": "https://en.wikipedia.org/wiki/Square"
+   },
+   {
+    "claim": "On a 2 by 1 rectangle the same edge trick fails: 5 pieces come out between 0.30 and 0.55.",
+    "how": "Shoelace areas in Python.",
+    "source": "https://en.wikipedia.org/wiki/Rectangle"
+   },
+   {
+    "claim": "The trick works on any triangle if you cut to the incentre (the point the same distance from all three sides), and fails from the centroid.",
+    "how": "Shoelace areas for a 5, 3.6, 3.2 triangle in Python: all 1.5 from the incentre, 1.32 to 2.08 from the centroid.",
+    "source": "https://en.wikipedia.org/wiki/Incenter"
+   }
+  ]
+ },
+ {
+  "slug": "infinite-chocolate",
+  "title": "Can you really cut a chocolate bar and get a free square?",
+  "name": "Infinite Chocolate",
+  "area": "food",
+  "number": {
+   "var": "wide",
+   "guess": 4,
+   "note": "how many squares wide your bar is",
+   "range": [
+    2,
+    12,
+    1
+   ],
+   "ask": "I drew a bar {v} squares wide. How wide is yours?",
+   "go": "That's my bar",
+   "unit": "{v} wide"
+  },
+  "whatifs": [
+   {
+    "mode": "again",
+    "whatif": "you do the trick again and again?",
+    "mystery": "Slanted cut, swap the bits, a square is left over, and the bar looks the same. So do it again.",
+    "search": "infinite chocolate trick explained",
+    "bet": {
+     "q": "Do the trick 4 times on a bar 4 wide. How much shorter is the bar?",
+     "sides": [
+      "Barely any",
+      "A whole row"
+     ],
+     "answer": 1
+    },
+    "next": "repeat the cut and swap and stack up the slivers that go missing",
+    "own": null
+   },
+   {
+    "mode": "wider",
+    "whatif": "the bar is much wider?",
+    "mystery": "The missing bit is spread across the bar's whole width. What does a wider bar do to it?",
+    "search": "missing square puzzle",
+    "bet": {
+     "q": "On a bar 12 wide, is the missing bit easier or harder to spot?",
+     "sides": [
+      "Easier",
+      "Harder"
+     ],
+     "answer": 1
+    },
+    "next": "set wide to 12 and measure how much height the bar loses",
+    "own": null
+   },
+   {
+    "mode": "slab",
+    "whatif": "you cut an 8 by 8 slab into four and rebuild it 5 by 13?",
+    "mystery": "64 squares in. 65 squares out. This one goes the other way. Where did the extra come from?",
+    "search": "Fibonacci missing square puzzle",
+    "bet": {
+     "q": "8 by 8 is 64. 5 by 13 is 65. Where's the extra square?",
+     "sides": [
+      "A thin gap along the diagonal",
+      "The pieces stretch"
+     ],
+     "answer": 0
+    },
+    "next": "zoom in on the long diagonal of the 5 by 13 and shade the gap",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "The trick can't make chocolate. If the pieces form a rectangle the same width after one square is taken out, it is shorter by exactly 1/width of a square: a quarter of a square on a bar 4 wide. Four goes cost a whole row.",
+    "how": "Area before and after with fractions in Python.",
+    "source": "https://en.wikipedia.org/wiki/Missing_square_puzzle"
+   },
+   {
+    "claim": "On a bar 12 wide the height lost each go is 1/12 of a square, three times smaller than on a bar 4 wide.",
+    "how": "1/12 against 1/4.",
+    "source": "https://en.wikipedia.org/wiki/Missing_square_puzzle"
+   },
+   {
+    "claim": "In the 8 by 8 to 5 by 13 puzzle the four pieces don't meet along the diagonal: their edges have slopes 3/8 and 2/5, leaving a thin parallelogram gap of area exactly 1.",
+    "how": "Shoelace area of the gap (0,0), (8,3), (13,5), (5,2) in Python: 1.0.",
+    "source": "https://en.wikipedia.org/wiki/Missing_square_puzzle#Sam_Loyd's_paradoxical_dissection"
+   }
+  ]
+ },
+ {
+  "slug": "the-bad-one",
+  "title": "Is it better to pick first or last from the chocolate box?",
+  "name": "The Bad One",
+  "area": "food",
+  "number": {
+   "var": "chocolates",
+   "guess": 12,
+   "note": "how many are in the box",
+   "range": [
+    3,
+    40,
+    1
+   ],
+   "ask": "I put {v} in the box, one of them nasty. How many are in yours?",
+   "go": "That's the box",
+   "unit": "{v} chocolates"
+  },
+  "whatifs": [
+   {
+    "mode": "seen",
+    "whatif": "you see what everyone before you got?",
+    "mystery": "Before anyone picks, first and last have the same chance of the nasty one. Then ten people pick and they're all fine.",
+    "search": "drawing straws probability",
+    "bet": {
+     "q": "Ten have picked, all fine. Two left. What's your chance of the nasty one now?",
+     "sides": [
+      "Still 1 in 12",
+      "1 in 2"
+     ],
+     "answer": 1
+    },
+    "next": "reveal the picks one at a time and redraw your chance after each",
+    "own": null
+   },
+   {
+    "mode": "stop",
+    "whatif": "two of you take turns until someone hits it?",
+    "mystery": "You go first. That feels like more chances to hit it. Is it?",
+    "search": "drawing without replacement fairness",
+    "bet": {
+     "q": "12 in the box, taking turns. Who's more likely to get the nasty one?",
+     "sides": [
+      "Whoever goes first",
+      "Dead even"
+     ],
+     "answer": 1
+    },
+    "next": "shuffle the box a thousand times and count who hits it",
+    "own": null
+   },
+   {
+    "mode": "spinner",
+    "whatif": "it's a spinner with 12 spots instead of a box?",
+    "mystery": "Nothing gets used up now. Every spin is a fresh 1 in 12. Does going first still not matter?",
+    "search": "geometric distribution first to succeed",
+    "bet": {
+     "q": "Take turns spinning until someone lands on the bad spot. Is the first spinner more likely to be it?",
+     "sides": [
+      "Yes, a little",
+      "No"
+     ],
+     "answer": 0
+    },
+    "next": "swap the box for a spinner and count who lands on it first",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "One nasty chocolate among n, picked one at a time without looking: every position in the order has the same 1/n chance.",
+    "how": "The nasty one is equally likely to be anywhere in the order. Symmetry.",
+    "source": "https://en.wikipedia.org/wiki/Drawing_straws"
+   },
+   {
+    "claim": "If the first 10 of 12 were fine, the nasty one is one of the 2 left: 1 in 2.",
+    "how": "Conditional probability, 1/2.",
+    "source": "https://en.wikipedia.org/wiki/Conditional_probability"
+   },
+   {
+    "claim": "Two people taking turns from 12: the first gets the nasty one if it sits in an odd position, 6 of 12, so it's dead even. With 11 in the box the first is slightly worse off (6 in 11).",
+    "how": "Counted in Python.",
+    "source": "https://en.wikipedia.org/wiki/Drawing_straws"
+   },
+   {
+    "claim": "With a spinner (1 in 12 every time, nothing used up) the first spinner is the one who hits it 12/23 = 52% of the time.",
+    "how": "Geometric series 1 / (2 - 1/12) in Python.",
+    "source": "https://en.wikipedia.org/wiki/Geometric_distribution"
+   }
+  ]
+ },
+ {
+  "slug": "gumball-guarantee",
+  "title": "How many gumballs until I'm sure to get two the same?",
+  "name": "Gumball Guarantee",
+  "area": "food",
+  "number": {
+   "var": "colours",
+   "guess": 5,
+   "note": "how many colours are in the machine",
+   "range": [
+    2,
+    12,
+    1
+   ],
+   "ask": "I counted {v} colours. How many are in your machine?",
+   "go": "That's the machine",
+   "unit": "{v} colours"
+  },
+  "whatifs": [
+   {
+    "mode": "mine",
+    "whatif": "it has to be two of YOUR colour?",
+    "mystery": "Two the same takes 6 coins at most. Two reds is a different story. How bad can it get?",
+    "search": "pigeonhole principle worst case",
+    "bet": {
+     "q": "50 gumballs, 10 of each colour. Worst case, how many coins to be sure of two reds?",
+     "sides": [
+      "12",
+      "42"
+     ],
+     "answer": 1
+    },
+    "next": "line up the unluckiest order: every other colour first",
+    "own": null
+   },
+   {
+    "mode": "usually",
+    "whatif": "you count what usually happens, not the worst case?",
+    "mystery": "Six is the guarantee. Most days you don't need the guarantee. When does the match usually come?",
+    "search": "birthday problem expected first repeat",
+    "bet": {
+     "q": "5 colours, lots of each. On average, which gumball makes the first match?",
+     "sides": [
+      "The 3rd or 4th",
+      "The 6th"
+     ],
+     "answer": 0
+    },
+    "next": "run it a thousand times and chart which gumball made the match",
+    "own": null
+   },
+   {
+    "mode": "three",
+    "whatif": "you need three the same, one each for you and two friends?",
+    "mystery": "Two the same needs colours plus one. Three the same needs how many?",
+    "search": "generalized pigeonhole principle",
+    "bet": {
+     "q": "Three matching, 5 colours. How many coins to be sure?",
+     "sides": [
+      "11",
+      "16"
+     ],
+     "answer": 0
+    },
+    "next": "change need from 2 to 3 and build the unluckiest order again",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "With c colours, c + 1 gumballs guarantee two the same, and c gumballs don't (one of each). For 5 colours: 6.",
+    "how": "Pigeonhole principle. Checked the worst case by hand.",
+    "source": "https://en.wikipedia.org/wiki/Pigeonhole_principle"
+   },
+   {
+    "claim": "With 10 of each of 5 colours, you could draw all 40 non-reds first, so being sure of two reds takes 42.",
+    "how": "40 + 2.",
+    "source": "https://en.wikipedia.org/wiki/Pigeonhole_principle"
+   },
+   {
+    "claim": "With 5 equally likely colours and plenty of each, the first match comes on gumball 3.5 on average.",
+    "how": "Exact sum of the chances of no match so far, in Python: 3.51.",
+    "source": "https://en.wikipedia.org/wiki/Birthday_problem"
+   },
+   {
+    "claim": "Three the same from c colours is guaranteed at 2c + 1: 11 for 5 colours.",
+    "how": "Generalised pigeonhole: 2 of each colour is 10 with no triple.",
+    "source": "https://en.wikipedia.org/wiki/Pigeonhole_principle#Strong_form"
+   }
+  ]
+ },
+ {
+  "slug": "spaghetti-triangle",
+  "title": "Snap dry spaghetti in three. Can the bits make a triangle?",
+  "name": "Spaghetti Triangle",
+  "area": "food",
+  "number": {
+   "var": "sticks",
+   "guess": 20,
+   "note": "how many sticks you're willing to snap",
+   "range": [
+    5,
+    200,
+    5
+   ],
+   "ask": "I snapped {v} sticks. How many will you sacrifice?",
+   "go": "That's my pile",
+   "unit": "{v} sticks"
+  },
+  "whatifs": [
+   {
+    "mode": "longer",
+    "whatif": "you snap once, then snap the longer bit?",
+    "mystery": "Two random snaps make a triangle only 1 time in 4. Snapping the long bit on purpose should help. How much?",
+    "search": "broken stick problem",
+    "bet": {
+     "q": "Snap once, then snap the longer bit. Better than 1 in 4?",
+     "sides": [
+      "Better",
+      "Worse"
+     ],
+     "answer": 0
+    },
+    "next": "make the second snap always land in the longer bit and count triangles",
+    "own": null
+   },
+   {
+    "mode": "four",
+    "whatif": "you snap it in four and try for a four-sided shape?",
+    "mystery": "More bits, more sides. Easier or harder to close the shape?",
+    "search": "broken stick problem polygon",
+    "bet": {
+     "q": "Four bits, four-sided shape. Easier or harder than the triangle?",
+     "sides": [
+      "Easier",
+      "Harder"
+     ],
+     "answer": 0
+    },
+    "next": "add a third snap and check whether the longest bit is under half",
+    "own": null
+   },
+   {
+    "mode": "longest",
+    "whatif": "you measure the longest bit?",
+    "mystery": "Three bits average a third of the stick each. The longest one isn't average.",
+    "search": "broken stick expected longest piece",
+    "bet": {
+     "q": "Three random bits. Is the longest one usually over half the stick?",
+     "sides": [
+      "Under half",
+      "Over half"
+     ],
+     "answer": 1
+    },
+    "next": "sort the three bits and average the longest over many sticks",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: two snap points chosen evenly at random along the stick. The three bits make a triangle when the longest is under half the stick: 1 time in 4.",
+    "how": "Seeded simulation of 400,000 sticks in Python: 0.250.",
+    "source": "https://en.wikipedia.org/wiki/Broken_stick_problem"
+   },
+   {
+    "claim": "Snap once at random, then snap the longer bit at random: a triangle 38.6% of the time (2 ln 2 - 1).",
+    "how": "Seeded simulation: 0.387.",
+    "source": "https://en.wikipedia.org/wiki/Broken_stick_problem"
+   },
+   {
+    "claim": "Three random snaps make four bits that close into a four-sided shape half the time.",
+    "how": "Seeded simulation: 0.500. Formula 1 - 4/8.",
+    "source": "https://en.wikipedia.org/wiki/Broken_stick_problem"
+   },
+   {
+    "claim": "The longest of three random bits is 11/18 = 61% of the stick on average.",
+    "how": "Seeded simulation: 0.611.",
+    "source": "https://en.wikipedia.org/wiki/Broken_stick_problem"
+   }
+  ]
+ },
+ {
+  "slug": "thin-fries",
+  "title": "Why are thin fries crispier?",
+  "name": "Crispy Maths",
+  "area": "food",
+  "number": {
+   "var": "across",
+   "guess": 3,
+   "note": "how many fries across you cut the potato",
+   "range": [
+    1,
+    10,
+    1
+   ],
+   "ask": "I cut it {v} by {v}. How thin do you like your fries?",
+   "go": "That's my cut",
+   "unit": "{v} by {v} fries"
+  },
+  "whatifs": [
+   {
+    "mode": "half",
+    "whatif": "you cut them half as thick?",
+    "mystery": "Half as thick means four times the fries from one potato. Four times the crispy outside?",
+    "search": "surface area to volume ratio",
+    "bet": {
+     "q": "Fries half as thick. How much more crispy outside in total?",
+     "sides": [
+      "About double",
+      "Four times"
+     ],
+     "answer": 0
+    },
+    "next": "double across and add up the outside of every fry",
+    "own": null
+   },
+   {
+    "mode": "crinkle",
+    "whatif": "you go crinkle cut?",
+    "mystery": "Zigzag sides instead of flat ones. Same fry, more outside. How much more?",
+    "search": "crinkle cut fries surface area",
+    "bet": {
+     "q": "Zigzags at 45 degrees. How much more surface on those sides?",
+     "sides": [
+      "About 40% more",
+      "Double"
+     ],
+     "answer": 0
+    },
+    "next": "bend each flat side into a zigzag and measure its length",
+    "own": null
+   },
+   {
+    "mode": "crisps",
+    "whatif": "you slice the potato into crisps instead?",
+    "mystery": "Slices 1 mm thick. Nearly all outside. How does that compare with fries?",
+    "search": "surface area to volume ratio",
+    "bet": {
+     "q": "The same potato as 1 mm crisps or as 3 by 3 fries. How many times more surface?",
+     "sides": [
+      "Twice",
+      "About nine times"
+     ],
+     "answer": 1
+    },
+    "next": "slice the block into 1 mm sheets and total the faces",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: the potato is a 6 by 6 by 10 cm block cut lengthwise into n by n fries. Total surface is 72 + 240n square cm: 792 for 3 by 3, 1,512 for 6 by 6. Half as thick gives 1.9 times the surface, about double, from the same amount of potato.",
+    "how": "Computed in Python.",
+    "source": "https://en.wikipedia.org/wiki/Surface-area-to-volume_ratio"
+   },
+   {
+    "claim": "A zigzag at 45 degrees is the square root of 2 times as long as the flat line it replaces: 41% more.",
+    "how": "Pythagoras in Python.",
+    "source": "https://en.wikipedia.org/wiki/Square_root_of_2"
+   },
+   {
+    "claim": "The same block cut into 100 slices 1 mm thick has 7,440 square cm of surface, 9.4 times the 3 by 3 fries.",
+    "how": "Computed in Python.",
+    "source": "https://en.wikipedia.org/wiki/Surface-area-to-volume_ratio"
+   }
+  ]
+ },
+ {
+  "slug": "unspice",
+  "title": "How much water would it take to un-spice a ghost pepper?",
+  "name": "Cool It Down",
+  "area": "food",
+  "number": {
+   "var": "scoville",
+   "guess": 5000,
+   "note": "the Scoville number of your hot sauce",
+   "range": [
+    500,
+    2200000,
+    500
+   ],
+   "ask": "I guessed a sauce at {v} Scoville. Look yours up.",
+   "go": "That's my sauce",
+   "unit": "{v} Scoville"
+  },
+  "whatifs": [
+   {
+    "mode": "steps",
+    "whatif": "you water it down in steps, glass to glass?",
+    "mystery": "A teaspoon into a glass of water. A teaspoon of that into a fresh glass. Each step looks like nothing.",
+    "search": "serial dilution",
+    "bet": {
+     "q": "A million-Scoville sauce, one teaspoon passed from glass to glass. How many glasses until you can't feel it?",
+     "sides": [
+      "4",
+      "400"
+     ],
+     "answer": 0
+    },
+    "next": "pass a teaspoon down a row of glasses and print the heat in each",
+    "own": null
+   },
+   {
+    "mode": "mild",
+    "whatif": "you cool it with mild sauce instead of water?",
+    "mystery": "Mild sauce has a bit of heat of its own. Does that matter next to a monster?",
+    "search": "Scoville scale",
+    "bet": {
+     "q": "Cut a 1,000,000 sauce half and half. Which cools it more: water or a 2,500 sauce?",
+     "sides": [
+      "Plain water, barely",
+      "The mild sauce"
+     ],
+     "answer": 0
+    },
+    "next": "mix it both ways and compare the two heat bars",
+    "own": null
+   },
+   {
+    "mode": "pure",
+    "whatif": "it's one drop of pure capsaicin?",
+    "mystery": "The top of the scale is 16 million. One drop. How much water hides it?",
+    "search": "capsaicin Scoville 16 million",
+    "bet": {
+     "q": "One drop (0.05 ml) of pure capsaicin. How much water to hide it?",
+     "sides": [
+      "Under a litre",
+      "About 800 litres"
+     ],
+     "answer": 1
+    },
+    "next": "set scoville to 16 million and fill the tank a bathtub at a time",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "A Scoville number is the highest dilution at which a taste panel can still detect the heat. So 1 ml of a 1,000,000 sauce needs about 1,000 litres of water before the heat can't be felt.",
+    "how": "Definition read on the Scoville scale article. 10^6 ml = 1,000 litres in Python.",
+    "source": "https://en.wikipedia.org/wiki/Scoville_scale"
+   },
+   {
+    "claim": "A 5 ml teaspoon into a 200 ml glass dilutes 40 times. Four glasses in a row dilute 40^4 = 2.56 million times, more than a million.",
+    "how": "40**n in Python.",
+    "source": "https://en.wikipedia.org/wiki/Serial_dilution"
+   },
+   {
+    "claim": "Half and half with water gives 500,000. Half and half with a 2,500 sauce gives 501,250. Water wins by a quarter of one percent.",
+    "how": "Averaged in Python. Model: heat mixes in proportion.",
+    "source": "https://en.wikipedia.org/wiki/Scoville_scale"
+   },
+   {
+    "claim": "Pure capsaicin is rated 16,000,000. A 0.05 ml drop needs 0.05 x 16,000,000 ml = 800 litres.",
+    "how": "Figure read on the Scoville scale article. Arithmetic in Python.",
+    "source": "https://en.wikipedia.org/wiki/Scoville_scale"
+   }
+  ]
+ },
+ {
+  "slug": "five-star-trap",
+  "title": "4.9 stars from 8 reviews or 4.6 from 800?",
+  "name": "Five Star Trap",
+  "area": "food",
+  "number": {
+   "var": "reviews",
+   "guess": 8,
+   "note": "how many reviews the small place has",
+   "range": [
+    1,
+    200,
+    1
+   ],
+   "ask": "I gave the small place {v} reviews. How many has the one near you got?",
+   "go": "That's the place",
+   "unit": "{v} reviews"
+  },
+  "whatifs": [
+   {
+    "mode": "bottom",
+    "whatif": "you scroll to the worst-rated places instead?",
+    "mystery": "Small places fill the top of the list. So the big ones must be at the bottom.",
+    "search": "law of small numbers",
+    "bet": {
+     "q": "100 equally good places, half with 8 reviews, half with 800. Who fills the bottom ten?",
+     "sides": [
+      "The 8-review places",
+      "The 800-review places"
+     ],
+     "answer": 0
+    },
+    "next": "sort the list and colour the top ten and bottom ten by review count",
+    "own": null
+   },
+   {
+    "mode": "perfect",
+    "whatif": "you only trust a perfect 5.0?",
+    "mystery": "A place where 8 in 10 people would give five stars. Could its first 8 reviews all be fives?",
+    "search": "binomial probability",
+    "bet": {
+     "q": "Its first 8 reviews are all 5 stars. How likely was that?",
+     "sides": [
+      "About 1 in 6",
+      "About 1 in 100"
+     ],
+     "answer": 0
+    },
+    "next": "stack 8 reviews at a time and count the perfect starts",
+    "own": null
+   },
+   {
+    "mode": "spread",
+    "whatif": "you only compare places with 800 reviews?",
+    "mystery": "Same food everywhere, lots of reviews each. How far apart can their scores still be?",
+    "search": "standard error of the mean",
+    "bet": {
+     "q": "50 equally good places with 800 reviews each. Gap between best and worst score?",
+     "sides": [
+      "About 0.15 stars",
+      "About 1 star"
+     ],
+     "answer": 0
+    },
+    "next": "set both groups to 800 reviews and measure top minus bottom",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: every place is equally good. Each review is 5 stars 60% of the time, 4 stars 25%, 3 stars 10%, 1 star 5% (true average 4.35). Among 50 places with 8 reviews and 50 with 800, all ten of the top ten and all ten of the bottom ten are 8-review places, almost every time.",
+    "how": "Seeded simulation of 400 lists in Python: 10.0 and 9.995 on average.",
+    "source": "https://en.wikipedia.org/wiki/Insensitivity_to_sample_size"
+   },
+   {
+    "claim": "If each review is 5 stars with chance 0.8, eight in a row happens 16.8% of the time, about 1 in 6. Eighty in a row: about 2 in 100 million.",
+    "how": "0.8**8 and 0.8**80 in Python.",
+    "source": "https://en.wikipedia.org/wiki/Binomial_distribution"
+   },
+   {
+    "claim": "In the same model the gap between the best and worst score is about 1.56 stars among fifty 8-review places and about 0.16 stars among fifty 800-review places.",
+    "how": "Seeded simulation of 300 lists in Python.",
+    "source": "https://en.wikipedia.org/wiki/Standard_error"
+   }
+  ]
+ },
+ {
+  "slug": "stop-and-eat",
+  "title": "Ten food stalls, no going back. When do I buy?",
+  "name": "Stop and Eat",
+  "area": "food",
+  "number": {
+   "var": "stalls",
+   "guess": 10,
+   "note": "how many stalls are in the row",
+   "range": [
+    3,
+    50,
+    1
+   ],
+   "ask": "I lined up {v} stalls. How many are at your market?",
+   "go": "That's the market",
+   "unit": "{v} stalls"
+  },
+  "whatifs": [
+   {
+    "mode": "skip",
+    "whatif": "you walk past the first three just to look?",
+    "mystery": "Buy at the first stall and you get the best one 1 time in 10. Looking first costs you those stalls. Is it worth it?",
+    "search": "secretary problem 37% rule",
+    "bet": {
+     "q": "Skip 3, then buy at the first stall that beats them. How often is it the very best of the 10?",
+     "sides": [
+      "About 1 in 10",
+      "About 4 in 10"
+     ],
+     "answer": 1
+    },
+    "next": "change skip from 0 to 3 and count how often you land the best stall",
+    "own": null
+   },
+   {
+    "mode": "stuck",
+    "whatif": "you count how often you end up at the last stall?",
+    "mystery": "The rule has a price. Sometimes nothing beats what you walked past.",
+    "search": "optimal stopping",
+    "bet": {
+     "q": "Skip 3 of 10. How often do you reach the last stall with no choice left?",
+     "sides": [
+      "1 in 10",
+      "3 in 10"
+     ],
+     "answer": 1
+    },
+    "next": "count the runs where the best stall was one of the three you skipped",
+    "own": null
+   },
+   {
+    "mode": "top3",
+    "whatif": "you'd be happy with any of the best three?",
+    "mystery": "Chasing the single best fails most of the time. Lower the bar a little and what happens?",
+    "search": "secretary problem top k",
+    "bet": {
+     "q": "Same rule: skip 3, take the first that beats them. How often do you get a top-3 stall?",
+     "sides": [
+      "About 4 in 10",
+      "About 7 in 10"
+     ],
+     "answer": 1
+    },
+    "next": "count a win whenever your stall is in the best three",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: 10 stalls in random order, you can rank the ones you've seen, no going back. Skip the first 3 and take the first that beats them all (or the last stall if none does): you get the best stall 40% of the time. Skipping none gives 10%, skipping 2 gives 37%, skipping 4 gives 40%.",
+    "how": "Seeded simulation of 60,000 walks per rule in Python.",
+    "source": "https://en.wikipedia.org/wiki/Secretary_problem"
+   },
+   {
+    "claim": "With that rule you end at the last stall with no choice whenever the best stall was among the first 3: 30% of the time.",
+    "how": "Same simulation: 0.296.",
+    "source": "https://en.wikipedia.org/wiki/Secretary_problem"
+   },
+   {
+    "claim": "The same rule lands one of the best three stalls 71% of the time.",
+    "how": "Same simulation: 0.708.",
+    "source": "https://en.wikipedia.org/wiki/Secretary_problem"
+   }
+  ]
+ },
+ {
+  "slug": "deal-or-dud",
+  "title": "Buy one get one half price, or 30% off?",
+  "name": "Deal or Dud",
+  "area": "shopping",
+  "number": {
+   "var": "bags",
+   "guess": 2,
+   "note": "how many bags you actually want",
+   "range": [
+    1,
+    10,
+    1
+   ],
+   "ask": "I put {v} in your basket. How many did you come in for?",
+   "go": "That's my basket",
+   "unit": "{v} bags"
+  },
+  "whatifs": [
+   {
+    "mode": "three",
+    "whatif": "you only wanted three?",
+    "mystery": "On two bags, half price on the second is 25% off. On three bags the deal has a gap in it.",
+    "search": "percentage discount comparison",
+    "bet": {
+     "q": "Three bags. Buy one get one half price, or a flat 20% off?",
+     "sides": [
+      "Half price deal",
+      "20% off"
+     ],
+     "answer": 1
+    },
+    "next": "set bags to 3 and compare what you pay each way",
+    "own": null
+   },
+   {
+    "mode": "extra",
+    "whatif": "it's 50% extra free against a third off?",
+    "mystery": "One gives you more for the same money. The other gives you the same for less. Which is the better price per bite?",
+    "search": "50% extra free vs 33% off",
+    "bet": {
+     "q": "50% extra free or a third off. Which is cheaper per bite?",
+     "sides": [
+      "50% extra free",
+      "They're the same"
+     ],
+     "answer": 1
+    },
+    "next": "work out the price of one bite for each deal and line the bars up",
+    "own": null
+   },
+   {
+    "mode": "shrink",
+    "whatif": "the bag shrinks 20% and the price stays?",
+    "mystery": "20% less in the bag. So each bite costs 20% more. Check that.",
+    "search": "shrinkflation unit price",
+    "bet": {
+     "q": "20% less in the bag, same price. How much more does each bite cost?",
+     "sides": [
+      "20% more",
+      "25% more"
+     ],
+     "answer": 1
+    },
+    "next": "shrink the bag by a fifth and divide the price by what's left",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Buy one get one half price on 2 bags means paying for 1.5: 25% off, less than 30% off. On 3 bags you pay for 2.5: 16.7% off, less than 20% off. On 4 it's back to 25%.",
+    "how": "Computed in Python.",
+    "source": "https://en.wikipedia.org/wiki/Discounts_and_allowances"
+   },
+   {
+    "claim": "50% extra free means 1.5 times the food for the same price: each bite costs 2/3 as much. A third off costs 2/3 as much too. The same.",
+    "how": "1/1.5 = 2/3 in Python.",
+    "source": "https://en.wikipedia.org/wiki/Unit_price"
+   },
+   {
+    "claim": "The same price for 80% of the food makes each bite cost 1/0.8 = 1.25 times as much: 25% more.",
+    "how": "Computed in Python.",
+    "source": "https://en.wikipedia.org/wiki/Shrinkflation"
+   }
+  ]
+ },
+ {
+  "slug": "one-cut",
+  "title": "Can one straight cut share two brownies fairly?",
+  "name": "One Cut",
+  "area": "food",
+  "number": {
+   "var": "big",
+   "guess": 8,
+   "note": "how wide the bigger brownie is, in cm",
+   "range": [
+    3,
+    12,
+    1
+   ],
+   "ask": "I made the big one {v} cm wide. How uneven were yours?",
+   "go": "That's my tray",
+   "unit": "{v} cm brownie"
+  },
+  "whatifs": [
+   {
+    "mode": "bitten",
+    "whatif": "someone already took a corner out of one?",
+    "mystery": "Two rectangles are easy: cut through both centres. A brownie with a corner missing has no obvious centre.",
+    "search": "pancake theorem",
+    "bet": {
+     "q": "One brownie is L-shaped now. Is there still one straight cut that halves both?",
+     "sides": [
+      "Yes",
+      "No"
+     ],
+     "answer": 0
+    },
+    "next": "turn the cut a little at a time, keeping one brownie halved, and watch the other's split",
+    "own": null
+   },
+   {
+    "mode": "three",
+    "whatif": "there are three brownies on the tray?",
+    "mystery": "One cut for two brownies always exists. One cut for three?",
+    "search": "ham sandwich theorem",
+    "bet": {
+     "q": "Three brownies dotted around. Can one straight cut always halve all three?",
+     "sides": [
+      "Always",
+      "Only if they line up"
+     ],
+     "answer": 1
+    },
+    "next": "add a third brownie and try to pass one line through all three centres",
+    "own": null
+   },
+   {
+    "mode": "edge",
+    "whatif": "you care about the crispy edge too?",
+    "mystery": "A cut through a rectangle's centre halves the brownie. What does it do to the crust?",
+    "search": "central symmetry bisect area and perimeter",
+    "bet": {
+     "q": "Any straight cut through the centre of a rectangle. Does it halve the crispy edge too?",
+     "sides": [
+      "Yes, always",
+      "Only some cuts"
+     ],
+     "answer": 0
+    },
+    "next": "spin the cut about the centre and measure the edge on each side",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Any straight line through the centre of a rectangle splits it into two matching halves (the rectangle looks the same turned half way round), so it halves both the area and the edge. A line through both centres halves two rectangular brownies at once.",
+    "how": "Point symmetry. Checked the areas numerically in Python.",
+    "source": "https://en.wikipedia.org/wiki/Point_reflection"
+   },
+   {
+    "claim": "For any two flat shapes there is one straight line that halves both. For a 2 by 2 square and an L-shaped piece, a search over cut angles found one.",
+    "how": "Seeded Monte Carlo in Python: with the square held at half, the L's split passes through 50% (0.503 at the nearest of 721 angles).",
+    "source": "https://en.wikipedia.org/wiki/Ham_sandwich_theorem"
+   },
+   {
+    "claim": "Three shapes can't always be halved by one line in a flat tray: three rectangles need their three centres in a line.",
+    "how": "Each rectangle's halving lines all pass through its centre, so one line would need all three centres on it.",
+    "source": "https://en.wikipedia.org/wiki/Ham_sandwich_theorem"
+   }
+  ]
+ }
+]

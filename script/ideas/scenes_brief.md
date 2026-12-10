@@ -32,6 +32,11 @@ card.json:
       "bet": {"q": "π's question", "sides": ["side A", "side B"], "answer": 1},
       "next": "scene two: one concrete thing to do in the code, lower case, no period",
       "own": null}],
+   "concepts": ["chance", "counting"],
+   "explain": {"point": "With 23 people there are 253 pairs, so a shared birthday is more likely than not.",
+               "steps": ["ask it: does anyone in your class share a birthday?",
+                         "draw a line for every pair, far more than people in the room",
+                         "add people one at a time and watch the chance pass half"]},
    "facts": [{"claim": "the math claim the card and scenes rest on", "how": "how you checked it", "source": "url"}]}
 
 - number: the one number from the person's real life that π's scene uses. "ask" is π's one question after it shows
@@ -40,6 +45,14 @@ card.json:
   change what you count, go somewhere odd. At most one only turns a number up or down.
 - own: only when a what-if needs its own slider instead of the question's: {"var", "guess", "note", "range", "ask"}.
 - bet.answer: index of the side that's right. You must have checked it (see facts).
+- concepts: 1–3 from this list only, the school math the video runs on: chance, counting, averages, percentages,
+  ratios, speed, scaling, area and volume, exponential growth, sequences, angles, circles, pythagoras, graphs,
+  parabolas, big numbers, remainders, best choice.
+- explain: what the video explains, shown in the editor so the person knows what they're making. point is the one
+  sentence their video gets across, with the real number in it, said the way they'd say it to a friend. steps are
+  the three beats of the video before the what-if, lower case, no period: the question, the picture that shows
+  it, the moment it clicks. The editor adds their what-if as the fourth.
+- facts: only claims the card and its scenes make. No notes on what-ifs that were dropped.
 
 <mode>.py, one per what-if: a complete scene the checker can run, in the shipped scenes' shape, minus the title
 card and the comment lines under the class (onboarding adds those):

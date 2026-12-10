@@ -1,0 +1,2212 @@
+[
+ {
+  "slug": "goal-angle",
+  "title": "Where on the wing does the goal look biggest?",
+  "name": "The Widest Goal",
+  "area": "sport",
+  "number": {
+   "var": "metres_wide",
+   "guess": 10,
+   "note": "metres outside the near post your run is",
+   "range": [
+    1,
+    30,
+    1
+   ],
+   "ask": "I put your run {v} metres outside the post. Where do you usually run?",
+   "go": "That's my wing",
+   "unit": "{v} m outside the post"
+  },
+  "whatifs": [
+   {
+    "mode": "line",
+    "whatif": "you dribble all the way to the goal line?",
+    "mystery": "Far out, the goal is a sliver. On the goal line it's a sliver again. Somewhere in between it's as wide as it gets.",
+    "search": "best angle to shoot from the wing",
+    "bet": {
+     "q": "Keep running at the goal line. Does the goal keep looking wider the closer you get?",
+     "sides": [
+      "Yes, closer is wider",
+      "No, it shrinks again"
+     ],
+     "answer": 1
+    },
+    "next": "move the player a metre at a time and plot the angle between the posts",
+    "own": null
+   },
+   {
+    "mode": "circle",
+    "whatif": "you mark every spot where the goal looks the same size?",
+    "mystery": "Find another spot with exactly this view of goal. Then another. The dots start to draw a shape.",
+    "search": "inscribed angle theorem",
+    "bet": {
+     "q": "All the spots where the goal looks exactly this wide. Do they make a straight line or a circle?",
+     "sides": [
+      "A straight line",
+      "A circle"
+     ],
+     "answer": 1
+    },
+    "next": "draw the circle through both posts and the player, then slide the player along it",
+    "own": null
+   },
+   {
+    "mode": "rugby",
+    "whatif": "it's a rugby conversion and you can walk back as far as you like?",
+    "mystery": "The try went down out wide, so the posts look squeezed. Walking back opens them up, but only for a while.",
+    "search": "rugby conversion kick best position maths",
+    "bet": {
+     "q": "Try scored 10 m outside the posts. For the widest view of them, do you kick from about 12 m back or about 30 m back?",
+     "sides": [
+      "About 12 m back",
+      "About 30 m back"
+     ],
+     "answer": 0
+    },
+    "next": "set try_wide to 20 and see how far back the best spot moves",
+    "own": {
+     "var": "try_wide",
+     "guess": 10,
+     "note": "metres outside the posts the try was scored",
+     "range": [
+      1,
+      30,
+      1
+     ],
+     "ask": "I scored the try {v} metres outside the posts. Where was yours?"
+    }
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Running parallel to the touchline, a metres outside the near post of a goal w wide, the angle between the posts from x metres out is atan((a+w)/x) - atan(a/x). It is biggest at x = sqrt(a(a+w)): 13.2 m for a = 10 and a 7.32 m goal, where the angle is 15.5 degrees. It is 11.6 degrees from 30 m out and 6.9 degrees from 3 m out.",
+    "how": "Python: evaluated the angle at x = 30, 20, 13.16, 8, 3, 0.5 (11.56, 14.33, 15.54, 13.87, 6.87, 1.21 degrees); the maximum matches sqrt(10 * 17.32) = 13.16.",
+    "source": "https://en.wikipedia.org/wiki/Regiomontanus%27_angle_maximization_problem"
+   },
+   {
+    "claim": "Every point on a circle through both posts (on the same side of the goal line) sees the goal under the same angle.",
+    "how": "Inscribed angle theorem; checked in Python at five points on one such circle, all the same angle to 9 decimals.",
+    "source": "https://en.wikipedia.org/wiki/Inscribed_angle"
+   },
+   {
+    "claim": "Rugby posts are 5.6 m apart. For a try 10 m outside the near post the widest view is from sqrt(10 * 15.6) = 12.5 m back. Model: only the angle counts, not the extra distance or height of the kick, which is why real kickers often go further back.",
+    "how": "Exact calculation in Python.",
+    "source": "https://en.wikipedia.org/wiki/Regiomontanus%27_angle_maximization_problem"
+   }
+  ]
+ },
+ {
+  "slug": "last-bounce",
+  "title": "When does a bouncing ball actually stop?",
+  "name": "The Last Bounce",
+  "area": "sport",
+  "number": {
+   "var": "drop_height",
+   "guess": 180,
+   "note": "cm, how high you can hold a ball",
+   "range": [
+    50,
+    300,
+    10
+   ],
+   "ask": "I dropped it from {v} cm. How high can you hold a ball?",
+   "go": "That's my drop",
+   "unit": "dropped from {v} cm"
+  },
+  "whatifs": [
+   {
+    "mode": "far",
+    "whatif": "you add up every bounce?",
+    "mystery": "Each bounce is a bit lower than the last. There's always one more. So does the ball travel forever?",
+    "search": "bouncing ball geometric series",
+    "bet": {
+     "q": "Count every bounce, even the tiny ones. Is the total distance endless, or a fixed number of metres?",
+     "sides": [
+      "Endless",
+      "A fixed number"
+     ],
+     "answer": 1
+    },
+    "next": "add the bounces one at a time to a running total and watch where it levels off",
+    "own": null
+   },
+   {
+    "mode": "time",
+    "whatif": "you time it with a stopwatch?",
+    "mystery": "In the model there's no last bounce. And yet the ball goes quiet after a few seconds. How do endless bounces fit in that?",
+    "search": "Zeno's paradox bouncing ball",
+    "bet": {
+     "q": "The model says the bounces never end. So does the bouncing take forever?",
+     "sides": [
+      "Yes, forever",
+      "No, about 7 seconds"
+     ],
+     "answer": 1
+    },
+    "next": "plot the time of each bounce as a tick on a line and watch the ticks pile up",
+    "own": null
+   },
+   {
+    "mode": "super",
+    "whatif": "it's a super ball that keeps 90% of its height?",
+    "mystery": "A basketball keeps about 72% each bounce. A super ball keeps 90%. That's only a bit more per bounce.",
+    "search": "coefficient of restitution",
+    "bet": {
+     "q": "Keeping 90% instead of 72%. Does the ball travel a bit further in total, or about three times as far?",
+     "sides": [
+      "A bit further",
+      "About three times"
+     ],
+     "answer": 1
+    },
+    "next": "set keeps to 0.5, 0.72 and 0.9 and line the three totals up as bars",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: every bounce comes back to a fixed share r of the last height, forever. Dropped from h, the total distance is h(1 + r)/(1 - r): 11.06 m for h = 1.8 m and r = 0.72, and 34.2 m for r = 0.9 (3.1 times as far).",
+    "how": "Geometric series, computed in Python. r = 0.72 is the model's number for a basketball; a real ball stops when the bounces get smaller than its own squash.",
+    "source": "https://en.wikipedia.org/wiki/Bouncing_ball"
+   },
+   {
+    "claim": "In the same model the total time is sqrt(2h/g) * (1 + sqrt(r))/(1 - sqrt(r)) = 7.4 s for h = 1.8 m, r = 0.72: infinitely many bounces in a finite time.",
+    "how": "Each bounce's time scales with the square root of its height, so the times are a geometric series too; summed in Python (7.39 s).",
+    "source": "https://en.wikipedia.org/wiki/Zeno%27s_paradoxes"
+   }
+  ]
+ },
+ {
+  "slug": "ball-on-ball",
+  "title": "Why does a tennis ball rocket off a basketball?",
+  "name": "The Double Drop",
+  "area": "sport",
+  "number": {
+   "var": "drop_height",
+   "guess": 100,
+   "note": "cm, how high you drop the pair from",
+   "range": [
+    20,
+    200,
+    10
+   ],
+   "ask": "I dropped them from {v} cm. How high do you dare drop yours?",
+   "go": "That's my drop",
+   "unit": "dropped from {v} cm"
+  },
+  "whatifs": [
+   {
+    "mode": "three",
+    "whatif": "you stack three balls?",
+    "mystery": "Two balls send the top one flying. Add a third, smaller again, on top of that.",
+    "search": "Galilean cannon",
+    "bet": {
+     "q": "With perfect bounces, the top of two can reach 9 times the drop. The top of three?",
+     "sides": [
+      "About 18 times",
+      "About 49 times"
+     ],
+     "answer": 1
+    },
+    "next": "add a fourth ball and work out the speed of the top one",
+    "own": null
+   },
+   {
+    "mode": "twins",
+    "whatif": "you stack two basketballs?",
+    "mystery": "The trick needs a big ball under a small one. What if they weigh the same?",
+    "search": "elastic collision equal masses",
+    "bet": {
+     "q": "Two identical balls, one on top of the other. Does the top one still get a boost?",
+     "sides": [
+      "Yes, a smaller one",
+      "No boost at all"
+     ],
+     "answer": 1
+    },
+    "next": "slide the top ball's weight from light to equal and plot how high it goes",
+    "own": null
+   },
+   {
+    "mode": "dead",
+    "whatif": "the bottom ball is exactly three times heavier?",
+    "mystery": "All that speed the top ball gets has to come from somewhere. At one weight, the ball underneath pays with everything it has.",
+    "search": "stacked ball drop physics",
+    "bet": {
+     "q": "Bottom ball exactly 3 times heavier than the top one. After they hit, what does the bottom ball do?",
+     "sides": [
+      "Bounces half as high",
+      "Stops dead"
+     ],
+     "answer": 1
+    },
+    "next": "set heavier to 3 and watch the bottom ball, then try 2 and 4",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: perfectly bouncy balls, and the bottom ball has already turned round when they meet, so they collide head on at the same speed v. Bottom ball M, top ball m: the top leaves at v(3M - m)/(M + m) and the bottom at v(M - 3m)/(M + m).",
+    "how": "One-dimensional elastic collision formulas, coded in Python.",
+    "source": "https://en.wikipedia.org/wiki/Elastic_collision"
+   },
+   {
+    "claim": "If the bottom ball is far heavier the top leaves at 3v and rises 9 times the drop height. A 600 g basketball under a 58 g tennis ball gives 2.65v, about 7 times the height. Three balls, each far lighter than the one below: 7v, so 49 times.",
+    "how": "Python: collide(0.6, +1, 0.058, -1) = 2.647; with a huge bottom mass 3.0; a second stage starting from 3v gives 7.0.",
+    "source": "https://en.wikipedia.org/wiki/Galilean_cannon"
+   },
+   {
+    "claim": "Equal masses: the two swap speeds, so the top ball leaves at v and gets no boost. Bottom exactly 3 times heavier: the bottom ball ends at speed 0 and the top leaves at 2v (4 times the height).",
+    "how": "Python: collide(1, +1, 1, -1) = (-1, +1); collide(3, +1, 1, -1) = (0, 2).",
+    "source": "https://en.wikipedia.org/wiki/Elastic_collision"
+   }
+  ]
+ },
+ {
+  "slug": "bank-shot",
+  "title": "Where do I aim to bank a shot off the wall?",
+  "name": "The Ghost Hole",
+  "area": "sport",
+  "number": {
+   "var": "ball_gap",
+   "guess": 1,
+   "note": "steps from your ball to the wall",
+   "range": [
+    1,
+    6,
+    1
+   ],
+   "ask": "I put your ball {v} step from the wall. How far out is yours?",
+   "go": "That's my shot",
+   "unit": "{v} steps from the wall"
+  },
+  "whatifs": [
+   {
+    "mode": "ghost",
+    "whatif": "the hole is three times further from the wall than your ball?",
+    "mystery": "Aiming at the middle of the wall feels fair. It only works when ball and hole sit the same distance out.",
+    "search": "mirror trick bank shot",
+    "bet": {
+     "q": "Ball 1 step from the wall, hole 3 steps from it. Do you aim at the halfway point along the wall, or nearer the ball?",
+     "sides": [
+      "Halfway along",
+      "Nearer the ball"
+     ],
+     "answer": 1
+    },
+    "next": "draw the hole's mirror image behind the wall and aim a straight line at it",
+    "own": null
+   },
+   {
+    "mode": "forever",
+    "whatif": "the ball never slows down?",
+    "mystery": "Hit it at 45 degrees from a corner of a table with whole-number sides and let it bounce and bounce.",
+    "search": "arithmetic billiards",
+    "bet": {
+     "q": "A table 5 by 3, a ball from the corner at 45 degrees that never stops. Does it wander forever or end up in a corner?",
+     "sides": [
+      "Wanders forever",
+      "Lands in a corner"
+     ],
+     "answer": 1
+    },
+    "next": "change the table to 7 by 4 and count the bounces before it finds a corner",
+    "own": null
+   },
+   {
+    "mode": "oval",
+    "whatif": "the table is an oval?",
+    "mystery": "There are two special spots on an oval table. Put the hole on one and your ball on the other.",
+    "search": "elliptical pool table",
+    "bet": {
+     "q": "Ball on one special spot, hole on the other. You hit it in any direction you like. How often does it go in after one bounce?",
+     "sides": [
+      "Only if you aim well",
+      "Every single time"
+     ],
+     "answer": 1
+    },
+    "next": "fire ten balls in ten directions from one focus and watch where they all cross",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "A ball leaves a wall at the angle it arrived (model: no spin, no friction). So the path to the hole off one wall is the straight line to the hole's mirror image behind the wall. With the ball b from the wall and the hole h from it, the bounce point splits the distance along the wall in the ratio b : h, so 1 : 3 means a quarter of the way along, nearer the ball.",
+    "how": "Similar triangles.",
+    "source": "https://en.wikipedia.org/wiki/Specular_reflection"
+   },
+   {
+    "claim": "On an m by n table with whole-number sides, a ball from a corner at 45 degrees always ends in a corner. For 5 by 3 it takes 6 bounces, for 7 by 4 it takes 9, for 2 by 1 just 1.",
+    "how": "Python step simulation on the grid: (5,3) ends at the corner (5,3) after 6 bounces; (7,4) after 9; (2,1) after 1.",
+    "source": "https://en.wikipedia.org/wiki/Arithmetic_billiards"
+   },
+   {
+    "claim": "In an ellipse, any path from one focus reflects off the wall through the other focus.",
+    "how": "Reflection property of the ellipse; checked in Python for 10 directions (each reflected ray passes through the second focus to 9 decimals).",
+    "source": "https://en.wikipedia.org/wiki/Ellipse"
+   }
+  ]
+ },
+ {
+  "slug": "tennis-points",
+  "title": "If I win 55% of the points, how often do I win?",
+  "name": "Every Point Counts",
+  "area": "sport",
+  "number": {
+   "var": "points_won",
+   "guess": 55,
+   "note": "percent of points you win against your rival",
+   "range": [
+    40,
+    70,
+    1
+   ],
+   "ask": "I gave you {v}% of the points. What do you reckon you win against your rival?",
+   "go": "That's about right",
+   "unit": "{v}% of the points"
+  },
+  "whatifs": [
+   {
+    "mode": "nodeuce",
+    "whatif": "there's no deuce and the next point wins?",
+    "mystery": "Deuce can drag on for ages. Cut it and the game is over sooner. Who is that good for?",
+    "search": "no-ad scoring tennis probability",
+    "bet": {
+     "q": "Scrap deuce. Does the better player win more games, or fewer?",
+     "sides": [
+      "More",
+      "Fewer"
+     ],
+     "answer": 1
+    },
+    "next": "play ten thousand games both ways and put the two win rates side by side",
+    "own": null
+   },
+   {
+    "mode": "fewer",
+    "whatif": "you win fewer points than your opponent?",
+    "mystery": "The score only counts games and sets. Nobody adds up the points. So can the total disagree with the result?",
+    "search": "win tennis match with fewer points",
+    "bet": {
+     "q": "Can you win a match while winning fewer points than the other player?",
+     "sides": [
+      "No, impossible",
+      "Yes, it happens"
+     ],
+     "answer": 1
+    },
+    "next": "lose one set 6-0 and win two sets 7-5, then add up everyone's points",
+    "own": null
+   },
+   {
+    "mode": "edge",
+    "whatif": "you only win 51% of the points?",
+    "mystery": "51 points in every 100 is barely an edge. A match is a few hundred points stacked into games and sets.",
+    "search": "probability of winning a tennis match from point probability",
+    "bet": {
+     "q": "Win 51% of points. Do you win about 51% of matches, or about 60%?",
+     "sides": [
+      "About 51%",
+      "About 60%"
+     ],
+     "answer": 1
+    },
+    "next": "slide points_won from 50 to 60 and plot the chance of winning the match",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: every point is won with the same chance p, whoever serves. Then for p = 0.55: a game is won 62.3% of the time, a tiebreak set 81.5%, a best-of-three match 91.0%. For p = 0.51 the match is won 60.6% of the time.",
+    "how": "Exact recursion in Python over points, games (deuce as p^2/(p^2+q^2)), sets with a tiebreak at 6-6, and matches.",
+    "source": "https://en.wikipedia.org/wiki/Tennis_scoring_system"
+   },
+   {
+    "claim": "With no deuce (at 3 points each the next point wins) the p = 0.55 player wins 60.8% of games instead of 62.3%, and 88.2% of matches instead of 91.0%.",
+    "how": "Same recursion with the no-ad rule.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "A player can win the match with fewer points: in the 2019 Wimbledon men's final Novak Djokovic won with 204 points to Roger Federer's 218.",
+    "how": "Read the match statistics table.",
+    "source": "https://en.wikipedia.org/wiki/2019_Wimbledon_Championships_%E2%80%93_Men%27s_singles_final"
+   }
+  ]
+ },
+ {
+  "slug": "shot-mix",
+  "title": "I'm better at every shot. Why is my percentage worse?",
+  "name": "The Shooting Paradox",
+  "area": "sport",
+  "number": {
+   "var": "my_threes",
+   "guess": 15,
+   "note": "how many of your 20 shots are threes",
+   "range": [
+    0,
+    20,
+    1
+   ],
+   "ask": "I had you take {v} of your 20 shots from three. How many do you really take?",
+   "go": "That's my game",
+   "unit": "{v} threes out of 20"
+  },
+  "whatifs": [
+   {
+    "mode": "points",
+    "whatif": "you count points instead of percentage?",
+    "mystery": "Your friend's percentage is higher. But a three is worth more than a layup. Who actually put more on the board?",
+    "search": "effective field goal percentage",
+    "bet": {
+     "q": "Friend shoots 50%, you shoot 45%. Who scored more points from 20 shots?",
+     "sides": [
+      "My friend",
+      "Me"
+     ],
+     "answer": 1
+    },
+    "next": "swap the percentage bars for points bars and compare",
+    "own": null
+   },
+   {
+    "mode": "same",
+    "whatif": "you both take the same shots?",
+    "mystery": "You make more of your layups and more of your threes. The only thing left that's different is which shots you choose.",
+    "search": "Simpson's paradox",
+    "bet": {
+     "q": "You both take 10 layups and 10 threes. Can your friend still end up with the better percentage?",
+     "sides": [
+      "Yes, still",
+      "No, now I win"
+     ],
+     "answer": 1
+    },
+    "next": "set my_threes to 5, the same as your friend, and watch the two bars swap",
+    "own": null
+   },
+   {
+    "mode": "seasons",
+    "whatif": "it's batting averages over two seasons?",
+    "mystery": "This isn't only a playground trick. It turns up in real record books, with real players.",
+    "search": "Simpson's paradox batting average Jeter Justice",
+    "bet": {
+     "q": "Has a real pro had the better average two years running, and still the worse average over both years put together?",
+     "sides": [
+      "Yes, it's happened",
+      "No, only in made-up numbers"
+     ],
+     "answer": 0
+    },
+    "next": "type in the two players' real hits and at-bats for each year and add them up",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: you make 60% of layups and 40% of threes; your friend makes 55% and 35%, so you are better at both. From 20 shots with 15 threes you shoot (5*0.6 + 15*0.4)/20 = 45%; your friend with 5 threes shoots (15*0.55 + 5*0.35)/20 = 50%. Points: you 24, friend 21.75. With the same mix of shots, you are ahead on percentage for every mix.",
+    "how": "Python arithmetic with expected makes.",
+    "source": "https://en.wikipedia.org/wiki/Simpson%27s_paradox"
+   },
+   {
+    "claim": "David Justice out-hit Derek Jeter in 1995 (.253 v .250) and in 1996 (.321 v .314), but over the two years together Jeter hit .310 (195/630) and Justice .270 (149/551).",
+    "how": "Read the table on the page.",
+    "source": "https://en.wikipedia.org/wiki/Simpson%27s_paradox"
+   }
+  ]
+ },
+ {
+  "slug": "three-or-two",
+  "title": "I only hit 1 in 3 threes. Should I keep shooting them?",
+  "name": "Three or Two",
+  "area": "sport",
+  "number": {
+   "var": "three_pct",
+   "guess": 33,
+   "note": "percent of your threes that go in",
+   "range": [
+    10,
+    60,
+    1
+   ],
+   "ask": "I gave you {v}% from three. What's your real number?",
+   "go": "That's my shot",
+   "unit": "{v}% from three"
+  },
+  "whatifs": [
+   {
+    "mode": "buzzer",
+    "whatif": "you're down by 2 with one shot left?",
+    "mystery": "A two ties it and sends you to overtime. A three wins it right now. One of them is the safe play.",
+    "search": "down 2 last shot go for 2 or 3",
+    "bet": {
+     "q": "Down 2, last shot. You hit 50% of twos, 33% of threes, and overtime is a coin flip. Which shot?",
+     "sides": [
+      "The two",
+      "The three"
+     ],
+     "answer": 1
+    },
+    "next": "give yourself a better chance in overtime and find where the two becomes the right call",
+    "own": null
+   },
+   {
+    "mode": "safe",
+    "whatif": "you only need 8 points from your next 10 shots?",
+    "mystery": "Over a season, twos at 50% and threes at 33% score the same. Over ten shots, one of them is much more of a gamble.",
+    "search": "variance risk two pointers vs three pointers",
+    "bet": {
+     "q": "You need just 8 points from 10 shots to win. All twos or all threes?",
+     "sides": [
+      "All twos",
+      "All threes"
+     ],
+     "answer": 0
+    },
+    "next": "change the target from 8 points to 12 and see which shot wins now",
+    "own": null
+   },
+   {
+    "mode": "foul",
+    "whatif": "they foul you on the three?",
+    "mystery": "Three free throws, nobody guarding you. Is a foul on a three a punishment or a present?",
+    "search": "expected points free throws fouled on three pointer",
+    "bet": {
+     "q": "You hit 70% of free throws. Fouled on a three: is that worth more or less than 2 points?",
+     "sides": [
+      "Less than 2",
+      "More than 2"
+     ],
+     "answer": 1
+    },
+    "next": "set free_throw to your real percentage and compare with taking the shot",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "A three at 1 in 3 and a two at 1 in 2 are both worth 1 point a shot on average. Model: every shot is independent with a fixed chance.",
+    "how": "Expected value: 3 * 1/3 = 2 * 1/2 = 1.",
+    "source": "https://en.wikipedia.org/wiki/Expected_value"
+   },
+   {
+    "claim": "Down 2 with one shot: the two wins the game 0.5 * 0.5 = 25% of the time (make it, then win a coin-flip overtime); the three wins it 33%.",
+    "how": "Exact calculation.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "From 10 shots: at least 8 points happens 82.8% of the time with twos (4 or more makes at 50%) and 70.1% with threes (3 or more at 1/3). At least 12 points: 37.7% with twos (6 makes), 44.1% with threes (4 makes).",
+    "how": "Binomial sums in Python.",
+    "source": "https://en.wikipedia.org/wiki/Binomial_distribution"
+   },
+   {
+    "claim": "Three free throws at 70% are worth 2.1 points on average.",
+    "how": "3 * 0.7 = 2.1.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "tennis-can",
+  "title": "Is a can of tennis balls taller than it is round?",
+  "name": "Taller or Rounder",
+  "area": "sport",
+  "number": {
+   "var": "balls",
+   "guess": 3,
+   "note": "how many balls are in your can",
+   "range": [
+    1,
+    6,
+    1
+   ],
+   "ask": "I packed {v} balls in the can. How many come in yours?",
+   "go": "That's my can",
+   "unit": "a can of {v}"
+  },
+  "whatifs": [
+   {
+    "mode": "four",
+    "whatif": "the can holds four balls?",
+    "mystery": "With three balls the answer is one way. One more ball flips it. Why three and four, exactly?",
+    "search": "tennis ball can circumference height bet",
+    "bet": {
+     "q": "A can of four balls. Is it still further round than it is tall?",
+     "sides": [
+      "Yes, still",
+      "No, taller now"
+     ],
+     "answer": 1
+    },
+    "next": "unroll the can's label into a strip and lay it next to the stack of balls",
+    "own": null
+   },
+   {
+    "mode": "air",
+    "whatif": "you count the air in the can?",
+    "mystery": "The balls touch the sides, the lid and each other. It still isn't full.",
+    "search": "Archimedes sphere and cylinder",
+    "bet": {
+     "q": "How much of the can is actually tennis ball?",
+     "sides": [
+      "About half",
+      "Exactly two thirds"
+     ],
+     "answer": 1
+    },
+    "next": "change the number of balls and check the share stays put",
+    "own": null
+   },
+   {
+    "mode": "glass",
+    "whatif": "it's a tall drinking glass instead?",
+    "mystery": "Grab the tallest glass in your kitchen. It looks far taller than it is round. Looks.",
+    "search": "circumference greater than height glass bar bet",
+    "bet": {
+     "q": "A glass 15 cm tall and 8 cm across. Is it further round the rim than top to bottom?",
+     "sides": [
+      "No, it's taller",
+      "Yes, further round"
+     ],
+     "answer": 1
+    },
+    "next": "set glass_height to your real glass and find how tall it has to be before height wins",
+    "own": {
+     "var": "glass_height",
+     "guess": 15,
+     "note": "cm, the tallest glass in your kitchen",
+     "range": [
+      5,
+      30,
+      1
+     ],
+     "ask": "I drew a {v} cm glass, 8 cm across. How tall is your tallest one?"
+    }
+   }
+  ],
+  "facts": [
+   {
+    "claim": "A can that just fits n balls of diameter d is n*d tall and pi*d round. Pi is 3.14, so the can is further round than tall for 1, 2 or 3 balls and taller for 4 or more.",
+    "how": "pi = 3.14159 lies between 3 and 4.",
+    "source": "https://en.wikipedia.org/wiki/Pi"
+   },
+   {
+    "claim": "A ball fills exactly 2/3 of the cylinder that just fits it, so the balls fill 2/3 of the can however many there are.",
+    "how": "(4/3)pi r^3 divided by pi r^2 * 2r = 2/3.",
+    "source": "https://en.wikipedia.org/wiki/On_the_Sphere_and_Cylinder"
+   },
+   {
+    "claim": "A glass 8 cm across is 25.1 cm round the rim, more than its 15 cm height. Model: the glass is 8 cm across at the rim.",
+    "how": "pi * 8 = 25.13.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "penalty-reaction",
+  "title": "Can a goalkeeper even react to a penalty?",
+  "name": "No Time to Dive",
+  "area": "sport",
+  "number": {
+   "var": "kick_speed",
+   "guess": 80,
+   "note": "km/h, how hard you kick",
+   "range": [
+    30,
+    130,
+    5
+   ],
+   "ask": "I had you kick it at {v} km/h. How hard do you really hit one?",
+   "go": "That's my kick",
+   "unit": "a {v} km/h kick"
+  },
+  "whatifs": [
+   {
+    "mode": "softball",
+    "whatif": "it's a softball pitch against a baseball pitch?",
+    "mystery": "A baseball pitch is faster. A softball pitcher stands closer. Which batter has less time?",
+    "search": "softball vs baseball reaction time",
+    "bet": {
+     "q": "A 70 mph softball pitch from 43 feet, or a 95 mph baseball pitch from 60 and a half feet. Which arrives sooner?",
+     "sides": [
+      "The baseball",
+      "The softball"
+     ],
+     "answer": 1
+    },
+    "next": "put both pitches on one timeline and release them together",
+    "own": null
+   },
+   {
+    "mode": "stay",
+    "whatif": "the keeper just stands still in the middle?",
+    "mystery": "Keepers dive left or right on more than 9 penalties in 10. They have to pick before the kick. Is diving even the best pick?",
+    "search": "action bias goalkeepers penalty kicks",
+    "bet": {
+     "q": "The people who counted the penalties: do they say keepers should stay in the middle more often, or less?",
+     "sides": [
+      "More often",
+      "Less often"
+     ],
+     "answer": 0
+    },
+    "next": "give the kicker three targets and the keeper three choices, and count saves for a keeper who never moves",
+    "own": null
+   },
+   {
+    "mode": "pingpong",
+    "whatif": "it's a ping pong smash?",
+    "mystery": "A table is 2.74 metres long. A smash can leave the bat at 100 km/h. Players still get them back.",
+    "search": "table tennis reaction time",
+    "bet": {
+     "q": "At 100 km/h, does the ball cross the table in more or less time than it takes a human to react (0.2 s)?",
+     "sides": [
+      "More time",
+      "Less time"
+     ],
+     "answer": 1
+    },
+    "next": "slow the smash down until the crossing takes exactly one reaction time",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "A penalty is taken 11 m from goal. At a steady 80 km/h the ball arrives in 0.50 s; at 100 km/h in 0.40 s. Model: the ball keeps its speed, and a keeper needs about 0.2 s just to react, during which a 100 km/h ball covers 5.6 m.",
+    "how": "11 / (v / 3.6) in Python.",
+    "source": "https://en.wikipedia.org/wiki/Penalty_kick_(association_football)"
+   },
+   {
+    "claim": "Model: constant speed over the full pitching distance. A 95 mph pitch over 60.5 ft takes 0.434 s; a 70 mph pitch over 43 ft takes 0.419 s.",
+    "how": "Distance / speed in Python; distances read from the pages (Softball, Baseball field).",
+    "source": "https://en.wikipedia.org/wiki/Softball"
+   },
+   {
+    "claim": "Goalkeepers dive left or right on over 90 percent of penalty kicks, and the researchers argue standing still more often would be more effective.",
+    "how": "Read the 'In sports' section.",
+    "source": "https://en.wikipedia.org/wiki/Action_bias"
+   },
+   {
+    "claim": "A table tennis table is 2.74 m long; at a steady 100 km/h the ball crosses it in 0.099 s. Model: no slowing from air drag.",
+    "how": "2.74 / (100 / 3.6).",
+    "source": "https://en.wikipedia.org/wiki/Table_tennis"
+   }
+  ]
+ },
+ {
+  "slug": "best-game",
+  "title": "Why is the game after my best game always worse?",
+  "name": "After the Best Game",
+  "area": "sport",
+  "number": {
+   "var": "games",
+   "guess": 20,
+   "note": "how many games you've played this season",
+   "range": [
+    3,
+    60,
+    1
+   ],
+   "ask": "I guessed {v} games this season. How many have you played?",
+   "go": "That's my season",
+   "unit": "{v} games"
+  },
+  "whatifs": [
+   {
+    "mode": "worst",
+    "whatif": "it's your worst game ever instead?",
+    "mystery": "Coach shouts after your worst game and you play better next time. Coach praises your best game and you play worse.",
+    "search": "regression to the mean",
+    "bet": {
+     "q": "You play better after the telling-off. Did the shouting work?",
+     "sides": [
+      "Yes, it worked",
+      "You'd have bounced back anyway"
+     ],
+     "answer": 1
+    },
+    "next": "mark every worst-so-far game and count how often the next one is better",
+    "own": null
+   },
+   {
+    "mode": "improving",
+    "whatif": "you really are getting a bit better every game?",
+    "mystery": "Maybe it isn't all luck. Say your skill creeps up every single game.",
+    "search": "sophomore slump regression to the mean",
+    "bet": {
+     "q": "You improve a little every game. Is the game after your best-ever still usually worse?",
+     "sides": [
+      "No, now it's usually better",
+      "Yes, still worse"
+     ],
+     "answer": 1
+    },
+    "next": "turn improve up from 0 until the next game beats your best half the time",
+    "own": null
+   },
+   {
+    "mode": "league",
+    "whatif": "you follow the top scorer in a league of 100?",
+    "mystery": "Somebody was the best player of week 1. Part of that was skill and part was a good day.",
+    "search": "Sports Illustrated cover jinx",
+    "bet": {
+     "q": "100 players, half skill and half luck. Is the star of week 1 the star of week 2 more or less than half the time?",
+     "sides": [
+      "More than half",
+      "Less than half"
+     ],
+     "answer": 1
+    },
+    "next": "shrink the luck until the same player tops both weeks most of the time",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: your games are independent draws from the same spread (skill plus luck, no trend). Then the game after your best of n is worse with chance n/(n+1): 95% for 20 games. By symmetry the game after your worst is better just as often.",
+    "how": "Each of n+1 games is equally likely to be the best. Seeded simulation with n = 20: 95.4%.",
+    "source": "https://en.wikipedia.org/wiki/Regression_toward_the_mean"
+   },
+   {
+    "claim": "If skill rises by a tenth of the game-to-game luck every game, the game after a best-so-far at game 20 is still worse 85% of the time.",
+    "how": "Seeded Python simulation, 200,000 seasons, luck standard deviation 1, improvement 0.1 a game.",
+    "source": "seeded simulation"
+   },
+   {
+    "claim": "100 players whose skill and luck have the same spread: the top scorer of week 1 is also top in week 2 about 11% of the time.",
+    "how": "Seeded Python simulation, 20,000 leagues.",
+    "source": "seeded simulation"
+   }
+  ]
+ },
+ {
+  "slug": "lane-stagger",
+  "title": "Why does the outside lane start so far ahead?",
+  "name": "The Head Start",
+  "area": "sport",
+  "number": {
+   "var": "lane",
+   "guess": 4,
+   "note": "the lane you got",
+   "range": [
+    2,
+    9,
+    1
+   ],
+   "ask": "I put you in lane {v}. Which lane do you usually get?",
+   "go": "That's my lane",
+   "unit": "lane {v}"
+  },
+  "whatifs": [
+   {
+    "mode": "giant",
+    "whatif": "the track were ten times bigger?",
+    "mystery": "A bigger bend is a longer bend. So the outside lanes should need a much bigger head start. Right?",
+    "search": "rope around the earth puzzle",
+    "bet": {
+     "q": "A track ten times the size, same lane width. How does the head start change?",
+     "sides": [
+      "Ten times bigger",
+      "Exactly the same"
+     ],
+     "answer": 1
+    },
+    "next": "scale the whole track up and down and keep an eye on the head start",
+    "own": null
+   },
+   {
+    "mode": "tenk",
+    "whatif": "you ran a whole 10K in lane 8?",
+    "mystery": "In a long race everyone cuts in to lane 1. Say you didn't, and stayed out wide for all 25 laps.",
+    "search": "how much longer is the outside lane of a track",
+    "bet": {
+     "q": "25 laps in lane 8 instead of lane 1. How much further do you run?",
+     "sides": [
+      "About 100 metres",
+      "More than a kilometre"
+     ],
+     "answer": 1
+    },
+    "next": "count the extra metres lap by lap as a growing bar",
+    "own": null
+   },
+   {
+    "mode": "square",
+    "whatif": "the track had square corners?",
+    "mystery": "The head start comes from the bends. Swap the two bends for four sharp corners and measure again.",
+    "search": "perimeter of offset curve",
+    "bet": {
+     "q": "A square track with square lanes. Is the head start per lane bigger or smaller than on a normal track?",
+     "sides": [
+      "Smaller",
+      "Bigger"
+     ],
+     "answer": 1
+    },
+    "next": "draw two square lanes, mark the extra bit at each corner and add the four up",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: lanes 1.22 m wide, each runner the same distance from their lane's inside line, one full lap. Each lane further out adds 2 * pi * 1.22 = 7.67 m, whatever the size of the track, because the two bends always add up to one full circle. Lane 8 is 53.7 m longer than lane 1, which over 25 laps is 1,341 m.",
+    "how": "Circumference of a circle of radius r + w minus radius r is 2*pi*w; computed in Python.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "For a square track with square-cornered lanes, a lane w further out is 8w longer (2w at each corner): 9.76 m for w = 1.22 m, more than the 7.67 m of a round-ended track.",
+    "how": "Perimeter of a square of side s + 2w minus side s is 8w.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "bolt-gap",
+  "title": "How far behind Usain Bolt would I finish?",
+  "name": "Racing Bolt",
+  "area": "sport",
+  "number": {
+   "var": "my_100m",
+   "guess": 15,
+   "note": "seconds, your 100 m time",
+   "range": [
+    10,
+    30,
+    0.5
+   ],
+   "ask": "I gave you {v} seconds for 100 m. What's your real time?",
+   "go": "That's my time",
+   "unit": "{v} s for 100 m"
+  },
+  "whatifs": [
+   {
+    "mode": "rematch",
+    "whatif": "Bolt starts further back to make it fair?",
+    "mystery": "He beat you by a chunk of track. So in the rematch he starts that same chunk behind the line. Fair now?",
+    "search": "head start race puzzle who wins",
+    "bet": {
+     "q": "Bolt starts behind the line by exactly the gap he beat you by. Who wins the rematch?",
+     "sides": [
+      "It's a tie",
+      "Bolt still wins"
+     ],
+     "answer": 1
+    },
+    "next": "move Bolt's start back a metre at a time until it really is a tie",
+    "own": null
+   },
+   {
+    "mode": "marathon",
+    "whatif": "you race the marathon record holder over 100 m?",
+    "mystery": "A marathon runner is pacing themselves for 42 km. Surely you can stay with them for one straight.",
+    "search": "marathon world record pace per 100m",
+    "bet": {
+     "q": "At marathon record pace, how long does each 100 m take: about 17 seconds or about 25?",
+     "sides": [
+      "About 17 seconds",
+      "About 25 seconds"
+     ],
+     "answer": 0
+    },
+    "next": "keep the marathon dot running and count how many of your sprints it lasts",
+    "own": null
+   },
+   {
+    "mode": "first",
+    "whatif": "you race the first Olympic champion, from 1896?",
+    "mystery": "The 1896 winner was the fastest man at the first modern Games. He ran 12.0 seconds.",
+    "search": "1896 Olympics 100 metres",
+    "bet": {
+     "q": "Put the 1896 champion next to Bolt. Does he lose by about 5 metres or about 20?",
+     "sides": [
+      "About 5 metres",
+      "About 20 metres"
+     ],
+     "answer": 1
+    },
+    "next": "add a third lane for the 1896 champion and freeze all three when Bolt crosses the line",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: everyone runs at their average speed the whole way. Bolt's record is 9.58 s, so when he finishes, a runner with time t has covered 100 * 9.58 / t metres: a 15 s runner is 36.1 m behind, a 12.0 s runner 20.2 m behind.",
+    "how": "Python arithmetic.",
+    "source": "https://en.wikipedia.org/wiki/Usain_Bolt"
+   },
+   {
+    "claim": "If Bolt starts 36.1 m behind the line he has 136.1 m to run, which takes him 13.04 s. The 15 s runner still loses, because both reach the 63.9 m mark together and Bolt is faster from there.",
+    "how": "136.13 * 9.58 / 100 = 13.04 < 15.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "The marathon record of 2:00:35 (Kelvin Kiptum, Chicago 2023) is 7,235 s for 42,195 m, or 17.1 s for every 100 m.",
+    "how": "7235 / 421.95 = 17.15; time read from the page.",
+    "source": "https://en.wikipedia.org/wiki/Kelvin_Kiptum"
+   },
+   {
+    "claim": "Thomas Burke won the 1896 Olympic 100 m final in 12.0 seconds.",
+    "how": "Read on the page.",
+    "source": "https://en.wikipedia.org/wiki/Thomas_Burke_(sprinter)"
+   }
+  ]
+ },
+ {
+  "slug": "lap-my-friend",
+  "title": "How long until I lap my friend?",
+  "name": "Lapped",
+  "area": "sport",
+  "number": {
+   "var": "my_lap",
+   "guess": 90,
+   "note": "seconds, your lap of the track",
+   "range": [
+    60,
+    99,
+    1
+   ],
+   "ask": "I gave you a {v} second lap. What's yours?",
+   "go": "That's my lap",
+   "unit": "a {v} second lap"
+  },
+  "whatifs": [
+   {
+    "mode": "opposite",
+    "whatif": "you run opposite ways round?",
+    "mystery": "Going the same way, you only come past once in a long while. Turn one of you around.",
+    "search": "relative speed circular track",
+    "bet": {
+     "q": "In the time it takes you to lap them once, how often do you pass running opposite ways?",
+     "sides": [
+      "Twice",
+      "19 times"
+     ],
+     "answer": 1
+    },
+    "next": "flip one runner's direction and count every time the dots cross",
+    "own": null
+   },
+   {
+    "mode": "three",
+    "whatif": "a third friend joins?",
+    "mystery": "Two of you line up at the start line every so often. Getting three of you level there is fussier.",
+    "search": "least common multiple runners on a track",
+    "bet": {
+     "q": "Laps of 90, 100 and 120 seconds, all starting together. When are all three level at the start line again?",
+     "sides": [
+      "After 5 minutes",
+      "After 30 minutes"
+     ],
+     "answer": 1
+    },
+    "next": "add a fourth runner with your own lap time and find the next line-up",
+    "own": null
+   },
+   {
+    "mode": "lonely",
+    "whatif": "you want a moment with nobody near you?",
+    "mystery": "Everyone runs at their own steady speed, forever. Does every runner get a moment far from all the others?",
+    "search": "lonely runner conjecture",
+    "bet": {
+     "q": "Mathematicians think every runner always gets a lonely moment. Is that proved for any number of runners?",
+     "sides": [
+      "Yes, proved",
+      "No, still open"
+     ],
+     "answer": 1
+    },
+    "next": "run three dots at three speeds and stop the clock when one is a third of a lap from both others",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: steady speeds. With laps of 90 s and 100 s you gain 1/90 - 1/100 of a lap each second, so you lap your friend after 900 s (your 10th lap, their 9th). Running opposite ways you meet every 1/(1/90 + 1/100) = 47.4 s, 19 times in those 900 s.",
+    "how": "Python arithmetic.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Runners with laps of 90, 100 and 120 s are all at the start line together every lcm(90, 100, 120) = 1,800 s, which is 30 minutes.",
+    "how": "math.lcm in Python.",
+    "source": "https://en.wikipedia.org/wiki/Least_common_multiple"
+   },
+   {
+    "claim": "The lonely runner conjecture says that with n runners at different steady speeds, each one is at some moment at least 1/n of the track from all the others. It is proved for small numbers of runners (the 8-runner case in 2025) and open in general.",
+    "how": "Read the 'Known results' section.",
+    "source": "https://en.wikipedia.org/wiki/Lonely_runner_conjecture"
+   }
+  ]
+ },
+ {
+  "slug": "cross-country-score",
+  "title": "We finished 1st, 2nd and 3rd. How did we lose?",
+  "name": "First, Second, Third, Lost",
+  "area": "sport",
+  "number": {
+   "var": "teams",
+   "guess": 3,
+   "note": "teams at your meet",
+   "range": [
+    2,
+    8,
+    1
+   ],
+   "ask": "I put {v} teams in the race. How many come to your meets?",
+   "go": "That's my meet",
+   "unit": "{v} teams"
+  },
+  "whatifs": [
+   {
+    "mode": "times",
+    "whatif": "you add up times instead of places?",
+    "mystery": "Places forget how far apart you were. Winning by a second and winning by a minute both count as one place.",
+    "search": "cross country scoring places vs times",
+    "bet": {
+     "q": "Add up times instead of places. Could your team come out on top after all?",
+     "sides": [
+      "No, a loss is a loss",
+      "Yes, it can flip"
+     ],
+     "answer": 1
+    },
+    "next": "give every runner a time, add the times up per team and compare with the places",
+    "own": null
+   },
+   {
+    "mode": "dropout",
+    "whatif": "one of the other teams goes home?",
+    "mystery": "Team C finished last and has nothing to do with you and Team B. Cross their runners off the results sheet.",
+    "search": "independence of irrelevant alternatives",
+    "bet": {
+     "q": "Cross out the last-placed team's runners and re-count. Can that change who won between the other two?",
+     "sides": [
+      "No, they weren't in it",
+      "Yes, it can flip"
+     ],
+     "answer": 1
+    },
+    "next": "delete Team C's runners, close the gaps and add both scores up again",
+    "own": null
+   },
+   {
+    "mode": "topthree",
+    "whatif": "only your first three runners count?",
+    "mystery": "Your first three were the first three. It was runners four and five who sank you.",
+    "search": "cross country scoring rules five runners",
+    "bet": {
+     "q": "Score only each team's first three home. Same winner?",
+     "sides": [
+      "Same winner",
+      "Now we win"
+     ],
+     "answer": 1
+    },
+    "next": "change scorers from 5 to 3, then 4, and see where the result flips",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Cross-country team score is the sum of the places of a team's first five runners, lowest wins. Model: your team takes places 1, 2, 3 and the last two places; a rival packs places 4 to 8 (30 points). With 3 teams of 5 you score 1+2+3+14+15 = 35 and lose; with only 2 teams you score 1+2+3+9+10 = 25 and win. With 3 scorers you score 6 and win.",
+    "how": "Python sums; scoring rule read from the page.",
+    "source": "https://en.wikipedia.org/wiki/Cross_country_running"
+   },
+   {
+    "claim": "Times can flip it: if your first three run 15:00, 15:05, 15:10 and your last two 19:00 and 19:05, your total is 83:20; a rival pack averaging 17:10 totals 85:50.",
+    "how": "Arithmetic on an example.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Removing a third team can flip the result between the other two. Finishing order A C B A C B B A B A C B A C C scores A 36, B 37, C 47, so A beats B. Cross out C and the order is A B A B B A B A B A: A 28, B 27, so B beats A.",
+    "how": "Found by seeded random search in Python and re-scored by hand.",
+    "source": "https://en.wikipedia.org/wiki/Independence_of_irrelevant_alternatives"
+   }
+  ]
+ },
+ {
+  "slug": "one-percent",
+  "title": "1% faster every week. When am I twice as fast?",
+  "name": "One Percent a Week",
+  "area": "sport",
+  "number": {
+   "var": "percent",
+   "guess": 1,
+   "note": "percent faster you get each week",
+   "range": [
+    0.5,
+    10,
+    0.5
+   ],
+   "ask": "I gave you {v}% a week. How much do you think you really improve?",
+   "go": "That's my training",
+   "unit": "{v}% a week"
+  },
+  "whatifs": [
+   {
+    "mode": "skip",
+    "whatif": "you lose 1% every week you skip?",
+    "mystery": "Up 1%, down 1%. That sounds like it cancels.",
+    "search": "percentage increase then decrease not the same",
+    "bet": {
+     "q": "One week up 1%, the next week down 1%. Are you back where you started?",
+     "sides": [
+      "Exactly back",
+      "Slightly slower"
+     ],
+     "answer": 1
+    },
+    "next": "alternate a good week and a bad week fifty times and watch the line sag",
+    "own": null
+   },
+   {
+    "mode": "fade",
+    "whatif": "each week's gain is half the one before?",
+    "mystery": "Beginners improve fast, then it slows. Say 10% the first week, 5% the next, then 2.5%, forever.",
+    "search": "infinite product convergence",
+    "bet": {
+     "q": "Gains that halve every week, forever. Do you ever get twice as fast?",
+     "sides": [
+      "Yes, eventually",
+      "No, never"
+     ],
+     "answer": 1
+    },
+    "next": "print the total speed-up after each week and see what it settles on",
+    "own": null
+   },
+   {
+    "mode": "record",
+    "whatif": "you somehow kept it up for two years?",
+    "mystery": "1% is tiny. Nobody would notice it in a week. Let it run and see where it puts you.",
+    "search": "compound growth rule of 70",
+    "bet": {
+     "q": "Start with a 30 minute 5K and get 1% faster every week. In two years, are you inside the world record?",
+     "sides": [
+      "Not even close",
+      "Yes, inside it"
+     ],
+     "answer": 1
+    },
+    "next": "find the week your time dips under the world record of 12:35",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Getting 1% faster every week multiplies your speed by 1.01 each time, so it doubles after ln 2 / ln 1.01 = 69.7 weeks, not 100.",
+    "how": "Python: log(2)/log(1.01) = 69.66.",
+    "source": "https://en.wikipedia.org/wiki/Rule_of_72"
+   },
+   {
+    "claim": "Up 1% then down 1% leaves you at 1.01 * 0.99 = 0.9999 of where you started.",
+    "how": "Exact product.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Gains of 10%, 5%, 2.5%, ... multiply to 1.214 in the limit, so you never get past about 21% faster.",
+    "how": "Python product of (1 + 0.1/2^k) over 60 terms.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "A 30:00 5K made 1% faster each week (time divided by 1.01) drops under the 5,000 m world record of 12:35.36 in week 88, well inside two years. That is why nobody improves 1% a week for long.",
+    "how": "Python: log(1800 / 755.36)/log(1.01) = 87.3; record read from the page.",
+    "source": "https://en.wikipedia.org/wiki/5000_metres"
+   }
+  ]
+ },
+ {
+  "slug": "five-k-to-marathon",
+  "title": "I can run a 5K. How long would a marathon take me?",
+  "name": "From 5K to Marathon",
+  "area": "sport",
+  "number": {
+   "var": "five_k",
+   "guess": 30,
+   "note": "minutes, your 5K time",
+   "range": [
+    15,
+    50,
+    1
+   ],
+   "ask": "I gave you a {v} minute 5K. What's your real time?",
+   "go": "That's my 5K",
+   "unit": "a {v} minute 5K"
+  },
+  "whatifs": [
+   {
+    "mode": "double",
+    "whatif": "you just double the distance?",
+    "mystery": "Nobody holds their 5K pace for 10K. There's a rule of thumb for how much you slow down, and it's the same for every doubling.",
+    "search": "Riegel race time predictor",
+    "bet": {
+     "q": "Twice as far. Does your pace drop by about 4% or about 20%?",
+     "sides": [
+      "About 4%",
+      "About 20%"
+     ],
+     "answer": 0
+    },
+    "next": "double the distance four times in a row and plot the pace each time",
+    "own": null
+   },
+   {
+    "mode": "record",
+    "whatif": "you feed it a world record?",
+    "mystery": "The rule came from ordinary runners' race times. Try it on the fastest 5,000 m ever run.",
+    "search": "marathon world record progression",
+    "bet": {
+     "q": "Put the 5,000 m world record into the rule. Does its marathon guess land within a minute of the real record?",
+     "sides": [
+      "Yes, within a minute",
+      "No, way off"
+     ],
+     "answer": 0
+    },
+    "next": "swap in the 10,000 m record and see if the guess gets closer or worse",
+    "own": null
+   },
+   {
+    "mode": "sprint",
+    "whatif": "you run the rule backwards to 100 m?",
+    "mystery": "It works going up to a marathon. Squeeze it down to a sprint and something gives.",
+    "search": "why sprinting is different from distance running",
+    "bet": {
+     "q": "From the 5,000 m record, the rule guesses a 100 m time. Faster or slower than Bolt's 9.58?",
+     "sides": [
+      "Faster",
+      "Slower"
+     ],
+     "answer": 1
+    },
+    "next": "plot the rule as a line and drop the real records for 100 m to the marathon onto it",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Riegel's rule: time2 = time1 * (distance2 / distance1)^1.06. A 30 minute 5K predicts a 4:48 marathon (287.7 min), not the 4:13 you get by holding 5K pace. Each doubling multiplies time by 2^1.06 = 2.085, so pace slows 4.2%. It is a rule of thumb, not a law.",
+    "how": "Python arithmetic; formula read from the page.",
+    "source": "https://en.wikipedia.org/wiki/Peter_Riegel"
+   },
+   {
+    "claim": "From the 5,000 m record of 12:35.36 the rule predicts a marathon of 2:00:45, ten seconds off the real record of 2:00:35.",
+    "how": "755.36 * (42.195/5)^1.06 = 7,244.7 s.",
+    "source": "https://en.wikipedia.org/wiki/Kelvin_Kiptum"
+   },
+   {
+    "claim": "Run backwards to 100 m, the rule predicts 11.95 s from the 5,000 m record, slower than the real 9.58 s. Sprints use a different energy supply, so the rule breaks.",
+    "how": "755.36 * (0.1/5)^1.06 = 11.95.",
+    "source": "https://en.wikipedia.org/wiki/Peter_Riegel"
+   }
+  ]
+ },
+ {
+  "slug": "starting-gun",
+  "title": "Does the runner nearest the gun hear it first?",
+  "name": "The Late Bang",
+  "area": "sport",
+  "number": {
+   "var": "lane",
+   "guess": 8,
+   "note": "the lane you're in",
+   "range": [
+    1,
+    9,
+    1
+   ],
+   "ask": "I put you in lane {v}. Which lane are you in?",
+   "go": "That's my lane",
+   "unit": "lane {v}"
+  },
+  "whatifs": [
+   {
+    "mode": "stopwatch",
+    "whatif": "the timekeeper stands at the finish with a stopwatch?",
+    "mystery": "They can't start the watch until the bang reaches them, 100 metres down the track. You've already gone.",
+    "search": "hand timing vs electronic timing 100m",
+    "bet": {
+     "q": "They start the watch when they hear the bang. Does your time come out too slow or too fast?",
+     "sides": [
+      "Too slow",
+      "Too fast"
+     ],
+     "answer": 1
+    },
+    "next": "move the timekeeper to 50 m and 200 m and plot how much time the sound steals",
+    "own": null
+   },
+   {
+    "mode": "jump",
+    "whatif": "you react in under a tenth of a second?",
+    "mystery": "Sound takes time to reach you and your body takes time to move. The rules put a number on the second part.",
+    "search": "false start 0.1 second rule",
+    "bet": {
+     "q": "You leave the blocks 0.09 seconds after the gun. Great start or false start?",
+     "sides": [
+      "Great start",
+      "False start"
+     ],
+     "answer": 1
+    },
+    "next": "draw the 0.1 second line on the timeline and drop each lane's reaction onto it",
+    "own": null
+   },
+   {
+    "mode": "thunder",
+    "whatif": "it's lightning instead of a gun?",
+    "mystery": "The flash gets to you at once. The thunder walks over at the same speed as the starting gun's bang.",
+    "search": "count seconds between lightning and thunder",
+    "bet": {
+     "q": "Six seconds between the flash and the thunder. Is the storm about 2 km away or about 6?",
+     "sides": [
+      "About 2 km",
+      "About 6 km"
+     ],
+     "answer": 0
+    },
+    "next": "set the gap to your own count and draw the storm that far away",
+    "own": {
+     "var": "seconds",
+     "guess": 6,
+     "note": "seconds you counted between flash and bang",
+     "range": [
+      1,
+      30,
+      1
+     ],
+     "ask": "I counted {v} seconds. How long was your last one?"
+    }
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: one gun beside lane 1, lanes 1.22 m wide, sound at 343 m/s. Lane 8 is 8.5 m further from the gun, so the bang arrives 0.025 s later. At 10 m/s that is 25 cm, in a sport timed to 0.01 s. This is why big races put a speaker behind every block.",
+    "how": "7 * 1.22 / 343 = 0.0249 s.",
+    "source": "https://en.wikipedia.org/wiki/Speed_of_sound"
+   },
+   {
+    "claim": "Sound takes 100 / 343 = 0.29 s to travel 100 m, so a watch started on the bang at the finish line shows a time about 0.29 s too fast.",
+    "how": "Exact calculation.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "World Athletics counts any reaction faster than 0.1 s after the gun as a false start.",
+    "how": "Read on the page.",
+    "source": "https://en.wikipedia.org/wiki/False_start"
+   },
+   {
+    "claim": "In 6 seconds sound travels 6 * 343 = 2,058 m, about 2 km.",
+    "how": "Exact calculation.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "gps-watch",
+  "title": "Why does my watch say I ran further than the race?",
+  "name": "The Wobbly Dot",
+  "area": "sport",
+  "number": {
+   "var": "gps_error",
+   "guess": 1,
+   "note": "metres your watch's dot wobbles by",
+   "range": [
+    0,
+    5,
+    0.5
+   ],
+   "ask": "I let the dot wobble {v} metres. Zoom in on your last run. How far off the path does it stray?",
+   "go": "That's my watch",
+   "unit": "{v} m of wobble"
+  },
+  "whatifs": [
+   {
+    "mode": "walk",
+    "whatif": "you walk the same route?",
+    "mystery": "The wobble doesn't care how fast you go. The distance between two checks does.",
+    "search": "why GPS overestimates distance",
+    "bet": {
+     "q": "Same watch, same route, walking. Does the watch overcount by more or by less?",
+     "sides": [
+      "Less",
+      "More"
+     ],
+     "answer": 1
+    },
+    "next": "slow the runner down a step at a time and plot how much the watch adds",
+    "own": null
+   },
+   {
+    "mode": "lazy",
+    "whatif": "the watch only checks every 30 seconds?",
+    "mystery": "Fewer checks means fewer wobbles to add up. It also means the watch joins the dots with long straight lines.",
+    "search": "GPS sampling rate cutting corners",
+    "bet": {
+     "q": "On a 400 m track, checking every 30 seconds. Does a lap read long or short?",
+     "sides": [
+      "Long",
+      "Short"
+     ],
+     "answer": 1
+    },
+    "next": "change the gap between checks from 1 second to 30 and watch the drawn lap shrink",
+    "own": null
+   },
+   {
+    "mode": "coast",
+    "whatif": "you measure a wiggly coastline instead?",
+    "mystery": "Your watch measures a path by joining dots. Do the same to a coastline and pick how far apart the dots go.",
+    "search": "coastline paradox",
+    "bet": {
+     "q": "Measure a coastline with a shorter and shorter ruler. Does the length settle down or keep growing?",
+     "sides": [
+      "Settles down",
+      "Keeps growing"
+     ],
+     "answer": 1
+    },
+    "next": "cut the ruler to a third, four times over, and plot the length each time",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: straight run at 3 m/s, a position every second, each one off by an independent random error (standard deviation 1 m each way). The summed distance comes out 12% too long, because wobble can only add length to a straight line. Walking at 1.4 m/s it is 55% too long. Real GPS errors drift together from second to second, so real watches overcount by far less.",
+    "how": "Seeded Python simulation, 20,000 samples: ratios 1.122 and 1.554.",
+    "source": "https://doi.org/10.1080/13658816.2015.1086924"
+   },
+   {
+    "claim": "Checking position only every 30 s on a 400 m track at 3 m/s joins points 90 m apart with straight lines and reads 88% of the true distance, about 354 m a lap.",
+    "how": "Python: chords around a track with 84.39 m straights and 36.5 m bends; ratio 0.884 with or without 3 m of wobble.",
+    "source": "seeded simulation"
+   },
+   {
+    "claim": "For a coastline the measured length keeps growing as the ruler shrinks. On the Koch curve model, a ruler a third as long gives a length 4/3 as big, every time.",
+    "how": "Read the 'Richardson effect' on the page; Koch curve ratio is exact.",
+    "source": "https://en.wikipedia.org/wiki/Coastline_paradox"
+   }
+  ]
+ },
+ {
+  "slug": "river-crossing",
+  "title": "What's the fastest way to swim across a river?",
+  "name": "Crossing the Current",
+  "area": "sport",
+  "number": {
+   "var": "current",
+   "guess": 50,
+   "note": "percent of your swimming speed the river runs at",
+   "range": [
+    0,
+    150,
+    5
+   ],
+   "ask": "I set the current to {v}% of your swimming speed. How strong is your river?",
+   "go": "That's my river",
+   "unit": "a {v}% current"
+  },
+  "whatifs": [
+   {
+    "mode": "opposite",
+    "whatif": "you want to land exactly opposite?",
+    "mystery": "Point at the far bank and the river carries you downstream. Aim upstream and you land where you wanted. One of those is quicker.",
+    "search": "river crossing problem vectors",
+    "bet": {
+     "q": "Aim upstream to land straight across, or point at the far bank and drift. Which gets you over sooner?",
+     "sides": [
+      "Aiming upstream",
+      "Pointing straight across"
+     ],
+     "answer": 1
+    },
+    "next": "turn the swimmer's aim a few degrees at a time and time each crossing",
+    "own": null
+   },
+   {
+    "mode": "strong",
+    "whatif": "the current is faster than you can swim?",
+    "mystery": "Aim further and further upstream to cancel the drift. At some point there's nothing left to aim with.",
+    "search": "boat crossing river current faster than boat",
+    "bet": {
+     "q": "The river runs faster than you swim. Can you still land directly opposite if you aim far enough upstream?",
+     "sides": [
+      "Yes, aim hard enough",
+      "No, impossible"
+     ],
+     "answer": 1
+    },
+    "next": "set current to 120 and find the aim that drifts you the least",
+    "own": null
+   },
+   {
+    "mode": "race",
+    "whatif": "you race a friend: you go upstream and back, they go across and back?",
+    "mystery": "Same distance, same swimming speed, same river. In still water it's a dead heat.",
+    "search": "Michelson Morley swimmer analogy",
+    "bet": {
+     "q": "You swim up and back, your friend swims across and back. Who gets home first?",
+     "sides": [
+      "It's a tie",
+      "The one who went across"
+     ],
+     "answer": 1
+    },
+    "next": "send both swimmers off together and plot both times as the current rises",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: steady current, steady swimming speed v, river width w. Your speed across is v times the cosine of your aim, so pointing straight across is always the quickest: time w/v. To land opposite with a current of 0.5v you cross at sqrt(1 - 0.25) = 0.866v, which takes 15% longer.",
+    "how": "Vector addition; 20 m at 1 m/s is 20 s straight across and 23.1 s aiming upstream.",
+    "source": "https://en.wikipedia.org/wiki/River_crossing_puzzle"
+   },
+   {
+    "claim": "If the current is faster than you swim, no aim cancels it, so you cannot land directly opposite.",
+    "how": "The upstream part of your speed is at most v, less than the current.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Up and back over a distance L takes 2L/(v(1 - c^2)) and across and back takes 2L/(v sqrt(1 - c^2)), where c is current over swimming speed. For c = 0.5 that is 2.67 against 2.31 (in units of L/v): across and back wins for any current.",
+    "how": "Python arithmetic.",
+    "source": "https://en.wikipedia.org/wiki/Michelson%E2%80%93Morley_experiment"
+   }
+  ]
+ },
+ {
+  "slug": "lifeguard-path",
+  "title": "Should a lifeguard run straight at the swimmer?",
+  "name": "The Lifeguard's Path",
+  "area": "sport",
+  "number": {
+   "var": "speed_ratio",
+   "guess": 4,
+   "note": "how many times faster you run than swim",
+   "range": [
+    1,
+    8,
+    0.5
+   ],
+   "ask": "I made you {v} times faster on sand than in water. Time yourself. What's your number?",
+   "go": "That's me",
+   "unit": "{v} times faster on sand"
+  },
+  "whatifs": [
+   {
+    "mode": "level",
+    "whatif": "you run until you're level, then swim straight out?",
+    "mystery": "The straight line is the shortest path. Running until you're level is the least swimming. Neither is the quickest.",
+    "search": "lifeguard problem Snell's law",
+    "bet": {
+     "q": "The least-swimming path against the straight line. Which one gets there first?",
+     "sides": [
+      "The straight line",
+      "The least-swimming path"
+     ],
+     "answer": 1
+    },
+    "next": "slide the point where you hit the water along the shore and plot the total time",
+    "own": null
+   },
+   {
+    "mode": "dog",
+    "whatif": "a dog does it?",
+    "mystery": "A maths teacher threw a ball into a lake, over and over, and wrote down where his dog jumped in.",
+    "search": "do dogs know calculus",
+    "bet": {
+     "q": "Did the dog jump in close to the quickest spot?",
+     "sides": [
+      "Yes, close to it",
+      "No, it ran straight at the ball"
+     ],
+     "answer": 0
+    },
+    "next": "mark the quickest entry point for a dog that runs 7 times faster than it swims",
+    "own": null
+   },
+   {
+    "mode": "light",
+    "whatif": "it's a beam of light going into the water?",
+    "mystery": "Light is slower in water than in air. It bends at the surface. So does your best path.",
+    "search": "Fermat's principle",
+    "bet": {
+     "q": "When light bends going into water, is it taking the shortest path or the quickest?",
+     "sides": [
+      "The shortest",
+      "The quickest"
+     ],
+     "answer": 1
+    },
+    "next": "set speed_ratio to 1.33, the number for light in water, and compare the bend",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: lifeguard 30 m up the beach, swimmer 30 m out and 40 m along, swimming 1.25 m/s, running 4 times that. Straight line: 36.1 s. Run until level then swim out: 34.0 s. Best: enter the water 34.3 m along, 33.5 s. At a speed ratio of 2 the straight line (43.3 s) beats running until level (44.0 s).",
+    "how": "Python: time along every entry point in 1 cm steps.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "At the quickest entry point the sines of the two angles to the shore's perpendicular are in the ratio of the two speeds, the same rule light follows (Snell's law), because light takes the quickest path (Fermat's principle).",
+    "how": "Checked at the model's best point: 0.752 / 0.188 = 4.0.",
+    "source": "https://en.wikipedia.org/wiki/Fermat%27s_principle"
+   },
+   {
+    "claim": "Tim Pennings timed his dog Elvis fetching a ball from Lake Michigan and found the dog's entry points close to the quickest ones.",
+    "how": "Read on the page.",
+    "source": "https://en.wikipedia.org/wiki/Fetch_(game)"
+   }
+  ]
+ },
+ {
+  "slug": "fill-the-pool",
+  "title": "How long would my shower take to fill a pool?",
+  "name": "Filling the Pool",
+  "area": "sport",
+  "number": {
+   "var": "shower_minutes",
+   "guess": 8,
+   "note": "minutes your shower lasts",
+   "range": [
+    1,
+    30,
+    1
+   ],
+   "ask": "I guessed an {v} minute shower. How long is yours, honestly?",
+   "go": "That's my shower",
+   "unit": "a {v} minute shower"
+  },
+  "whatifs": [
+   {
+    "mode": "school",
+    "whatif": "your whole school drinks it?",
+    "mystery": "An Olympic pool looks like a lot of water. A thousand thirsty people is a lot of people.",
+    "search": "how much water is in an Olympic swimming pool",
+    "bet": {
+     "q": "1,000 students drinking 2 litres a day each. Is the pool empty in a month, or does it last over 3 years?",
+     "sides": [
+      "About a month",
+      "Over 3 years"
+     ],
+     "answer": 1
+    },
+    "next": "set students to your school's size and count the days",
+    "own": {
+     "var": "students",
+     "guess": 1000,
+     "note": "students at your school",
+     "range": [
+      100,
+      5000,
+      100
+     ],
+     "ask": "I guessed {v} students. How many go to your school?"
+    }
+   },
+   {
+    "mode": "rain",
+    "whatif": "you wait for the rain to fill it?",
+    "mystery": "Rain falls on the whole pool at once. A bigger pool catches more of it, and needs more of it.",
+    "search": "annual rainfall in millimetres meaning",
+    "bet": {
+     "q": "A metre of rain falls a year. Does a bigger pool of the same depth take longer to fill?",
+     "sides": [
+      "Yes, longer",
+      "No, the same time"
+     ],
+     "answer": 1
+    },
+    "next": "make the pool twice as long and wide and time the filling again",
+    "own": null
+   },
+   {
+    "mode": "people",
+    "whatif": "you fill it with people instead?",
+    "mystery": "A person takes up about as much room as 62 litres of water. There are a bit over 8 billion of us.",
+    "search": "could everyone on Earth fit in one cube",
+    "bet": {
+     "q": "Could every person on Earth fit in a box 1 km long, wide and tall?",
+     "sides": [
+      "No way",
+      "Yes, with room to spare"
+     ],
+     "answer": 1
+    },
+    "next": "work out how many pools of people that is and draw the cube to scale",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "An Olympic pool holds 2,500,000 litres (50 m by 25 m by 2 m). Model: a shower runs 9 litres a minute. Running nonstop it fills the pool in 193 days; at one 8 minute shower a day it takes 95 years.",
+    "how": "2.5e6 / 9 / 1440 = 192.9 days; 2.5e6 / 72 / 365 = 95.1 years.",
+    "source": "https://en.wikipedia.org/wiki/Olympic-size_swimming_pool"
+   },
+   {
+    "claim": "1,000 people drinking 2 litres a day empty it in 1,250 days, 3.4 years.",
+    "how": "2.5e6 / 2000 = 1250.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Rain fills any open pool at the same rate in depth, so with 1 m of rain a year a 2 m deep pool takes 2 years whatever its length and width (model: no evaporation or run-off).",
+    "how": "Volume caught and volume needed both scale with the surface area.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Model: 8.2 billion people at 62 litres each is 0.51 cubic kilometres, about 203,000 Olympic pools, or a cube 798 m on a side.",
+    "how": "Python arithmetic.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "rising-bubbles",
+  "title": "Why do bubbles get bigger on the way up?",
+  "name": "Bubbles Rising",
+  "area": "sport",
+  "number": {
+   "var": "depth",
+   "guess": 3,
+   "note": "metres, the deep end of your pool",
+   "range": [
+    1,
+    40,
+    1
+   ],
+   "ask": "I let it go at {v} metres. How deep is your deep end?",
+   "go": "That's my deep end",
+   "unit": "{v} m deep"
+  },
+  "whatifs": [
+   {
+    "mode": "balloon",
+    "whatif": "you take a balloon down with you?",
+    "mystery": "At 10 metres down a balloon is squeezed to half its size. Keep diving.",
+    "search": "Boyle's law scuba diving",
+    "bet": {
+     "q": "Half-size at 10 m. At 20 m, is the balloon a quarter of its size or a third?",
+     "sides": [
+      "A quarter",
+      "A third"
+     ],
+     "answer": 1
+    },
+    "next": "take the balloon down 10 metres at a time and plot its size",
+    "own": null
+   },
+   {
+    "mode": "wide",
+    "whatif": "you measure how wide the bubble looks?",
+    "mystery": "A bubble rising from 10 metres doubles its volume. Your eyes don't see volume. They see how wide it is.",
+    "search": "volume vs diameter of a sphere scaling",
+    "bet": {
+     "q": "The bubble doubles in volume. Does it look twice as wide?",
+     "sides": [
+      "Yes, twice as wide",
+      "No, about a quarter wider"
+     ],
+     "answer": 1
+    },
+    "next": "draw the bubble at the bottom and the top with the width marked on both",
+    "own": null
+   },
+   {
+    "mode": "last",
+    "whatif": "it starts 40 metres down?",
+    "mystery": "A diver breathes out at 40 metres and the bubble heads for the surface. It doesn't grow evenly on the way.",
+    "search": "why divers must not hold their breath ascending",
+    "bet": {
+     "q": "Rising from 40 m. Where does the bubble grow the most: in the first 10 m of the climb or the last 10 m?",
+     "sides": [
+      "The first 10 m",
+      "The last 10 m"
+     ],
+     "answer": 1
+    },
+    "next": "mark the bubble's size every 10 metres on the way up and compare the jumps",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: pressure is 1 atmosphere at the surface plus 1 more for every 10 m of water, and a bubble's volume is inversely proportional to pressure (Boyle's law, constant temperature). From 3 m a bubble grows 1.3 times; from 10 m it doubles.",
+    "how": "(1 + depth/10) in Python.",
+    "source": "https://en.wikipedia.org/wiki/Boyle%27s_law"
+   },
+   {
+    "claim": "A balloon taken down is half its surface volume at 10 m (2 atmospheres) and a third at 20 m (3 atmospheres).",
+    "how": "1/2 and 1/3.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Doubling a sphere's volume multiplies its width by the cube root of 2, 1.26.",
+    "how": "2 ** (1/3) = 1.26.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Rising from 40 m, the bubble grows 1.25 times between 40 and 30 m (5 to 4 atmospheres) and 2 times between 10 m and the surface (2 to 1).",
+    "how": "5/4 and 2/1.",
+    "source": "exact calculation"
+   }
+  ]
+ },
+ {
+  "slug": "medley-relay",
+  "title": "Our best swimmer is fastest at everything. What should she swim?",
+  "name": "Who Swims What",
+  "area": "sport",
+  "number": {
+   "var": "swimmers",
+   "guess": 4,
+   "note": "swimmers on your relay squad",
+   "range": [
+    4,
+    8,
+    1
+   ],
+   "ask": "I gave you {v} swimmers to pick from. How many are on your squad?",
+   "go": "That's my squad",
+   "unit": "{v} swimmers"
+  },
+  "whatifs": [
+   {
+    "mode": "lead",
+    "whatif": "she swims the stroke where her lead is biggest?",
+    "mystery": "She can only swim one leg. Her best time is in freestyle. Her biggest lead over everyone else is in breaststroke.",
+    "search": "assignment problem",
+    "bet": {
+     "q": "Put her on her fastest stroke, or on the one where she beats her teammates by the most?",
+     "sides": [
+      "Her fastest stroke",
+      "Her biggest lead"
+     ],
+     "answer": 1
+    },
+    "next": "move the star from leg to leg, fill the rest as well as you can and compare the totals",
+    "own": null
+   },
+   {
+    "mode": "every",
+    "whatif": "you try every possible lineup?",
+    "mystery": "With four swimmers you could write them all out. Add two reserves and the list gets long.",
+    "search": "permutations how many ways to arrange",
+    "bet": {
+     "q": "6 swimmers, 4 strokes. Are there fewer than 100 lineups or more than 300?",
+     "sides": [
+      "Fewer than 100",
+      "More than 300"
+     ],
+     "answer": 1
+    },
+    "next": "list every lineup as a bar, sort them and colour the quickest",
+    "own": null
+   },
+   {
+    "mode": "chores",
+    "whatif": "it's you and your sister splitting chores?",
+    "mystery": "You're quicker at the dishes and quicker at the vacuuming. So why not do both yourself?",
+    "search": "comparative advantage",
+    "bet": {
+     "q": "You're faster at both chores. Is it still quicker overall to split them and work at the same time?",
+     "sides": [
+      "No, I do both",
+      "Yes, split them"
+     ],
+     "answer": 1
+    },
+    "next": "swap who does which chore and see which split finishes first",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model 50 m times in seconds (back, breast, fly, free): star 32, 36, 30, 27; the other three 35, 44, 33, 28 and 36, 45, 34, 29 and 37, 46, 36, 30. The star is fastest at everything and her own best is freestyle, but the best of the 24 lineups (135 s) puts her on breaststroke, where her lead is 8 s. The best lineup with her on freestyle is 142 s.",
+    "how": "Brute force over all 24 lineups in Python.",
+    "source": "https://en.wikipedia.org/wiki/Assignment_problem"
+   },
+   {
+    "claim": "Choosing and ordering 4 swimmers from 6 gives 6 * 5 * 4 * 3 = 360 lineups; from 4 it is 24.",
+    "how": "math.perm(6, 4) = 360.",
+    "source": "https://en.wikipedia.org/wiki/Permutation"
+   },
+   {
+    "claim": "Model: dishes take you 10 min and your sister 30; vacuuming takes you 20 and her 25. Alone you need 30 min. If you wash up while she vacuums, everything is done in 25.",
+    "how": "max(10, 25) = 25 < 10 + 20.",
+    "source": "https://en.wikipedia.org/wiki/Comparative_advantage"
+   }
+  ]
+ },
+ {
+  "slug": "short-pool",
+  "title": "Why are races faster in a shorter pool?",
+  "name": "More Walls",
+  "area": "sport",
+  "number": {
+   "var": "lengths",
+   "guess": 4,
+   "note": "lengths of your pool that make 100 m",
+   "range": [
+    2,
+    10,
+    2
+   ],
+   "ask": "I gave your pool {v} lengths to 100 m. How many is it in yours?",
+   "go": "That's my pool",
+   "unit": "{v} lengths to 100 m"
+  },
+  "whatifs": [
+   {
+    "mode": "slow",
+    "whatif": "your turns are slow?",
+    "mystery": "A racer flips and shoves off the wall like a spring. A beginner grabs the wall, breathes and turns round.",
+    "search": "flip turn vs open turn time",
+    "bet": {
+     "q": "If every wall costs you time instead of saving it, is the short pool still the fast one?",
+     "sides": [
+      "Yes, still faster",
+      "No, now it's slower"
+     ],
+     "answer": 1
+    },
+    "next": "turn push_speed down until the two pools tie",
+    "own": null
+   },
+   {
+    "mode": "under",
+    "whatif": "you stayed underwater the whole length?",
+    "mystery": "Off the wall, kicking underwater is quicker than swimming on top. Some racers once did most of a length that way.",
+    "search": "15 metre rule swimming underwater",
+    "bet": {
+     "q": "Are you allowed to stay under for the whole length?",
+     "sides": [
+      "Yes, if you can hold your breath",
+      "No, there's a 15 m limit"
+     ],
+     "answer": 1
+    },
+    "next": "stretch the push-off from 5 metres to 15 and see how much time it saves",
+    "own": null
+   },
+   {
+    "mode": "share",
+    "whatif": "you count how much of the race is push-off?",
+    "mystery": "Every length starts with a few metres you didn't have to swim.",
+    "search": "short course vs long course swimming times",
+    "bet": {
+     "q": "In a 25 m pool with 5 m push-offs, how much of the race is spent coming off a wall?",
+     "sides": [
+      "A tenth",
+      "A fifth"
+     ],
+     "answer": 1
+    },
+    "next": "colour the push-off metres on every length and count them up",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Short-course (25 m pool) times are usually faster than long-course (50 m) times for the same distance, put down to the extra turns and push-offs. The men's 100 m freestyle records are 44.84 s short course and 46.40 s long course.",
+    "how": "Read on the pages.",
+    "source": "https://en.wikipedia.org/wiki/Short_course_(swimming)"
+   },
+   {
+    "claim": "Model: you swim at 2.0 m/s, and the first 5 m of every length go at 2.6 m/s. 100 m takes 48.8 s in a 50 m pool, 47.7 s in a 25 m pool and 45.4 s in a 12.5 m pool. If the first 5 m off each wall go at 1.0 m/s instead (a slow turn), the 25 m pool takes 60 s and the 50 m pool 55 s. In a 25 m pool the push-offs are 5/25 = a fifth of the distance.",
+    "how": "Python sum over lengths.",
+    "source": "exact calculation"
+   },
+   {
+    "claim": "Swimmers must surface within 15 m of the start and of every turn.",
+    "how": "Read on the page.",
+    "source": "https://en.wikipedia.org/wiki/Backstroke"
+   }
+  ]
+ },
+ {
+  "slug": "eyes-closed",
+  "title": "Can I swim in a straight line with my eyes shut?",
+  "name": "Swimming Blind",
+  "area": "sport",
+  "number": {
+   "var": "distance",
+   "guess": 50,
+   "note": "metres to the far side",
+   "range": [
+    10,
+    200,
+    10
+   ],
+   "ask": "I put the far side {v} metres away. How far is it across your lake or pool?",
+   "go": "That's how far",
+   "unit": "{v} m across"
+  },
+  "whatifs": [
+   {
+    "mode": "twice",
+    "whatif": "the far side is twice as far away?",
+    "mystery": "Each stroke turns you a tiny bit, left or right. Tiny turns steer every stroke that comes after.",
+    "search": "random walk heading error dead reckoning",
+    "bet": {
+     "q": "Twice as far to swim. Do you miss by twice as much, or nearly three times?",
+     "sides": [
+      "Twice as much",
+      "Nearly three times"
+     ],
+     "answer": 1
+    },
+    "next": "double the distance three times and plot the miss",
+    "own": null
+   },
+   {
+    "mode": "peek",
+    "whatif": "you peek every ten strokes?",
+    "mystery": "Open-water swimmers lift their eyes every few strokes. It costs a little speed.",
+    "search": "open water swimming sighting",
+    "bet": {
+     "q": "Peek and re-aim every 10 strokes. Does that halve your miss, or cut it ten times over?",
+     "sides": [
+      "Halves it",
+      "Ten times over"
+     ],
+     "answer": 1
+    },
+    "next": "change how often you peek from every 5 strokes to every 40 and plot the miss",
+    "own": null
+   },
+   {
+    "mode": "lost",
+    "whatif": "you're lost in fog with nothing to aim at?",
+    "mystery": "People lost in forests and deserts say they walked in circles. Scientists tracked some with GPS to find out.",
+    "search": "why do people walk in circles when lost",
+    "bet": {
+     "q": "People with nothing to aim at really do go in circles. Because one leg is stronger, or because tiny wobbles pile up?",
+     "sides": [
+      "One leg is stronger",
+      "Tiny wobbles pile up"
+     ],
+     "answer": 1
+    },
+    "next": "let the swimmer go for a thousand strokes and trace the whole path",
+    "own": null
+   }
+  ],
+  "facts": [
+   {
+    "claim": "Model: each stroke moves you 1 m and turns your heading by a random amount (standard deviation 2 degrees). After 50 m the average sideways miss is 5.6 m; after 100 m it is 15.8 m, 2.9 times as much.",
+    "how": "Seeded Python simulation, 4,000 swims at each distance.",
+    "source": "seeded simulation"
+   },
+   {
+    "claim": "In the same model, re-aiming at the target every 10 strokes cuts the average miss to about 0.55 m at both 50 m and 100 m, ten times less or better.",
+    "how": "Seeded Python simulation, 4,000 swims.",
+    "source": "seeded simulation"
+   },
+   {
+    "claim": "Blindfolded walkers went in circles as small as 20 m across, with no steady side they turned to, which rules out explanations like one stronger leg. The study puts it down to small errors in the sense of straight ahead adding up.",
+    "how": "Read the abstract (Souman et al., 2009, Current Biology).",
+    "source": "https://pubmed.ncbi.nlm.nih.gov/19699093/"
+   }
+  ]
+ }
+]
