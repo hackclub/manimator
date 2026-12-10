@@ -160,34 +160,55 @@
   <p class="section__lede">Plus more shirts, pins, ties and hoodies from the 3Blue1Brown store. You’ll see all <%= OnboardingHelper::PRIZES.size %> when you sign up.</p>
 </section>
 
+<section class="hc">
+  <div class="hc__inner">
+    <div class="hc__text">
+      <h2 class="section__title" data-controller="write">Made by Hack Club</h2>
+      <p>Hack Club is thousands of teenagers who make things together: games, hardware, videos like yours. They meet at hackathons all over the world, and every day on Slack, a big group chat. Signing up for Manimator gets you a free Hack Club account and a way in.</p>
+      <a href="https://hackclub.com/slack/" class="hc__link">Join the Slack →</a>
+    </div>
+    <div class="hc__table" data-controller="prints">
+      <button class="print print--1" aria-label="Bring this photo to the front" data-prints-target="print" data-action="prints#front"><%= image_tag "hack_club/showing-a-laptop.jpg", alt: "A teenager holds up a sticker-covered laptop to show friends at a hackathon" %></button>
+      <button class="print print--2" aria-label="Bring this photo to the front" data-prints-target="print" data-action="prints#front"><%= image_tag "hack_club/undercity-plushie.jpg", alt: "Three teenagers working on one laptop, a plushie beside them" %></button>
+      <button class="print print--3" aria-label="Bring this photo to the front" data-prints-target="print" data-action="prints#front"><%= image_tag "hack_club/scrapyard-giza.jpg", alt: "Four friends lean in around a laptop" %></button>
+      <%= image_tag "hack_club/stickers/9.webp", alt: "", class: "hc__sticker hc__sticker--a" %>
+      <%= image_tag "hack_club/stickers/1.webp", alt: "", class: "hc__sticker hc__sticker--b" %>
+    </div>
+  </div>
+</section>
+
 <section id="faq" class="section section--faq">
   <div class="section__head">
-    <h2 class="section__title">Questions</h2>
+    <h2 class="section__title" data-controller="write">Questions</h2>
   </div>
   <div class="faq">
-    <details name="faq" open>
-      <summary>What is manim?<span class="faq__icon" aria-hidden="true"></span></summary>
-      <p>The Python library Grant Sanderson wrote to make the 3Blue1Brown videos. We use the free, open-source <a href="https://www.manim.community/">Manim Community</a> edition.</p>
-    </details>
-    <details name="faq">
+    <details name="faq" data-controller="chime" data-chime-step-value="1" data-action="toggle->chime#play" open>
       <summary>Who can join?<span class="faq__icon" aria-hidden="true"></span></summary>
-      <p>Anyone 18 or under, anywhere in the world. It’s free.</p>
+      <p>Anyone aged 13 to 18, anywhere in the world.</p>
     </details>
-    <details name="faq">
-      <summary>I’ve never written Python. Can I still do this?<span class="faq__icon" aria-hidden="true"></span></summary>
-      <p>Yes. A first scene is about ten lines: put a circle on screen, then make it do something. People in the Slack will help you debug.</p>
+    <details name="faq" data-controller="chime" data-chime-step-value="2" data-action="toggle->chime#play">
+      <summary>Does it cost anything?<span class="faq__icon" aria-hidden="true"></span></summary>
+      <p>No. Making the video, the prize and the shipping are all free.</p>
     </details>
-    <details name="faq">
+    <details name="faq" data-controller="chime" data-chime-step-value="3" data-action="toggle->chime#play">
+      <summary>What is manim?<span class="faq__icon" aria-hidden="true"></span></summary>
+      <p>Code for drawing math and making it move. Grant Sanderson wrote it to make the 3Blue1Brown videos on YouTube. Anyone can use it for free. We use the <a href="https://www.manim.community/">Manim Community</a> edition.</p>
+    </details>
+    <details name="faq" data-controller="chime" data-chime-step-value="4" data-action="toggle->chime#play">
+      <summary>I’ve never written code. Can I still do this?<span class="faq__icon" aria-hidden="true"></span></summary>
+      <p>Yes. Your first animation is about ten lines: put a circle on screen, then make it move. You start from an example and change it bit by bit. If you get stuck, people on Slack will help.</p>
+    </details>
+    <details name="faq" data-controller="chime" data-chime-step-value="5" data-action="toggle->chime#play">
+      <summary>How long does a video take?<span class="faq__icon" aria-hidden="true"></span></summary>
+      <p>Usually 3 to 5 hours, spread over as many days as you like. A video needs at least 3 hours of work before you can send it in. Bigger projects, like a series of videos, can earn bigger prizes.</p>
+    </details>
+    <details name="faq" data-controller="chime" data-chime-step-value="6" data-action="toggle->chime#play">
       <summary>What counts as math?<span class="faq__icon" aria-hidden="true"></span></summary>
-      <p>Anything you can explain with a picture: proofs, patterns, probability, physics, algorithms, even the math hiding inside a game you like.</p>
+      <p>Anything you can explain with a picture: why something is always true, a pattern, a puzzle, a game, probability, physics.</p>
     </details>
-    <details name="faq">
-      <summary>What do I get?<span class="faq__icon" aria-hidden="true"></span></summary>
-      <p>Something real, in the mail, once you ship. You’ll pick it from a list, which we’ll share soon.</p>
-    </details>
-    <details name="faq">
-      <summary>Where do I get help?<span class="faq__icon" aria-hidden="true"></span></summary>
-      <p>Ask in the <a href="https://hackclub.com/slack/">Hack Club Slack</a>. Someone there has hit your error before.</p>
+    <details name="faq" data-controller="chime" data-chime-step-value="7" data-action="toggle->chime#play">
+      <summary>What’s Slack?<span class="faq__icon" aria-hidden="true"></span></summary>
+      <p>A group chat app. <a href="https://hackclub.com/slack/">Hack Club’s Slack</a> has thousands of teenagers in it. It’s where you ask questions, get help when your code breaks, and show what you made.</p>
     </details>
   </div>
 </section>
