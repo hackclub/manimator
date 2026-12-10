@@ -120,3 +120,14 @@
 /* Hero: held down far too long, it goes off */
 .hero__flash { position: absolute; inset: 0; z-index: 6; pointer-events: none; background: radial-gradient(circle at 50% 50%, #fff, #fff6d8 40%, rgba(255, 220, 150, .6)); animation: hero-flash 1.6s ease-out forwards; }
 @keyframes hero-flash { 0%, 12% { opacity: 1; } 100% { opacity: 0; } }
+
+/* The prize grid rising in */
+.prizes.is-waiting .prize { opacity: 0; }
+.prizes.is-risen .prize { animation: rise .6s cubic-bezier(.2, .8, .25, 1.2) both; }
+.prizes.is-risen .prize:nth-child(1) { animation-delay: 80ms; } .prizes.is-risen .prize:nth-child(2) { animation-delay: 150ms; }
+.prizes.is-risen .prize:nth-child(3) { animation-delay: 220ms; } .prizes.is-risen .prize:nth-child(4) { animation-delay: 290ms; }
+.prizes.is-risen .prize:nth-child(5) { animation-delay: 360ms; } .prizes.is-risen .prize:nth-child(6) { animation-delay: 430ms; }
+.prizes.is-risen .prize:nth-child(7) { animation-delay: 500ms; } .prizes.is-risen .prize:nth-child(8) { animation-delay: 570ms; }
+.prizes.is-risen .prize:nth-child(9) { animation-delay: 640ms; }
+@keyframes rise { from { opacity: 0; translate: 0 28px; scale: .94; } }
+@media (prefers-reduced-motion: reduce) { .prizes.is-waiting .prize { opacity: 1; } .prizes.is-risen .prize { animation: none; } }

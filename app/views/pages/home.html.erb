@@ -152,7 +152,7 @@
     <h2 class="section__title" data-controller="write">All the prizes</h2>
     <p class="section__lede">Each one says how many hours of work it takes. Click one to hear it.</p>
   </div>
-  <div class="prizes">
+  <div class="prizes" data-controller="rise">
     <% landing_prizes.each_with_index do |prize, i| %>
       <%= render "pages/prize", prize: prize, step: i + 2 %>
     <% end %>
