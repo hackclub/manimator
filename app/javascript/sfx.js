@@ -83,7 +83,22 @@ function sweep(t, from, to, dur, { gain = .2, type = "sine" } = {}) {
   o.stop(t + dur + .05)
 }
 
+let presses = 0
+
 export const sfx = {
+  // A button going down: a soft wooden tock.
+  press() {
+    if (!ready()) return
+    sweep(audio.ctx.currentTime + .002, 190, 70, .09, { gain: .14 })
+  },
+
+  // The button coming back up: a pluck one note higher each press, walking up two octaves and starting over.
+  release() {
+    if (!ready()) return
+    pluck(audio.ctx.currentTime + .005, scale(presses), { gain: .11, decay: .6, wet: .3 })
+    presses = (presses + 1) % 10
+  },
+
   // Pressing Start animating: a quick sparkle up, and a breath of air under it.
   launch() {
     if (!ready()) return
