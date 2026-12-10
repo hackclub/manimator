@@ -241,6 +241,12 @@ export const sfx = {
     air(t, .6, { gain: .025 })
   },
 
+  // The pointer running across the wordmark: each letter it crosses, a softer pluck of its note.
+  strum(i, pan = 0) {
+    if (!ready()) return
+    pluck(audio.ctx.currentTime + .003, scale(i + 5), { gain: .06, decay: .9, wet: .55, pan })
+  },
+
   // A letter of the hero's wordmark let go like a string: its own note, the letters beside it answering softly.
   letter(i, pan = 0) {
     if (!ready()) return

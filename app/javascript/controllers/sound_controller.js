@@ -87,6 +87,11 @@ export default class extends Controller {
     sfx.letter(letter, pan)
   }
 
+  // The pointer running across the wordmark after the first click.
+  strum({ detail: { letter, pan } }) {
+    sfx.strum(letter, pan)
+  }
+
   // Hero π varies its pitch a little each poke; the footer π answers a fifth higher.
   poke({ detail: { variant } = {} } = {}) {
     const rate = variant === "end" ? 1.5 : 2 ** ((Math.random() * 4 - 2) / 12)

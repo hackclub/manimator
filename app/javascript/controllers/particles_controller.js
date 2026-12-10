@@ -1,5 +1,8 @@
 import { Controller } from "@hotwired/stimulus"
 
+// One manim colour per letter of Manimator, for the ring a strummed letter sends out.
+const RING_COLORS = ["88,196,221", "92,208,179", "131,193,103", "244,211,69", "252,98,85", "154,114,172", "88,196,221", "131,193,103", "244,211,69"]
+
 // Hero field: ~2400 short strokes that drift in a flow field and settle into
 // the shape of the "Manimator" wordmark. The pointer stirs them; a click scatters them.
 // Until the first click, the letter nearest the pointer stretches toward it like a pulled
@@ -51,6 +54,7 @@ export default class extends Controller {
   move(event) {
     if (!this.width) return
     this.cursor = this.point(event)
+    this.strum()
     if (!this.hovering) { this.hovering = true; this.dispatch("hover", { detail: { on: true } }) }
   }
 
@@ -129,6 +133,23 @@ export default class extends Controller {
     this.leanAmt = Math.min(1 - dy / span, this.leanAmt + .03)
   }
 
+  // After the first click, the title is a harp: each letter the pointer crosses shivers, rings, and plays its note.
+  strum() {
+    const cur = this.cursor
+    let i = -1
+    if (this.clicked && this.letters && cur && Math.abs(cur[1] - this.mid) < this.fs * .42) {
+      const L = this.letters
+      if (cur[0] > L[0][0] - 10 && cur[0] < L[L.length - 1][1] + 10) i = this.letterAt(cur[0])
+    }
+    if (i >= 0 && i !== this.lastLetter) {
+      const [left, right] = this.letters[i], x = (left + right) / 2
+      this.particles.forEach(p => { if (p.li === i) { p.vx += (Math.random() - .5) * 2.4; p.vy += (Math.random() - .5) * 2.4 } })
+      this.rings.push({ x, y: this.mid, t0: performance.now() / 1000, color: RING_COLORS[i] })
+      this.dispatch("strum", { detail: { letter: i, pan: (x / this.width - .5) * 1.4 } })
+    }
+    this.lastLetter = i
+  }
+
   setLean(i) {
     if (i === this.lean) return
     this.lean = i
@@ -177,8 +198,9 @@ export default class extends Controller {
     this.rings = this.rings.filter(r => {
       const u = (t - r.t0) / .8
       if (u >= 1) return false
-      ctx.strokeStyle = `rgba(244,211,69,${(1 - u) * .8})`
-      ctx.lineWidth = 2.2 * (1 - u) + .6
+      // Faint and thin: the canvas's trails echo each ring a few times as it grows.
+      ctx.strokeStyle = `rgba(${r.color || "244,211,69"},${(1 - u) * .3})`
+      ctx.lineWidth = 1.2
       ctx.beginPath(); ctx.arc(r.x, r.y, 10 + (1 - (1 - u) ** 3) * this.fs * .62, 0, 6.283); ctx.stroke()
       return true
     })
