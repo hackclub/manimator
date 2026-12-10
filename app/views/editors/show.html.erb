@@ -10,11 +10,11 @@
 <%= javascript_importmap_module_preload_tags entry_point: "editor" %>
 <%# ?view= opens on a tool (the story onboarding hands over to code), so the first paint is already right. %>
 <% view_now = params[:view].presence_in(%w[home code buddy board examples docs]) || "home" %>
-<div class="app" data-controller="shell editor coach heartbeat" data-heartbeat-url-value="<%= heartbeat_path %>" data-view="<%= view_now %>" data-coach-poses-value="<%= pi_pose_urls %>"
+<div class="app" data-controller="shell editor heartbeat" data-heartbeat-url-value="<%= heartbeat_path %>" data-view="<%= view_now %>"
      data-editor-worker-value="<%= asset_path "workers/python_worker.js" %>" data-editor-manim-value="<%= asset_path "manim.py" %>" data-editor-tex-value="<%= asset_path "tex_paths.js" %>"
      data-editor-scenes-url-value="<%= scenes_path %>" data-editor-scene-value="<%= @scene&.to_json || "{}" %>"
      data-editor-scenes-value="<%= @scenes.map { |s| { id: s.id, name: s.name, edited_at: s.edited_at.iso8601 } }.to_json %>"
-     data-action="keydown@window->editor#key shell:changed->editor#viewChanged editor:ready->coach#ready editor:switched->heartbeat#ask shell:changed->heartbeat#ask docs-live:insert->editor#addRecipe">
+     data-action="keydown@window->editor#key shell:changed->editor#viewChanged editor:switched->heartbeat#ask shell:changed->heartbeat#ask docs-live:insert->editor#addRecipe">
   <dialog class="ship" data-editor-target="shipDialog">
     <form class="ship__form" method="dialog" data-action="submit->editor#ship:prevent">
       <h2 class="ship__title">Ship your video</h2>
@@ -75,19 +75,6 @@
     <section class="app__left">
       <div class="app__pane app__pane--code">
         <div class="app__code" data-editor-target="code"></div>
-        <%# π's tips (coach_controller): chips that each write the next line for you. %>
-        <div class="coach" hidden data-coach-target="card">
-          <%= image_tag "pi_creature/plain.svg", alt: "π", class: "coach__pi", draggable: false, data: { coach_target: "pi" } %>
-          <div class="coach__body">
-            <p class="coach__bubble bubble" data-coach-target="bubble"></p>
-            <div class="coach__chips">
-              <button class="coach__chip" data-action="coach#addShape">add a shape</button>
-              <button class="coach__chip" data-action="coach#move">make it move</button>
-              <button class="coach__chip" data-action="coach#recolor">change the colour</button>
-            </div>
-          </div>
-          <button class="coach__hide" aria-label="Hide π’s tips" title="Hide π’s tips" data-action="coach#hide">×</button>
-        </div>
         <div class="app__error" data-editor-target="error" data-action="click->editor#errorClicked"></div>
       </div>
 
