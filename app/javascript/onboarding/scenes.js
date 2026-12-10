@@ -70,42 +70,6 @@ ${mode === "wrong" ? `
         self.play(Write(ask))
         self.wait(2)`,
 
-  // Why haven't I got the rare drop yet?
-  "drop_rate": mode => `
-        # ── Rolling the drops
-        ${mode === "event" ? "drop_rate = min(drop_rate * 2, 0.99)  # double-drop weekend\n        " : ""}${mode === "pity" ? "pity = 80  # the try it's guaranteed on\n        " : ""}random.seed(7)
-
-        def tries_needed():  # how many tries one player takes to get it
-            return math.ceil(math.log(1 - random.random() * 0.999) / math.log(1 - drop_rate))
-
-        need = [${mode === "two" ? "tries_needed() + tries_needed()" : mode === "pity" ? "min(tries_needed(), pity)" : "tries_needed()"} for player in range(100)]
-        # ── The 100 players
-        players = VGroup(*[Square(side_length=0.44, stroke_width=0, fill_color=DARK_GRAY, fill_opacity=1) for player in range(100)])
-        players.arrange_in_grid(rows=10, cols=10, buff=0.12).move_to([-3.65, -0.25, 0])
-        tries = ValueTracker(0)
-
-        def light(grid):
-            for player, square in enumerate(grid):
-                square.set_fill(YELLOW if need[player] <= tries.get_value() else DARK_GRAY, 1)
-        players.add_updater(light)
-
-        # ── The labels
-        label = Text("100 players, same boss", font_size=28, color=GRAY).next_to(players, UP)
-        odds = Text(f"a 1 in {round(1 / drop_rate)} drop", font_size=40).move_to([3.6, 2.4, 0])
-        ${{ pity: `rule = Text(f"with a pity timer: it's yours on try {pity}", font_size=27, color=TEAL)`, two: `rule = Text("and you need two of them", font_size=27, color=TEAL)`, event: `rule = Text(f"double-drop weekend: 1 in {round(1 / drop_rate)}", font_size=27, color=TEAL)` }[mode] ?? `rule = Text("")`}
-        rule.move_to([3.6, 1.6, 0])
-        counter = always_redraw(lambda: Text(f"try {int(tries.get_value())}", font_size=33, color=GRAY).move_to([3.6, 0.7, 0]))
-        have = always_redraw(lambda: Text(f"{sum(n <= tries.get_value() for n in need)} of them have ${mode === "two" ? "both" : "it"}", font_size=33, color=YELLOW).move_to([3.6, -0.1, 0]))
-
-        # ── Playing it
-        self.play(FadeIn(players, lag_ratio=0.01), Write(label))
-        self.play(Write(odds), Write(rule))
-        self.add(counter, have)
-        self.play(tries.animate.set_value(100), run_time=7, rate_func=linear)
-        late = sum(n > 100 for n in need)
-        self.play(Write(Text(f"after 100 tries, {late} still ${mode === "two" ? "weren't done" : "had nothing"}", font_size=31, color=RED).move_to([3.6, -1.4, 0])))
-        self.wait(2)`,
-
   // I lost five in a row. Am I bad or unlucky?
   "games": mode => `
         # ── Rolling the games

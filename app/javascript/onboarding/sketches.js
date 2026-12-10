@@ -182,28 +182,6 @@ const bookStack = (mode, s) => ({
 
 
 // A hundred players after the same drop. Each gets it on some try; most of them not by the try you'd expect.
-const lootDrop = (mode, s) => ({
-  dur: 10,
-  draw(p, t) {
-    const base = s?.v ? clamp(Math.round(s.v), 2, 2000) : 20, N = mode === "event" ? Math.max(2, Math.round(base / 2)) : base, pity = 80, span = 100, k = Math.floor(clamp((t - .6) / 7, 0, 1) * span), miss = Math.log(1 - 1 / N)
-    const tries = i => Math.ceil(Math.log(1 - rand(i) * .999) / miss)
-    let got = 0, late = 0
-    for (let i = 0; i < 100; i++) {
-      const need = mode === "two" ? tries(i + 7) + tries(i + 300) : mode === "pity" ? Math.min(tries(i + 7), pity) : tries(i + 7), has = need <= k
-      if (has) got++
-      if (need > span) late++
-      p.rect(-6.4 + (i % 10) * .56, 2.1 - Math.floor(i / 10) * .56, .44, .44, { fill: has ? C.yellow : C.line, fillAlpha: has ? 1 : .8 })
-    }
-    p.text("100 players, same boss", [-3.65, 3.2], { size: .42, color: C.faint })
-    p.text(`a 1 in ${base} drop`, [3.6, 2.4], { size: .6 })
-    p.text({ pity: `with a pity timer: it's yours on try ${pity}`, two: "and you need two of them", event: `double-drop weekend: 1 in ${N}` }[mode] ?? "", [3.6, 1.6], { size: .4, color: C.teal })
-    p.text(`try ${k}`, [3.6, .7], { size: .5, color: C.faint })
-    p.text(`${got} of them have ${mode === "two" ? "both" : "it"}`, [3.6, -.1], { size: .5, color: C.yellow })
-    if (k >= span) p.wrap(`after ${span} tries, ${late} still ${mode === "two" ? "weren't done" : "had nothing"}`, [3.6, -1.4], 5.6, { size: .46, color: C.red })
-  }
-})
-
-// Coin-flip games: the longest run of losses is longer than feels fair.
 const loseStreak = (mode, s) => ({
   dur: 8,
   draw(p, t) {
@@ -255,10 +233,6 @@ export const QUESTIONS = [
     ["outline", "you only build the outline?", "Count the blocks in the ring next to how wide it is. There's a pattern hiding in there.", "minecraft circle generator", ["Make it twice as wide. Does the ring need twice the blocks, or more?", "Twice", "More than twice"], "double blocks_wide and count the ring again"],
     ["wrong", "you hunt down the most wrong blocks?", "Which blocks sit furthest from the real circle? Could you ever fix them?", "how do pixel circles work", ["Where do the most wrong blocks hide: on the diagonals, or by the flat sides?", "On the diagonals", "By the flat sides"], "zoom right in on one red block and measure how far it pokes out"],
     ["big", "you just keep making it bigger?", "Does it ever actually turn round, or do the corners only hide?", "when does a pixel circle look round", ["Keep going bigger. Does it ever turn truly round?", "It gets there", "Never. The corners just hide"], "set blocks_wide to 500 and zoom in on the edge"]] },
-  { title: "Why haven't I got the rare drop yet?", name: "Where's My Drop", range: [2, 500, 1], ask: v => `I guessed 1 in ${v}. Drag it to the real odds on the thing you're grinding for.`, go: "Those are my odds", unit: v => `a 1 in ${v} drop`, code: ["drop_rate = 1 / ", () => 20, "", "the real odds of the thing you're grinding for"], clip: lootDrop, whatifs: [
-    ["pity", "the game has a pity timer?", "How much does a guaranteed drop really help the unluckiest players?", "pity system probability", ["Does a pity timer rescue a lot of players, or only a few?", "A lot", "Only a few"], "move the pity timer later and later, and count who's still waiting each time"],
-    ["two", "you need two of them?", "Does needing two take twice as long, or is it worse than that?", "expected tries for two rare drops", ["Needing two: is that twice the grind, or worse?", "Twice the grind", "Worse"], "run it for one drop, then for two, and put the two grids side by side"],
-    ["event", "it's double-drop weekend?", "Double the rate: do half as many players miss out, or fewer?", "drop rate probability after n tries", ["Double the drop rate. Do half as many players miss out, or far fewer?", "Half as many", "Far fewer"], "run the normal rate and the doubled one side by side and count the grey squares"]] },
   { title: "I lost five in a row. Am I bad or unlucky?", name: "Five in a Row", range: [5, 60, 1], ask: v => `I guessed ${v} games. How many do you really play?`, go: "That's how many", unit: v => `${v} games`, code: ["games = ", m => m === "long" ? 50 : 20, "", "how many you really play"], clip: loseStreak, whatifs: [
     ["good", "you actually win 60% of your games?", "How much shorter do the losing streaks get when you're good?", "longest losing streak probability", ["If you win 60%, do the losing streaks get much shorter, or barely?", "Much shorter", "Barely"], "nudge the win chance from 50 to 60 and line the worst streaks up", { code: ["win_chance = ", () => 60, "  # percent"], range: [30, 85, 1], ask: v => `I gave you a ${v}% win rate. What's yours, honestly?` }],
     ["long", "you play all weekend?", "More games, longer streaks. How fast do they grow?", "longest run in n coin flips", ["Play twice as many games. Does your worst streak double?", "It doubles", "It barely grows"], "double the games, then double them again, and plot the worst streak each time"],

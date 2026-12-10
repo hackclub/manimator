@@ -167,8 +167,8 @@ export default class extends Controller {
     this.scene = { field: 0, epi: 0, sketch: 0, k: 1 }
     this.screens = new Map() // the idea step's cards, each canvas and the clip playing on it
     this.touch = matchMedia("(hover: none)").matches
-    // A build, a game, a classroom and a sport lead, so the first four aren't all for one kind of person.
-    this.order = QUESTIONS.map((q, i) => [[0, 1, 3, 5].includes(i) ? i : 6 + Math.random(), q]).sort((a, b) => a[0] - b[0]).map(([, q]) => q)
+    // A build, a classroom, food and a sport lead, so the first four aren't all for one kind of person.
+    this.order = QUESTIONS.map((q, i) => [[0, 2, 3, 4].includes(i) ? i : 6 + Math.random(), q]).sort((a, b) => a[0] - b[0]).map(([, q]) => q)
     this.offset = 0
     this.want = { field: 1, epi: 0 }
     this.actors = {}
