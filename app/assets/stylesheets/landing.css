@@ -105,3 +105,14 @@
 .hc__sticker:hover { transform: rotate(-18deg) scale(1.15); }
 @media (max-width: 719.98px) { .hc__table { height: 320px; } }
 @media (prefers-reduced-motion: reduce) { .print { opacity: 1; } .hc__table.is-dropped .print { animation: none; } }
+
+/* The ending: onboarding's vector field, and four πs that sing */
+.footer { cursor: crosshair; }
+.footer .footer__field { opacity: 1; }
+.footer__end { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 28px; text-align: center; }
+.footer__end .footer__title { text-shadow: 0 0 24px var(--bg-footer); }
+.footer__lede { margin: 0; max-width: 560px; font-size: 21px; line-height: 1.45; color: var(--ink-muted); text-shadow: 0 0 16px var(--bg-footer); }
+.choir { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 6px; margin-top: 10px; }
+.choir__pi { width: var(--size); height: var(--size); padding: 0; border: 0; background: none; cursor: pointer; }
+.choir__pi img { display: block; width: 100%; height: 100%; filter: hue-rotate(var(--hue)); user-select: none; }
+.footer__bottom { position: relative; z-index: 2; }

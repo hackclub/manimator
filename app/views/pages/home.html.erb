@@ -213,20 +213,19 @@
   </div>
 </section>
 
-<footer id="credits" class="footer"
-        data-controller="pi particles" data-pi-variant-value="end" data-pi-poses-value="<%= pi_pose_urls %>">
-  <canvas class="footer__field" data-particles-target="canvas" aria-hidden="true"></canvas>
+<footer id="credits" class="footer" data-controller="field" data-action="pointermove->field#stir pointerleave->field#leave click->field#poke">
+  <canvas class="footer__field" data-field-target="canvas" aria-hidden="true"></canvas>
   <div class="footer__inner">
-    <div class="footer__top">
-      <div class="footer__cta">
-        <h2 class="footer__title" data-controller="write">Your turn.</h2>
-        <div><a href="<%= start_path %>" class="btn btn--primary" data-action="click->sound#launch mouseenter->pi#hot mouseleave->pi#cold">Start animating →</a></div>
-      </div>
-      <div class="pi">
-        <div class="bubble" data-pi-target="bubble"></div>
-        <div class="pi__hop" title="poke π" data-pi-target="hop" data-action="click->pi#poke">
-          <%= image_tag "pi_creature/plain.svg", alt: "π waving", draggable: false, data: { pi_target: "img" } %>
-        </div>
+    <div class="footer__end">
+      <h2 class="footer__title" data-controller="write">Your turn.</h2>
+      <a href="<%= start_path %>" class="btn btn--primary" data-action="click->sound#launch">Start animating →</a>
+      <p class="footer__lede">Pick a question you’d like to know the answer to, and it’s your first scene.</p>
+      <div class="choir">
+        <% [["plain", 110, 160, 0], ["dance_1", 150, 0, 2], ["awe", 120, 60, 4], ["hooray", 104, 250, 7]].each_with_index do |(pose, size, hue, step), i| %>
+          <button class="choir__pi" style="--size: <%= size %>px; --hue: <%= hue %>deg" aria-label="π number <%= i + 1 %> sings a note" data-controller="chime" data-chime-kind-value="bell" data-chime-step-value="<%= step %>" data-action="chime#play">
+            <%= image_tag "pi_creature/#{pose}.svg", alt: "", draggable: false %>
+          </button>
+        <% end %>
       </div>
     </div>
     <div class="footer__bottom">
