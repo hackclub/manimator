@@ -22,6 +22,8 @@ Rails.application.routes.draw do
   resource :editor, only: :show
   # The docs as a public page; in the editor they're the √ pane (DocsController).
   get "docs" => "docs#show", as: :docs
+  # Question cards made into a problem and the tools to answer it (DemosController).
+  resources :demos, only: %i[index show], param: :slug
   resources :scenes, only: %i[show create update] do
     # Shipping a video: its MP4 and a line about it (ShipsController)
     resource :ship, only: :create

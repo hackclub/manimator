@@ -1,0 +1,15 @@
+<% content_for :title, "Demos · Manimator" %>
+<div class="docs docs--page">
+  <header class="docs__top">
+    <%= link_to "Manimator", root_path, class: "docs__brand" %>
+    <span class="docs__crumb">/ demos</span>
+  </header>
+  <main class="docs__scroll demo">
+    <% @demos.each do |demo| %>
+      <%= link_to demo_path(demo["slug"]), class: "demo__card" do %>
+        <b><%= demo["question"] %></b>
+        <span><%= demo["tools"].size %> tools</span>
+      <% end %>
+    <% end %>
+  </main>
+</div>

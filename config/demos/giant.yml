@@ -1,0 +1,167 @@
+slug: giant
+idea: giant-me-stand-up
+question: Could a giant version of you even stand up?
+problem:
+  id: giant-problem
+  title: The problem
+  uses: Rectangle Circle VGroup Line Brace Text TransformFromCopy Indicate
+  code: |
+    times_taller = [[2.0:1.0:10.0]]  # how many times taller the giant you is
+
+    # a person 1 tall, standing on y = 0: legs, body, arms, head
+    def person():
+        return VGroup(
+            Rectangle(width=0.1, height=0.45, color=BLUE, fill_opacity=0.8).move_to([-0.07, 0.225, 0]),
+            Rectangle(width=0.1, height=0.45, color=BLUE, fill_opacity=0.8).move_to([0.07, 0.225, 0]),
+            Rectangle(width=0.26, height=0.35, color=TEAL, fill_opacity=0.8).move_to([0, 0.62, 0]),
+            Rectangle(width=0.44, height=0.08, color=TEAL, fill_opacity=0.8).move_to([0, 0.74, 0]),
+            Circle(radius=0.1, color=YELLOW, fill_opacity=0.8).move_to([0, 0.89, 0]),
+        )
+
+    # draw you small enough that the giant still fits on screen
+    floor = -3.2
+    you_height = min(1.6, 6.0 / times_taller)
+    you = person().scale(you_height, about_point=ORIGIN).shift([-5, floor, 0])
+    giant = person().scale(you_height * times_taller, about_point=ORIGIN).shift([3.2, floor, 0])
+    k = f"{times_taller:g}"
+
+    # ── Playing it
+    self.play(Create(Line([-6.8, floor, 0], [6.8, floor, 0], color=GRAY)))
+    self.play(FadeIn(you))
+    self.play(Write(Text("you", font_size=30).next_to(you, UP)))
+    self.play(TransformFromCopy(you, giant), run_time=2)
+    self.play(Write(Text("giant you", font_size=30).next_to(giant, UP)))
+    height = Brace(giant, RIGHT)
+    self.play(Create(height), Write(Text(f"{k}×", font_size=32).next_to(height, RIGHT)))
+
+    # every part is bigger the same way: longer, wider and thicker
+    lines = VGroup(
+        Text("same body, same shape", font_size=32),
+        Text(f"every part {k}× longer,", font_size=32),
+        Text(f"{k}× wider, {k}× thicker", font_size=32),
+    ).arrange(DOWN, aligned_edge=LEFT, buff=0.25).move_to([-6.5, 2.7, 0], aligned_edge=UL)
+    for line in lines:
+        self.play(Write(line))
+    self.wait()
+
+    # the legs are what hold you up
+    self.play(Indicate(VGroup(*you[:2]), scale_factor=1.3), Indicate(VGroup(*giant[:2]), scale_factor=1.1), run_time=1.5)
+    self.wait()
+    ask = Text("Could giant you even stand up?", font_size=36, color=YELLOW)
+    self.play(Write(ask.move_to([-6.5, 0.4, 0], aligned_edge=LEFT)))
+    self.wait(3)
+tools:
+  - id: giant-blocks
+    title: Build a body from blocks and scale it up
+    does: Every block of the giant is `times_taller` times wider and taller than yours.
+    uses: Square VGroup TransformFromCopy Text
+    code: |
+      times_taller = [[2:1:4]]  # how many times taller the giant is
+
+      # X is a block: head, arms, body, two legs
+      body = [
+          ".X.",
+          "XXX",
+          ".X.",
+          "X.X",
+          "X.X",
+      ]
+      size = min(0.5, 6.0 / (len(body) * times_taller))  # one of your blocks, small enough to fit the giant
+
+      def blocks(side, left, floor):
+          # a square for every X, each one side wide, standing on the floor
+          group = VGroup()
+          for row, line in enumerate(body):
+              for col, mark in enumerate(line):
+                  if mark == "X":
+                      y = floor + (len(body) - row - 0.5) * side
+                      group.add(Square(side_length=side, color=BLUE, fill_opacity=0.5).move_to([left + (col + 0.5) * side, y, 0]))
+          return group
+
+      you = blocks(size, -5.5, -3.3)
+      giant = blocks(size * times_taller, -1, -3.3)  #!
+
+      self.play(LaggedStart(*[FadeIn(b) for b in you], lag_ratio=0.2))
+      self.play(Write(Text(f"{len(body)} blocks tall", font_size=30).next_to(you, UP)))
+      self.play(TransformFromCopy(you, giant), run_time=2)
+      self.play(Write(Text(f"{len(body) * times_taller} blocks tall", font_size=30).next_to(giant, RIGHT)))
+      self.wait()
+
+  - id: giant-slice
+    title: Count the squares in a slice of bone
+    does: Cut a leg bone straight across and count the squares in the cut, for you and for the giant.
+    uses: Square VGroup arrange_in_grid LaggedStart Text
+    code: |
+      times_taller = [[2:1:5]]  # how many times taller the giant is
+      bone = [[2:1:3]]  # how many squares wide your bone's slice is
+
+      def slice_of(wide, size):
+          # wide × wide little squares, packed edge to edge
+          squares = VGroup(*[Square(side_length=size, color=WHITE, fill_opacity=0.6) for _ in range(wide * wide)])
+          return squares.arrange_in_grid(rows=wide, buff=0)
+
+      size = min(0.6, 5.0 / (bone * times_taller))  # every little square is this wide on screen
+      yours = slice_of(bone, size).move_to([-4.5, -0.3, 0])
+      giants = slice_of(bone * times_taller, size).move_to([2.2, -0.3, 0])  #!
+
+      self.play(LaggedStart(*[FadeIn(s) for s in yours], lag_ratio=0.1))
+      self.play(Write(Text(f"you: {len(yours)}", font_size=34).move_to([-4.5, 3.0, 0])))
+      self.play(LaggedStart(*[FadeIn(s) for s in giants], lag_ratio=0.02), run_time=2)
+      self.play(Write(Text(f"giant: {len(giants)}", font_size=34, color=YELLOW).move_to([2.2, 3.0, 0])))
+      self.wait(2)
+
+  - id: giant-weight
+    title: Count the cubes in a block, layer by layer
+    does: A block of cubes drawn as its layers side by side, with a running total.
+    uses: Square VGroup arrange arrange_in_grid Integer Text
+    code: |
+      wide = [[3:1:5]]  # cubes along each edge of the block
+
+      # each layer is wide × wide cubes seen from above, and there are wide layers
+      size = min(0.5, 11.0 / (wide * wide + wide))
+      layers = VGroup(*[
+          VGroup(*[Square(side_length=size, color=GREEN, fill_opacity=0.5) for _ in range(wide * wide)]).arrange_in_grid(rows=wide, buff=0)
+          for _ in range(wide)
+      ]).arrange(RIGHT, buff=size).move_to([0, -0.5, 0])
+
+      total = Integer(0, font_size=40).move_to([1.2, 2.8, 0])
+      self.add(Text("cubes:", font_size=40).move_to([-0.6, 2.8, 0]), total)
+      for layer in layers:
+          self.play(FadeIn(layer, shift=DOWN * 0.3), run_time=1)
+          total.set_value(total.get_value() + len(layer))  #!
+          self.play(Indicate(total), run_time=0.8)
+      self.play(Write(Text(f"{wide} layers of {wide * wide}", font_size=34).move_to([0, -3.2, 0])))
+      self.wait(2)
+
+  - id: giant-bars
+    title: Grow two amounts as bars and divide them
+    does: Pick what each bar counts, then watch both bars and the one divided by the other as the size goes up.
+    uses: ValueTracker always_redraw Rectangle DecimalNumber Text
+    code: |
+      biggest = [[3.0:1.5:10.0]]  # how many times taller it gets by the end
+
+      # what each bar counts, for something k times taller
+      def left(k):
+          return [[k|k * k|k * k * k]]  #!
+
+      def right(k):
+          return [[k * k|k|k * k * k]]  #!
+
+      k = ValueTracker(1)
+      top = max(left(biggest), right(biggest))  # the tallest bar fills 5 units, so it always fits
+
+      def bar(value, x, color):
+          height = max(0.02, 5 * value / top)
+          box = Rectangle(width=1.6, height=height, color=color, fill_opacity=0.7).move_to([x, -3.2 + height / 2, 0])
+          return VGroup(box, DecimalNumber(value, num_decimal_places=1, font_size=30).next_to(box, UP))
+
+      bars = always_redraw(lambda: VGroup(
+          bar(left(k.get_value()), -3, BLUE),
+          bar(right(k.get_value()), 0, RED),
+      ))
+      size = always_redraw(lambda: DecimalNumber(k.get_value(), num_decimal_places=1, unit="× taller", font_size=34).move_to([4.2, 2.6, 0]))
+      ratio = always_redraw(lambda: DecimalNumber(right(k.get_value()) / left(k.get_value()), num_decimal_places=2, font_size=34, color=YELLOW).move_to([4.2, 0.8, 0]))
+
+      self.add(bars, size, Text("red ÷ blue", font_size=30).move_to([4.2, 1.5, 0]), ratio)
+      self.play(k.animate.set_value(biggest), run_time=4)
+      self.wait()

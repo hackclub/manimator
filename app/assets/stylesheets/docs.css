@@ -117,3 +117,19 @@
 .live--pane:not(:has(.live__tries)) .live__stage { grid-column: 1 / -1; width: min(100%, 320px); }
 .live--pane .live__code { font-size: 12.5px; max-height: 260px; }
 .live--pane .live__again, .live--pane .live__open { height: 28px; font-size: 14px; }
+
+/* Demos (DemosController): a problem, then the tools to answer it */
+.demo { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.demo__question { margin: 18px 0 4px; font-size: 34px; font-weight: 400; line-height: 1.15; }
+.demo__part { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.demo__part > h2 { margin: 0; font-size: 22px; font-weight: 400; color: var(--yellow); }
+.demo__part > p, .demo__tool > p { margin: 0; font-size: 15px; color: var(--ink-muted); }
+.demo__tool { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; }
+.demo__tool > h3 { margin: 0; font-size: 18px; font-weight: 400; }
+.demo__card { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 18px 20px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--bg-raised); color: var(--ink); text-decoration: none; }
+.demo__card b { font-size: 22px; font-weight: 400; }
+.demo__card span { color: var(--ink-faint); font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+.demo__card:hover { border-color: var(--yellow); }
+/* The problem plays big, with its code under it */
+.live--hero { grid-template-columns: minmax(0, 1fr); width: min(100%, 900px); }
+.live--hero .live__code { max-height: 240px; }

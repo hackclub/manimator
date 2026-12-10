@@ -1,0 +1,31 @@
+<% content_for :title, "#{@demo["question"]} · Manimator" %>
+<% content_for :head do %>
+  <meta name="docs-worker" content="<%= asset_path "workers/python_worker.js" %>">
+  <meta name="docs-manim" content="<%= asset_path "manim.py" %>">
+  <meta name="docs-tex" content="<%= asset_path "tex_paths.js" %>">
+<% end %>
+<div class="docs docs--page">
+  <header class="docs__top">
+    <%= link_to "Manimator", root_path, class: "docs__brand" %>
+    <%= link_to "/ demos", demos_path, class: "docs__crumb" %>
+  </header>
+  <main class="docs__scroll demo">
+    <h1 class="demo__question"><%= @demo["question"] %></h1>
+    <section class="demo__part">
+      <h2>The problem</h2>
+      <p>π sets it up and leaves it open. Drag the <span class="knob knob--demo">yellow</span> number to make it yours. Your video answers it.</p>
+      <%= docs_live @demo["problem"], layout: "hero" %>
+    </section>
+    <section class="demo__part">
+      <h2>Your tools</h2>
+      <p>Everything you need to answer it. None of them answers it for you.</p>
+      <% @demo["tools"].each do |tool| %>
+        <div class="demo__tool">
+          <h3><%= tool["title"] %></h3>
+          <% if tool["does"] %><p><%= docs_copy tool["does"] %></p><% end %>
+          <%= docs_live tool, layout: "side" %>
+        </div>
+      <% end %>
+    </section>
+  </main>
+</div>
