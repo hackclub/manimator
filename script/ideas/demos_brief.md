@@ -52,6 +52,9 @@ tools:
   14-year-old can read, short comments that say why. Together they're enough to answer the question; alone, none of
   them answers it.
 - Plain words on screen and in titles. No "explore", "visualize", em dashes or hype.
+- Say the thing, don't tease it. No slogans ("make it yours", "bring it to life"), no promised surprises ("there's a
+  pattern hiding in there", "it isn't where you'd guess"), no praise for the pick ("I like that one"), no "actually",
+  "truly" or "basically" for emphasis, and no "X. Not Y." punchlines. If a line could sit on any other card, cut it.
 
 ## Check
 

@@ -20,7 +20,7 @@
    {
     "mode": "outline",
     "whatif": "you only build the outline?",
-    "mystery": "Count the blocks in the ring next to how wide it is. There's a pattern hiding in there.",
+    "mystery": "Count the blocks in the ring next to how wide it is. What's the pattern?",
     "search": "minecraft circle generator",
     "bet": {
      "q": "Make it twice as wide. Does the ring need twice the blocks, or more?",
@@ -50,7 +50,7 @@
    {
     "mode": "big",
     "whatif": "you just keep making it bigger?",
-    "mystery": "Does it ever actually turn round, or do the corners only hide?",
+    "mystery": "Does it ever turn round, or do the corners only hide?",
     "search": "when does a pixel circle look round",
     "bet": {
      "q": "Keep going bigger. Does it ever turn truly round?",
@@ -149,7 +149,7 @@
    {
     "mode": "grade",
     "whatif": "it's your whole grade?",
-    "mystery": "How many people until a match is basically certain? It's far fewer than 365.",
+    "mystery": "How many people until a match is nearly certain? It's far fewer than 365.",
     "search": "birthday paradox",
     "bet": {
      "q": "How many people before a shared birthday is nearly certain?",
@@ -214,7 +214,7 @@
    {
     "mode": "shrink",
     "whatif": "the large keeps shrinking?",
-    "mystery": "At what size do they tie? It isn't where you'd guess.",
+    "mystery": "At what size do they tie?",
     "search": "one large pizza vs two small",
     "bet": {
      "q": "To match two 12-inch smalls, does the large have to be twice as wide?",
@@ -244,7 +244,7 @@
    {
     "mode": "price",
     "whatif": "you count the money?",
-    "mystery": "What does one bite of each actually cost?",
+    "mystery": "What does one bite of each cost?",
     "search": "pizza price per square inch",
     "bet": {
      "q": "$19 for the large, $22 for two smalls. Which is more pizza per dollar?",
@@ -374,7 +374,7 @@
    {
     "mode": "plain",
     "whatif": "you've only got four books?",
-    "mystery": "Four just about does it. What's the trick to where each one sits?",
+    "mystery": "Four is just enough. Where does each one have to sit?",
     "search": "block stacking problem",
     "bet": {
      "q": "With enough books, could the top one lean out as far as you like?",
@@ -1023,7 +1023,7 @@
    {
     "mode": "koala",
     "whatif": "you were a koala?",
-    "mystery": "Koalas sleep about 20 hours a day. How much of a koala's life does it actually see?",
+    "mystery": "Koalas sleep about 20 hours a day. How much of its life is a koala awake for?",
     "search": "animals sleep hours per day",
     "bet": {
      "q": "A 12-year-old koala. Has it been awake for about 2 years, or about 6?",
@@ -4250,7 +4250,7 @@
    {
     "mode": "ten",
     "whatif": "you only mark 10?",
-    "mystery": "Less taping. But your scoop has to actually catch some.",
+    "mystery": "Less taping. But your scoop has to catch some.",
     "search": "Lincoln index sample size",
     "bet": {
      "q": "Mark just 10 of 1,000 and scoop 100. What's the chance you see no marked bricks at all?",
@@ -4839,7 +4839,7 @@
     "mystery": "The balls touch the sides, the lid and each other. It still isn't full.",
     "search": "Archimedes sphere and cylinder",
     "bet": {
-     "q": "How much of the can is actually tennis ball?",
+     "q": "How much of the can is tennis ball?",
      "sides": [
       "About half",
       "Exactly two thirds"

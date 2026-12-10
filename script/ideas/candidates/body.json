@@ -372,7 +372,7 @@
    {
     "mode": "koala",
     "whatif": "you were a koala?",
-    "mystery": "Koalas sleep about 20 hours a day. How much of a koala's life does it actually see?",
+    "mystery": "Koalas sleep about 20 hours a day. How much of its life is a koala awake for?",
     "search": "animals sleep hours per day",
     "bet": {
      "q": "A 12-year-old koala. Has it been awake for about 2 years, or about 6?",

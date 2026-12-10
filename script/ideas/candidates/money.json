@@ -1312,7 +1312,7 @@
    {
     "mode": "ten",
     "whatif": "you only mark 10?",
-    "mystery": "Less taping. But your scoop has to actually catch some.",
+    "mystery": "Less taping. But your scoop has to catch some.",
     "search": "Lincoln index sample size",
     "bet": {
      "q": "Mark just 10 of 1,000 and scoop 100. What's the chance you see no marked bricks at all?",

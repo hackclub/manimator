@@ -24,6 +24,9 @@ Read first:
 - The three what-ifs pull different ways: one flips the answer, one changes what you count, one goes somewhere odd.
   At most one only turns a number up or down.
 - Plain words, π's voice, short. No "explore", "visualize", "fascinating", no em dashes, no hype.
+- Say the thing, don't tease it. No slogans ("make it yours", "bring it to life"), no promised surprises ("there's a
+  pattern hiding in there", "it isn't where you'd guess"), no praise for the pick ("I like that one"), no "actually",
+  "truly" or "basically" for emphasis, and no "X. Not Y." punchlines. If a line could sit on any other card, cut it.
 
 ## Check the math
 
