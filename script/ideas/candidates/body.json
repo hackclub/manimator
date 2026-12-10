@@ -77,6 +77,18 @@
     }
    }
   ],
+  "concepts": [
+   "exponential growth",
+   "graphs"
+  ],
+  "explain": {
+   "point": "Starting from one kid, a cold reaches half of an 800-kid school by day 10, yet on day 6 only 62 kids have it.",
+   "steps": [
+    "ask it: one kid has a cold, when does half my school have it?",
+    "double the sick kids each day as dots filling the school",
+    "watch it stay tiny for a week, then flood the school in a few days"
+   ]
+  },
   "facts": [
    {
     "claim": "Model: every day each kid with the cold passes it to one kid picked at random; if that kid has had it, nothing happens; nobody gets better during the run. Starting from 1 kid in 800, half the school has it on day 10, but on day 6 it's only 62 kids (under 8%).",
@@ -97,102 +109,6 @@
     "claim": "If a kid only believes a rumour after hearing it from two different people, one starter can never spread it: nobody can ever hear it from two.",
     "how": "Logic: with one teller the count of kids who have heard it twice from different people stays 0. With two starters it can spread.",
     "source": "https://en.wikipedia.org/wiki/Complex_contagion"
-   }
-  ]
- },
- {
-  "slug": "how-many-need-the-jab",
-  "title": "How many of my class need the jab to protect everyone?",
-  "name": "The Class Shield",
-  "area": "school",
-  "number": {
-   "var": "class_size",
-   "guess": 30,
-   "note": "how many are in your class",
-   "range": [
-    10,
-    40,
-    1
-   ],
-   "ask": "I guessed {v} in your class. How many is it really?",
-   "go": "That's my class",
-   "unit": "{v} in the class"
-  },
-  "whatifs": [
-   {
-    "mode": "measles",
-    "whatif": "it's measles, the catchiest one?",
-    "mystery": "One kid with measles can give it to about 15 others. How much of the class has to be covered then?",
-    "search": "herd immunity threshold",
-    "bet": {
-     "q": "For measles, is 8 in 10 of the class enough?",
-     "sides": [
-      "Yes, plenty",
-      "No, not close"
-     ],
-     "answer": 1
-    },
-    "next": "set spreads_to to 15 and count how many kids can be left out",
-    "own": {
-     "var": "spreads_to",
-     "guess": 4,
-     "note": "how many people one sick kid gives it to",
-     "range": [
-      1.5,
-      18,
-      0.5
-     ],
-     "ask": "I set one sick kid to give it to {v} others. Measles is about 15. Try it."
-    }
-   },
-   {
-    "mode": "leaky",
-    "whatif": "the jab only works 9 times in 10?",
-    "mystery": "Some jabs don't take. How many more kids need one to make up for that?",
-    "search": "vaccine efficacy herd immunity",
-    "bet": {
-     "q": "A bug that spreads to 4, a jab that works 9 times in 10. Is three quarters of the class enough?",
-     "sides": [
-      "Yes",
-      "No, you need more"
-     ],
-     "answer": 1
-    },
-    "next": "set jab_works to 0.9 and watch the line move",
-    "own": null
-   },
-   {
-    "mode": "clump",
-    "whatif": "the kids without it all sit in one class?",
-    "mystery": "The school hits its number. But the gaps aren't spread out. Does the average still protect them?",
-    "search": "vaccination clustering outbreaks",
-    "bet": {
-     "q": "95% of a 300-kid school is covered, but the other 15 are all in one class of 30. Is that class safe from a bug that spreads to 4?",
-     "sides": [
-      "Safe, the school's at 95%",
-      "Not safe"
-     ],
-     "answer": 1
-    },
-    "next": "move the uncovered dots from scattered to one class and count each class's cover",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: one sick person gives it to R others when nobody is immune. If a share 1 - 1/R of people are immune, each case gives it to fewer than one other and it dies out. R = 4 needs 75% (23 of 30); R = 15 (the usual figure given for measles, 12 to 18) needs 93.3%, so 80% is not enough.",
-    "how": "Python: 1 - 1/4 = 0.75, 1 - 1/15 = 0.933.",
-    "source": "https://en.wikipedia.org/wiki/Herd_immunity"
-   },
-   {
-    "claim": "If the jab works for 90% of people, the share who need it is (1 - 1/R)/0.9: 83.3% for R = 4, so 75% is not enough. For R = 15 it comes out over 100%.",
-    "how": "Python: 0.75/0.9 = 0.833; 0.933/0.9 = 1.037.",
-    "source": "https://en.wikipedia.org/wiki/Herd_immunity"
-   },
-   {
-    "claim": "15 uncovered kids in one class of 30 leave that class 50% covered, below the 75% needed for R = 4, even though the school is at 95%. Model: kids mix mostly inside their class.",
-    "how": "Arithmetic: 15/30 = 0.5 < 0.75.",
-    "source": "https://en.wikipedia.org/wiki/Herd_immunity"
    }
   ]
  },
@@ -264,6 +180,18 @@
     "own": null
    }
   ],
+  "concepts": [
+   "chance",
+   "percentages"
+  ],
+  "explain": {
+   "point": "If 2 in 100 kids are ill, a test that says yes is right only about 27% of the time.",
+   "steps": [
+    "ask it: the test says I'm sick, am I?",
+    "test a whole crowd and colour the right yeses and the wrong yeses",
+    "see the wrong yeses from all the well kids outnumber the real ones"
+   ]
+  },
   "facts": [
    {
     "claim": "Model test: says yes for 90% of ill people and for 5% of well people. With 2 in 100 ill, a yes is right only 26.9% of the time.",
@@ -284,1052 +212,6 @@
     "claim": "With 2 in 100 ill, a no is right 99.8% of the time, far more than a yes (26.9%).",
     "how": "Python: 0.98*0.95/(0.98*0.95+0.02*0.1) = 0.998.",
     "source": "https://en.wikipedia.org/wiki/Positive_and_negative_predictive_values"
-   }
-  ]
- },
- {
-  "slug": "sick-at-school-outbreak",
-  "title": "If I go to school sick, will everyone catch it?",
-  "name": "Fizzle or Flood",
-  "area": "school",
-  "number": {
-   "var": "close_contacts",
-   "guess": 8,
-   "note": "how many people you sit or stand close to in a day",
-   "range": [
-    2,
-    30,
-    1
-   ],
-   "ask": "I guessed you're close to {v} people a day. How many is it?",
-   "go": "That's my day",
-   "unit": "{v} close contacts"
-  },
-  "whatifs": [
-   {
-    "mode": "spreader",
-    "whatif": "one kid in ten does all the spreading?",
-    "mystery": "Same average, but most kids pass it to nobody and a few pass it to loads. Does that make outbreaks more likely?",
-    "search": "superspreader k dispersion",
-    "bet": {
-     "q": "Same average spread, but one in ten does all of it. More outbreaks, or fewer?",
-     "sides": [
-      "More",
-      "Fewer"
-     ],
-     "answer": 1
-    },
-    "next": "give one kid in ten 20 and the rest 0, then rerun the hundred schools",
-    "own": null
-   },
-   {
-    "mode": "three",
-    "whatif": "three of you come in sick the same day?",
-    "mystery": "One sick kid fizzled 1 time in 5. What do three do to those odds?",
-    "search": "branching process extinction probability",
-    "bet": {
-     "q": "Three sick kids instead of one. Does the chance it fizzles drop to a third, or far lower?",
-     "sides": [
-      "About a third",
-      "Far lower"
-     ],
-     "answer": 1
-    },
-    "next": "set starters to 3 and count the schools where it dies out",
-    "own": null
-   },
-   {
-    "mode": "size",
-    "whatif": "you count how big the fizzled ones got?",
-    "mystery": "When it dies out, how far did it get first?",
-    "search": "galton watson process outbreak size",
-    "bet": {
-     "q": "An outbreak that fizzles. Did it usually reach fewer than 5 kids, or dozens?",
-     "sides": [
-      "Fewer than 5",
-      "Dozens"
-     ],
-     "answer": 0
-    },
-    "next": "draw a bar for every fizzled school's total and look at the pile",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: each close contact catches it with chance 1 in 4, so 8 contacts make an average of 2 new cases per case (a Poisson number), and each of those does the same. One starter fizzles out 20.3% of the time; otherwise it takes off.",
-    "how": "Python: fixed point of q = exp(2(q-1)) is 0.203; 20,000 seeded runs took off 79.6% of the time.",
-    "source": "https://en.wikipedia.org/wiki/Branching_process"
-   },
-   {
-    "claim": "Same average of 2, but one case in ten infects 20 and the rest infect nobody: it fizzles 91.8% of the time, so outbreaks are rarer.",
-    "how": "Python: fixed point of q = 0.9 + 0.1*q^20 is 0.918.",
-    "source": "https://en.wikipedia.org/wiki/Super-spreader"
-   },
-   {
-    "claim": "Three independent starters all fizzle 0.84% of the time (0.203 cubed), far below a third of 20%.",
-    "how": "Python: 0.2032**3 = 0.0084.",
-    "source": "https://en.wikipedia.org/wiki/Branching_process"
-   },
-   {
-    "claim": "In the runs that fizzle, 95% reach fewer than 5 kids; the middle one is just the first kid.",
-    "how": "Same 20,000 seeded runs: median size 1, 95.5% under 5, mean 1.7.",
-    "source": "https://en.wikipedia.org/wiki/Galton%E2%80%93Watson_process"
-   }
-  ]
- },
- {
-  "slug": "fewer-tests-than-kids",
-  "title": "Can you test my whole class with fewer tests than kids?",
-  "name": "Pool the Spit",
-  "area": "school",
-  "number": {
-   "var": "class_size",
-   "guess": 30,
-   "note": "how many are in your class",
-   "range": [
-    8,
-    60,
-    1
-   ],
-   "ask": "I guessed {v} in your class. How many is it?",
-   "go": "That's my class",
-   "unit": "{v} kids"
-  },
-  "whatifs": [
-   {
-    "mode": "lots",
-    "whatif": "half the class is ill?",
-    "mystery": "Mixing samples saves tests when almost nobody's ill. Where does the trick stop working?",
-    "search": "dorfman pooled testing",
-    "bet": {
-     "q": "Half the class is ill. Does mixing samples still save tests?",
-     "sides": [
-      "Yes, a few",
-      "No, it costs more"
-     ],
-     "answer": 1
-    },
-    "next": "drag sick_in_100 up until the pooled count passes the class size",
-    "own": {
-     "var": "sick_in_100",
-     "guess": 2,
-     "note": "how many in 100 are ill",
-     "range": [
-      1,
-      60,
-      1
-     ],
-     "ask": "I set {v} in 100 ill. Drag it up and watch the saving go."
-    }
-   },
-   {
-    "mode": "halve",
-    "whatif": "there's exactly one sick kid and you split the group in half each time?",
-    "mystery": "Test half the class in one go. Then half of that. How fast do you corner one kid?",
-    "search": "binary search",
-    "bet": {
-     "q": "One sick kid in 30. Can you name them in fewer than 6 tests?",
-     "sides": [
-      "Yes",
-      "No, more like 15"
-     ],
-     "answer": 0
-    },
-    "next": "split the sick half again and again and count the tests",
-    "own": null
-   },
-   {
-    "mode": "grid",
-    "whatif": "every kid's sample goes into two pools, a row and a column?",
-    "mystery": "Seat the class in a grid and test rows and columns. No second round. Is that enough to name one kid?",
-    "search": "group testing matrix design",
-    "bet": {
-     "q": "30 kids in 5 rows of 6. Can 11 tests name the one sick kid with no retests?",
-     "sides": [
-      "Yes",
-      "No"
-     ],
-     "answer": 0
-    },
-    "next": "light up the positive row and the positive column and see where they cross",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: 2 in 100 are ill, independently. Pools of 6 for a class of 30: 5 pool tests, then every kid in a positive pool is retested. Expected total 8.4 tests instead of 30. Best pool size at 2 in 100 is 8, about 0.27 tests per kid.",
-    "how": "Python: 5 + 30*(1 - 0.98**6) = 8.42; min over k of 1/k + 1 - 0.98**k is 0.274 at k = 8.",
-    "source": "https://en.wikipedia.org/wiki/Group_testing"
-   },
-   {
-    "claim": "With half the class ill, pooling always costs more than one test per kid, for every pool size.",
-    "how": "Python: 1/k + 1 - 0.5**k is above 1 for every k from 2 to 29 (lowest 1.03).",
-    "source": "https://en.wikipedia.org/wiki/Group_testing"
-   },
-   {
-    "claim": "With exactly one sick kid among 30, halving the group each time finds them in 5 tests.",
-    "how": "ceil(log2(30)) = 5.",
-    "source": "https://en.wikipedia.org/wiki/Binary_search"
-   },
-   {
-    "claim": "In a 5 by 6 grid, 5 row pools and 6 column pools (11 tests) pin down a single sick kid: one row and one column come back positive and they cross at one seat.",
-    "how": "Logic: each seat has a unique (row, column) pair. Only works when there is exactly one sick kid.",
-    "source": "https://en.wikipedia.org/wiki/Group_testing"
-   }
-  ]
- },
- {
-  "slug": "wash-hands-stop-or-slow",
-  "title": "Does washing my hands stop the bug or just slow it?",
-  "name": "Squash the Curve",
-  "area": "school",
-  "number": {
-   "var": "school",
-   "guess": 800,
-   "note": "how many kids go to your school",
-   "range": [
-    100,
-    3000,
-    50
-   ],
-   "ask": "I guessed {v} kids. How big is your school?",
-   "go": "That's my school",
-   "unit": "{v} kids"
-  },
-  "whatifs": [
-   {
-    "mode": "peak",
-    "whatif": "you count the worst day instead of the total?",
-    "mystery": "Washing cuts how many catch it in the end. What does it do to the day the most kids are off at once?",
-    "search": "flatten the curve SIR model",
-    "bet": {
-     "q": "Cut the spread by a quarter. Does the worst day shrink by a quarter, or by more than half?",
-     "sides": [
-      "By a quarter",
-      "By more than half"
-     ],
-     "answer": 1
-    },
-    "next": "drop spreads_to from 2 to 1.5 and compare the tallest point of each curve",
-    "own": {
-     "var": "spreads_to",
-     "guess": 2,
-     "note": "how many people one sick kid gives it to",
-     "range": [
-      0.5,
-      5,
-      0.1
-     ],
-     "ask": "I set one sick kid to give it to {v} others. Wash more and it drops. Try 1.5."
-    }
-   },
-   {
-    "mode": "under",
-    "whatif": "everyone washes enough to get it under one each?",
-    "mystery": "Each sick kid passes it to 0.9 others. Is that a slow outbreak or no outbreak?",
-    "search": "basic reproduction number below 1",
-    "bet": {
-     "q": "Ten kids bring it in and each case makes 0.9 more. Slow outbreak, or does it die out?",
-     "sides": [
-      "Slow outbreak",
-      "It dies out"
-     ],
-     "answer": 1
-    },
-    "next": "set spreads_to to 0.9 and add up every case there ever is",
-    "own": null
-   },
-   {
-    "mode": "quit",
-    "whatif": "everyone stops washing halfway through?",
-    "mystery": "Two months of careful hands, then back to normal. Was it wasted?",
-    "search": "second wave epidemic model",
-    "bet": {
-     "q": "Wash for 60 days, then stop. Is the surge that follows as tall as if nobody had ever washed?",
-     "sides": [
-      "Just as tall",
-      "Lower"
-     ],
-     "answer": 1
-    },
-    "next": "switch spreads_to back to 2 on day 60 and overlay the two curves",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: the standard SIR model, everyone mixing, ill for about 3 days. If each case gives it to 2 others at the start, 80% of the school catches it in the end (not everyone) and 15.5% are ill on the worst day.",
-    "how": "Python, SIR stepped at dt = 0.05: final size 0.798, peak 0.155.",
-    "source": "https://en.wikipedia.org/wiki/Compartmental_models_(epidemiology)"
-   },
-   {
-    "claim": "Cutting 2 to 1.5 drops the total to 58.5% and the worst day to 6.4%, less than half of 15.5%.",
-    "how": "Same code: final 0.585, peak 0.064.",
-    "source": "https://en.wikipedia.org/wiki/Flattening_the_curve"
-   },
-   {
-    "claim": "Below 1 it dies out: at 0.9 each case leads to 10 cases in total on average, so 10 starters make about 100 cases ever.",
-    "how": "Geometric sum 1/(1 - 0.9) = 10.",
-    "source": "https://en.wikipedia.org/wiki/Basic_reproduction_number"
-   },
-   {
-    "claim": "Washing (1.2) for 60 days then stopping (2): the later surge peaks at 8.8% ill, lower than 15.5%, and the total is 74% instead of 80%.",
-    "how": "Same SIR code with the rate switched at day 60: peak 0.088, final 0.742.",
-    "source": "https://en.wikipedia.org/wiki/Compartmental_models_(epidemiology)"
-   }
-  ]
- },
- {
-  "slug": "cold-through-the-seats",
-  "title": "How fast does a cold cross the classroom?",
-  "name": "Seat by Seat",
-  "area": "school",
-  "number": {
-   "var": "rows",
-   "guess": 6,
-   "note": "how many rows of desks your classroom has",
-   "range": [
-    3,
-    12,
-    1
-   ],
-   "ask": "I drew {v} rows. How many does your room have?",
-   "go": "That's my room",
-   "unit": "{v} rows"
-  },
-  "whatifs": [
-   {
-    "mode": "swap",
-    "whatif": "everybody swaps seats every lesson?",
-    "mystery": "Stuck in seats, a cold has to crawl. What happens when the sick kids get scattered?",
-    "search": "exponential vs polynomial growth",
-    "bet": {
-     "q": "Ten days in a huge hall. Fixed seats or swapping seats: which has more sick kids?",
-     "sides": [
-      "Fixed seats",
-      "Swapping, by miles"
-     ],
-     "answer": 1
-    },
-    "next": "set swap_seats = True and race the two counters",
-    "own": null
-   },
-   {
-    "mode": "corner",
-    "whatif": "the first sick kid sits in a corner, not the middle?",
-    "mystery": "Same room, same cold. Does it matter where it starts?",
-    "search": "graph distance grid",
-    "bet": {
-     "q": "From a corner instead of the middle, does the cold take about the same time to reach everyone, or about double?",
-     "sides": [
-      "About the same",
-      "About double"
-     ],
-     "answer": 1
-    },
-    "next": "move the first red dot to the middle and count the days again",
-    "own": null
-   },
-   {
-    "mode": "lunch",
-    "whatif": "the sick kid eats lunch with a friend across the room?",
-    "mystery": "One link that jumps the whole room. How much can one friendship do?",
-    "search": "small world network",
-    "bet": {
-     "q": "One lunch buddy in the far corner. Does that cut the time to reach everyone by a day, or by half?",
-     "sides": [
-      "By a day",
-      "By half"
-     ],
-     "answer": 1
-    },
-    "next": "draw one line from the corner kid to the far corner and count the days again",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: desks in a square grid, and each day every sick kid gives it to the kids directly in front, behind and beside. From a corner of a 6 by 6 room it reaches the far corner on day 10; a 10 by 10 room takes 18 days.",
-    "how": "Python breadth-first search on the grid: 10 and 18.",
-    "source": "https://en.wikipedia.org/wiki/Taxicab_geometry"
-   },
-   {
-    "claim": "In a big hall with fixed seats, 221 kids are sick after 10 days (2t^2 + 2t + 1). If every sick kid infects one fresh kid a day instead, it's 1024.",
-    "how": "Python: 2*100 + 20 + 1 = 221; 2**10 = 1024.",
-    "source": "https://en.wikipedia.org/wiki/Centered_square_number"
-   },
-   {
-    "claim": "From the middle of an 11 by 11 room it reaches everyone in 10 days; from a corner of a 10 by 10 room it takes 18, about double per row.",
-    "how": "Same search: 10 vs 18. In general (n - 1) from the centre vs 2(n - 1) from a corner.",
-    "source": "https://en.wikipedia.org/wiki/Taxicab_geometry"
-   },
-   {
-    "claim": "One extra link from the corner kid to the opposite corner of a 10 by 10 room cuts the time to reach everyone from 18 days to 9.",
-    "how": "Same search with one added edge: 9.",
-    "source": "https://en.wikipedia.org/wiki/Small-world_network"
-   }
-  ]
- },
- {
-  "slug": "catch-the-dropped-note",
-  "title": "Can I catch a banknote dropped between my fingers?",
-  "name": "Too Slow",
-  "area": "body",
-  "number": {
-   "var": "reaction_ms",
-   "guess": 220,
-   "note": "your score on a reaction time test, in milliseconds",
-   "range": [
-    120,
-    400,
-    5
-   ],
-   "ask": "I guessed {v} ms. Take a reaction test. What's yours?",
-   "go": "That's my time",
-   "unit": "{v} ms"
-  },
-  "whatifs": [
-   {
-    "mode": "moon",
-    "whatif": "you try it on the Moon?",
-    "mystery": "Things fall slower up there. Slow enough for your fingers?",
-    "search": "free fall on the moon",
-    "bet": {
-     "q": "On the Moon, does the note still get past your fingers?",
-     "sides": [
-      "Yes, still too fast",
-      "No, easy catch"
-     ],
-     "answer": 1
-    },
-    "next": "set gravity to 1.62 and watch how far the note gets",
-    "own": null
-   },
-   {
-    "mode": "ruler",
-    "whatif": "you turn a ruler into a reaction timer?",
-    "mystery": "Mark the ruler in milliseconds, not centimetres. Why do the marks bunch up at one end?",
-    "search": "ruler drop test reaction time",
-    "bet": {
-     "q": "Marks for every 50 ms on the ruler. Evenly spaced, or stretching apart?",
-     "sides": [
-      "Evenly spaced",
-      "Stretching apart"
-     ],
-     "answer": 1
-    },
-    "next": "draw a tick at the fall distance for 50, 100, 150, 200 and 250 ms",
-    "own": null
-   },
-   {
-    "mode": "headstart",
-    "whatif": "the note is dropped from 30 cm above your hand?",
-    "mystery": "It's already moving when it reaches you. Does a 30 cm head start cost you 30 cm?",
-    "search": "kinematics initial velocity",
-    "bet": {
-     "q": "A 30 cm head start. Does the note get about 30 cm further past your fingers, or a lot more?",
-     "sides": [
-      "About 30 cm",
-      "A lot more"
-     ],
-     "answer": 1
-    },
-    "next": "raise drop_height from 0 to 30 and compare where the note is when your fingers close",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: free fall, no air drag, g = 9.81. In 220 ms a note falls 23.7 cm. A US bill is 15.6 cm long, so with your fingers at the bottom edge you need to react in 178 ms, and at the middle in 126 ms.",
-    "how": "Python: 0.5*9.81*0.22**2 = 0.237 m; sqrt(2*0.156/9.81) = 0.178 s; sqrt(2*0.078/9.81) = 0.126 s.",
-    "source": "https://en.wikipedia.org/wiki/Free_fall"
-   },
-   {
-    "claim": "On the Moon (g = 1.62) the note falls only 3.9 cm in 220 ms.",
-    "how": "Python: 0.5*1.62*0.22**2 = 0.039 m.",
-    "source": "https://en.wikipedia.org/wiki/Gravitation_of_the_Moon"
-   },
-   {
-    "claim": "Fall distances for 50, 100, 150, 200, 250 ms are 1.2, 4.9, 11.0, 19.6, 30.7 cm: the gaps grow.",
-    "how": "Python: 0.5*9.81*t**2.",
-    "source": "https://en.wikipedia.org/wiki/Free_fall"
-   },
-   {
-    "claim": "Dropped from 30 cm above, the note passes your fingers at 2.43 m/s and travels 77 cm in the next 220 ms, against 24 cm from rest: 53 cm more.",
-    "how": "Python: v = sqrt(2*9.81*0.3) = 2.43; 2.43*0.22 + 0.237 = 0.771 m.",
-    "source": "https://en.wikipedia.org/wiki/Equations_of_motion"
-   }
-  ]
- },
- {
-  "slug": "car-stop-for-me",
-  "title": "How far does a car go before it can stop for me?",
-  "name": "The Long Stop",
-  "area": "travel",
-  "number": {
-   "var": "speed",
-   "guess": 50,
-   "note": "the speed limit on your street, in km/h",
-   "range": [
-    20,
-    120,
-    5
-   ],
-   "ask": "I guessed {v} km/h. What's the limit on your street?",
-   "go": "That's my street",
-   "unit": "{v} km/h"
-  },
-  "whatifs": [
-   {
-    "mode": "ten",
-    "whatif": "the driver does 60 in the 50?",
-    "mystery": "Only 10 over. If the 50 car stops right at your toes, where's the 60 car at that spot?",
-    "search": "speed and stopping distance 50 vs 60",
-    "bet": {
-     "q": "The 50 km/h car just stops in time. A 60 km/h car braking the same way reaches the same spot going how fast?",
-     "sides": [
-      "Nearly stopped",
-      "About 40 km/h"
-     ],
-     "answer": 1
-    },
-    "next": "set speed to 60 and read the speed at the line where the 50 car stopped",
-    "own": null
-   },
-   {
-    "mode": "think",
-    "whatif": "you split it into thinking and braking?",
-    "mystery": "Before the brakes do anything the driver has to notice. Which part is longer?",
-    "search": "thinking distance braking distance",
-    "bet": {
-     "q": "At 30 km/h, which is longer: the distance covered while the driver reacts, or the braking?",
-     "sides": [
-      "Reacting",
-      "Braking"
-     ],
-     "answer": 0
-    },
-    "next": "colour the two parts of the bar and drag speed from 30 to 100",
-    "own": null
-   },
-   {
-    "mode": "robot",
-    "whatif": "the car reacts instantly, like a robot?",
-    "mystery": "Take away the thinking time altogether. Does the stop get cut in half?",
-    "search": "autonomous emergency braking distance",
-    "bet": {
-     "q": "At 100 km/h with zero reaction time. Is the stopping distance cut in half?",
-     "sides": [
-      "Yes, about half",
-      "No, only a third off"
-     ],
-     "answer": 1
-    },
-    "next": "set reaction to 0 and compare the bars at 100",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: the driver takes 1 second to react, then brakes at 7 m/s^2 (dry road, good tyres). At 50 km/h that's 13.9 m reacting plus 13.8 m braking, 27.7 m in all.",
-    "how": "Python: v = 50/3.6; v*1 + v**2/14.",
-    "source": "https://en.wikipedia.org/wiki/Braking_distance"
-   },
-   {
-    "claim": "A car at 60 km/h, same reaction and brakes, is still doing 40 km/h at the point where the 50 km/h car has stopped.",
-    "how": "Python: 16.67 m reacting leaves 11.0 m of braking; sqrt(16.67**2 - 2*7*11.0)*3.6 = 40.0.",
-    "source": "https://en.wikipedia.org/wiki/Braking_distance"
-   },
-   {
-    "claim": "At 30 km/h the reaction distance (8.3 m) is longer than the braking distance (5.0 m). Braking overtakes it above about 50 km/h.",
-    "how": "Python: 8.33 vs 4.96; equal when v = 14 m/s = 50.4 km/h.",
-    "source": "https://en.wikipedia.org/wiki/Stopping_sight_distance"
-   },
-   {
-    "claim": "At 100 km/h, reacting takes 27.8 m and braking 55.1 m, so zero reaction time removes about a third (33.5%), not half.",
-    "how": "Python: 55.1/82.9 = 0.665.",
-    "source": "https://en.wikipedia.org/wiki/Braking_distance"
-   }
-  ]
- },
- {
-  "slug": "which-way-penalty",
-  "title": "Which way should I kick a penalty?",
-  "name": "Keeper's Guess",
-  "area": "sport",
-  "number": {
-   "var": "strong_side",
-   "guess": 8,
-   "note": "out of 10 penalties, how many you put to your strong side",
-   "range": [
-    0,
-    10,
-    1
-   ],
-   "ask": "I guessed {v} out of 10 to your strong side. What's your habit?",
-   "go": "That's my habit",
-   "unit": "{v} in 10 strong side"
-  },
-  "whatifs": [
-   {
-    "mode": "always",
-    "whatif": "you always go to your strong side?",
-    "mystery": "It's your best shot. So why would going there every time score less?",
-    "search": "mixed strategy penalty kicks",
-    "bet": {
-     "q": "Against a keeper who knows your habits: always your strong side, or mix it up?",
-     "sides": [
-      "Always strong side",
-      "Mix it up"
-     ],
-     "answer": 1
-    },
-    "next": "drag strong_side from 10 down to 6 and watch the goals bar",
-    "own": null
-   },
-   {
-    "mode": "keeper",
-    "whatif": "you're the keeper instead?",
-    "mystery": "The ball takes under half a second. You have to pick before the kick. How often should you dive to their strong side?",
-    "search": "game theory penalty kicks Palacios-Huerta",
-    "bet": {
-     "q": "As keeper: dive to the kicker's strong side every time, or about 6 times in 10?",
-     "sides": [
-      "Every time",
-      "About 6 in 10"
-     ],
-     "answer": 1
-    },
-    "next": "swap roles and drag keeper_dives to find where the kicker can't gain either way",
-    "own": {
-     "var": "keeper_dives",
-     "guess": 10,
-     "note": "out of 10 dives, how many go to the kicker's strong side",
-     "range": [
-      0,
-      10,
-      1
-     ],
-     "ask": "I sent the keeper to the strong side {v} times in 10. Find the mix the kicker can't beat."
-    }
-   },
-   {
-    "mode": "pattern",
-    "whatif": "you go strong, weak, strong, weak?",
-    "mystery": "Your split is fine. But it has a pattern. What does a keeper who spots it do to you?",
-    "search": "why randomness matters in game theory",
-    "bet": {
-     "q": "Same 6 in 10 split, but in a fixed pattern the keeper has spotted. Still 80% goals?",
-     "sides": [
-      "Yes, same split",
-      "No, far fewer"
-     ],
-     "answer": 1
-    },
-    "next": "set pattern = True so the keeper always knows, and count the goals",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: scoring rates from Palacios-Huerta's study of 1417 professional penalties: strong (natural) side 95.0% if the keeper goes the other way and 69.9% if the keeper goes with you; weak side 92.9% and 58.3%. The keeper in the scene knows your split and dives to whichever side hurts you more.",
-    "how": "Rates as reported in Palacios-Huerta (2003), Professionals Play Minimax. Not opened in this run; treat as model inputs.",
-    "source": "https://doi.org/10.1111/1467-937X.00249"
-   },
-   {
-    "claim": "Against that keeper, the best split is 58% strong side, scoring 79.6%. Always strong side scores 69.9%; 8 in 10 scores 74.5%.",
-    "how": "Python: p = (92.91-58.30)/(92.91-58.30+94.97-69.92) = 0.580; value 79.57; min of the two keeper replies at each split.",
-    "source": "https://en.wikipedia.org/wiki/Matching_pennies"
-   },
-   {
-    "claim": "The keeper's best mix is to dive to the kicker's strong side 61% of the time; then no split helps the kicker past 79.6%.",
-    "how": "Python: q = (94.97-58.30)/(94.97-58.30+92.91-69.92) = 0.615.",
-    "source": "https://en.wikipedia.org/wiki/Minimax"
-   },
-   {
-    "claim": "If the keeper always knows which side is coming, a 58/42 split scores only 65.0%.",
-    "how": "Python: 0.58*69.92 + 0.42*58.30 = 65.04.",
-    "source": "https://en.wikipedia.org/wiki/Mixed_strategy"
-   },
-   {
-    "claim": "A penalty is 11 m. At 25 m/s (90 km/h) the ball takes 0.44 s, about as long as reacting and diving, so keepers commit before the kick.",
-    "how": "Python: 11/25 = 0.44.",
-    "source": "https://en.wikipedia.org/wiki/Penalty_kick_(association_football)"
-   }
-  ]
- },
- {
-  "slug": "starting-gun-late",
-  "title": "Do I hear the starting gun later than lane one?",
-  "name": "Late to the Bang",
-  "area": "sport",
-  "number": {
-   "var": "metres_away",
-   "guess": 10,
-   "note": "how far you are from the starter, in metres",
-   "range": [
-    1,
-    100,
-    1
-   ],
-   "ask": "I put you {v} metres from the gun. How far is the far lane at your track?",
-   "go": "That's how far",
-   "unit": "{v} metres away"
-  },
-  "whatifs": [
-   {
-    "mode": "thunder",
-    "whatif": "you count the seconds after lightning?",
-    "mystery": "Flash, then wait, then bang. What is the wait telling you?",
-    "search": "how far away is lightning count seconds",
-    "bet": {
-     "q": "Five seconds between flash and thunder. Is the strike nearer 500 metres or 1.7 km?",
-     "sides": [
-      "500 metres",
-      "1.7 km"
-     ],
-     "answer": 1
-    },
-    "next": "set metres_away to 1700 and time the gap between the flash and the ring reaching you",
-    "own": null
-   },
-   {
-    "mode": "echo",
-    "whatif": "you shout at a wall and wait for the echo?",
-    "mystery": "Close to a wall you hear no echo at all. How far back before your own voice comes back to you?",
-    "search": "echo minimum distance",
-    "bet": {
-     "q": "To hear a separate echo you need about a tenth of a second. Is a wall 5 metres away far enough?",
-     "sides": [
-      "Yes",
-      "No, about 17 m"
-     ],
-     "answer": 1
-    },
-    "next": "walk the wall back from 5 metres until the round trip takes 0.1 seconds",
-    "own": null
-   },
-   {
-    "mode": "watch",
-    "whatif": "the timekeeper at the finish starts the watch on the bang?",
-    "mystery": "A hand-timer stands 100 m from the gun. Starting on the sound, how much time do they give away?",
-    "search": "hand timing vs electronic timing athletics",
-    "bet": {
-     "q": "Timing a 100 m by the bang from the finish line. Off by a hundredth of a second, or more than a quarter?",
-     "sides": [
-      "A hundredth",
-      "More than a quarter"
-     ],
-     "answer": 1
-    },
-    "next": "set metres_away to 100 and compare the gap with the 0.01 on the scoreboard",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: sound travels at 343 m/s (air at 20 C). A runner 10 m from the gun hears it 29 ms after one standing next to it. Races are timed to 10 ms.",
-    "how": "Python: 10/343 = 0.0292 s.",
-    "source": "https://en.wikipedia.org/wiki/Speed_of_sound"
-   },
-   {
-    "claim": "Five seconds of sound travel is 1715 m.",
-    "how": "Python: 5*343.",
-    "source": "https://en.wikipedia.org/wiki/Thunder"
-   },
-   {
-    "claim": "Model: you hear an echo as separate if it comes back about 0.1 s later. That needs a wall about 17 m away (34 m round trip). At 5 m it's back in 29 ms.",
-    "how": "Python: 343*0.1/2 = 17.2; 10/343 = 0.029.",
-    "source": "https://en.wikipedia.org/wiki/Echo"
-   },
-   {
-    "claim": "Sound takes 0.29 s to cover 100 m, so a watch started on the bang at the finish reads 0.29 s too fast.",
-    "how": "Python: 100/343 = 0.2915.",
-    "source": "https://en.wikipedia.org/wiki/Fully_automatic_time"
-   }
-  ]
- },
- {
-  "slug": "green-light-wait",
-  "title": "Why am I still stuck after the light goes green?",
-  "name": "The Green Wave",
-  "area": "travel",
-  "number": {
-   "var": "cars_ahead",
-   "guess": 8,
-   "note": "how many cars are usually in front of you at the lights",
-   "range": [
-    0,
-    30,
-    1
-   ],
-   "ask": "I put {v} cars in front. How long is the queue at your lights?",
-   "go": "That's my queue",
-   "unit": "{v} cars ahead"
-  },
-  "whatifs": [
-   {
-    "mode": "together",
-    "whatif": "everyone hits the pedal at the same instant?",
-    "mystery": "Every driver waits for the car in front to move. What if nobody waited?",
-    "search": "traffic light startup lost time",
-    "bet": {
-     "q": "A 20-second green. If all the cars started together, would about the same number get through, or more than double?",
-     "sides": [
-      "About the same",
-      "More than double"
-     ],
-     "answer": 1
-    },
-    "next": "set reaction to 0 and count the cars over the line in 20 seconds",
-    "own": null
-   },
-   {
-    "mode": "wave",
-    "whatif": "you watch the brake lights instead of the cars?",
-    "mystery": "The cars go forwards. Something else goes the other way. What is it?",
-    "search": "traffic wave",
-    "bet": {
-     "q": "When the light goes green, the 'go' moves through the queue. Which way?",
-     "sides": [
-      "Forwards with the cars",
-      "Backwards"
-     ],
-     "answer": 1
-    },
-    "next": "colour each car the moment it starts and watch which way the colour runs",
-    "own": null
-   },
-   {
-    "mode": "squeeze",
-    "whatif": "it's a hand squeeze going round your class?",
-    "mystery": "Hold hands in a ring and pass a squeeze on. It's the same queue with no cars.",
-    "search": "reaction time chain hand squeeze experiment",
-    "bet": {
-     "q": "A squeeze passed round 30 people. Under 2 seconds, or more like 6?",
-     "sides": [
-      "Under 2 seconds",
-      "More like 6"
-     ],
-     "answer": 1
-    },
-    "next": "swap the cars for a ring of 30 dots that each wait 0.2 seconds",
-    "own": {
-     "var": "ring",
-     "guess": 30,
-     "note": "how many people are in the ring",
-     "range": [
-      5,
-      60,
-      1
-     ],
-     "ask": "I put {v} of you in the ring. How many are in your class?"
-    }
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: cars queue 7 m apart, each driver starts 1 second after the car in front, then speeds up at 2 m/s^2 to 50 km/h. With 8 cars ahead you start 8 seconds after green.",
-    "how": "Arithmetic: 8 drivers at 1 s each.",
-    "source": "https://en.wikipedia.org/wiki/Traffic_wave"
-   },
-   {
-    "claim": "In that model 12 cars cross the line in a 20 s green. If every car started at the same instant, 34 would.",
-    "how": "Python: count cars whose start delay plus time to cover 7 m per place is under 20 s: 12 vs 34.",
-    "source": "https://en.wikipedia.org/wiki/Traffic_flow"
-   },
-   {
-    "claim": "The start moves back through the queue one car (7 m) per second: backwards at about 25 km/h.",
-    "how": "Python: 7*3.6 = 25.2.",
-    "source": "https://en.wikipedia.org/wiki/Traffic_wave"
-   },
-   {
-    "claim": "Model: each person takes 0.2 s to feel a squeeze and pass it on. 30 people take 6 s.",
-    "how": "Python: 30*0.2.",
-    "source": "https://en.wikipedia.org/wiki/Mental_chronometry"
-   }
-  ]
- },
- {
-  "slug": "more-buttons-slower",
-  "title": "Why am I slower when there are more buttons?",
-  "name": "Too Many Buttons",
-  "area": "games",
-  "number": {
-   "var": "choices",
-   "guess": 4,
-   "note": "how many buttons or options you pick between",
-   "range": [
-    1,
-    32,
-    1
-   ],
-   "ask": "I gave you {v} choices. How many are on your screen?",
-   "go": "That's my screen",
-   "unit": "{v} choices"
-  },
-  "whatifs": [
-   {
-    "mode": "hundred",
-    "whatif": "the menu has 100 things on it?",
-    "mystery": "Ten times the choices. Ten times the wait?",
-    "search": "Hick's law",
-    "bet": {
-     "q": "100 choices instead of 10. Ten times slower, or less than twice?",
-     "sides": [
-      "Ten times slower",
-      "Less than twice"
-     ],
-     "answer": 1
-    },
-    "next": "set choices to 100 and compare the two bars",
-    "own": null
-   },
-   {
-    "mode": "unsorted",
-    "whatif": "the list isn't in any order?",
-    "mystery": "Hick's rule works when you know where things are. What if you have to read down the list?",
-    "search": "linear search vs binary search",
-    "bet": {
-     "q": "100 names in no order. On average, how many do you read before you find yours?",
-     "sides": [
-      "About 7",
-      "About 50"
-     ],
-     "answer": 1
-    },
-    "next": "shuffle the list, search it a thousand times, and average the count",
-    "own": null
-   },
-   {
-    "mode": "split",
-    "whatif": "you split one big menu into two small ones?",
-    "mystery": "Pick a group, then pick the thing. Two easy choices instead of one hard one. Quicker?",
-    "search": "menu depth vs breadth Hick's law",
-    "bet": {
-     "q": "One menu of 100, or a menu of 10 that opens another menu of 10. Which is quicker by this rule?",
-     "sides": [
-      "One menu of 100",
-      "Two menus of 10"
-     ],
-     "answer": 0
-    },
-    "next": "add the times for two picks from 10 and put them next to one pick from 100",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: Hick's law, time = 0.2 s + 0.15 s x log2(choices + 1). The two constants are typical made-up values; the log shape is the law. 1 choice 0.35 s, 4 choices 0.55 s, 8 choices 0.68 s.",
-    "how": "Python: 0.2 + 0.15*log2(n+1).",
-    "source": "https://en.wikipedia.org/wiki/Hick%27s_law"
-   },
-   {
-    "claim": "By that rule 100 choices take 1.20 s and 10 take 0.72 s: 1.67 times slower, not 10.",
-    "how": "Python: 1.199/0.719 = 1.667.",
-    "source": "https://en.wikipedia.org/wiki/Hick%27s_law"
-   },
-   {
-    "claim": "Searching an unsorted list of 100 for one name takes 50.5 looks on average.",
-    "how": "Exact: (1 + 100)/2.",
-    "source": "https://en.wikipedia.org/wiki/Linear_search"
-   },
-   {
-    "claim": "Two picks from 10 take 1.44 s by the rule, slower than one pick from 100 (1.20 s), because each pick pays the fixed 0.2 s again.",
-    "how": "Python: 2*0.719 = 1.438 vs 1.199.",
-    "source": "https://en.wikipedia.org/wiki/Hick%27s_law"
-   }
-  ]
- },
- {
-  "slug": "best-reaction-score",
-  "title": "I hit 180 ms once. Is that my real reaction time?",
-  "name": "One Lucky Click",
-  "area": "games",
-  "number": {
-   "var": "tries",
-   "guess": 20,
-   "note": "how many goes you have at the reaction test",
-   "range": [
-    1,
-    200,
-    1
-   ],
-   "ask": "I gave you {v} tries. How many do you usually take?",
-   "go": "That's how many",
-   "unit": "{v} tries"
-  },
-  "whatifs": [
-   {
-    "mode": "more",
-    "whatif": "you take 200 tries?",
-    "mystery": "Your average settles down. Does your best score settle too?",
-    "search": "expected minimum of normal samples",
-    "bet": {
-     "q": "From 20 tries to 200. Does your best score stay put, or keep dropping?",
-     "sides": [
-      "Stays put",
-      "Keeps dropping"
-     ],
-     "answer": 1
-    },
-    "next": "plot best-so-far and average-so-far against tries out to 200",
-    "own": null
-   },
-   {
-    "mode": "friend",
-    "whatif": "your friend really is faster, but takes 5 tries to your 100?",
-    "mystery": "They're 10 ms quicker than you, every day of the week. Can stubbornness beat that?",
-    "search": "regression to the mean best score",
-    "bet": {
-     "q": "You're 10 ms slower but take 100 tries to their 5. Who posts the better best score?",
-     "sides": [
-      "Your friend",
-      "You"
-     ],
-     "answer": 1
-    },
-    "next": "give yourself 100 tries and your friend 5, a thousand times over, and count who wins",
-    "own": null
-   },
-   {
-    "mode": "guess",
-    "whatif": "you stop reacting and just guess when it'll turn green?",
-    "mystery": "Click at random and sometimes you'll land right after the change. How often?",
-    "search": "false start rule 0.1 seconds",
-    "bet": {
-     "q": "30 blind guesses. Will one probably land under 100 ms, a time no human can react in?",
-     "sides": [
-      "Probably",
-      "Probably not"
-     ],
-     "answer": 0
-    },
-    "next": "click at random times 30 times and mark the ones that land just after green",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: every try is your true speed plus luck, a normal spread with mean 250 ms and standard deviation 30 ms. The best of 20 tries averages 194 ms, 56 ms better than what you really are.",
-    "how": "Python, seeded simulation: mean of the minimum of 20 draws = 194.",
-    "source": "https://en.wikipedia.org/wiki/Order_statistic"
-   },
-   {
-    "claim": "The expected best keeps falling with more tries: 215 (5 tries), 194 (20), 185 (40), 175 (100), 168 (200). The average stays at 250.",
-    "how": "Same simulation.",
-    "source": "https://en.wikipedia.org/wiki/Regression_toward_the_mean"
-   },
-   {
-    "claim": "Someone with mean 250 taking 100 tries beats the best of someone with mean 240 taking 5 tries about 90% of the time.",
-    "how": "Python: 20,000 seeded match-ups, 90.4%.",
-    "source": "https://en.wikipedia.org/wiki/Order_statistic"
-   },
-   {
-    "claim": "Model: the screen turns green at a random moment in a 3 s window and you click at a random moment in it, so a click lands in the 100 ms after green 1 time in 30. In 30 guesses at least one does 64% of the time.",
-    "how": "Python: 1 - (29/30)**30 = 0.638.",
-    "source": "https://en.wikipedia.org/wiki/False_start"
    }
   ]
  },
@@ -1401,6 +283,18 @@
     "own": null
    }
   ],
+  "concepts": [
+   "big numbers",
+   "ratios"
+  ],
+  "explain": {
+   "point": "At 70 beats a minute for 80 years, your heart beats about 2.9 billion times.",
+   "steps": [
+    "ask it: how many heartbeats do I get in a lifetime?",
+    "tick a counter through a minute, a day, a year",
+    "jump to 80 years and watch it pass 2.9 billion"
+   ]
+  },
   "facts": [
    {
     "claim": "At 70 beats a minute for 80 years a heart beats 2.9 billion times. (Resting rate only; real days have faster stretches.)",
@@ -1421,481 +315,6 @@
     "claim": "At a steady 70 a minute the billionth beat comes at 27.2 years (earlier in real life, since children's hearts beat faster).",
     "how": "Python: 1e9/(70*525960) = 27.16.",
     "source": "https://en.wikipedia.org/wiki/Heart_rate"
-   }
-  ]
- },
- {
-  "slug": "pulse-changes-every-count",
-  "title": "Why is my pulse different every time I count it?",
-  "name": "Six Second Pulse",
-  "area": "body",
-  "number": {
-   "var": "count_for",
-   "guess": 6,
-   "note": "how many seconds you count your pulse for",
-   "range": [
-    3,
-    60,
-    1
-   ],
-   "ask": "I counted for {v} seconds. How long do you count for?",
-   "go": "That's how I count",
-   "unit": "a {v}-second count"
-  },
-  "whatifs": [
-   {
-    "mode": "stopwatch",
-    "whatif": "you time ten beats instead of counting for ten seconds?",
-    "mystery": "Same ten seconds of your life, measured the other way round. Is one way sharper?",
-    "search": "measuring heart rate count vs timing",
-    "bet": {
-     "q": "Count beats in a fixed time, or time a fixed number of beats. About equally good, or is one far sharper?",
-     "sides": [
-      "About equal",
-      "Timing is far sharper"
-     ],
-     "answer": 1
-    },
-    "next": "time 10 beats with a stopwatch that's 0.1 seconds off and see how far the answer moves",
-    "own": null
-   },
-   {
-    "mode": "average",
-    "whatif": "you take three 6-second counts and average them?",
-    "mystery": "Three rough counts or one longer one. Same 18 seconds of counting. Which wins?",
-    "search": "quantization error averaging",
-    "bet": {
-     "q": "Three 6-second counts averaged, or one 18-second count. Which lands closer?",
-     "sides": [
-      "Three short ones",
-      "One long one"
-     ],
-     "answer": 1
-    },
-    "next": "run both a thousand times from random starts and compare how far off they land",
-    "own": null
-   },
-   {
-    "mode": "fast",
-    "whatif": "it's a hummingbird's heart, 1200 beats a minute?",
-    "mystery": "A count that's off by a few beats. Does that matter more for a slow heart or a fast one?",
-    "search": "relative error measurement",
-    "bet": {
-     "q": "A 15-second count can be 4 beats a minute off. Does that hurt more for a slow heart or a fast one?",
-     "sides": [
-      "A slow heart",
-      "A fast one"
-     ],
-     "answer": 0
-    },
-    "next": "set pulse to 40, then 1200, and show the error as a slice of the true number",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: a perfectly steady heart; you count the beats that land inside your window and scale up to a minute. A 6-second count can only give multiples of 10, so a true 75 reads 70 or 80 and never 75. A 15-second count reads 72 or 76; a 60-second count reads 75.",
-    "how": "Python: counted beats in a window from 2000 random start points.",
-    "source": "https://en.wikipedia.org/wiki/Quantization_(signal_processing)"
-   },
-   {
-    "claim": "Timing 10 beats at 72 a minute with a stopwatch that is 0.1 s off gives 71.1 to 72.9, within 1 beat a minute. Counting beats for 6 seconds is off by 4 on average (root mean square).",
-    "how": "Python: 600/(8.33 +- 0.1); RMS error of the 6 s count over 20,000 random starts = 4.0.",
-    "source": "https://en.wikipedia.org/wiki/Pulse"
-   },
-   {
-    "claim": "For a true 72, the average of three 6-second counts is off by 2.3 (RMS); one 18-second count is off by 1.6.",
-    "how": "Same simulation: 2.32 vs 1.63.",
-    "source": "https://en.wikipedia.org/wiki/Quantization_(signal_processing)"
-   },
-   {
-    "claim": "An error of 4 beats a minute is 10% of a pulse of 40 and 0.3% of a pulse of 1200.",
-    "how": "Python: 4/40, 4/1200.",
-    "source": "https://en.wikipedia.org/wiki/Approximation_error"
-   }
-  ]
- },
- {
-  "slug": "heart-in-time-with-song",
-  "title": "Does my heart ever beat in time with the song?",
-  "name": "Off the Beat",
-  "area": "music",
-  "number": {
-   "var": "pulse",
-   "guess": 70,
-   "note": "your pulse right now, in beats a minute",
-   "range": [
-    40,
-    200,
-    1
-   ],
-   "ask": "I guessed {v} beats a minute. What's yours right now?",
-   "go": "That's my pulse",
-   "unit": "{v} beats a minute"
-  },
-  "whatifs": [
-   {
-    "mode": "one",
-    "whatif": "your pulse is one beat a minute different?",
-    "mystery": "70 to 71 is nothing. So why does the lining-up go so wrong?",
-    "search": "least common multiple rhythm",
-    "bet": {
-     "q": "Nudge your pulse from 70 to 71. Do the two beats land together a bit less often, or ten times less?",
-     "sides": [
-      "A bit less often",
-      "Ten times less"
-     ],
-     "answer": 1
-    },
-    "next": "change pulse from 70 to 71 and count the seconds between the flashes",
-    "own": null
-   },
-   {
-    "mode": "drift",
-    "whatif": "you run to the song, a couple of steps a minute slow?",
-    "mystery": "Your feet and the beat start together and slide apart. When do they find each other again?",
-    "search": "beat frequency",
-    "bet": {
-     "q": "118 steps a minute to a 120 song. Back in step every 30 seconds, or every 2 minutes?",
-     "sides": [
-      "Every 30 seconds",
-      "Every 2 minutes"
-     ],
-     "answer": 0
-    },
-    "next": "set pulse to 118 and plot the gap between your beat and the song's",
-    "own": null
-   },
-   {
-    "mode": "blinkers",
-    "whatif": "it's two cars' indicators at a red light?",
-    "mystery": "Two blinkers, nearly the same speed. They go in step, out of step, in step. How long is one round?",
-    "search": "phase drift turn signals synchronize",
-    "bet": {
-     "q": "One indicator blinks 85 times a minute, the other 90. How often do they blink together?",
-     "sides": [
-      "Every 12 seconds",
-      "Never again"
-     ],
-     "answer": 0
-    },
-    "next": "set the two rates to 85 and 90 and mark each blink they share",
-    "own": {
-     "var": "blinks",
-     "guess": 85,
-     "note": "how many times a minute the first indicator blinks",
-     "range": [
-      60,
-      120,
-      1
-     ],
-     "ask": "I set the first blinker to {v} a minute, the other to 90. Change it and time the gap."
-    }
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: both beats perfectly steady and starting together; the song is 120 beats a minute. Beats at 70 and 120 a minute land together every 6 seconds (7 heartbeats, 12 song beats).",
-    "how": "Python: 60/gcd(70,120) = 6.",
-    "source": "https://en.wikipedia.org/wiki/Least_common_multiple"
-   },
-   {
-    "claim": "At 71 and 120 they land together only once every 60 seconds.",
-    "how": "Python: 60/gcd(71,120) = 60.",
-    "source": "https://en.wikipedia.org/wiki/Least_common_multiple"
-   },
-   {
-    "claim": "118 against 120 slips by one whole beat every 30 seconds.",
-    "how": "Python: 60/(120-118).",
-    "source": "https://en.wikipedia.org/wiki/Beat_(acoustics)"
-   },
-   {
-    "claim": "Blinkers at 85 and 90 a minute blink together every 12 seconds.",
-    "how": "Python: 60/gcd(85,90) = 12.",
-    "source": "https://en.wikipedia.org/wiki/Beat_(acoustics)"
-   }
-  ]
- },
- {
-  "slug": "does-exercise-use-up-heartbeats",
-  "title": "Does exercise use up my heartbeats?",
-  "name": "Beats in the Bank",
-  "area": "sport",
-  "number": {
-   "var": "sport_minutes",
-   "guess": 60,
-   "note": "how many minutes of sport you do on a normal day",
-   "range": [
-    0,
-    180,
-    5
-   ],
-   "ask": "I guessed {v} minutes of sport a day. How much do you do?",
-   "go": "That's my day",
-   "unit": "{v} minutes of sport"
-  },
-  "whatifs": [
-   {
-    "mode": "nodrop",
-    "whatif": "your resting pulse doesn't drop at all?",
-    "mystery": "An hour with your heart hammering. How much does that add to a whole day?",
-    "search": "heart rate over 24 hours",
-    "bet": {
-     "q": "An hour at 150 with no change the rest of the day. Does that add about 5% to the day's beats, or about 50%?",
-     "sides": [
-      "About 5%",
-      "About 50%"
-     ],
-     "answer": 0
-    },
-    "next": "set resting_drop to 0 and compare the two day totals",
-    "own": null
-   },
-   {
-    "mode": "year",
-    "whatif": "you count a whole year?",
-    "mystery": "A few thousand beats a day doesn't sound like much. What does it come to by your next birthday?",
-    "search": "resting heart rate and fitness",
-    "bet": {
-     "q": "With a resting pulse 10 lower, an hour of sport a day saves beats. Over a year, a day's worth or a month's worth?",
-     "sides": [
-      "About a day's worth",
-      "About a month's worth"
-     ],
-     "answer": 1
-    },
-    "next": "multiply the daily saving by 365 and count it in days of beats",
-    "own": null
-   },
-   {
-    "mode": "even",
-    "whatif": "you look for the break-even?",
-    "mystery": "Sport costs beats and a slower resting pulse pays them back. How small a drop is enough?",
-    "search": "break even analysis",
-    "bet": {
-     "q": "How far must your resting pulse fall for an hour of sport a day to cost nothing: about 4 beats, or about 15?",
-     "sides": [
-      "About 4",
-      "About 15"
-     ],
-     "answer": 0
-    },
-    "next": "lower resting_drop one beat at a time until the two totals match",
-    "own": {
-     "var": "resting_drop",
-     "guess": 10,
-     "note": "how many beats a minute your resting pulse falls when you're fit",
-     "range": [
-      0,
-      25,
-      1
-     ],
-     "ask": "I dropped your resting pulse by {v}. Find the drop where sport costs nothing."
-    }
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: 70 beats a minute at rest all day is 100,800 beats. An hour at 150 with no other change adds 4,800 beats, 4.8% more.",
-    "how": "Python: 150*60 + 70*1380 - 70*1440 = 4800.",
-    "source": "https://en.wikipedia.org/wiki/Heart_rate"
-   },
-   {
-    "claim": "Model: regular sport lowers the resting pulse by 10 (a round figure; training does lower it, by how much varies). Then a day with an hour at 150 and the rest at 60 is 91,800 beats, 9,000 fewer.",
-    "how": "Python: 150*60 + 60*1380 = 91800.",
-    "source": "https://en.wikipedia.org/wiki/Athletic_heart_syndrome"
-   },
-   {
-    "claim": "9,000 beats a day saved is 3.3 million a year, about 33 days of beating at 70.",
-    "how": "Python: 9000*365/100800 = 32.6.",
-    "source": "https://en.wikipedia.org/wiki/Heart_rate"
-   },
-   {
-    "claim": "Break-even: the resting pulse only has to fall 3.5 beats a minute for the hour of sport to cost no extra beats.",
-    "how": "Python: (150-70)*60/1380 = 3.48.",
-    "source": "https://en.wikipedia.org/wiki/Break-even"
-   }
-  ]
- },
- {
-  "slug": "blood-lap-of-my-body",
-  "title": "How long does my blood take to go round my body?",
-  "name": "One Lap",
-  "area": "body",
-  "number": {
-   "var": "pulse",
-   "guess": 70,
-   "note": "your resting pulse, in beats a minute",
-   "range": [
-    40,
-    200,
-    1
-   ],
-   "ask": "I guessed {v} beats a minute. What's yours?",
-   "go": "That's my pulse",
-   "unit": "{v} beats a minute"
-  },
-  "whatifs": [
-   {
-    "mode": "sprint",
-    "whatif": "you're sprinting?",
-    "mystery": "Your heart goes faster and pushes more each beat. How short does a lap get?",
-    "search": "cardiac output during exercise",
-    "bet": {
-     "q": "Flat out at 180. Is a lap down to about 15 seconds, or still most of a minute?",
-     "sides": [
-      "About 15 seconds",
-      "Most of a minute"
-     ],
-     "answer": 0
-    },
-    "next": "set pulse to 180 and per_beat to 110 and time the dot round the loop",
-    "own": null
-   },
-   {
-    "mode": "cell",
-    "whatif": "you follow one red blood cell for its whole life?",
-    "mystery": "A red blood cell lasts about four months. How many laps is that?",
-    "search": "red blood cell lifespan",
-    "bet": {
-     "q": "One red blood cell, 120 days. Thousands of laps, or over a hundred thousand?",
-     "sides": [
-      "Thousands",
-      "Over a hundred thousand"
-     ],
-     "answer": 1
-    },
-    "next": "count laps per day and multiply by 120",
-    "own": null
-   },
-   {
-    "mode": "tap",
-    "whatif": "you race your heart against the kitchen tap?",
-    "mystery": "A tap looks like nothing much. A heart sounds mighty. Which one moves more in a minute?",
-    "search": "cardiac output litres per minute",
-    "bet": {
-     "q": "Your resting heart, or a kitchen tap on full at 10 litres a minute. Which moves more liquid?",
-     "sides": [
-      "My heart",
-      "The tap"
-     ],
-     "answer": 1
-    },
-    "next": "fill two buckets, one at pulse times per_beat and one at 10 litres a minute",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: 5 litres of blood, 70 ml pushed out per beat, and a lap means the heart has pumped the whole 5 litres once. At 70 beats a minute that's 4.9 litres a minute, so one lap takes about 61 seconds.",
-    "how": "Python: 5000/(70*70) = 1.02 min.",
-    "source": "https://en.wikipedia.org/wiki/Cardiac_output"
-   },
-   {
-    "claim": "Model for sprinting: 180 beats a minute and 110 ml per beat is 19.8 litres a minute, a lap in 15 seconds.",
-    "how": "Python: 5/(180*0.110)*60 = 15.2 s.",
-    "source": "https://en.wikipedia.org/wiki/Cardiac_output"
-   },
-   {
-    "claim": "At one lap every 61 seconds, 120 days is about 169,000 laps.",
-    "how": "Python: 120*1440/1.02 = 169,344.",
-    "source": "https://en.wikipedia.org/wiki/Red_blood_cell"
-   },
-   {
-    "claim": "A resting heart moves 4.9 litres a minute, about half of a tap running at 10 litres a minute (the tap figure is a model value; taps vary).",
-    "how": "Python: 70*70/1000 = 4.9.",
-    "source": "https://en.wikipedia.org/wiki/Cardiac_output"
-   }
-  ]
- },
- {
-  "slug": "pulse-in-my-wrist",
-  "title": "Is the pulse in my wrist the blood from that heartbeat?",
-  "name": "The Wave in My Wrist",
-  "area": "body",
-  "number": {
-   "var": "arm",
-   "guess": 80,
-   "note": "centimetres from your chest to your wrist",
-   "range": [
-    50,
-    110,
-    1
-   ],
-   "ask": "I measured {v} cm from chest to wrist. Measure yours.",
-   "go": "That's my arm",
-   "unit": "{v} cm"
-  },
-  "whatifs": [
-   {
-    "mode": "ankle",
-    "whatif": "you feel your neck and your ankle at the same time?",
-    "mystery": "One beat, two places. Do they tick together?",
-    "search": "pulse transit time",
-    "bet": {
-     "q": "Fingers on your neck and your ankle. Same instant, or does the ankle come later?",
-     "sides": [
-      "Same instant",
-      "The ankle's later"
-     ],
-     "answer": 1
-    },
-    "next": "add a second path of 130 cm and flash each spot when the wave gets there",
-    "own": null
-   },
-   {
-    "mode": "stiff",
-    "whatif": "your arteries were stiff, like old pipes?",
-    "mystery": "Doctors time this wave to see how stiff your arteries are. Which way does stiff move it?",
-    "search": "pulse wave velocity arterial stiffness",
-    "bet": {
-     "q": "Stiffer pipes. Does the pulse reach your wrist sooner, or later?",
-     "sides": [
-      "Sooner",
-      "Later"
-     ],
-     "answer": 0
-    },
-    "next": "multiply stiffness by 4 and watch the wave speed",
-    "own": null
-   },
-   {
-    "mode": "hose",
-    "whatif": "it's a garden hose that's already full?",
-    "mystery": "Open the tap and water comes out the far end at once. Is it the water that just left the tap?",
-    "search": "pressure wave vs flow velocity",
-    "bet": {
-     "q": "A full 20-metre hose. You open the tap. How long until water that just left the tap reaches the end?",
-     "sides": [
-      "Straight away",
-      "About 10 seconds"
-     ],
-     "answer": 1
-    },
-    "next": "colour the new water red and watch how long it takes to get to the end",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: the pulse is a pressure wave moving along the artery wall at 7 m/s (young adults are roughly 5 to 8), while the blood itself moves at about 0.3 m/s on average. Over 80 cm the wave takes 0.11 s; the blood takes 2.7 s, about three beats later.",
-    "how": "Python: 0.8/7 = 0.114; 0.8/0.3 = 2.67; 2.67/(60/70) = 3.1 beats. Speeds are model values.",
-    "source": "https://en.wikipedia.org/wiki/Pulse_wave_velocity"
-   },
-   {
-    "claim": "In the same model the wave reaches an ankle 130 cm from the heart 0.16 s after it passes the neck 15 cm away.",
-    "how": "Python: (1.30 - 0.15)/7 = 0.164.",
-    "source": "https://en.wikipedia.org/wiki/Pulse_wave_velocity"
-   },
-   {
-    "claim": "The wave speed goes up with the square root of the wall's stiffness (Moens-Korteweg), so 4 times stiffer is twice as fast and the pulse arrives sooner.",
-    "how": "Formula c = sqrt(E h / (rho d)); sqrt(4) = 2.",
-    "source": "https://en.wikipedia.org/wiki/Moens%E2%80%93Korteweg_equation"
-   },
-   {
-    "claim": "Model hose: 20 m long, 13 mm inside, 15 litres a minute. It holds 2.65 litres, so new water takes 10.6 s to reach the end, while the push arrives in a small fraction of a second.",
-    "how": "Python: pi*0.0065**2*20*1000 = 2.65 L; 2.65/15*60 = 10.6 s.",
-    "source": "https://en.wikipedia.org/wiki/Water_hammer"
    }
   ]
  },
@@ -1967,6 +386,18 @@
     "own": null
    }
   ],
+  "concepts": [
+   "ratios",
+   "counting"
+  ],
+  "explain": {
+   "point": "Sleeping 8 hours a night, a 15-year-old has already spent 5 years asleep, a third of their life.",
+   "steps": [
+    "ask it: how much of my life have I spent asleep?",
+    "shade a third of every year of your life dark",
+    "slide the dark parts together into 5 whole years"
+   ]
+  },
   "facts": [
    {
     "claim": "At 8 hours a night, a 15-year-old has been asleep for 5 years: a third of everything.",
@@ -1987,289 +418,6 @@
     "claim": "Model: a koala sleeps 20 hours a day (sources give 18 to 22). A 12-year-old koala has been awake for 2 years.",
     "how": "Python: 12*4/24 = 2.",
     "source": "https://en.wikipedia.org/wiki/Koala"
-   }
-  ]
- },
- {
-  "slug": "catch-up-sleep-weekend",
-  "title": "Can I catch up on sleep at the weekend?",
-  "name": "The Sleep Debt",
-  "area": "school",
-  "number": {
-   "var": "school_night",
-   "guess": 7,
-   "note": "how many hours you sleep on a school night",
-   "range": [
-    4,
-    10,
-    0.5
-   ],
-   "ask": "I guessed {v} hours on a school night. What do you really get?",
-   "go": "That's my night",
-   "unit": "{v} hours a night"
-  },
-  "whatifs": [
-   {
-    "mode": "even",
-    "whatif": "you look for the number that makes it even?",
-    "mystery": "Two long lie-ins against five short nights. How much school-night sleep makes the weekend exactly cover it?",
-    "search": "sleep debt",
-    "bet": {
-     "q": "What school-night sleep lets two 11-hour weekend nights cover the week: 7 and a half hours, or over 8?",
-     "sides": [
-      "7 and a half",
-      "Over 8"
-     ],
-     "answer": 1
-    },
-    "next": "drag school_night up until the debt line ends each week back at zero",
-    "own": null
-   },
-   {
-    "mode": "year",
-    "whatif": "you count a whole school year?",
-    "mystery": "Six hours short every week. What is that in whole nights by summer?",
-    "search": "chronic sleep restriction teenagers",
-    "bet": {
-     "q": "Over a 39-week school year, is the missing sleep about a week of nights, or nearly a month?",
-     "sides": [
-      "About a week",
-      "Nearly a month"
-     ],
-     "answer": 1
-    },
-    "next": "run the debt line for 39 weeks and divide by 9",
-    "own": null
-   },
-   {
-    "mode": "jetlag",
-    "whatif": "you count the lie-ins as flights?",
-    "mystery": "Sleeping two hours later on Saturday is like flying two time zones west on Friday night and back on Sunday. How far do you fly in a year?",
-    "search": "social jet lag",
-    "bet": {
-     "q": "Two hours later every weekend, there and back. In a year, about 100 time zones, or over 200?",
-     "sides": [
-      "About 100",
-      "Over 200"
-     ],
-     "answer": 1
-    },
-    "next": "add 2 zones out and 2 back for each of 52 weekends",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: you need 9 hours a night (sleep bodies recommend 8 to 10 for 13 to 18 year olds) and sleep 11 on Friday and Saturday. At 7 hours on school nights you lose 10 hours in the week and get 4 back: 6 short every week, 72 hours over a 12-week term, which is 8 whole nights.",
-    "how": "Python: 5*(7-9) + 2*(11-9) = -6; 72/9 = 8.",
-    "source": "https://en.wikipedia.org/wiki/Sleep_debt"
-   },
-   {
-    "claim": "The weekend only covers the week if school nights are at least 8.2 hours.",
-    "how": "Python: 5*(9-x) = 4 gives x = 8.2.",
-    "source": "https://en.wikipedia.org/wiki/Sleep_debt"
-   },
-   {
-    "claim": "6 hours a week over 39 school weeks is 234 hours, 26 nights of 9 hours.",
-    "how": "Python: 6*39/9 = 26.",
-    "source": "https://en.wikipedia.org/wiki/Sleep_deprivation"
-   },
-   {
-    "claim": "Shifting 2 hours later each weekend and back is 4 zone-hours a week, 208 in a year.",
-    "how": "Python: 2*2*52.",
-    "source": "https://en.wikipedia.org/wiki/Social_jetlag"
-   }
-  ]
- },
- {
-  "slug": "sleep-cycle-calculator",
-  "title": "Do those sleep cycle calculators really work?",
-  "name": "Ninety Minute Myth",
-  "area": "phones",
-  "number": {
-   "var": "sleep_hours",
-   "guess": 8,
-   "note": "how many hours you plan to sleep tonight",
-   "range": [
-    5,
-    11,
-    0.5
-   ],
-   "ask": "I planned {v} hours. How long will you sleep tonight?",
-   "go": "That's my plan",
-   "unit": "{v} hours"
-  },
-  "whatifs": [
-   {
-    "mode": "hundred",
-    "whatif": "your cycles are 100 minutes, not 90?",
-    "mystery": "The calculator assumes 90. People run anywhere from about 80 to 110. What does ten minutes do by morning?",
-    "search": "sleep cycle length variation",
-    "bet": {
-     "q": "Your cycles run 100 minutes. Where does a 7.5-hour alarm land?",
-     "sides": [
-      "End of a cycle",
-      "Dead in the middle"
-     ],
-     "answer": 1
-    },
-    "next": "change cycle from 90 to 100 and see where the alarm line falls",
-    "own": {
-     "var": "cycle",
-     "guess": 90,
-     "note": "how many minutes one of your sleep cycles lasts",
-     "range": [
-      70,
-      120,
-      1
-     ],
-     "ask": "I used {v} minutes a cycle, like the apps do. Try 100."
-    }
-   },
-   {
-    "mode": "wobble",
-    "whatif": "every cycle is a bit long or a bit short?",
-    "mystery": "Each one is off by about ten minutes, some long, some short. Do the misses cancel out by the fifth?",
-    "search": "random walk error accumulation",
-    "bet": {
-     "q": "Each cycle is off by about 10 minutes either way. After five, is the end of the fifth off by about 10, or more like 20?",
-     "sides": [
-      "About 10, they cancel",
-      "More like 20"
-     ],
-     "answer": 1
-    },
-    "next": "run a hundred nights and draw where the fifth cycle ends each time",
-    "own": null
-   },
-   {
-    "mode": "random",
-    "whatif": "you set the alarm at a random time instead?",
-    "mystery": "If the cycles wobble, is the calculator any better than no plan at all?",
-    "search": "sleep inertia waking time",
-    "bet": {
-     "q": "With wobbly cycles, does the calculator's alarm land within 10 minutes of a cycle's end on most nights?",
-     "sides": [
-      "Yes, most nights",
-      "No, about 1 night in 3"
-     ],
-     "answer": 1
-    },
-    "next": "count the nights the 7.5-hour alarm lands near a cycle end, then try a random alarm",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model the calculators use: sleep comes in 90-minute cycles and waking at the end of one feels better. By that model 8 hours is 5.33 cycles (mid-cycle) and 7.5 hours is exactly 5. The scene shows the model, not proof that it helps.",
-    "how": "Python: 480/90 = 5.33; 450/90 = 5.",
-    "source": "https://en.wikipedia.org/wiki/Sleep_cycle"
-   },
-   {
-    "claim": "If your cycles are 100 minutes, 7.5 hours is 4.5 cycles: the middle of one.",
-    "how": "Python: 450/100 = 4.5.",
-    "source": "https://en.wikipedia.org/wiki/Sleep_cycle"
-   },
-   {
-    "claim": "If each cycle is off by about 10 minutes (standard deviation) independently, the end of the fifth is off by about 22 minutes: errors add up like sqrt(5), they don't cancel.",
-    "how": "Python: 10*sqrt(5) = 22.4.",
-    "source": "https://en.wikipedia.org/wiki/Random_walk"
-   },
-   {
-    "claim": "With cycles drawn as normal(90, 10) minutes, a 7.5-hour alarm lands within 10 minutes of some cycle's end on 35% of nights; an alarm at a random time between 6 and 9 hours does so on 22%.",
-    "how": "Python: 100,000 seeded nights: 0.346 vs 0.222.",
-    "source": "https://en.wikipedia.org/wiki/Sleep_inertia"
-   }
-  ]
- },
- {
-  "slug": "fix-sleep-after-holidays",
-  "title": "How long to fix my sleep after the holidays?",
-  "name": "Clock Reset",
-  "area": "school",
-  "number": {
-   "var": "hours_late",
-   "guess": 4,
-   "note": "how many hours later than a school night you've been going to bed",
-   "range": [
-    1,
-    12,
-    1
-   ],
-   "ask": "I guessed {v} hours later than normal. How late did yours drift?",
-   "go": "That's how late",
-   "unit": "{v} hours late"
-  },
-  "whatifs": [
-   {
-    "mode": "round",
-    "whatif": "you've drifted so far it's quicker to go all the way round?",
-    "mystery": "Your body clock moves later more easily than earlier. Is there a point where staying up even later is the short way home?",
-    "search": "chronotherapy delayed sleep phase",
-    "bet": {
-     "q": "Bedtime has slid 9 hours late. Quicker to pull it back, or push it on round the clock?",
-     "sides": [
-      "Pull it back",
-      "Push it on round"
-     ],
-     "answer": 1
-    },
-    "next": "set hours_late to 9 and race the two dots round the clock face",
-    "own": null
-   },
-   {
-    "mode": "flight",
-    "whatif": "it's a flight, east or west?",
-    "mystery": "Six time zones each way. Same six hours. Is the jet lag the same?",
-    "search": "jet lag east vs west",
-    "bet": {
-     "q": "Six zones east or six zones west. Which is over sooner?",
-     "sides": [
-      "East",
-      "West"
-     ],
-     "answer": 1
-    },
-    "next": "set hours_late to 6, then to minus 6, and count the days each way",
-    "own": null
-   },
-   {
-    "mode": "cave",
-    "whatif": "you lived in a cave with no clock?",
-    "mystery": "Left alone, your body runs a day a little longer than 24 hours. Where does that leave you after a while?",
-    "search": "free running sleep circadian period",
-    "bet": {
-     "q": "Your body's day is about 24.2 hours. After two months in a cave, are you about an hour out, or asleep at noon?",
-     "sides": [
-      "About an hour out",
-      "Asleep at noon"
-     ],
-     "answer": 1
-    },
-    "next": "let bedtime slip 12 minutes a day and stop when it reaches the far side of the clock",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: your body clock can move about 1 hour earlier per day or about 2 hours later per day (a rule of thumb from jet lag advice; people differ). 4 hours late takes 4 days to pull back, or 10 days to push on round the clock.",
-    "how": "Python: 4/1 = 4; (24-4)/2 = 10.",
-    "source": "https://en.wikipedia.org/wiki/Jet_lag"
-   },
-   {
-    "claim": "In that model the two routes tie at 8 hours late. At 9 hours late, going on round takes 7.5 days against 9 days back.",
-    "how": "Python: x = (24-x)/2 gives 8; (24-9)/2 = 7.5.",
-    "source": "https://en.wikipedia.org/wiki/Chronotherapy_(sleep_phase)"
-   },
-   {
-    "claim": "Same model: 6 zones east means moving earlier, 6 days; 6 zones west means moving later, 3 days.",
-    "how": "Python: 6/1 vs 6/2.",
-    "source": "https://en.wikipedia.org/wiki/Jet_lag"
-   },
-   {
-    "claim": "Model: a body day of 24.2 hours with no light cues drifts 12 minutes a day, which is 12 hours after 60 days.",
-    "how": "Python: 0.2*60 = 12.",
-    "source": "https://en.wikipedia.org/wiki/Free-running_sleep"
    }
   ]
  },
@@ -2341,6 +489,18 @@
     "own": null
    }
   ],
+  "concepts": [
+   "chance",
+   "averages"
+  ],
+  "explain": {
+   "point": "If 8 friends each sleep 8 hours from somewhere between 9 pm and 3 am, the whole chat is asleep for about 3.3 hours a night.",
+   "steps": [
+    "ask it: is someone in the group chat always awake?",
+    "draw each friend's sleep as a bar on one night's timeline",
+    "find the stretch where every bar overlaps, from the last bedtime to the first wake-up"
+   ]
+  },
   "facts": [
    {
     "claim": "Model: everyone sleeps 8 hours and falls asleep at a random time between 9 pm and 3 am. Everyone is asleep from the last bedtime to the first wake-up, which is 8 hours minus the spread of bedtimes. With 8 friends that averages 3.3 hours of silence.",
@@ -2432,6 +592,18 @@
     "own": null
    }
   ],
+  "concepts": [
+   "angles",
+   "graphs"
+  ],
+  "explain": {
+   "point": "At 45 degrees north the shortest day is only 8.6 hours long, so the sun doesn't come up until about 7:43.",
+   "steps": [
+    "ask it: why is it still dark when my alarm goes off?",
+    "tilt the Earth and shade its night side at your latitude",
+    "watch the day shrink to 8.6 hours and sunrise slide past your alarm"
+   ]
+  },
   "facts": [
    {
     "claim": "Model: the sunrise equation with the sun's tilt at -23.44 degrees on the shortest day, no bending of light by the air, clock set to the sun. At 45 degrees north the day is 8.6 hours and the sun rises about 7:43.",
@@ -2452,284 +624,6 @@
     "claim": "At 70 degrees north the formula has no sunrise at all on the shortest day; that starts north of 66.56 degrees. At 60 degrees the day is 5.5 hours.",
     "how": "Python: -tan(70)*tan(-23.44) > 1.",
     "source": "https://en.wikipedia.org/wiki/Polar_night"
-   }
-  ]
- },
- {
-  "slug": "cola-still-in-me-at-bedtime",
-  "title": "Is this afternoon's cola still in me at bedtime?",
-  "name": "Half-Life of a Cola",
-  "area": "food",
-  "number": {
-   "var": "drink_hour",
-   "guess": 16,
-   "note": "the hour you had your last cola or energy drink (24-hour clock)",
-   "range": [
-    8,
-    22,
-    1
-   ],
-   "ask": "I guessed {v}:00. When was your last one today?",
-   "go": "That's when",
-   "unit": "at {v}:00"
-  },
-  "whatifs": [
-   {
-    "mode": "daily",
-    "whatif": "you have one every day at the same time?",
-    "mystery": "Yesterday's hasn't quite gone when today's arrives. Does it pile up for ever?",
-    "search": "drug accumulation steady state half life",
-    "bet": {
-     "q": "One cola a day, every day. Does the caffeine in you build up without limit?",
-     "sides": [
-      "Yes, it keeps climbing",
-      "No, it levels off"
-     ],
-     "answer": 1
-    },
-    "next": "add a new dose every 24 hours for two weeks and plot the level",
-    "own": null
-   },
-   {
-    "mode": "swap",
-    "whatif": "you swap the 4 pm cola for an energy drink at noon?",
-    "mystery": "Earlier, so it's had longer to clear. But there's more of it. Which wins?",
-    "search": "caffeine content energy drink vs cola",
-    "bet": {
-     "q": "An energy drink (160 mg) at noon, or a cola (34 mg) at 4 pm. Which leaves more in you at 11 pm?",
-     "sides": [
-      "The cola",
-      "The energy drink"
-     ],
-     "answer": 1
-    },
-    "next": "plot both curves and read them off at 23:00",
-    "own": null
-   },
-   {
-    "mode": "gone",
-    "whatif": "you ask when it's all gone?",
-    "mystery": "Half goes, then half of what's left, then half of that. When does it hit zero?",
-    "search": "exponential decay half life",
-    "bet": {
-     "q": "By this rule, when has all the caffeine gone?",
-     "sides": [
-      "After two half-lives",
-      "Never quite"
-     ],
-     "answer": 1
-    },
-    "next": "keep halving for 50 hours and zoom in on the tail",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: caffeine leaves the body with a half-life of 5 hours (the usual adult figure; people range from about 3 to 7). A cola at 4 pm leaves 38% at 11 pm.",
-    "how": "Python: 0.5**(7/5) = 0.379.",
-    "source": "https://en.wikipedia.org/wiki/Caffeine"
-   },
-   {
-    "claim": "With one dose every 24 hours, only 3.6% is left when the next arrives, so the peak settles at 1.037 doses and never climbs further.",
-    "how": "Python: 0.5**(24/5) = 0.036; 1/(1-0.036) = 1.037.",
-    "source": "https://en.wikipedia.org/wiki/Biological_half-life"
-   },
-   {
-    "claim": "Model amounts: 34 mg in a can of cola, 160 mg in a large energy drink. At 11 pm the noon energy drink leaves 34.8 mg and the 4 pm cola 12.9 mg.",
-    "how": "Python: 160*0.5**(11/5) = 34.8; 34*0.5**(7/5) = 12.9.",
-    "source": "https://en.wikipedia.org/wiki/Caffeine"
-   },
-   {
-    "claim": "Halving never reaches zero: after 5 half-lives (25 hours) 3.1% is still there.",
-    "how": "Python: 0.5**5 = 0.031.",
-    "source": "https://en.wikipedia.org/wiki/Exponential_decay"
-   }
-  ]
- },
- {
-  "slug": "how-far-can-i-lean",
-  "title": "How far can I lean before I fall over?",
-  "name": "The Lean",
-  "area": "body",
-  "number": {
-   "var": "shoe",
-   "guess": 25,
-   "note": "how long your shoe is, in centimetres",
-   "range": [
-    15,
-    35,
-    1
-   ],
-   "ask": "I drew a {v} cm shoe. How long is yours?",
-   "go": "That's my shoe",
-   "unit": "a {v} cm shoe"
-  },
-  "whatifs": [
-   {
-    "mode": "back",
-    "whatif": "you lean backwards instead?",
-    "mystery": "Your ankle isn't in the middle of your foot. What does that do to leaning the other way?",
-    "search": "base of support center of gravity",
-    "bet": {
-     "q": "Stiff as a plank: can you lean further forwards, or backwards?",
-     "sides": [
-      "Forwards",
-      "Backwards"
-     ],
-     "answer": 0
-    },
-    "next": "tilt the figure the other way until the dot passes the heel",
-    "own": null
-   },
-   {
-    "mode": "skis",
-    "whatif": "you want the 45 degree lean from the music video?",
-    "mystery": "To lean halfway to the floor, how long would your shoes have to be?",
-    "search": "Michael Jackson anti-gravity lean",
-    "bet": {
-     "q": "Shoes long enough for a 45 degree lean. A bit over a metre, or over 2 metres?",
-     "sides": [
-      "A bit over a metre",
-      "Over 2 metres"
-     ],
-     "answer": 0
-    },
-    "next": "stretch shoe until the dot stays over it at 45 degrees",
-    "own": null
-   },
-   {
-    "mode": "bus",
-    "whatif": "you're standing on a bus that brakes?",
-    "mystery": "A braking bus tips you the same way a lean does. Which way should you face?",
-    "search": "standing passenger balance braking",
-    "bet": {
-     "q": "No handrail, bus about to brake. Better to face the front, or the back?",
-     "sides": [
-      "Face the front",
-      "Face the back"
-     ],
-     "answer": 0
-    },
-    "next": "push the figure with a sideways arrow and grow it until the dot leaves the shoe",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: you are a stiff plank 165 cm tall with your balance point at 56% of your height (92 cm up), pivoting at the ankle, which sits a quarter of the way along the shoe from the heel. You tip when the balance point passes the end of the shoe. With a 25 cm shoe that's 11.5 degrees forwards.",
-    "how": "Python: atan(0.75*25/92.4) = 11.5 degrees.",
-    "source": "https://en.wikipedia.org/wiki/Center_of_mass"
-   },
-   {
-    "claim": "Backwards there is only a quarter of the shoe behind the ankle: 3.9 degrees.",
-    "how": "Python: atan(0.25*25/92.4) = 3.87.",
-    "source": "https://en.wikipedia.org/wiki/Support_polygon"
-   },
-   {
-    "claim": "A 45 degree lean needs the shoe to reach as far forward as the balance point is high: a shoe about 123 cm long.",
-    "how": "Python: 92.4/0.75 = 123.2.",
-    "source": "https://en.wikipedia.org/wiki/Center_of_mass"
-   },
-   {
-    "claim": "In the same model a bus braking harder than 2.0 m/s^2 tips you if you face forwards (you pitch onto your toes); facing backwards (pitching onto your heels) it only takes 0.66 m/s^2.",
-    "how": "Python: 9.81*18.75/92.4 = 1.99; 9.81*6.25/92.4 = 0.66.",
-    "source": "https://en.wikipedia.org/wiki/Center_of_mass"
-   }
-  ]
- },
- {
-  "slug": "brown-eyed-parents-blue-kid",
-  "title": "Can two brown-eyed parents have a blue-eyed kid?",
-  "name": "Hidden Blue",
-  "area": "home",
-  "number": {
-   "var": "kids",
-   "guess": 3,
-   "note": "how many kids are in your family",
-   "range": [
-    1,
-    10,
-    1
-   ],
-   "ask": "I drew {v} kids. How many are in your family?",
-   "go": "That's my family",
-   "unit": "{v} kids"
-  },
-  "whatifs": [
-   {
-    "mode": "both",
-    "whatif": "both parents have blue eyes?",
-    "mystery": "Blue can hide behind brown. Can brown hide behind blue?",
-    "search": "recessive gene eye colour Punnett square",
-    "bet": {
-     "q": "In this model, can two blue-eyed parents have a brown-eyed kid?",
-     "sides": [
-      "Yes, sometimes",
-      "No"
-     ],
-     "answer": 1
-    },
-    "next": "give both parents two blue cards and deal the kids again",
-    "own": null
-   },
-   {
-    "mode": "carrier",
-    "whatif": "you ask which brown-eyed kids are hiding a blue one?",
-    "mystery": "A brown-eyed kid from that family might carry blue without showing it. How likely?",
-    "search": "carrier probability two thirds",
-    "bet": {
-     "q": "A brown-eyed kid of two carrier parents. Chance they carry a hidden blue: one half, or two thirds?",
-     "sides": [
-      "One half",
-      "Two thirds"
-     ],
-     "answer": 1
-    },
-    "next": "deal a thousand kids, throw out the blue-eyed ones, and count the carriers left",
-    "own": null
-   },
-   {
-    "mode": "vanish",
-    "whatif": "you wait a hundred generations?",
-    "mystery": "Brown wins every time the two meet. So does blue slowly disappear?",
-    "search": "Hardy-Weinberg principle",
-    "bet": {
-     "q": "Brown always beats blue in a pair. After 100 generations of random couples, has blue died out?",
-     "sides": [
-      "Yes, nearly gone",
-      "No, same as before"
-     ],
-     "answer": 1
-    },
-    "next": "pair everyone at random for 100 generations and plot the share of blue cards",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: the school one-gene model, where brown (B) beats blue (b) and each parent passes on one of their two copies at random. Real eye colour involves several genes, so real families break these rules now and then. Two brown-eyed parents who each carry a hidden blue (Bb) have a blue-eyed child 1 time in 4.",
-    "how": "Punnett square: BB, Bb, bB, bb equally likely.",
-    "source": "https://en.wikipedia.org/wiki/Punnett_square"
-   },
-   {
-    "claim": "With 3 kids, at least one has blue eyes 57.8% of the time.",
-    "how": "Python: 1 - 0.75**3 = 0.578.",
-    "source": "https://en.wikipedia.org/wiki/Punnett_square"
-   },
-   {
-    "claim": "In the model two blue-eyed parents (bb and bb) can only have blue-eyed children.",
-    "how": "Every child gets b from each parent.",
-    "source": "https://en.wikipedia.org/wiki/Dominance_(genetics)"
-   },
-   {
-    "claim": "Among the brown-eyed children of two Bb parents, 2 in 3 carry a hidden b.",
-    "how": "Of BB, Bb, bB, bb the three brown outcomes include two carriers.",
-    "source": "https://en.wikipedia.org/wiki/Punnett_square"
-   },
-   {
-    "claim": "With random pairing and no advantage either way, the share of b copies stays the same every generation (Hardy-Weinberg).",
-    "how": "Python: p' = p^2 + p(1-p) = p; iterated from 0.3, stays 0.3.",
-    "source": "https://en.wikipedia.org/wiki/Hardy%E2%80%93Weinberg_principle"
    }
   ]
  },
@@ -2801,6 +695,18 @@
     "own": null
    }
   ],
+  "concepts": [
+   "counting",
+   "big numbers"
+  ],
+  "explain": {
+   "point": "With each finger either up or down, ten fingers count from 0 to 1023, not just to 10.",
+   "steps": [
+    "ask it: how high can I count on my fingers?",
+    "give each finger a value that doubles: 1, 2, 4, 8 and on",
+    "flip fingers up and down and watch the count reach 1023"
+   ]
+  },
   "facts": [
    {
     "claim": "If each finger is either up or down, 10 fingers show every number from 0 to 1023.",
@@ -2821,203 +727,6 @@
     "claim": "300 up-or-down fingers reach about 2 x 10^90, more than the roughly 10^80 atoms usually estimated for the observable universe.",
     "how": "Python: 2**300 = 2.04e90.",
     "source": "https://en.wikipedia.org/wiki/Observable_universe"
-   }
-  ]
- },
- {
-  "slug": "class-heating-the-room",
-  "title": "Is my class heating up the room?",
-  "name": "Thirty Radiators",
-  "area": "school",
-  "number": {
-   "var": "people",
-   "guess": 30,
-   "note": "how many people are in your classroom",
-   "range": [
-    1,
-    60,
-    1
-   ],
-   "ask": "I guessed {v} people. How many are in yours?",
-   "go": "That's my class",
-   "unit": "{v} people"
-  },
-  "whatifs": [
-   {
-    "mode": "food",
-    "whatif": "you ask where the heat comes from?",
-    "mystery": "You eat about 2000 calories a day and nearly all of it leaves as heat. What's that as a gadget?",
-    "search": "human body heat output watts",
-    "bet": {
-     "q": "Sitting still, you give off about as much heat as what?",
-     "sides": [
-      "A phone charger (5 W)",
-      "An old light bulb (100 W)"
-     ],
-     "answer": 1
-    },
-    "next": "turn 2000 food calories into joules and spread them over a day",
-    "own": null
-   },
-   {
-    "mode": "tent",
-    "whatif": "it's four of you in a tent?",
-    "mystery": "Fewer people, far less air. Which space warms up faster?",
-    "search": "heating rate specific heat of air",
-    "bet": {
-     "q": "4 of you in a tent, or 30 in a classroom. Which air warms faster?",
-     "sides": [
-      "The classroom",
-      "The tent"
-     ],
-     "answer": 1
-    },
-    "next": "set people to 4 and room_volume to 6 and compare the thermometers",
-    "own": null
-   },
-   {
-    "mode": "concert",
-    "whatif": "it's 20,000 people at a concert?",
-    "mystery": "Add up a whole arena. How many car engines is that?",
-    "search": "crowd heat load arena",
-    "bet": {
-     "q": "20,000 people sitting still. As much heat as one car engine flat out (100 kW), or twenty?",
-     "sides": [
-      "One",
-      "Twenty"
-     ],
-     "answer": 1
-    },
-    "next": "set people to 20000 and divide by 100,000 watts",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "A person eating 2000 food calories a day gives off about 97 watts on average.",
-    "how": "Python: 2000*4184/86400 = 96.9.",
-    "source": "https://en.wikipedia.org/wiki/Basal_metabolic_rate"
-   },
-   {
-    "claim": "Model: 100 W each, a sealed 8 x 7 x 3 m room (168 cubic metres, 202 kg of air), no heat escaping, and only the air warming up. 30 people warm it 0.89 C a minute, 5 C in under 6 minutes. Real rooms lose heat through walls and warm the furniture, so they rise far more slowly.",
-    "how": "Python: 3000/(168*1.2*1005)*60 = 0.888.",
-    "source": "https://en.wikipedia.org/wiki/Specific_heat_capacity"
-   },
-   {
-    "claim": "Same model: 4 people in a 6 cubic metre tent warm the air 3.3 C a minute, faster than the classroom.",
-    "how": "Python: 400/(6*1.2*1005)*60 = 3.32.",
-    "source": "https://en.wikipedia.org/wiki/Specific_heat_capacity"
-   },
-   {
-    "claim": "20,000 people at 100 W each is 2 megawatts, the same as twenty 100 kW engines.",
-    "how": "Python: 20000*100/100e3 = 20.",
-    "source": "https://en.wikipedia.org/wiki/Watt"
-   }
-  ]
- },
- {
-  "slug": "is-anyone-actually-average",
-  "title": "Is anyone in my school actually average?",
-  "name": "Nobody's Average",
-  "area": "school",
-  "number": {
-   "var": "measurements",
-   "guess": 10,
-   "note": "how many body measurements you check",
-   "range": [
-    1,
-    15,
-    1
-   ],
-   "ask": "I checked {v} measurements. How many would you check?",
-   "go": "That's how many",
-   "unit": "{v} measurements"
-  },
-  "whatifs": [
-   {
-    "mode": "half",
-    "whatif": "'average' means the middle half, not the middle third?",
-    "mystery": "Make the target wider. Now half the school is average at each thing. How many are average at all ten?",
-    "search": "curse of dimensionality",
-    "bet": {
-     "q": "Middle half on each of 10 measurements. Out of 1000 kids, about half of them, or about one?",
-     "sides": [
-      "About half",
-      "About one"
-     ],
-     "answer": 1
-    },
-    "next": "widen the band to 0.5 and count the dots still lit after ten rounds",
-    "own": null
-   },
-   {
-    "mode": "linked",
-    "whatif": "tall kids have long arms too?",
-    "mystery": "Body measurements move together. Does that rescue the average kid?",
-    "search": "flaw of averages USAF cockpit Daniels",
-    "bet": {
-     "q": "With measurements strongly linked, out of 1000 kids are hundreds average on all ten, or still about one?",
-     "sides": [
-      "Hundreds",
-      "Still about one"
-     ],
-     "answer": 1
-    },
-    "next": "set linked to 0.8 and rerun the ten rounds",
-    "own": {
-     "var": "linked",
-     "guess": 0,
-     "note": "how strongly the measurements move together, 0 to 1",
-     "range": [
-      0,
-      0.95,
-      0.05
-     ],
-     "ask": "I set the link to {v}. Bodies are more like 0.5. Turn it up."
-    }
-   },
-   {
-    "mode": "legs",
-    "whatif": "you count legs?",
-    "mystery": "Add up every leg in the country and divide by the people. Where are you next to that number?",
-    "search": "most people have more than the average number of legs",
-    "bet": {
-     "q": "Do most people have more legs than average?",
-     "sides": [
-      "No, most are average",
-      "Yes"
-     ],
-     "answer": 1
-    },
-    "next": "add a few 1s to a long row of 2s and draw the mean line",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: 'average' means in the middle 30% for a measurement, and measurements are independent. The chance of being average on all 10 is 0.3^10, about 6 in a million. In a school of 1000 that's 0.006 kids; with 3 measurements it's 27 kids.",
-    "how": "Python: 0.3**10*1000 = 0.0059; 0.3**3*1000 = 27.",
-    "source": "https://en.wikipedia.org/wiki/Curse_of_dimensionality"
-   },
-   {
-    "claim": "In 1950 Gilbert Daniels checked 4063 US Air Force pilots against the middle 30% on 10 measurements and found none who fit all ten. Independence would predict 0.02 of a pilot.",
-    "how": "Python: 0.3**10*4063 = 0.024. The 4063 and zero are as reported in accounts of Daniels' study (Todd Rose, The End of Average); not opened in this run.",
-    "source": "https://apps.dtic.mil/sti/citations/AD0010203"
-   },
-   {
-    "claim": "With the middle half instead, 0.5^10 is 1 in 1024: about one kid in 1000.",
-    "how": "Python: 0.5**10*1000 = 0.98.",
-    "source": "https://en.wikipedia.org/wiki/Curse_of_dimensionality"
-   },
-   {
-    "claim": "If the ten measurements are linked (each pair correlated 0.8), about 1.3 kids in 1000 are in the middle 30% on all ten; at 0.5 it is 0.05.",
-    "how": "Python: 200,000 seeded draws with one shared factor: 0.0013 and 0.00005.",
-    "source": "https://en.wikipedia.org/wiki/Multivariate_normal_distribution"
-   },
-   {
-    "claim": "Almost everyone has 2 legs and a few people have 1 or 0, so the mean is a little under 2 and most people are above it.",
-    "how": "Python: mean of 998 twos and 2 ones is 1.998.",
-    "source": "https://en.wikipedia.org/wiki/Mean"
    }
   ]
  },
@@ -3089,6 +798,18 @@
     "own": null
    }
   ],
+  "concepts": [
+   "scaling",
+   "area and volume"
+  ],
+  "explain": {
+   "point": "Twice as tall means 8 times the weight on bones only 4 times as thick, so every bone carries double the load.",
+   "steps": [
+    "ask it: could a giant version of me even stand up?",
+    "build a body from cubes and scale it up two times",
+    "count the weight cubes and the bone squares and see the weight win"
+   ]
+  },
   "facts": [
    {
     "claim": "Scale a body up k times in every direction and its weight goes up k^3 while the cross-section of its bones and muscles goes up k^2. At twice the height, 8 times the weight sits on 4 times the bone: every bone carries double the load.",
@@ -3180,6 +901,18 @@
     "own": null
    }
   ],
+  "concepts": [
+   "averages",
+   "chance"
+  ],
+  "explain": {
+   "point": "Kids of parents 10 cm above average end up only about 7 cm above on average, pulled back toward the middle.",
+   "steps": [
+    "ask it: will I end up taller than my parents?",
+    "drop lots of kids around their parents' height, each with some luck added",
+    "see the pile land closer to the average than the parents"
+   ]
+  },
   "facts": [
    {
     "claim": "Model: heights are counted as cm above or below the average for your sex, so they spread with a standard deviation of 7 cm; a child's expected height is 0.7 of the parents' mid-point (Galton measured about two thirds), plus luck with a standard deviation of 6.1 cm. Parents 10 cm above average have kids averaging 7 cm above, and a kid beats the parents' mid-point 31% of the time.",
@@ -3200,97 +933,6 @@
     "claim": "The spread does not shrink: with luck of 6.1 cm added each generation, the standard deviation stays at 7 cm.",
     "how": "Python: iterating var = 0.49*(var/2) + 37 from 49 stays at 49.",
     "source": "https://en.wikipedia.org/wiki/Regression_toward_the_mean"
-   }
-  ]
- },
- {
-  "slug": "hair-never-cut",
-  "title": "How long would my hair get if I never cut it?",
-  "name": "Never Cut",
-  "area": "body",
-  "number": {
-   "var": "years",
-   "guess": 5,
-   "note": "how many years you go without a haircut",
-   "range": [
-    1,
-    30,
-    1
-   ],
-   "ask": "I waited {v} years. How long could you last without a cut?",
-   "go": "That's how long",
-   "unit": "{v} years uncut"
-  },
-  "whatifs": [
-   {
-    "mode": "all",
-    "whatif": "you add up every hair on your head?",
-    "mystery": "One hair is slow. You have about a hundred thousand. What do they manage together in a day?",
-    "search": "how fast does hair grow per day",
-    "bet": {
-     "q": "All your hairs' growth in one day, laid end to end. About 4 centimetres, or about 40 metres?",
-     "sides": [
-      "About 4 cm",
-      "About 40 metres"
-     ],
-     "answer": 1
-    },
-    "next": "multiply one day's growth by hairs and draw it against a bus",
-    "own": null
-   },
-   {
-    "mode": "nails",
-    "whatif": "you stop cutting your nails too?",
-    "mystery": "Hairs fall out and start again. Nails don't. Give it long enough and who wins?",
-    "search": "fingernail growth rate",
-    "bet": {
-     "q": "30 years without cutting. Which is longer: your hair, or one fingernail?",
-     "sides": [
-      "My hair",
-      "The fingernail"
-     ],
-     "answer": 1
-    },
-    "next": "draw both lines out to 30 years and see where they cross",
-    "own": null
-   },
-   {
-    "mode": "drift",
-    "whatif": "you race a fingernail against a continent?",
-    "mystery": "The Atlantic gets wider every year. So does your nail. Which is quicker?",
-    "search": "plate tectonics speed fingernail growth",
-    "bet": {
-     "q": "Which is faster: your fingernail growing, or the Atlantic getting wider?",
-     "sides": [
-      "My fingernail",
-      "The Atlantic"
-     ],
-     "answer": 0
-    },
-    "next": "draw both as arrows growing for ten years",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: hair grows 1.25 cm a month (15 cm a year) and each hair grows for about 6 years before it falls out and a new one starts (the growing phase is usually given as 2 to 7 years). So hair stops getting longer at about 90 cm, however long you wait.",
-    "how": "Python: 15*6 = 90.",
-    "source": "https://en.wikipedia.org/wiki/Human_hair_growth"
-   },
-   {
-    "claim": "Model: 100,000 hairs each growing 0.41 mm a day add up to 41 metres of new hair a day.",
-    "how": "Python: 100000*0.41/1000 = 41.",
-    "source": "https://en.wikipedia.org/wiki/Human_hair_growth"
-   },
-   {
-    "claim": "Model: fingernails grow 3.5 mm a month and don't fall out. In 30 years that's 126 cm, past the 90 cm where hair stops.",
-    "how": "Python: 3.5*12*30/10 = 126.",
-    "source": "https://en.wikipedia.org/wiki/Nail_(anatomy)"
-   },
-   {
-    "claim": "A fingernail grows about 4.2 cm a year. The Atlantic widens at roughly 2.5 cm a year (model value; rates along the ridge are 2 to 5 cm).",
-    "how": "Python: 3.5*12/10 = 4.2.",
-    "source": "https://en.wikipedia.org/wiki/Mid-Atlantic_Ridge"
    }
   ]
  },
@@ -3362,6 +1004,18 @@
     "own": null
    }
   ],
+  "concepts": [
+   "graphs",
+   "speed"
+  ],
+  "explain": {
+   "point": "You grew fastest as a baby: 26 cm in your first year, three times your best teenage year.",
+   "steps": [
+    "ask it: when was I growing fastest?",
+    "plot your height at every birthday from 0 to 19",
+    "draw how much each year added and see the first year tower over the teen spurt"
+   ]
+  },
   "facts": [
    {
     "claim": "Model: a typical height-for-age table (close to the middle line for boys on standard growth charts): 50 cm at birth, 76 at 1, 87 at 2, 95 at 3, then 5 to 7 cm a year, rising to 8 cm between 13 and 14 and fading to nothing by 19. The fastest year after birth is the first: 26 cm, three times the best teenage year.",
@@ -3453,6 +1107,18 @@
     "own": null
    }
   ],
+  "concepts": [
+   "ratios",
+   "percentages"
+  ],
+  "explain": {
+   "point": "A US size 10 is only 19% longer than a size 5; a shoe twice as long would be a size 32.",
+   "steps": [
+    "ask it: is a size 10 foot twice as big as a size 5?",
+    "line up a shoe for each size against a ruler",
+    "see the sizes start counting from a long shoe, not from zero"
+   ]
+  },
   "facts": [
    {
     "claim": "Model: the US men's scale, where size = 3 x length in inches - 22 (the length is the shoe's last, a bit longer than the foot). A size 5 is 9 inches and a size 10 is 10.67 inches: 19% longer, not double.",
@@ -3554,6 +1220,18 @@
     }
    }
   ],
+  "concepts": [
+   "ratios",
+   "graphs"
+  ],
+  "explain": {
+   "point": "If she's 7 when you're 14, the gap stays 7 for ever, but her age as a share of yours climbs to 82.5% by the time you're 40.",
+   "steps": [
+    "ask it: my sister is half my age, will she always be?",
+    "grow two age bars one year at a time",
+    "watch the gap stay put while the share creeps toward 100%"
+   ]
+  },
   "facts": [
    {
     "claim": "If she is half your age at 14, she's 7 and the gap is 7 for ever. Her age as a share of yours keeps rising: 50% at 14, 82.5% at 40, 91% at 80. It never reaches 100%.",
@@ -3640,6 +1318,18 @@
     "own": null
    }
   ],
+  "concepts": [
+   "exponential growth",
+   "big numbers"
+  ],
+  "explain": {
+   "point": "Doubling from one cell, it takes only 46 splits to pass the 37 trillion cells in your body.",
+   "steps": [
+    "ask it: how many times did one cell split to make me?",
+    "split one dot into 2, 4, 8 and count the rounds",
+    "watch the count leap past 37 trillion at split 46"
+   ]
+  },
   "facts": [
    {
     "claim": "A human body has about 37 trillion cells (Bianconi and others, 2013). Starting from one cell and doubling, 45 splits give 35 trillion and 46 give 70 trillion, so it takes 46 rounds to pass 37 trillion. Real growth is messier: cells die and don't all split in step.",
@@ -3660,97 +1350,6 @@
     "claim": "46 splits at one a day is 46 days, under 7 weeks.",
     "how": "Python: 46/7 = 6.6.",
     "source": "https://en.wikipedia.org/wiki/Cell_division"
-   }
-  ]
- },
- {
-  "slug": "taller-than-me-at-school",
-  "title": "How many people at my school are taller than me?",
-  "name": "Where I Stand",
-  "area": "school",
-  "number": {
-   "var": "height",
-   "guess": 165,
-   "note": "your height in cm",
-   "range": [
-    140,
-    200,
-    1
-   ],
-   "ask": "I guessed {v} cm. How tall are you?",
-   "go": "That's me",
-   "unit": "{v} cm"
-  },
-  "whatifs": [
-   {
-    "mode": "pass",
-    "whatif": "you grow 5 cm?",
-    "mystery": "Five centimetres is five centimetres. But does it move you past the same number of people wherever you start?",
-    "search": "normal distribution percentile",
-    "bet": {
-     "q": "Grow 5 cm. Do you pass more people starting from the average, or starting tall?",
-     "sides": [
-      "From the average",
-      "Starting tall"
-     ],
-     "answer": 0
-    },
-    "next": "move the marker 5 cm from 168, then 5 cm from 185, and count the dots it passes",
-    "own": null
-   },
-   {
-    "mode": "two",
-    "whatif": "you look for a two-metre kid?",
-    "mystery": "How far out does the bell go? Is there anyone at all at 200 cm?",
-    "search": "68 95 99.7 rule",
-    "bet": {
-     "q": "In a school of 1000, is there probably someone 2 metres tall?",
-     "sides": [
-      "Probably",
-      "Probably not"
-     ],
-     "answer": 1
-    },
-    "next": "count how many of 1000 random heights land above 200, run after run",
-    "own": null
-   },
-   {
-    "mode": "coins",
-    "whatif": "you build everyone's height from coin flips?",
-    "mystery": "Why is the pile bell-shaped at all? Try giving each kid ten coins, one cm per head.",
-    "search": "central limit theorem Galton board",
-    "bet": {
-     "q": "1000 kids each flip 10 coins and stack a block per head. Is the pile of totals flat, or bell-shaped?",
-     "sides": [
-      "Flat",
-      "Bell-shaped"
-     ],
-     "answer": 1
-    },
-    "next": "flip 10 coins for each of 1000 dots and stack them by total",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: heights in the school follow a bell curve with mean 168 cm and standard deviation 9 cm (a rough figure for mixed older teenagers), in a school of 1000. At 165 cm, 63% of the school is taller than you.",
-    "how": "Python: 1 - NormalDist(168, 9).cdf(165) = 0.631.",
-    "source": "https://en.wikipedia.org/wiki/Normal_distribution"
-   },
-   {
-    "claim": "Growing from 168 to 173 passes 21% of the school; growing from 185 to 190 passes 2.2%.",
-    "how": "Python: cdf(173) - cdf(168) = 0.211; cdf(190) - cdf(185) = 0.022.",
-    "source": "https://en.wikipedia.org/wiki/Percentile"
-   },
-   {
-    "claim": "In the model 1 person in about 5300 is over 200 cm, so a school of 1000 has one 17% of the time.",
-    "how": "Python: 1 - cdf(200) = 0.000189; 1 - (1 - 0.000189)**1000 = 0.172.",
-    "source": "https://en.wikipedia.org/wiki/68%E2%80%9395%E2%80%9399.7_rule"
-   },
-   {
-    "claim": "The total of 10 coin flips piles up in a bell shape around 5 (the binomial distribution).",
-    "how": "Exact: counts 1, 10, 45, 120, 210, 252, 210, 120, 45, 10, 1 out of 1024.",
-    "source": "https://en.wikipedia.org/wiki/Central_limit_theorem"
    }
   ]
  },
@@ -3822,6 +1421,18 @@
     "own": null
    }
   ],
+  "concepts": [
+   "speed",
+   "ratios"
+  ],
+  "explain": {
+   "point": "Legs swing like pendulums: an 80 cm leg walks easily at about 5 km/h, and legs twice as long go about 1.4 times as fast.",
+   "steps": [
+    "ask it: why can't I keep up with my tall friend?",
+    "swing a short leg and a long leg as pendulums side by side",
+    "compare the strides and see the long legs pull ahead"
+   ]
+  },
   "facts": [
    {
     "claim": "Model: a leg swings like a pendulum, and animals of all sizes walk comfortably at about the same Froude number, speed^2 / (g x leg length) = 0.25. An 80 cm leg gives 1.40 m/s, about 5 km/h.",
@@ -3913,6 +1524,18 @@
     "own": null
    }
   ],
+  "concepts": [
+   "pythagoras",
+   "percentages"
+  ],
+  "explain": {
+   "point": "On a 100 m by 60 m field the diagonal is 116.6 m instead of 160 m round the edge, a 27% shortcut.",
+   "steps": [
+    "ask it: how much time does cutting across the field save?",
+    "walk round the edge and across the diagonal at the same time",
+    "draw the right triangle and see the diagonal arrive first"
+   ]
+  },
   "facts": [
    {
     "claim": "A field 100 m by 60 m: round the edge is 160 m, the diagonal is 116.6 m, saving 27%.",
@@ -3933,97 +1556,6 @@
     "claim": "A staircase path made only of along and across steps is always exactly as long as going round the edge, however small the steps.",
     "how": "The along parts add up to the length and the across parts to the width, whatever the step count.",
     "source": "https://en.wikipedia.org/wiki/Staircase_paradox"
-   }
-  ]
- },
- {
-  "slug": "tie-shoe-on-walkway",
-  "title": "Tie my shoe on the moving walkway, or before it?",
-  "name": "Laces and Walkways",
-  "area": "travel",
-  "number": {
-   "var": "walkway",
-   "guess": 60,
-   "note": "how long the moving walkway is, in metres",
-   "range": [
-    10,
-    200,
-    5
-   ],
-   "ask": "I drew a {v} metre walkway. How long is the one you know?",
-   "go": "That's the one",
-   "unit": "a {v} metre walkway"
-  },
-  "whatifs": [
-   {
-    "mode": "sprint",
-    "whatif": "you've got one 10-second sprint in you instead?",
-    "mystery": "Stopping is best saved for the walkway. Is the same true for speeding up?",
-    "search": "Terence Tao airport puzzle",
-    "bet": {
-     "q": "One 10-second sprint. Use it on the walkway, or on the plain floor?",
-     "sides": [
-      "On the walkway",
-      "On the floor"
-     ],
-     "answer": 1
-    },
-    "next": "move the sprint from the floor part to the walkway part and compare the clocks",
-    "own": null
-   },
-   {
-    "mode": "back",
-    "whatif": "the walkway only helps one way?",
-    "mystery": "It carries you out and fights you on the way back. Does that even out?",
-    "search": "round trip with headwind average speed",
-    "bet": {
-     "q": "With it going out and against it coming back. Same as no walkway at all?",
-     "sides": [
-      "Yes, it evens out",
-      "No, it's slower"
-     ],
-     "answer": 1
-    },
-    "next": "set the return leg to walk against the belt and add the two times",
-    "own": null
-   },
-   {
-    "mode": "stand",
-    "whatif": "you stand on it and your friend walks beside it?",
-    "mystery": "Lots of people step on and stop. Is that even faster than walking past?",
-    "search": "moving walkway speed vs walking speed",
-    "bet": {
-     "q": "You stand on the walkway. Your friend walks on the floor beside it. Who gets to the end first?",
-     "sides": [
-      "Me, on the walkway",
-      "My friend"
-     ],
-     "answer": 1
-    },
-    "next": "set my walking speed to 0 on the belt and race the two dots",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: you walk at 1.4 m/s, the belt moves at 0.8 m/s, tying a lace takes 10 s, and the trip is 60 m of floor then 60 m of walkway. Tying on the floor takes 80.1 s in all; tying on the walkway takes 76.5 s, because the belt carries you 8 m while you're stopped. The saving is 3.6 s whatever the walkway's length (as long as it's over 8 m).",
-    "how": "Python: 60/1.4 + 10 + 60/2.2 = 80.1; 60/1.4 + 10 + 52/2.2 = 76.5.",
-    "source": "https://en.wikipedia.org/wiki/Moving_walkway"
-   },
-   {
-    "claim": "A 10 s sprint at 4 m/s saves 18.6 s on the floor but only 11.8 s on the walkway.",
-    "how": "Python: 40/1.4 - 10 = 18.6; 48/2.2 - 10 = 11.8.",
-    "source": "https://terrytao.wordpress.com/2008/12/09/an-airport-inspired-puzzle/"
-   },
-   {
-    "claim": "60 m with the belt then 60 m against it takes 127 s; 120 m of plain floor takes 86 s.",
-    "how": "Python: 60/2.2 + 60/0.6 = 127.3; 120/1.4 = 85.7.",
-    "source": "https://en.wikipedia.org/wiki/Harmonic_mean"
-   },
-   {
-    "claim": "With these speeds, standing on the belt takes 75 s for 60 m and walking beside it takes 43 s.",
-    "how": "Python: 60/0.8 vs 60/1.4.",
-    "source": "https://en.wikipedia.org/wiki/Moving_walkway"
    }
   ]
  },
@@ -4095,6 +1627,18 @@
     "own": null
    }
   ],
+  "concepts": [
+   "chance",
+   "angles"
+  ],
+  "explain": {
+   "point": "If each step turns you a random couple of degrees, after 100 steps you're typically about 11 m off your line.",
+   "steps": [
+    "ask it: can I walk in a straight line with my eyes closed?",
+    "take steps that each turn a little at random",
+    "watch the path drift and measure how far it ends up from the line"
+   ]
+  },
   "facts": [
    {
     "claim": "Model: each step is 0.7 m and your heading changes by a random amount each step (normal, standard deviation 2 degrees) with nothing to correct it. After 100 steps your heading is typically 20 degrees off and you are about 11 m to one side of your line.",
@@ -4186,6 +1730,18 @@
     "own": null
    }
   ],
+  "concepts": [
+   "averages",
+   "speed"
+  ],
+  "explain": {
+   "point": "Walk there at 4 km/h and run back at 12, and your average is 6 km/h, not 8, because you spend three times as long walking.",
+   "steps": [
+    "ask it: I walked there and ran back, what was my average speed?",
+    "race a walker out and a runner back on a timeline",
+    "see the walking eat most of the time and pull the average down to 6"
+   ]
+  },
   "facts": [
    {
     "claim": "Walk a distance at 4 km/h and run back at 12: the average speed for the round trip is 6 km/h, not 8, because you spend three times as long walking.",
@@ -4277,6 +1833,18 @@
     "own": null
    }
   ],
+  "concepts": [
+   "speed",
+   "sequences"
+  ],
+  "explain": {
+   "point": "Walking toward each other from 200 m you meet after 71.4 seconds, so the dog runs 357 m, with no need to add up its trips.",
+   "steps": [
+    "ask it: my dog runs between me and my friend, how far does it go?",
+    "send the dog back and forth as the gap closes",
+    "skip the trips: time until you meet times the dog's speed is 357 m"
+   ]
+  },
   "facts": [
    {
     "claim": "Model: you both walk at 1.4 m/s and the dog runs at 5 m/s, turning instantly. From 200 m apart you meet after 71.4 s, so the dog runs 357 m. No need to add up the legs.",
@@ -4297,97 +1865,6 @@
     "claim": "A ball dropped from 1 m that returns to 60% each bounce travels 4 m in total.",
     "how": "Python: 1 + 2*0.6/(1 - 0.6) = 4.",
     "source": "https://en.wikipedia.org/wiki/Geometric_series"
-   }
-  ]
- },
- {
-  "slug": "zigzag-up-a-steep-hill",
-  "title": "Is it quicker to zigzag up a steep hill?",
-  "name": "Zigzag",
-  "area": "travel",
-  "number": {
-   "var": "slope",
-   "guess": 30,
-   "note": "how steep the hill is, in degrees",
-   "range": [
-    5,
-    45,
-    1
-   ],
-   "ask": "I drew a {v} degree hill. How steep is the worst one near you?",
-   "go": "That's my hill",
-   "unit": "a {v} degree hill"
-  },
-  "whatifs": [
-   {
-    "mode": "gentle",
-    "whatif": "the hill is only 10 degrees?",
-    "mystery": "Zigzags won on the steep one. Do they always win?",
-    "search": "Tobler's hiking function",
-    "bet": {
-     "q": "A 10 degree hill. Straight up, or zigzag at 5 degrees?",
-     "sides": [
-      "Straight up",
-      "Zigzag"
-     ],
-     "answer": 0
-    },
-    "next": "set slope to 10 and race straight up against a 5 degree zigzag",
-    "own": null
-   },
-   {
-    "mode": "down",
-    "whatif": "you're coming down instead?",
-    "mystery": "Downhill is quicker. But what's the best slope to come down at: steeper than the way up?",
-    "search": "critical gradient paths",
-    "bet": {
-     "q": "The quickest slope for coming down: steeper than the quickest slope going up, or the same?",
-     "sides": [
-      "Steeper",
-      "The same"
-     ],
-     "answer": 1
-    },
-    "next": "plot time against path slope for going down and find the lowest point",
-    "own": null
-   },
-   {
-    "mode": "ramp",
-    "whatif": "it's a wheelchair ramp to a door?",
-    "mystery": "Three steps up to a door, half a metre. The rule for ramps is 1 up for every 12 along. How long is that ramp?",
-    "search": "wheelchair ramp slope 1:12",
-    "bet": {
-     "q": "A ramp to get half a metre up. About 2 metres long, or 6?",
-     "sides": [
-      "About 2 metres",
-      "6 metres"
-     ],
-     "answer": 1
-    },
-    "next": "set the climb to 0.5 and the path slope to 1 in 12 and measure the ramp",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: Tobler's hiking function, speed = 6 x exp(-3.5 x |slope + 0.05|) km/h over the ground, where slope is rise over run. Climbing 100 m straight up a 30 degree hill takes 15.6 minutes; zigzagging at 15 degrees takes 11.4 minutes even though the path is more than twice as long.",
-    "how": "Python: (100/tan(30)/1000)/(6*exp(-3.5*(tan(30)+0.05)))*60 = 15.6; same at 15 degrees = 11.4.",
-    "source": "https://en.wikipedia.org/wiki/Tobler%27s_hiking_function"
-   },
-   {
-    "claim": "In that model the quickest slope for gaining height is rise over run = 1/3.5, about 16 degrees. On a 10 degree hill straight up (12.5 min per 100 m) beats a 5 degree zigzag (18.5 min).",
-    "how": "Python: atan(1/3.5) = 15.9 degrees; times 12.5 and 18.5.",
-    "source": "https://en.wikipedia.org/wiki/Tobler%27s_hiking_function"
-   },
-   {
-    "claim": "In the model the quickest slope for losing height is also about 16 degrees; it just takes less time (8.0 min per 100 m).",
-    "how": "Python: minimum over slopes of the descent time is at 15.9 degrees.",
-    "source": "https://en.wikipedia.org/wiki/Tobler%27s_hiking_function"
-   },
-   {
-    "claim": "A 1 in 12 ramp needs 6 m of run for a 0.5 m rise.",
-    "how": "Python: 0.5*12.",
-    "source": "https://en.wikipedia.org/wiki/Wheelchair_ramp"
    }
   ]
  },
@@ -4469,6 +1946,18 @@
     "own": null
    }
   ],
+  "concepts": [
+   "ratios",
+   "speed"
+  ],
+  "explain": {
+   "point": "Under a 5 m street light, walking at 1.4 m/s, the tip of your shadow moves at a steady 2.09 m/s, faster than you.",
+   "steps": [
+    "ask it: why does my shadow race ahead under a street light?",
+    "draw the light ray over your head to the ground as you walk",
+    "see the two similar triangles make the tip move faster at a steady speed"
+   ]
+  },
   "facts": [
    {
     "claim": "Under a 5 m lamp, the tip of the shadow of a 165 cm person walking at 1.4 m/s moves at a steady 2.09 m/s: it does not speed up as you walk away. The shadow lengthens at 0.69 m/s.",
@@ -4560,6 +2049,17 @@
     "own": null
    }
   ],
+  "concepts": [
+   "circles"
+  ],
+  "explain": {
+   "point": "Each lane out adds 2π times the 1.22 m lane width, 7.67 m a lap, so lane 4 starts 23 m ahead of lane 1.",
+   "steps": [
+    "ask it: why does the outside lane start so far ahead?",
+    "run two lanes round the bends side by side",
+    "measure the extra and see it's 2π times the lane width, whatever the bend"
+   ]
+  },
   "facts": [
    {
     "claim": "Model: lanes 1.22 m wide, every lane measured along its middle, a lap with two half-circle bends. Each lane out adds 2 x pi x 1.22 = 7.67 m per lap, so lane 4 starts 23 m ahead of lane 1 in a one-lap race. (Real tracks measure lane 1 slightly differently, which makes the first gap 7.04 m.)",
@@ -4580,107 +2080,6 @@
     "claim": "A 165 cm person's head travels 10.4 m further than their feet on a walk round the equator, or round any circle.",
     "how": "Python: 2*pi*1.65 = 10.37.",
     "source": "https://en.wikipedia.org/wiki/String_girdling_Earth"
-   }
-  ]
- },
- {
-  "slug": "two-of-us-shout",
-  "title": "If two of us shout, is it twice as loud?",
-  "name": "Twice as Loud",
-  "area": "school",
-  "number": {
-   "var": "shouters",
-   "guess": 2,
-   "note": "how many of you shout at once",
-   "range": [
-    1,
-    100,
-    1
-   ],
-   "ask": "I had {v} of you shout. How many are in your class?",
-   "go": "That's us",
-   "unit": "{v} shouting"
-  },
-  "whatifs": [
-   {
-    "mode": "school",
-    "whatif": "the whole school shouts at once?",
-    "mystery": "Ten voices only sounded twice as loud as one. What do a thousand manage?",
-    "search": "decibel scale loudness sone",
-    "bet": {
-     "q": "1000 voices against 1. Does it sound a thousand times as loud, or about 8 times?",
-     "sides": [
-      "A thousand times",
-      "About 8 times"
-     ],
-     "answer": 1
-    },
-    "next": "set shouters to 1000 and read the loudness bar",
-    "own": null
-   },
-   {
-    "mode": "far",
-    "whatif": "you stand twice as far away?",
-    "mystery": "Back off and it gets quieter. How much quieter for double the distance?",
-    "search": "inverse square law sound",
-    "bet": {
-     "q": "Twice as far from the shouting, out in the open. Does it sound half as loud, or less of a drop than that?",
-     "sides": [
-      "Half as loud",
-      "Less of a drop"
-     ],
-     "answer": 1
-    },
-    "next": "double the distance and see how many extra shouters bring the bar back",
-    "own": null
-   },
-   {
-    "mode": "ears",
-    "whatif": "you count how long your ears can take it?",
-    "mystery": "The safe time for your ears halves every time the level goes up 3. How fast does it run out?",
-    "search": "safe listening time decibels NIOSH",
-    "bet": {
-     "q": "8 hours is the limit at 85 decibels. At 100, is it about 4 hours, or 15 minutes?",
-     "sides": [
-      "About 4 hours",
-      "15 minutes"
-     ],
-     "answer": 1
-    },
-    "next": "halve the safe time for every 3 decibels from 85 up to 100",
-    "own": {
-     "var": "level",
-     "guess": 100,
-     "note": "how loud it is, in decibels",
-     "range": [
-      70,
-      115,
-      1
-     ],
-     "ask": "I set it to {v} decibels, about a loud concert. Check your earbuds' level in your phone's settings."
-    }
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: n equal voices put out n times the sound power, which adds 10 x log10(n) decibels, and the usual rule that a sound seems twice as loud for every 10 decibels (Stevens' rule; it's an average over listeners). Two voices add 3 dB and sound 1.23 times as loud. It takes 10 voices to sound twice as loud as one.",
-    "how": "Python: 10*log10(2) = 3.01; 2**(3.01/10) = 1.23; 2**(10/10) = 2.",
-    "source": "https://en.wikipedia.org/wiki/Sone"
-   },
-   {
-    "claim": "1000 voices add 30 dB: 8 times as loud by the same rule. 100 voices: 4 times.",
-    "how": "Python: 2**3 = 8; 2**2 = 4.",
-    "source": "https://en.wikipedia.org/wiki/Decibel"
-   },
-   {
-    "claim": "In the open, doubling the distance drops the level 6 dB, which by the same rule sounds 0.66 times as loud. You need 4 times the shouters to make it up.",
-    "how": "Python: 20*log10(2) = 6.02; 2**(-0.602) = 0.659.",
-    "source": "https://en.wikipedia.org/wiki/Inverse-square_law"
-   },
-   {
-    "claim": "Model: the NIOSH workplace rule, 8 hours at 85 dB and half the time for each 3 dB more. At 100 dB that is 15 minutes.",
-    "how": "Python: 8/2**((100-85)/3)*60 = 15.",
-    "source": "https://en.wikipedia.org/wiki/Noise-induced_hearing_loss"
    }
   ]
  },
@@ -4752,6 +2151,18 @@
     "own": null
    }
   ],
+  "concepts": [
+   "pythagoras",
+   "circles"
+  ],
+  "explain": {
+   "point": "With your eyes 1.6 m up, the horizon is only about 4.5 km away.",
+   "steps": [
+    "ask it: how far away is the horizon?",
+    "draw the Earth as a circle and a line from your eyes that just touches it",
+    "use the right triangle to get 4.5 km"
+   ]
+  },
   "facts": [
    {
     "claim": "Model: a smooth ball of radius 6371 km and light travelling straight (real air bends it and adds a few percent). With eyes 1.6 m up the horizon is 4.5 km away.",
@@ -4843,6 +2254,18 @@
     "own": null
    }
   ],
+  "concepts": [
+   "angles",
+   "ratios"
+  ],
+  "explain": {
+   "point": "At arm's length, something just 5.9 mm wide covers the Moon, so a 2 cm thumb hides it more than three times over.",
+   "steps": [
+    "ask it: can I cover the Moon with my thumb?",
+    "draw lines from your eye past your thumb out to the Moon",
+    "see the Moon fit inside the thumb's angle three times"
+   ]
+  },
   "facts": [
    {
     "claim": "The Moon is 0.52 degrees wide in the sky. At 65 cm from your eye, something 5.9 mm wide covers it. A 2 cm thumb covers 1.76 degrees, more than three Moons.",
@@ -4934,6 +2357,18 @@
     "own": null
    }
   ],
+  "concepts": [
+   "remainders",
+   "speed"
+  ],
+  "explain": {
+   "point": "At 30 frames a second and 42 km/h, each spoke moves 0.97 of a gap per frame, so it looks like it slipped back a little.",
+   "steps": [
+    "ask it: why do car wheels spin backwards in videos?",
+    "show only the frames the camera catches of a spinning wheel",
+    "see each spoke land just short of the last one's spot, so it looks backwards"
+   ]
+  },
   "facts": [
    {
     "claim": "Model: a wheel 2 m round with 5 identical spokes, filmed with a very short exposure. At 30 frames a second and 42 km/h the spokes move 0.97 of a spoke gap per frame, which looks like 0.03 of a gap backwards.",
@@ -5025,6 +2460,17 @@
     "own": null
    }
   ],
+  "concepts": [
+   "chance"
+  ],
+  "explain": {
+   "point": "Just guessing, you'd score 7 or more out of 10 about 1 time in 6.",
+   "steps": [
+    "ask it: I got 7 out of 10, can I really tell the colas apart?",
+    "have a guesser flip a coin for every cup, over and over",
+    "pile up the scores and see 7 or more come up 17% of the time"
+   ]
+  },
   "facts": [
    {
     "claim": "Someone guessing each cup at 50/50 gets 7 or more out of 10 right 17.2% of the time, about 1 time in 6.",
@@ -5045,279 +2491,6 @@
     "claim": "A guesser scores 9 or 10 out of 10 with chance 11/1024 (1.07%). Among 30 guessers at least one does 27.7% of the time.",
     "how": "Python: 1 - (1 - 11/1024)**30 = 0.277.",
     "source": "https://en.wikipedia.org/wiki/Multiple_comparisons_problem"
-   }
-  ]
- },
- {
-  "slug": "where-did-that-sound-come-from",
-  "title": "How do I know where a sound came from?",
-  "name": "Two Ears",
-  "area": "body",
-  "number": {
-   "var": "head",
-   "guess": 15,
-   "note": "how far apart your ears are, in cm",
-   "range": [
-    10,
-    25,
-    1
-   ],
-   "ask": "I put your ears {v} cm apart. Measure yours.",
-   "go": "That's my head",
-   "unit": "ears {v} cm apart"
-  },
-  "whatifs": [
-   {
-    "mode": "water",
-    "whatif": "you're underwater?",
-    "mystery": "Sound moves more than four times faster in water. What does that do to the gap your brain is timing?",
-    "search": "sound localization underwater",
-    "bet": {
-     "q": "Underwater, is it easier or harder to tell where a sound came from?",
-     "sides": [
-      "Easier",
-      "Harder"
-     ],
-     "answer": 1
-    },
-    "next": "change the speed of sound to 1480 and read the gap",
-    "own": null
-   },
-   {
-    "mode": "behind",
-    "whatif": "the sound is straight behind you?",
-    "mystery": "Straight ahead, the sound reaches both ears together. What about straight behind?",
-    "search": "cone of confusion",
-    "bet": {
-     "q": "Straight ahead and straight behind. Does the timing gap between your ears tell them apart?",
-     "sides": [
-      "Yes",
-      "No, both are zero"
-     ],
-     "answer": 1
-    },
-    "next": "move the sound in a circle round the head and plot the gap",
-    "own": null
-   },
-   {
-    "mode": "phones",
-    "whatif": "it's two phones a street apart recording a firework?",
-    "mystery": "Your ears are 15 cm apart. Put two microphones 100 m apart and the same sum finds things across a town.",
-    "search": "acoustic location time difference of arrival",
-    "bet": {
-     "q": "Two phones 100 m apart. One records the bang 0.1 seconds before the other. Is that enough to get a direction?",
-     "sides": [
-      "Yes, about 20 degrees off straight ahead",
-      "No, far too small a gap"
-     ],
-     "answer": 0
-    },
-    "next": "set head to 10000 and the gap to 0.1 and solve for the angle",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: sound at 343 m/s taking the straight path to each ear. For ears 15 cm apart the biggest possible gap, with the sound directly to one side, is 0.44 thousandths of a second. At 30 degrees off straight ahead it's 0.22.",
-    "how": "Python: 0.15/343 = 0.000437; 0.15*sin(30 degrees)/343 = 0.000219.",
-    "source": "https://en.wikipedia.org/wiki/Sound_localization"
-   },
-   {
-    "claim": "In water (1480 m/s) the biggest gap shrinks to 0.10 thousandths of a second, so the cue is over 4 times weaker.",
-    "how": "Python: 0.15/1480 = 0.000101.",
-    "source": "https://en.wikipedia.org/wiki/Sound_localization"
-   },
-   {
-    "claim": "The gap is head x sin(angle) / speed, which is zero both straight ahead (0 degrees) and straight behind (180 degrees). Ears use other clues, like the shape of the outer ear, to tell those apart.",
-    "how": "sin(0) = sin(180 degrees) = 0.",
-    "source": "https://en.wikipedia.org/wiki/Sound_localization"
-   },
-   {
-    "claim": "Two microphones 100 m apart with a 0.1 s gap put the source 20 degrees off straight ahead.",
-    "how": "Python: asin(0.1*343/100) = 20.1 degrees.",
-    "source": "https://en.wikipedia.org/wiki/Acoustic_location"
-   }
-  ]
- },
- {
-  "slug": "one-more-book-in-my-bag",
-  "title": "Why can't I feel one more book in my bag?",
-  "name": "One More Book",
-  "area": "school",
-  "number": {
-   "var": "bag",
-   "guess": 5,
-   "note": "how heavy your school bag is, in kg",
-   "range": [
-    0.5,
-    15,
-    0.5
-   ],
-   "ask": "I guessed a {v} kg bag. Weigh yours.",
-   "go": "That's my bag",
-   "unit": "a {v} kg bag"
-  },
-  "whatifs": [
-   {
-    "mode": "steps",
-    "whatif": "you count how many different weights you can feel?",
-    "mystery": "If you only notice a change of one part in twenty, how many steps are there between a feather-light bag and a brick?",
-    "search": "just noticeable difference Weber's law",
-    "bet": {
-     "q": "From 100 g up to 10 kg, how many weights can you tell apart: about 100, or about 2000?",
-     "sides": [
-      "About 100",
-      "About 2000"
-     ],
-     "answer": 0
-    },
-    "next": "climb from 0.1 kg by 5% a time and count the steps to 10",
-    "own": null
-   },
-   {
-    "mode": "slider",
-    "whatif": "it's your phone's brightness slider?",
-    "mystery": "Your eyes work the same way as your arms. So what does the middle of the slider really mean?",
-    "search": "gamma correction perceived brightness",
-    "bet": {
-     "q": "Halfway up a slider that looks even to your eyes. Is the screen putting out half its light?",
-     "sides": [
-      "Yes, half",
-      "No, about a fifth"
-     ],
-     "answer": 1
-    },
-    "next": "plot light out against slider position with the power 2.2 curve",
-    "own": null
-   },
-   {
-    "mode": "piano",
-    "whatif": "it's notes on a piano?",
-    "mystery": "Each key sounds one step higher than the last. Is that the same number of vibrations added each time?",
-    "search": "equal temperament twelfth root of two",
-    "bet": {
-     "q": "From one piano key to the next, does the pitch go up by the same number of vibrations a second every time?",
-     "sides": [
-      "Yes",
-      "No, by the same percent"
-     ],
-     "answer": 1
-    },
-    "next": "print the gap to the next key at the bottom of the keyboard and at the top",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: Weber's law, you notice a change in weight only when it's at least a fixed share of what you already hold, taken here as 5% (lab values for lifted weights run from about 2% to 10%). On a 5 kg bag that's 250 g, about one exercise book too many to notice a thin one.",
-    "how": "Python: 5*0.05 = 0.25.",
-    "source": "https://en.wikipedia.org/wiki/Weber%E2%80%93Fechner_law"
-   },
-   {
-    "claim": "With 5% steps there are about 94 distinguishable weights between 100 g and 10 kg. Equal 5 g steps would give 1980.",
-    "how": "Python: log(100)/log(1.05) = 94.4; (10000-100)/5 = 1980.",
-    "source": "https://en.wikipedia.org/wiki/Just-noticeable_difference"
-   },
-   {
-    "claim": "Model: a screen whose slider follows the common 2.2 power curve. Halfway gives 0.5^2.2 = 22% of the light.",
-    "how": "Python: 0.5**2.2 = 0.218. Real phones use their own curves; this is the standard display one.",
-    "source": "https://en.wikipedia.org/wiki/Gamma_correction"
-   },
-   {
-    "claim": "Each piano key is 2^(1/12) = 1.0595 times the one before, about 5.9% higher. At the bottom that's a step of 1.6 vibrations a second, at the top 235.",
-    "how": "Python: 27.5*(2**(1/12) - 1) = 1.64; 4186 - 4186/2**(1/12) = 234.9.",
-    "source": "https://en.wikipedia.org/wiki/Equal_temperament"
-   }
-  ]
- },
- {
-  "slug": "smell-cross-the-room",
-  "title": "How fast does a smell cross the room?",
-  "name": "Who Did That",
-  "area": "home",
-  "number": {
-   "var": "metres",
-   "guess": 3,
-   "note": "how far across the room the smell has to go, in metres",
-   "range": [
-    0.5,
-    10,
-    0.5
-   ],
-   "ask": "I put you {v} metres from it. How far is it across your room?",
-   "go": "That's my room",
-   "unit": "{v} metres"
-  },
-  "whatifs": [
-   {
-    "mode": "twice",
-    "whatif": "you sit twice as far away?",
-    "mystery": "Double the distance. Double the wait?",
-    "search": "diffusion time distance squared",
-    "bet": {
-     "q": "Twice as far away in perfectly still air. Twice the wait, or four times?",
-     "sides": [
-      "Twice",
-      "Four times"
-     ],
-     "answer": 1
-    },
-    "next": "double metres and compare the two clocks",
-    "own": null
-   },
-   {
-    "mode": "draught",
-    "whatif": "there's the tiniest draught?",
-    "mystery": "Still air turned out to be hopeless at moving smells. What does a breath of moving air do?",
-    "search": "advection vs diffusion",
-    "bet": {
-     "q": "Air drifting at 5 cm a second, slower than a snail's race. Does the smell cross 3 metres in about a minute, or still in hours?",
-     "sides": [
-      "About a minute",
-      "Still hours"
-     ],
-     "answer": 0
-    },
-    "next": "add a drift of 0.05 metres a second to every dot",
-    "own": null
-   },
-   {
-    "mode": "drunk",
-    "whatif": "it's one dot taking random steps?",
-    "mystery": "A smell is a crowd of molecules each stumbling about. Follow one. After 100 steps, how far has it got?",
-    "search": "random walk expected distance",
-    "bet": {
-     "q": "100 random steps, each left or right. On average, how far from the start do you end up?",
-     "sides": [
-      "About 8 steps",
-      "About 50 steps"
-     ],
-     "answer": 0
-    },
-    "next": "let a thousand dots take 100 coin-flip steps and average how far they got",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: perfectly still air, the smell spreading only by diffusion with D = 0.00002 m^2/s (a typical value for a gas in air), and time = distance^2 / (2D). To cross 3 m takes 62 hours. Real smells cross rooms in seconds to minutes because air is never still.",
-    "how": "Python: 3**2/(2*2e-5)/3600 = 62.5.",
-    "source": "https://en.wikipedia.org/wiki/Mean_squared_displacement"
-   },
-   {
-    "claim": "Diffusion time goes with distance squared: 6 m takes 250 hours, four times 62.5.",
-    "how": "Python: 36/(4e-5)/3600 = 250.",
-    "source": "https://en.wikipedia.org/wiki/Molecular_diffusion"
-   },
-   {
-    "claim": "A drift of 5 cm/s carries the smell 3 m in 60 s.",
-    "how": "Python: 3/0.05.",
-    "source": "https://en.wikipedia.org/wiki/Advection"
-   },
-   {
-    "claim": "After 100 steps of one unit left or right at random, the average distance from the start is 8.0 steps.",
-    "how": "Exact for large n: sqrt(2*100/pi) = 7.98; 20,000 seeded walks gave 7.9.",
-    "source": "https://en.wikipedia.org/wiki/Random_walk"
    }
   ]
  },
@@ -5389,6 +2562,18 @@
     "own": null
    }
   ],
+  "concepts": [
+   "speed",
+   "ratios"
+  ],
+  "explain": {
+   "point": "A 700 Hz siren at 60 km/h sounds like 736 Hz coming and 668 Hz going, and the pitch steps down right as it passes.",
+   "steps": [
+    "ask it: why does the siren drop as the ambulance passes?",
+    "draw the sound rings bunching up in front and spreading out behind",
+    "count the rings reaching you before and after it passes"
+   ]
+  },
   "facts": [
    {
     "claim": "Model: a 700 Hz siren, sound at 343 m/s, the ambulance driving in a straight line right past you. At 60 km/h you hear 736 Hz as it comes and 668 Hz as it goes, a drop of about 1.7 semitones. The pitch does not slide as it approaches; it steps down as it passes.",
@@ -5480,6 +2665,18 @@
     "own": null
    }
   ],
+  "concepts": [
+   "ratios",
+   "angles"
+  ],
+  "explain": {
+   "point": "To see all of you, a mirror only needs to be half your height, 82.5 cm for 165 cm, wherever you stand.",
+   "steps": [
+    "ask it: how big a mirror do I need to see all of me?",
+    "draw the light from your feet and head bouncing off the mirror to your eye",
+    "see it only touches half your height of glass, from any distance"
+   ]
+  },
   "facts": [
    {
     "claim": "To see your whole body in a flat mirror on a wall, the mirror needs to be half your height (82.5 cm for 165 cm), with its top edge level with halfway between your eyes and the top of your head. The distance you stand at makes no difference.",
@@ -5495,97 +2692,6 @@
     "claim": "If you stand 1 m from the mirror and a friend stands 3 m from it, their image is 4 m from your eye and the glass is 1 m along that line, so you need a mirror a quarter of their height.",
     "how": "Python: 1/(1 + 3) = 0.25.",
     "source": "https://en.wikipedia.org/wiki/Mirror_image"
-   }
-  ]
- },
- {
-  "slug": "thumb-jumps-switch-eyes",
-  "title": "Why does my thumb jump when I switch eyes?",
-  "name": "The Thumb Jump",
-  "area": "body",
-  "number": {
-   "var": "arm",
-   "guess": 65,
-   "note": "how far your thumb is from your eyes with your arm straight, in cm",
-   "range": [
-    25,
-    90,
-    1
-   ],
-   "ask": "I held the thumb {v} cm away. How long is your arm?",
-   "go": "That's my arm",
-   "unit": "{v} cm away"
-  },
-  "whatifs": [
-   {
-    "mode": "close",
-    "whatif": "you bring your thumb twice as close?",
-    "mystery": "Your eyes haven't moved. Only the thumb has. What happens to the jump?",
-    "search": "parallax",
-    "bet": {
-     "q": "Thumb twice as close. Is the jump half as big, or twice as big?",
-     "sides": [
-      "Half as big",
-      "Twice as big"
-     ],
-     "answer": 1
-    },
-    "next": "halve arm and measure the angle between the two sight lines",
-    "own": null
-   },
-   {
-    "mode": "measure",
-    "whatif": "you use the jump to measure how far away a car is?",
-    "mystery": "Your arm is about ten times as long as the gap between your eyes. That's a ruler. How do you read it?",
-    "search": "thumb jump distance estimation",
-    "bet": {
-     "q": "Your thumb jumps the length of a parked car (4.5 m) when you switch eyes. Is the car about 5 metres away, or about 50?",
-     "sides": [
-      "About 5 metres",
-      "About 50 metres"
-     ],
-     "answer": 1
-    },
-    "next": "extend the two sight lines past the thumb until they're 4.5 metres apart",
-    "own": null
-   },
-   {
-    "mode": "star",
-    "whatif": "your two eyes were on opposite sides of the Earth's orbit?",
-    "mystery": "Astronomers look in January and again in July, 300 million km apart. How much does the nearest star jump?",
-    "search": "stellar parallax",
-    "bet": {
-     "q": "With eyes 300 million km apart, does the nearest star jump by more than the width of the Moon?",
-     "sides": [
-      "Yes",
-      "No, over a thousand times less"
-     ],
-     "answer": 1
-    },
-    "next": "set the eye gap to 300 million km and the distance to 4.2 light years and print the angle",
-    "own": null
-   }
-  ],
-  "facts": [
-   {
-    "claim": "Model: eyes 6.3 cm apart (a typical figure), thumb 65 cm away. Switching eyes shifts the thumb by 5.5 degrees against a far background, about 11 Moon-widths.",
-    "how": "Python: 2*atan(3.15/65) = 5.55 degrees; 5.55/0.518 = 10.7.",
-    "source": "https://en.wikipedia.org/wiki/Parallax"
-   },
-   {
-    "claim": "At half the distance the jump is 11.1 degrees, twice as big.",
-    "how": "Python: 2*atan(3.15/32.5) = 11.07.",
-    "source": "https://en.wikipedia.org/wiki/Parallax"
-   },
-   {
-    "claim": "The jump across something at distance D is eye gap x (D - arm)/arm wide, so a 4.5 m jump means the car is about 47 m away: roughly ten times the jump.",
-    "how": "Python: 0.65*(1 + 4.5/0.063) = 47.1 m.",
-    "source": "https://en.wikipedia.org/wiki/Parallax"
-   },
-   {
-    "claim": "Proxima Centauri's parallax is 0.77 arcseconds, so across the full width of Earth's orbit it shifts 1.54 arcseconds: about 1200 times smaller than the Moon's 0.52 degrees.",
-    "how": "Python: 0.518*3600/1.5374 = 1213.",
-    "source": "https://en.wikipedia.org/wiki/Stellar_parallax"
    }
   ]
  }
