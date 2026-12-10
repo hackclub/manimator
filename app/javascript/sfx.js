@@ -186,6 +186,61 @@ export const sfx = {
     air(t, .4, { from: 900, to: 3600, gain: .025 })
   },
 
+  // A note on the scale, plucked: the landing's toys (question cards, the radius, prizes, photos, answers) each play one.
+  note(step, pan = 0) {
+    if (!ready()) return
+    pluck(audio.ctx.currentTime + .005, scale(step), { gain: .08, decay: .4, wet: .3, pan })
+  },
+
+  // A few bells in a row, a little apart.
+  chime(steps, gap = .09) {
+    if (!ready()) return
+    const t = audio.ctx.currentTime + .01
+    steps.forEach((s, i) => bell(t + i * gap, scale(s), { gain: .06, decay: 1.4, pan: -.3 + i * .15 }))
+  },
+
+  // One bell, for π singing in the footer or arriving at a step.
+  bell(step, { gain = .07, decay = 1.6, pan = 0 } = {}) {
+    if (!ready()) return
+    bell(audio.ctx.currentTime + .01, scale(step), { gain, decay, pan })
+  },
+
+  // The plushie: a squeeze up and a squeak back down.
+  squeak() {
+    if (!ready()) return
+    const t = audio.ctx.currentTime + .005
+    sweep(t, hz(84), hz(91), .16, { gain: .08 })
+    sweep(t + .14, hz(88), hz(79), .2, { gain: .06 })
+  },
+
+  // π's footsteps along the path in How it works, low and alternating.
+  footstep(alt) {
+    if (!ready()) return
+    pluck(audio.ctx.currentTime + .002, scale(alt ? 2 : 0) - 24, { gain: .03, decay: .08, wet: .15 })
+  },
+
+  // Photos dropping onto the table: soft paper thuds.
+  thuds(n = 3) {
+    if (!ready()) return
+    const t = audio.ctx.currentTime + .38
+    for (let i = 0; i < n; i++) sweep(t + i * .14, 150 + i * 12, 60, .14, { gain: .12 })
+  },
+
+  // Prizes rising in one after another, a note each, climbing.
+  rise(n) {
+    if (!ready()) return
+    const t = audio.ctx.currentTime + .08
+    for (let i = 0; i < n; i++) bell(t + i * .07, scale(3 + i), { gain: .03, decay: .8, pan: -.5 + i * .12 })
+  },
+
+  // The footer's field waking up: a low bell under a breath of air.
+  wake() {
+    if (!ready()) return
+    const t = audio.ctx.currentTime + .01
+    bell(t, scale(0) - 12, { gain: .09, decay: 2.4, wet: .9 })
+    air(t, .6, { gain: .025 })
+  },
+
   // A letter of the hero's wordmark let go like a string: its own note, the letters beside it answering softly.
   letter(i, pan = 0) {
     if (!ready()) return

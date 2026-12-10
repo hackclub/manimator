@@ -11,7 +11,7 @@
   <nav class="hero__nav">
     <p class="hero__credit wide-only">a program by <a href="https://cskartikey.dev/">@cskartikey</a> and <a href="https://polytrope.com/">@indy</a></p>
     <a href="#how-it-works" class="muted wide-only">how it works</a>
-    <a href="#examples" class="muted wide-only">examples</a>
+    <a href="#prizes" class="muted wide-only">prizes</a>
     <a href="#faq" class="muted wide-only">faq</a>
     <a href="<%= start_path %>" class="wide-only">sign in</a>
     <button class="pill pill--sound" aria-pressed="true" aria-label="Turn sound off" data-sound-target="toggle" data-action="sound#toggle">sound on</button>
@@ -29,7 +29,7 @@
     <p class="hero__lede">Animate a piece of math you love in <span class="mono c-blue">manim</span>. Ship the video, and we’ll mail you something back.</p>
     <div class="hero__ctas">
       <a href="<%= start_path %>" class="btn btn--primary" data-action="click->sound#launch mouseenter->pi#hot mouseleave->pi#cold">Start animating →</a>
-      <a href="#examples" class="btn btn--ghost">See examples</a>
+      <a href="#how-it-works" class="btn btn--ghost">See how it works</a>
     </div>
   </div>
 
@@ -48,84 +48,116 @@
 
 <section id="how-it-works" class="section section--how">
   <div class="section__head">
-    <h2 class="section__title">How it works</h2>
+    <h2 class="section__title" data-controller="write">How it works</h2>
   </div>
-  <div class="how" data-controller="scene" data-scene-whoami-url-value="<%= Rails.configuration.x.hack_club_auth_whoami_url %>">
-    <figure class="stage" aria-label="A small manim scene that follows the steps">
-      <canvas data-scene-target="canvas"></canvas>
-    </figure>
-    <div class="steps">
-      <div class="step" data-scene-target="step">
-        <span class="step__num c-yellow">1</span>
-        <div class="step__body">
-          <h3>Pick an idea.</h3>
-          <p>Something you understand well enough to want to show someone: a proof, a pattern, a paradox, a trick from physics. If nothing comes to mind, borrow one from the examples below.</p>
+  <div class="walk" data-controller="walk">
+    <svg class="walk__line wide-only" aria-hidden="true" data-walk-target="svg">
+      <defs>
+        <linearGradient id="walk-ink" x1="0" y1="0" x2="0" y2="1000" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#58C4DD"></stop><stop offset=".4" stop-color="#83C167"></stop><stop offset=".72" stop-color="#F4D345"></stop><stop offset="1" stop-color="#FC6255"></stop>
+        </linearGradient>
+      </defs>
+      <path class="walk__base" data-walk-target="base"></path>
+      <path class="walk__ink" pathLength="1" data-walk-target="ink"></path>
+    </svg>
+    <%= image_tag "pi_creature/dance_1.svg", alt: "", class: "walk__pi wide-only", aria: { hidden: true }, draggable: false, data: { walk_target: "walker" } %>
+
+    <div class="beat">
+      <div class="beat__text">
+        <h3>Pick a question</h3>
+        <p>Choose a math question you’d like to know the answer to. There are 91 to pick from, like these. Each comes with a short animation that sets the problem up and stops on the question. Your video shows the answer. You can bring your own question too.</p>
+      </div>
+      <div class="beat__pic" data-walk-target="stop">
+        <div class="deck" data-controller="deck">
+          <button class="deck__card" data-deck-target="card" data-action="deck#next">
+            <span class="deck__art"><svg viewBox="0 0 160 100" aria-hidden="true"><defs><pattern id="cb" width="20" height="20" patternUnits="userSpaceOnUse" x="40" y="10"><rect width="10" height="10" fill="#58C4DD" fill-opacity=".55"></rect><rect x="10" y="10" width="10" height="10" fill="#58C4DD" fill-opacity=".55"></rect></pattern></defs><rect x="40" y="10" width="80" height="80" fill="url(#cb)" stroke="#58C4DD"></rect><rect x="40" y="10" width="10" height="10" fill="#000"></rect><rect x="110" y="80" width="10" height="10" fill="#000"></rect><g fill="#F4D345" fill-opacity=".85"><rect x="51" y="11" width="18" height="8" rx="2"></rect><rect x="71" y="11" width="18" height="8" rx="2"></rect><rect x="41" y="21" width="8" height="18" rx="2"></rect></g></svg></span>
+            <span class="deck__q">Cut two opposite corners off a chessboard. Can dominoes cover what’s left?</span>
+          </button>
+          <button class="deck__card" data-deck-target="card" data-action="deck#next">
+            <span class="deck__art"><svg viewBox="0 0 160 100" aria-hidden="true"><circle cx="80" cy="50" r="32" fill="#58C4DD" fill-opacity=".18" stroke="#58C4DD" stroke-width="2"></circle><circle cx="80" cy="50" r="38" fill="none" stroke="#F4D345" stroke-width="2" stroke-dasharray="4 4"></circle><line x1="112" y1="50" x2="118" y2="50" stroke="#FC6255" stroke-width="2"></line><text x="123" y="54" font-family="Computer Modern Typewriter, monospace" font-size="11" fill="#FC6255">?</text></svg></span>
+            <span class="deck__q">A rope fits snugly round the Earth. Add one metre. How high can it now be lifted all the way round?</span>
+          </button>
+          <button class="deck__card" data-deck-target="card" data-action="deck#next">
+            <span class="deck__art"><svg viewBox="0 0 160 100" aria-hidden="true"><g stroke-width="1.6" fill="none"><path d="M40 26L40 72M40 26L80 72M40 26L120 72M80 26L40 72M80 26L80 72M80 26L120 72M120 26L40 72M120 26L80 72" stroke="#83C167"></path><path d="M120 26L120 72" stroke="#FC6255" stroke-dasharray="3 3"></path></g><g fill="#F4D345"><rect x="33" y="16" width="14" height="12"></rect><rect x="73" y="16" width="14" height="12"></rect><rect x="113" y="16" width="14" height="12"></rect></g><g fill="#9A72AC"><circle cx="40" cy="74" r="6"></circle><circle cx="80" cy="74" r="6"></circle><circle cx="120" cy="74" r="6"></circle></g></svg></span>
+            <span class="deck__q">Three houses each need water, gas and power. Can you connect them all without any pipes crossing?</span>
+          </button>
         </div>
       </div>
-      <div class="step" data-scene-target="step">
-        <span class="step__num c-blue">2</span>
-        <div class="step__body">
-          <h3>Animate it in manim.</h3>
-          <p>The editor runs in your browser, so there’s nothing to install. Write a little Python, render it, watch, adjust, and render again. You can learn manim as you go.</p>
+    </div>
+
+    <div class="beat beat--flip">
+      <div class="beat__text">
+        <h3>Write a little, and math moves</h3>
+        <p>You write a few lines of code, and circles, graphs and equations move on screen. It all happens on this website, so there’s nothing to download. You don’t need to know how to code yet: you start from an example, change a number, and press play.</p>
+      </div>
+      <div class="beat__pic" data-walk-target="stop">
+        <div class="code" data-controller="scrub">
+          <div class="code__bar"><span class="c-red">●</span><span class="c-yellow">●</span><span class="c-green">●</span><span class="code__file">scene.py</span></div>
+<pre class="code__body"><span class="c-purple">class</span> <span class="c-blue">Wave</span>(Scene):
+    <span class="c-purple">def</span> construct(self):
+        dot = Dot(color=<button class="code__word" aria-label="Change the dot’s colour" data-scrub-target="color" data-action="scrub#recolor">YELLOW</button>)
+        circle = Circle(radius=<button class="code__scrub" role="slider" aria-label="Radius, drag sideways or use the arrow keys" aria-valuemin="0.5" aria-valuemax="2.5" data-scrub-target="radius" data-action="pointerdown->scrub#down pointermove->scrub#move pointerup->scrub#up pointercancel->scrub#up keydown->scrub#key">1.5</button>)
+        self.play(Create(circle))
+        self.play(MoveAlongPath(dot, circle))</pre>
+          <div class="code__out"><svg viewBox="0 0 320 120" aria-hidden="true"><circle cx="90" cy="60" r="37.5" fill="none" stroke="#58C4DD" stroke-width="2" data-scrub-target="circle"></circle><circle cx="127.5" cy="60" r="6" fill="#F4D345" data-scrub-target="dot"></circle><path d="M170 60c12-34 24-34 36 0s24 34 36 0 24-34 36 0" fill="none" stroke="#F4D345" stroke-width="2" stroke-dasharray="4 5" data-scrub-target="wave"></path></svg></div>
         </div>
       </div>
-      <div class="step" data-scene-target="step">
-        <span class="step__num c-green">3</span>
-        <div class="step__body">
-          <h3>Ship it.</h3>
-          <p>Share the video and the code behind it. A real person watches it, and we mail you something back.</p>
+    </div>
+
+    <div class="beat">
+      <div class="beat__text">
+        <h3>Send it in. Your hours add up.</h3>
+        <p>The site keeps track of how long you work. A video usually takes 3 to 5 hours. When it’s done, you send us the video and its code, and a real person watches it. Then those hours count toward your prize, and any extra minutes carry over to the next one.</p>
+      </div>
+      <div class="beat__pic" data-walk-target="stop">
+        <div class="hours" data-controller="hours">
+          <div class="hours__head"><span>Your hours</span><span class="hours__total" data-hours-target="total"></span></div>
+          <svg viewBox="0 0 400 150" aria-hidden="true">
+            <defs><clipPath id="hours-upto"><rect x="0" y="0" width="200" height="150" data-hours-target="clip"></rect></clipPath></defs>
+            <path d="M10 140 C 60 70, 110 60, 160 80 S 260 50, 300 60 S 370 40, 390 50 L 390 140 Z" fill="#83C167" fill-opacity=".25" clip-path="url(#hours-upto)"></path>
+            <path d="M10 140 C 60 70, 110 60, 160 80 S 260 50, 300 60 S 370 40, 390 50" fill="none" stroke="#3a3e45" stroke-width="2" stroke-dasharray="5 6"></path>
+            <path d="M10 140 C 60 70, 110 60, 160 80 S 260 50, 300 60 S 370 40, 390 50" fill="none" stroke="#83C167" stroke-width="2.5" clip-path="url(#hours-upto)"></path>
+            <line x1="10" y1="140" x2="390" y2="140" stroke="#3a3e45" stroke-width="1.5"></line>
+            <g stroke="#F4D345" stroke-dasharray="3 5"><line x1="94" y1="140" x2="94" y2="22"></line><line x1="263" y1="140" x2="263" y2="22"></line><line x1="348" y1="140" x2="348" y2="22"></line></g>
+            <g font-family="Computer Modern Typewriter, monospace" font-size="12" fill="#a9aeb5"><text x="94" y="15" text-anchor="middle">1 h</text><text x="263" y="15" text-anchor="middle">3 h</text><text x="348" y="15" text-anchor="middle">4 h</text></g>
+          </svg>
+          <input type="range" min="0" max="4.5" step="0.05" value="2.4" aria-label="Hours sent in" data-hours-target="input" data-action="input->hours#change">
+          <div class="hours__chips">
+            <span class="hours__chip" data-hours-target="chip" data-hours="1" data-name="postcard"></span>
+            <span class="hours__chip" data-hours-target="chip" data-hours="3" data-name="socks"></span>
+            <span class="hours__chip" data-hours-target="chip" data-hours="4" data-name="plushie"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="beat beat--flip">
+      <div class="beat__text">
+        <h3>Get a prize, free</h3>
+        <p>Pick the prize you want. Each one says how many hours of work it takes. We mail it to your door for free, with a postcard of the last frame of your video.</p>
+      </div>
+      <div class="beat__pic" data-walk-target="stop">
+        <div class="shelf">
+          <% landing_prizes.values_at(0, 2, 3, 4).each_with_index do |prize, i| %>
+            <%= render "pages/prize", prize: prize, step: [2, 4, 5, 6][i] %>
+          <% end %>
         </div>
       </div>
     </div>
   </div>
 </section>
 
-<section id="examples" class="section">
+<section id="prizes" class="section">
   <div class="section__head">
-    <h2 class="section__title">Things worth animating</h2>
-    <p class="section__lede">Each one is a question with a picture for an answer. Take one for your first scene.</p>
+    <h2 class="section__title" data-controller="write">All the prizes</h2>
+    <p class="section__lede">Each one says how many hours of work it takes. Click one to hear it.</p>
   </div>
-  <div class="cards">
-    <%= render "pages/example", title: "Why do odd numbers make squares?",
-          body: "Add up the first n odd numbers and you always get n². Each one is one more L wrapped around the square.",
-          play: "squares" do %>
-    <% end %>
-
-    <%= render "pages/example", title: "Is a sine wave secretly a circle?",
-          body: "Spin a point around a circle and trace its height. That’s the whole wave.",
-          play: "sine" do %>
-      <line x1="20" y1="90" x2="306" y2="90" stroke="#3a3e45" stroke-width="1.5"></line>
-    <% end %>
-
-    <%= render "pages/example", title: "Why does e<sup>iπ</sup> + 1 = 0?".html_safe,
-          body: "Five constants, one line. Turn by π around the circle and you land exactly on −1.",
-          play: "euler" do %>
-      <line x1="16" y1="96" x2="148" y2="96" stroke="#3a3e45" stroke-width="1.5"></line>
-      <line x1="82" y1="30" x2="82" y2="162" stroke="#3a3e45" stroke-width="1.5"></line>
-      <g font-family="Computer Modern Serif, Georgia, serif" font-style="italic" font-size="14" fill="#80868e">
-        <text x="142" y="112" text-anchor="middle">1</text>
-        <text x="22" y="112" text-anchor="middle">−1</text>
-        <text x="90" y="36">i</text>
-      </g>
-    <% end %>
-
-    <%= render "pages/example", title: "Why do the squares always add up?",
-          body: "Reshape the right triangle however you like. The two smaller squares still add up to the big one.",
-          play: "pythagoras" do %>
-    <% end %>
-
-    <%= render "pages/example", title: "How can rectangles measure a curve?",
-          body: "Thinner and thinner rectangles, until they stop being rectangles and become the integral.",
-          play: "riemann" do %>
-      <line x1="40" y1="150" x2="300" y2="150" stroke="#80868e" stroke-width="1.5"></line>
-      <line x1="50" y1="24" x2="50" y2="156" stroke="#80868e" stroke-width="1.5"></line>
-    <% end %>
-
-    <%= render "pages/example", title: "How can circles draw any shape?",
-          body: "Circles riding on circles, each smaller and faster. Add enough and they sharpen a wave into a square, or trace any shape. Even your name.",
-          play: "fourier" do %>
+  <div class="prizes">
+    <% landing_prizes.each_with_index do |prize, i| %>
+      <%= render "pages/prize", prize: prize, step: i + 2 %>
     <% end %>
   </div>
+  <p class="section__lede">Plus more shirts, pins, ties and hoodies from the 3Blue1Brown store. You’ll see all <%= OnboardingHelper::PRIZES.size %> when you sign up.</p>
 </section>
 
 <section id="faq" class="section section--faq">
@@ -197,7 +229,7 @@
   </div>
   <nav class="menu__links">
     <a href="#how-it-works" data-action="menu#close">How it works</a>
-    <a href="#examples" data-action="menu#close">Examples</a>
+    <a href="#prizes" data-action="menu#close">Prizes</a>
     <a href="#faq" data-action="menu#close">FAQ</a>
     <a href="<%= start_path %>" class="menu__signin">Sign in</a>
   </nav>
