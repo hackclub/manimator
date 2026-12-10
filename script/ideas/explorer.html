@@ -45,6 +45,10 @@
   .tag { font-size: 11px; border-radius: 4px; padding: 0 5px; background: #ffffff10; color: var(--ink); }
   .tag.shipped { background: #83c16733; color: var(--green); }
   .tag.library { background: #5cd0b333; color: var(--teal); }
+  .tag.concept { background: #f4d34522; color: var(--yellow); }
+  .explain .point { font: 17px/1.4 var(--serif); }
+  .explain ol { margin: 10px 0 0; padding-left: 22px; color: #cfccc5; }
+  .explain .faint { color: var(--faint); font-style: italic; }
   .tag.twin { background: #fc625533; color: var(--red); }
   .empty { padding: 30px; color: var(--faint); text-align: center; }
 
@@ -113,6 +117,7 @@
   <aside>
     <h3>From</h3><div class="chips" id="from"></div>
     <h3>Area</h3><div class="chips" id="area"></div>
+    <h3>Concept</h3><div class="chips" id="concept"></div>
     <h3>Review</h3><div class="chips" id="state"></div>
     <h3>Sort</h3>
     <select id="sort">
@@ -148,13 +153,14 @@ let revealAll = false
 const bets = {}   // "id/i" → side chosen
 
 // ── Filters
-const filters = { from: new Set(), area: new Set(), state: new Set(), q: "", sort: "file" }
-const text = Object.fromEntries(CARDS.map(c => [c.id, JSON.stringify([c.title, c.name, c.slug, c.whatifs, c.facts, c.number]).toLowerCase()]))
+const filters = { from: new Set(), area: new Set(), concept: new Set(), state: new Set(), q: "", sort: "file" }
+const conceptsOf = c => c.concepts?.length ? c.concepts : ["—"]
+const text = Object.fromEntries(CARDS.map(c => [c.id, JSON.stringify([c.title, c.name, c.slug, c.whatifs, c.facts, c.number, c.concepts, c.explain]).toLowerCase()]))
 
 function chips(el, key, values, label = v => v) {
   const counts = {}
-  for (const c of CARDS) { const v = values(c); counts[v] = (counts[v] || 0) + 1 }
-  const order = Object.keys(counts).sort((a, b) => key === "area" ? counts[b] - counts[a] : 0)
+  for (const c of CARDS) for (const v of [values(c)].flat()) counts[v] = (counts[v] || 0) + 1
+  const order = Object.keys(counts).sort((a, b) => key === "from" ? 0 : counts[b] - counts[a])
   el.innerHTML = order.map(v => `<span class="chip" data-v="${esc(v)}">${esc(label(v))}<span class="n">${counts[v]}</span></span>`).join("")
   el.onclick = e => {
     const chip = e.target.closest(".chip"); if (!chip) return
@@ -183,6 +189,7 @@ function visible() {
   let out = CARDS.filter(c =>
     (!filters.from.size || filters.from.has(fromOf(c))) &&
     (!filters.area.size || filters.area.has(areaOf(c))) &&
+    (!filters.concept.size || conceptsOf(c).some(v => filters.concept.has(v))) &&
     (!filters.state.size || filters.state.has(stateOf(c))) &&
     words.every(w => text[c.id].includes(w)))
   const s = filters.sort
@@ -226,7 +233,7 @@ function select(id, scroll = true) {
         <h2>${esc(c.title)}</h2>
         <div class="name">${esc(c.name)}</div>
         <div class="meta"><span class="tag ${c.from === "shipped" ? "shipped" : c.from === "library" ? "library" : ""}">${esc(c.from)}</span>
-          ${c.area ? `<span class="tag">${esc(c.area)}</span>` : ""}<span>${esc(c.slug)}</span></div>
+          ${c.area ? `<span class="tag">${esc(c.area)}</span>` : ""}${(c.concepts || []).map(k => `<span class="tag concept">${esc(k)}</span>`).join("")}<span>${esc(c.slug)}</span></div>
       </div>
       <div class="review">
         <button class="btn pick ${st === "pick" ? "on" : ""}" data-set="pick">★ Pick</button>
@@ -234,6 +241,11 @@ function select(id, scroll = true) {
       </div>
     </div>
     <textarea class="note" placeholder="Note to self…">${esc(review[c.id]?.note || "")}</textarea>
+
+    ${c.explain ? `<section><h4>What the video explains</h4><div class="box explain">
+      <div class="point">${esc(c.explain.point)}</div>
+      <ol>${c.explain.steps.map(t => `<li>${esc(t)}</li>`).join("")}<li class="faint">their what-if</li></ol>
+    </div></section>` : ""}
 
     <section><h4>Your number</h4><div class="box">
       ${slider(n, "q")}
@@ -325,7 +337,8 @@ function setState(s) {
 function clearFilters() {
   filters.from.clear(); filters.area.clear(); filters.state.clear(); filters.q = ""
   document.getElementById("q").value = ""
-  for (const ch of document.querySelectorAll("#from .chip, #area .chip")) ch.classList.remove("on")
+  filters.concept.clear()
+  for (const ch of document.querySelectorAll("#from .chip, #area .chip, #concept .chip")) ch.classList.remove("on")
   render()
 }
 
@@ -362,6 +375,7 @@ window.addEventListener("hashchange", () => { const id = decodeURIComponent(loca
 
 chips(document.getElementById("from"), "from", fromOf)
 chips(document.getElementById("area"), "area", areaOf)
+chips(document.getElementById("concept"), "concept", conceptsOf)
 const start = decodeURIComponent(location.hash.slice(1))
 if (byId[start]) current = start
 render()
