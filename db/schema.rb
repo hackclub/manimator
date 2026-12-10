@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_190100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -65,27 +65,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_190100) do
     t.index ["scene_id"], name: "index_heartbeats_on_scene_id"
     t.index ["user_id", "time"], name: "index_heartbeats_on_user_id_and_time"
     t.index ["user_id"], name: "index_heartbeats_on_user_id"
-  end
-
-  create_table "ideas", force: :cascade do |t|
-    t.string "key", null: false
-    t.string "source", null: false
-    t.string "topic"
-    t.string "band", null: false
-    t.string "title", null: false
-    t.string "line", null: false
-    t.jsonb "needs", default: [], null: false
-    t.boolean "drawable", default: true, null: false
-    t.string "holder"
-    t.datetime "held_until"
-    t.datetime "claimed_at"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.string "source_title"
-    t.string "source_url"
-    t.index ["band", "claimed_at"], name: "index_ideas_on_band_and_claimed_at"
-    t.index ["holder"], name: "index_ideas_on_holder"
-    t.index ["key"], name: "index_ideas_on_key", unique: true
   end
 
   create_table "nudges", force: :cascade do |t|
@@ -147,7 +126,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_190100) do
     t.string "visitor_id", null: false
     t.string "name"
     t.string "idea", null: false
-    t.integer "idea_record_id"
     t.string "for_whom"
     t.string "prize"
     t.string "build_time", null: false
@@ -160,7 +138,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_190100) do
     t.datetime "updated_at", null: false
     t.bigint "user_id"
     t.datetime "next_session_at"
-    t.index ["idea_record_id"], name: "index_pledges_on_idea_record_id"
     t.index ["user_id"], name: "index_pledges_on_user_id"
     t.index ["visitor_id"], name: "index_pledges_on_visitor_id"
   end
@@ -381,7 +358,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_190100) do
   add_foreign_key "heartbeats", "users"
   add_foreign_key "nudges", "users"
   add_foreign_key "onboarding_visits", "users"
-  add_foreign_key "pledges", "ideas", column: "idea_record_id"
   add_foreign_key "pledges", "users"
   add_foreign_key "scenes", "users"
   add_foreign_key "solid_queue_batch_executions", "solid_queue_batches", column: "batch_id", on_delete: :cascade

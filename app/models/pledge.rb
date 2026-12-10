@@ -19,7 +19,6 @@ class Pledge < ApplicationRecord
   # About how long a good video takes, for picturing how far off a prize is. Never what a prize costs: that's in hours.
   HOURS_A_VIDEO = (3..5)
 
-  belongs_to :idea_record, class_name: "Idea", optional: true
   belongs_to :user, optional: true
 
   validates :visitor_id, :idea, :signed_at, presence: true

@@ -19,10 +19,6 @@ Rails.application.routes.draw do
   resource :pledge, only: %i[create update]
   # Where you are in onboarding, kept as you go (OnboardingVisit).
   resource :visit, only: :update
-  resources :ideas, only: [] do
-    post :draw, on: :collection
-    post :claim, on: :member
-  end
   resource :editor, only: :show
   # The docs as a public page; in the editor they're the √ pane (DocsController).
   get "docs" => "docs#show", as: :docs
