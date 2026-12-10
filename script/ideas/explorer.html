@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ideas explorer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg: #08090a; --panel: #111316; --raise: #181b1f; --line: #2a2e34; --ink: #ece9e2; --faint: #80868e;
+          --blue: #58C4DD; --yellow: #F4D345; --green: #83C167; --red: #FC6255; --teal: #5CD0B3;
+          --serif: "Computer Modern Serif", "Latin Modern Roman", Georgia, serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+               font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  a { color: var(--blue); }
+  .app { display: grid; grid-template-columns: 230px minmax(300px, 420px) 1fr; grid-template-rows: auto 1fr; height: 100vh; }
+  header { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  header .pi { font: 600 26px var(--serif); color: var(--blue); transform: rotate(-6deg); }
+  header h1 { font: 600 18px var(--serif); margin: 0; }
+  header .count { color: var(--faint); }
+  header input { flex: 1; max-width: 520px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+  header .keys { margin-left: auto; color: var(--faint); font-size: 12px; }
+  kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; font-size: 11px; }
+
+  aside { padding: 14px; overflow: auto; border-right: 1px solid var(--line); }
+  aside h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); margin: 16px 0 6px; }
+  aside h3:first-child { margin-top: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip { border: 1px solid var(--line); background: var(--panel); border-radius: 99px; padding: 2px 9px; cursor: pointer; font-size: 12.5px; }
+  .chip .n { color: var(--faint); margin-left: 3px; }
+  .chip.on { border-color: var(--blue); background: #58c4dd22; }
+  aside select { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px; }
+  .btn { border: 1px solid var(--line); background: var(--raise); border-radius: 7px; padding: 5px 10px; cursor: pointer; }
+  .btn:hover { border-color: var(--faint); }
+  .btn.wide { width: 100%; margin-top: 6px; }
+
+  .list { overflow: auto; border-right: 1px solid var(--line); }
+  .row { padding: 9px 14px; border-bottom: 1px solid #1a1d21; cursor: pointer; border-left: 3px solid transparent; }
+  .row:hover { background: var(--panel); }
+  .row.sel { background: var(--raise); border-left-color: var(--blue); }
+  .row .t { font-weight: 550; }
+  .row .meta { display: flex; gap: 6px; align-items: center; color: var(--faint); font-size: 12px; margin-top: 2px; flex-wrap: wrap; }
+  .row.picked .t::before { content: "★ "; color: var(--yellow); }
+  .row.skipped { opacity: .45; }
+  .tag { font-size: 11px; border-radius: 4px; padding: 0 5px; background: #ffffff10; color: var(--ink); }
+  .tag.shipped { background: #83c16733; color: var(--green); }
+  .tag.library { background: #5cd0b333; color: var(--teal); }
+  .tag.twin { background: #fc625533; color: var(--red); }
+  .empty { padding: 30px; color: var(--faint); text-align: center; }
+
+  main { overflow: auto; padding: 22px 30px 80px; }
+  .head { display: flex; gap: 16px; align-items: flex-start; }
+  .head h2 { font: 600 28px/1.15 var(--serif); margin: 0 0 4px; }
+  .head .name { color: var(--yellow); font: italic 17px var(--serif); }
+  .head .meta { color: var(--faint); font-size: 12px; margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .review { margin-left: auto; display: flex; gap: 6px; flex-shrink: 0; }
+  .review .btn.on.pick { border-color: var(--yellow); color: var(--yellow); }
+  .review .btn.on.skip { border-color: var(--red); color: var(--red); }
+  textarea.note { width: 100%; margin-top: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-height: 38px; resize: vertical; }
+
+  section { margin-top: 22px; }
+  section > h4 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); margin: 0 0 8px; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .code { font: 13px ui-monospace, Menlo, monospace; color: var(--faint); }
+  .code b { color: var(--blue); font-weight: 500; }
+  .slider { display: flex; align-items: center; gap: 10px; margin: 10px 0 6px; }
+  .slider input { flex: 1; accent-color: var(--blue); }
+  .slider .v { font: 600 15px ui-monospace, Menlo, monospace; color: var(--yellow); min-width: 60px; text-align: right; }
+  .say { font: 16px var(--serif); }
+  .say::before { content: "π "; color: var(--blue); font-weight: 600; }
+  .unit { color: var(--faint); font-size: 12.5px; margin-top: 4px; }
+
+  .whatifs { display: grid; gap: 12px; }
+  .wi h5 { font: 600 17px var(--serif); margin: 0 0 6px; }
+  .wi h5 .mode { font: 11px ui-monospace, Menlo, monospace; color: var(--faint); margin-left: 6px; font-weight: 400; }
+  .wi .mystery { color: #cfccc5; margin: 0 0 10px; }
+  .bet { border-top: 1px dashed var(--line); padding-top: 10px; }
+  .bet .q { margin-bottom: 7px; }
+  .bet .q::before { content: "Bet: "; color: var(--yellow); font-weight: 600; }
+  .sides { display: flex; gap: 8px; flex-wrap: wrap; }
+  .side { border: 1px solid var(--line); background: var(--raise); border-radius: 8px; padding: 5px 12px; cursor: pointer; }
+  .side.right { border-color: var(--green); background: #83c16722; color: var(--green); }
+  .side.wrong { border-color: var(--red); background: #fc625518; color: var(--red); text-decoration: line-through; }
+  .bet .unknown { color: var(--faint); font-size: 12px; margin-top: 5px; }
+  .wi .more { margin-top: 10px; font-size: 13px; color: var(--faint); display: grid; gap: 3px; }
+  .wi .more b { color: var(--ink); font-weight: 500; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; color: var(--faint); font-size: 12.5px; }
+  pre { background: #0c0d0f; border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow: auto; font: 12px/1.5 ui-monospace, Menlo, monospace; max-height: 520px; }
+
+  .fact { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .fact:last-child { border-bottom: 0; }
+  .fact .claim { font-weight: 500; }
+  .fact .how { color: var(--faint); font-size: 12.5px; margin-top: 3px; }
+  .like { display: grid; gap: 4px; }
+  .like a { display: flex; gap: 10px; align-items: center; text-decoration: none; color: var(--ink); padding: 4px 6px; border-radius: 6px; }
+  .like a:hover { background: var(--raise); }
+  .like .bar { width: 60px; height: 5px; background: var(--line); border-radius: 3px; flex-shrink: 0; }
+  .like .bar i { display: block; height: 100%; border-radius: 3px; background: var(--blue); }
+  .like .bar.hot i { background: var(--red); }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--raise); border: 1px solid var(--line); padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <span class="pi">π</span><h1>Ideas explorer</h1>
+    <span class="count" id="count"></span>
+    <input id="q" placeholder="Search titles, what-ifs, bets, facts…" autocomplete="off">
+    <span class="keys"><kbd>j</kbd><kbd>k</kbd> move · <kbd>p</kbd> pick · <kbd>x</kbd> skip · <kbd>u</kbd> clear · <kbd>/</kbd> search</span>
+  </header>
+  <aside>
+    <h3>From</h3><div class="chips" id="from"></div>
+    <h3>Area</h3><div class="chips" id="area"></div>
+    <h3>Review</h3><div class="chips" id="state"></div>
+    <h3>Sort</h3>
+    <select id="sort">
+      <option value="file">As written</option>
+      <option value="title">Title</option>
+      <option value="twin">Closest twin first</option>
+      <option value="area">Area</option>
+    </select>
+    <h3>Picks</h3>
+    <button class="btn wide" id="copy">Copy picks as JSON</button>
+    <button class="btn wide" id="reveal">Reveal all answers</button>
+  </aside>
+  <div class="list" id="list"></div>
+  <main id="detail"></main>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const CARDS = /*CARDS*/[]
+const byId = Object.fromEntries(CARDS.map(c => [c.id, c]))
+const TWIN = .35
+const twin = c => (c.like[0] && c.like[0].score) || 0
+const fromOf = c => c.from
+const areaOf = c => c.area || "—"
+const esc = s => String(s ?? "").replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch])
+const fill = (s, v) => s && typeof s === "object" ? `<b>${esc(s[+v] ?? "")}</b>` : esc(s || "").replaceAll("{v}", `<b>${esc(v)}</b>`)
+
+// ── Review state, kept in this browser
+const KEY = "manimator-ideas-review"
+const review = JSON.parse(localStorage.getItem(KEY) || "{}")   // id → { state: "pick" | "skip", note }
+const save = () => localStorage.setItem(KEY, JSON.stringify(review))
+const stateOf = c => review[c.id]?.state || "open"
+let revealAll = false
+const bets = {}   // "id/i" → side chosen
+
+// ── Filters
+const filters = { from: new Set(), area: new Set(), state: new Set(), q: "", sort: "file" }
+const text = Object.fromEntries(CARDS.map(c => [c.id, JSON.stringify([c.title, c.name, c.slug, c.whatifs, c.facts, c.number]).toLowerCase()]))
+
+function chips(el, key, values, label = v => v) {
+  const counts = {}
+  for (const c of CARDS) { const v = values(c); counts[v] = (counts[v] || 0) + 1 }
+  const order = Object.keys(counts).sort((a, b) => key === "area" ? counts[b] - counts[a] : 0)
+  el.innerHTML = order.map(v => `<span class="chip" data-v="${esc(v)}">${esc(label(v))}<span class="n">${counts[v]}</span></span>`).join("")
+  el.onclick = e => {
+    const chip = e.target.closest(".chip"); if (!chip) return
+    const set = filters[key], v = chip.dataset.v
+    set.has(v) ? set.delete(v) : set.add(v)
+    chip.classList.toggle("on", set.has(v))
+    render()
+  }
+}
+function stateChips() {
+  const el = document.getElementById("state")
+  const counts = { open: 0, pick: 0, skip: 0 }
+  for (const c of CARDS) counts[stateOf(c)]++
+  el.innerHTML = [["open", "Not reviewed"], ["pick", "★ Picked"], ["skip", "Skipped"]].map(([v, l]) =>
+    `<span class="chip ${filters.state.has(v) ? "on" : ""}" data-v="${v}">${l}<span class="n">${counts[v]}</span></span>`).join("")
+}
+document.getElementById("state").onclick = e => {
+  const chip = e.target.closest(".chip"); if (!chip) return
+  const v = chip.dataset.v
+  filters.state.has(v) ? filters.state.delete(v) : filters.state.add(v)
+  render()
+}
+
+function visible() {
+  const words = filters.q.toLowerCase().split(/\s+/).filter(Boolean)
+  let out = CARDS.filter(c =>
+    (!filters.from.size || filters.from.has(fromOf(c))) &&
+    (!filters.area.size || filters.area.has(areaOf(c))) &&
+    (!filters.state.size || filters.state.has(stateOf(c))) &&
+    words.every(w => text[c.id].includes(w)))
+  const s = filters.sort
+  if (s === "title") out = [...out].sort((a, b) => a.title.localeCompare(b.title))
+  if (s === "twin") out = [...out].sort((a, b) => twin(b) - twin(a))
+  if (s === "area") out = [...out].sort((a, b) => areaOf(a).localeCompare(areaOf(b)))
+  return out
+}
+
+// ── List
+let shown = [], current = null
+function render() {
+  shown = visible()
+  stateChips()
+  document.getElementById("count").textContent = `${shown.length} of ${CARDS.length} cards`
+  const list = document.getElementById("list")
+  list.innerHTML = shown.length ? shown.map(c => {
+    const st = stateOf(c)
+    const kind = c.from.startsWith("candidates") ? c.from.split("/")[1] : c.from
+    return `<div class="row ${c.id === current ? "sel" : ""} ${st === "pick" ? "picked" : ""} ${st === "skip" ? "skipped" : ""}" data-id="${esc(c.id)}">
+      <div class="t">${esc(c.title)}</div>
+      <div class="meta"><span class="tag ${esc(kind)}">${esc(kind)}</span>${c.area ? `<span>${esc(c.area)}</span>` : ""}<span>${esc(c.name)}</span>
+      ${twin(c) >= TWIN ? `<span class="tag twin" title="Close to ${esc(byId[c.like[0].id].title)}">twin ${twin(c).toFixed(2)}</span>` : ""}</div></div>`
+  }).join("") : `<div class="empty">No cards match.</div>`
+  if (!shown.find(c => c.id === current)) select(shown[0]?.id, false)
+}
+document.getElementById("list").onclick = e => { const r = e.target.closest(".row"); if (r) select(r.dataset.id) }
+
+// ── Detail
+function select(id, scroll = true) {
+  current = id
+  for (const r of document.querySelectorAll(".row")) r.classList.toggle("sel", r.dataset.id === id)
+  if (scroll) document.querySelector(".row.sel")?.scrollIntoView({ block: "nearest" })
+  const c = byId[id], main = document.getElementById("detail")
+  if (!c) { main.innerHTML = ""; return }
+  if (location.hash.slice(1) !== encodeURIComponent(id)) history.replaceState(null, "", "#" + encodeURIComponent(id))
+  const st = stateOf(c), n = c.number || {}
+  main.innerHTML = `
+    <div class="head">
+      <div>
+        <h2>${esc(c.title)}</h2>
+        <div class="name">${esc(c.name)}</div>
+        <div class="meta"><span class="tag ${c.from === "shipped" ? "shipped" : c.from === "library" ? "library" : ""}">${esc(c.from)}</span>
+          ${c.area ? `<span class="tag">${esc(c.area)}</span>` : ""}<span>${esc(c.slug)}</span></div>
+      </div>
+      <div class="review">
+        <button class="btn pick ${st === "pick" ? "on" : ""}" data-set="pick">★ Pick</button>
+        <button class="btn skip ${st === "skip" ? "on" : ""}" data-set="skip">Skip</button>
+      </div>
+    </div>
+    <textarea class="note" placeholder="Note to self…">${esc(review[c.id]?.note || "")}</textarea>
+
+    <section><h4>Your number</h4><div class="box">
+      ${slider(n, "q")}
+    </div></section>
+
+    <section><h4>What if…</h4><div class="whatifs">
+      ${c.whatifs.map((w, i) => whatif(c, w, i)).join("")}
+    </div></section>
+
+    ${c.facts?.length ? `<section><h4>Facts</h4><div class="box">${c.facts.map(f => `
+      <div class="fact"><div class="claim">${esc(f.claim)}</div><div class="how">${esc(f.how)}</div>
+      ${f.source ? `<div class="how"><a href="${esc(f.source)}" target="_blank" rel="noopener">${esc(f.source)}</a></div>` : ""}</div>`).join("")}
+    </div></section>` : ""}
+
+    ${c.like.length ? `<section><h4>Closest cards</h4><div class="box like">${c.like.map(l => `
+      <a href="#${encodeURIComponent(l.id)}" data-go="${esc(l.id)}"><span class="bar ${l.score >= TWIN ? "hot" : ""}"><i style="width:${Math.min(100, l.score * 150)}%"></i></span>
+      <span>${esc(byId[l.id].title)}</span><span class="tag">${esc(byId[l.id].from)}</span></a>`).join("")}
+    </div></section>` : ""}
+  `
+  main.scrollTop = 0
+  for (const s of main.querySelectorAll("[data-slider]")) wireSlider(s)
+}
+
+function slider(n, key) {
+  if (!n || !n.range) return `<div class="unit">No slider.</div>`
+  const [lo, hi, step] = n.range
+  const v = n.guess ?? lo
+  return `<div data-slider data-ask="${esc(JSON.stringify(n.ask || ""))}" data-unit="${esc(JSON.stringify(n.unit || ""))}">
+    <div class="code"><b>${esc(n.var)}</b> = <span class="cv">${esc(v)}</span>${n.note ? `  # ${esc(n.note)}` : ""}</div>
+    <div class="slider"><span class="code">${esc(lo)}</span><input type="range" min="${lo}" max="${hi}" step="${step}" value="${v}"><span class="code">${esc(hi)}</span><span class="v"></span></div>
+    <div class="say"></div>${n.go ? `<div class="unit">Button: “${esc(n.go)}”</div>` : ""}</div>`
+}
+function wireSlider(el) {
+  const input = el.querySelector("input"), out = el.querySelector(".v"), say = el.querySelector(".say")
+  const ask = JSON.parse(el.dataset.ask), unit = JSON.parse(el.dataset.unit)
+  const draw = () => {
+    const v = input.value
+    out.innerHTML = unit ? fill(unit, v).replace(/<\/?b>/g, "") : esc(v)
+    say.innerHTML = fill(ask, v)
+    el.querySelector(".cv").textContent = v
+  }
+  input.oninput = draw; draw()
+}
+
+function whatif(c, w, i) {
+  const key = `${c.id}/${i}`, chosen = bets[key], known = w.bet.answer !== null && w.bet.answer !== undefined
+  const open = revealAll || chosen !== undefined
+  const sides = w.bet.sides.map((s, j) => {
+    const cls = open && known ? (j === w.bet.answer ? "right" : (chosen === j ? "wrong" : "")) : ""
+    return `<span class="side ${cls}" data-bet="${esc(key)}" data-j="${j}">${esc(s)}</span>`
+  }).join("")
+  const scene = c.scenes?.[w.mode]
+  return `<div class="box wi">
+    <h5>What if ${esc(w.whatif)}<span class="mode">${esc(w.mode)}</span></h5>
+    <p class="mystery">${esc(w.mystery)}</p>
+    <div class="bet"><div class="q">${esc(w.bet.q)}</div><div class="sides">${sides}</div>
+      ${open && !known ? `<div class="unknown">The answer isn't recorded for shipped cards.</div>` : ""}</div>
+    ${w.own ? `<details open><summary>Its own slider</summary>${slider(w.own)}</details>` : ""}
+    <div class="more">
+      <div><b>Scene two:</b> ${esc(w.next)}</div>
+      <div><b>Rabbit hole:</b> <a href="https://www.google.com/search?q=${encodeURIComponent(w.search)}" target="_blank" rel="noopener">${esc(w.search)}</a></div>
+    </div>
+    ${scene ? `<details><summary>Scene: ${esc(w.mode)}.py</summary><pre>${esc(scene)}</pre></details>` : ""}
+  </div>`
+}
+
+document.getElementById("detail").addEventListener("click", e => {
+  const go = e.target.closest("[data-go]")
+  if (go) { e.preventDefault(); if (!shown.find(c => c.id === go.dataset.go)) clearFilters(); select(go.dataset.go); return }
+  const side = e.target.closest("[data-bet]")
+  if (side) { bets[side.dataset.bet] = +side.dataset.j; select(current, false); return }
+  const set = e.target.closest("[data-set]")
+  if (set) setState(set.dataset.set)
+})
+document.getElementById("detail").addEventListener("input", e => {
+  if (!e.target.matches("textarea.note")) return
+  review[current] = { ...review[current], note: e.target.value }
+  save()
+})
+
+function setState(s) {
+  if (!current) return
+  const r = review[current] || {}
+  r.state = r.state === s ? undefined : s
+  review[current] = r; save()
+  const keep = current
+  render(); select(keep, false)
+}
+function clearFilters() {
+  filters.from.clear(); filters.area.clear(); filters.state.clear(); filters.q = ""
+  document.getElementById("q").value = ""
+  for (const ch of document.querySelectorAll("#from .chip, #area .chip")) ch.classList.remove("on")
+  render()
+}
+
+// ── Controls
+document.getElementById("q").oninput = e => { filters.q = e.target.value; render() }
+document.getElementById("sort").onchange = e => { filters.sort = e.target.value; render() }
+document.getElementById("reveal").onclick = e => {
+  revealAll = !revealAll
+  e.target.textContent = revealAll ? "Hide answers" : "Reveal all answers"
+  select(current, false)
+}
+document.getElementById("copy").onclick = async () => {
+  const picks = CARDS.filter(c => stateOf(c) === "pick").map(c => ({ id: c.id, title: c.title, note: review[c.id]?.note || undefined }))
+  await navigator.clipboard.writeText(JSON.stringify(picks, null, 1))
+  toast(`Copied ${picks.length} picks`)
+}
+function toast(msg) {
+  const t = document.getElementById("toast")
+  t.textContent = msg; t.classList.add("on")
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("on"), 1600)
+}
+document.addEventListener("keydown", e => {
+  if (e.target.matches("input[type=text], input:not([type]), textarea")) { if (e.key === "Escape") e.target.blur(); return }
+  if (e.metaKey || e.ctrlKey || e.altKey) return
+  const i = shown.findIndex(c => c.id === current)
+  if (e.key === "j" || e.key === "ArrowDown") { e.preventDefault(); select(shown[Math.min(shown.length - 1, i + 1)]?.id) }
+  else if (e.key === "k" || e.key === "ArrowUp") { e.preventDefault(); select(shown[Math.max(0, i - 1)]?.id) }
+  else if (e.key === "p") setState("pick")
+  else if (e.key === "x") setState("skip")
+  else if (e.key === "u" && current) { review[current] = { ...review[current], state: undefined }; save(); const k = current; render(); select(k, false) }
+  else if (e.key === "/") { e.preventDefault(); document.getElementById("q").focus() }
+})
+window.addEventListener("hashchange", () => { const id = decodeURIComponent(location.hash.slice(1)); if (byId[id] && id !== current) select(id) })
+
+chips(document.getElementById("from"), "from", fromOf)
+chips(document.getElementById("area"), "area", areaOf)
+const start = decodeURIComponent(location.hash.slice(1))
+if (byId[start]) current = start
+render()
+select(current)
+</script>
+</body>
+</html>
