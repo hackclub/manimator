@@ -29,7 +29,8 @@ class OnboardingController < ApplicationController
     13 => { tries: "The way out is a bet: π asks what it could not settle and the two answers are the buttons. Scene two is finding out if you are right. No rename pill.", scores: { clear: 6.8, want: 7.0, start: 5.3, mine: 5.0 } },
     14 => { tries: "The bet again, with an ending that says what scene two actually is for your what-if, and the one place you can name the video: optional, and its button is the way out.", scores: { clear: 7.5, want: 6.8, start: 4.8, mine: 5.0 } },
     15 => { tries: "You choose the what-if: three cards turn over at once and you take one. The last screen is the slider and the bet together, so it is no more clicks than before.", scores: { clear: 7.3, want: 6.5, start: 4.3, mine: 4.8 } },
-    16 => { tries: "The slider moves the thing your what-if is about (gravity on the Moon, how far out you shoot, how much crust you leave), and every sketch visibly answers it.", scores: { clear: 7.3, want: 6.8, start: 5.3, mine: 5.0 } }
+    16 => { tries: "The slider moves the thing your what-if is about (gravity on the Moon, how far out you shoot, how much crust you leave), and every sketch visibly answers it.", scores: { clear: 7.3, want: 6.8, start: 5.3, mine: 5.0 } },
+    17 => { tries: "No what-if and no sketch. You pick one of the proof questions (config/demo_questions.yml); π plays its real manim scene, which sets the problem up and stops on the question; you drag its number, then open that scene in the editor.", scores: nil }
   }.freeze
 
   # Hack Club Auth's build line, for the copy of its sign-in page in the portal (HackClubAuthBuild).
@@ -37,12 +38,30 @@ class OnboardingController < ApplicationController
     render json: HackClubAuthBuild.current
   end
 
+  # The story's questions and their scenes, fetched once the page is up so it isn't all in the first response. Each
+  # says how many people have taken it, so the story deals the ones fewest have (Pledge::PER_QUESTION).
+  def questions
+    taken = Pledge.taken
+    render json: { per_question: Pledge::PER_QUESTION, questions: proof_questions.map { _1.merge(taken: taken[_1[:slug]].to_i) } }
+  end
+
   def ideas
     @gen = (params[:gen] || IDEA_GENS.keys.max).to_i
-    head :not_found unless IDEA_GENS.key?(@gen)
+    return head(:not_found) unless IDEA_GENS.key?(@gen)
+    @questions = proof_questions if @gen == 17
   end
 
   private
+    # The proof questions with their problem scenes (config/demos/<slug>.yml), for the story's idea step and generation 17 of it.
+    def proof_questions
+      YAML.load_file(Rails.root.join("config/demo_questions.yml")).filter_map do |q|
+        path = Rails.root.join("config/demos", "#{q["slug"]}.yml")
+        next unless path.exist?
+        problem = YAML.load_file(path)["problem"]
+        { slug: q["slug"], area: q["area"], title: q["slug"].tr("-", " ").capitalize, question: q["question"], code: problem["code"], name: "#{problem["id"].underscore.camelize}Scene" }
+      end
+    end
+
     def follow_back(token)
       if (visit = OnboardingVisit.find_by(followup_token: token.to_s))
         visit.followup_clicked!

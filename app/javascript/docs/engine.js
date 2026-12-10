@@ -7,6 +7,7 @@ let worker = null
 let ready = false
 let running = null
 let seq = 0
+let loadFailures = 0
 const waiting = [] // { owner, code, on }
 const watchers = new Set()
 
@@ -42,8 +43,14 @@ function heard(msg) {
   }
   const job = running
   if (!job || msg.id !== job.id) {
-    // Python itself failed to load: every example hears about it
-    if (msg.type === "error" && msg.id === -1) waiting.splice(0).forEach(j => j.on.error?.(msg.message))
+    // Python itself failed to load (Pyodide comes from a CDN, so a dropped connection does it): start again a couple
+    // of times, a little later each time, and only then does every example hear about it
+    if (msg.type === "error" && msg.id === -1) {
+      worker.terminate()
+      worker = null
+      if (++loadFailures < 3) setTimeout(() => { if (!worker) start() }, 2000 * loadFailures)
+      else waiting.splice(0).forEach(j => j.on.error?.(msg.message))
+    }
     return
   }
   if (msg.type === "chunk") {
@@ -62,7 +69,7 @@ function heard(msg) {
 
 // Bake `code` for `owner` (any object), then call on.done(store) or on.error(message, line).
 export function bake(owner, code, on) {
-  if (!worker) start()
+  if (!worker) { loadFailures = Math.min(loadFailures, 2); start() }
   const at = waiting.findIndex(j => j.owner === owner)
   if (at >= 0) waiting.splice(at, 1)
   waiting.push({ owner, code, on })

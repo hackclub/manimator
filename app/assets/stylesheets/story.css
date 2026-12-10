@@ -300,7 +300,8 @@ html:has(.story), body:has(.story) { overflow: hidden; overscroll-behavior: none
 .story__cast { transition: opacity .5s; }
 .story[data-choosing] .story__cast { opacity: 0; }
 .story[data-choosing] .story__dialog { max-height: calc(100% - var(--bar) - var(--tl) - 120px); overflow-y: auto; }
-@media (min-width: 761px) and (hover: hover) { .story[data-choosing] .story__dialog { min-height: 250px; } }
+/* Room for the cards, so the box doesn't jump as they come; once you've picked, it's only as tall as π's line. */
+@media (min-width: 761px) and (hover: hover) { .story[data-choosing] .story__dialog:has(.pick__card) { min-height: 250px; } }
 .story__ask .story__choice::before { display: none; }
 
 .story__hold {
@@ -325,4 +326,68 @@ html:has(.story), body:has(.story) { overflow: hidden; overscroll-behavior: none
   .story__portrait img, .story__portrait svg { width: 40px; height: 40px; }
   .story__text { font-size: 17px; }
   .story__choice--card { width: calc(50% - 4px); }
+}
+
+/* Picking your question (story_controller.js questionCards): the box covers the whole editor, with the code and the
+   stage hidden behind it, and scrolls when the cards outgrow it. Three to a row, all one size; choosing one grows it
+   across the top and the rest shrink into rows of four under it. */
+.story[data-choosing] .story__dialog:has(.pick__picker) {
+  left: calc(var(--rail) + 20px); right: 20px; top: calc(var(--bar) + 16px); z-index: 5; max-width: none; max-height: none;
+  background: #16181b; cursor: default; scroll-padding: 16px;
+}
+.pick__picker { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+/* Every card one size: rows as tall as the tallest card, and each card filling its row. With a card chosen, only the
+   cards in a row match. */
+.pick__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 14px; align-items: stretch; }
+.pick__grid--focus { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: auto; }
+.pick__card--grid { position: relative; isolation: isolate; gap: 8px; padding: 8px 8px 12px; cursor: pointer; }
+.pick__card--grid:hover { transform: none; }
+.pick__card--grid canvas { aspect-ratio: 16 / 9; margin: 0; }
+.pick__card--grid .pick__card-title { font-size: 17px; line-height: 1.3; padding: 0 6px; }
+.pick__card--grid .pick__go { display: none; }
+.pick__grid--focus .pick__card--grid:not(.pick__card--selected) { opacity: .75; }
+.pick__grid--focus .pick__card--grid:not(.pick__card--selected) .pick__card-title { font-size: 14px; }
+/* The chosen card: across the top, centred, as big as fits with its question and button under it. */
+.pick__card--selected {
+  grid-column: 1 / -1; order: -1; justify-self: center; width: min(100%, 860px, calc((100vh - var(--bar) - var(--tl) - 470px) * 16 / 9));
+  border-color: var(--yellow); background: color-mix(in srgb, var(--yellow) 6%, var(--bg)); cursor: default;
+}
+.pick__card--selected .pick__card-title { font-size: 24px; padding: 4px 8px 0; }
+.pick__card--selected .pick__go { display: inline-flex; align-self: flex-start; margin: 4px 8px 0; }
+.pick__go { padding-left: 20px; border-color: var(--yellow); font-size: 18px; }
+.pick__go::before { display: none; }
+.pick__more-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.pick__more-row .story__choice { padding-left: 16px; }
+.pick__more-row .story__choice::before { display: none; }
+.pick__more-row .story__choice:disabled { opacity: .4; cursor: default; }
+.pick__own-slot:empty { display: none; }
+.pick__own { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; width: min(100%, 640px); }
+.pick__own-question { font: 24px/1.3 var(--serif); color: var(--ink); }
+.pick__own .story__input { width: 100%; font-size: 20px; }
+.pick__own-note { margin: 0; font: 15px/1.4 var(--serif); color: var(--ink-faint); }
+/* A new card's flourish: a golden ring that sweeps round its edge, with a glow that blooms and fades. */
+.pick__card--grid { background: var(--bg); }
+.pick__card--halo { animation: pick-glow 1.3s ease-out both; }
+.pick__card--halo::before {
+  content: ""; position: absolute; inset: -3px; z-index: 1; padding: 3px; border-radius: 13px; pointer-events: none;
+  background: linear-gradient(115deg, #F0AC5F, #F4D345, #fff3b0, #F4D345, #F0AC5F) 0 0 / 300% 100%;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: pick-halo 1.3s ease-out both;
+}
+@keyframes pick-halo {
+  0% { opacity: 0; background-position: 0% 0; }
+  20% { opacity: 1; }
+  100% { opacity: 0; background-position: 100% 0; }
+}
+@keyframes pick-glow {
+  0% { box-shadow: 0 0 0 0 rgba(244, 211, 69, 0); }
+  25% { box-shadow: 0 0 28px 4px rgba(244, 211, 69, .45); }
+  100% { box-shadow: 0 0 0 0 rgba(244, 211, 69, 0); }
+}
+@media (max-width: 900px) {
+  .pick__grid, .pick__grid--focus { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pick__card--selected .pick__card-title { font-size: 19px; }
+}
+@media (max-width: 760px) { .pick__card--grid canvas { display: block; } }
 }

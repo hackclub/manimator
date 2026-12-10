@@ -129,6 +129,12 @@ export const sfx = {
     air(t, dur * .7, { from: 800, to: 4000, gain: .025 })
   },
 
+  // A card catching the light: a high glassy plink, climbing for each card after the first.
+  plink(n = 0) {
+    if (!ready()) return
+    bell(audio.ctx.currentTime + .005, scale(12 + n * 2), { gain: .045, decay: .9, wet: .9, pan: [-.3, 0, .3][n % 3] })
+  },
+
   // A choice made: a short pluck, higher for later options.
   tick(step) {
     if (!ready()) return

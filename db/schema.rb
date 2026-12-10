@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -152,6 +152,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_130000) do
     t.datetime "updated_at", null: false
     t.bigint "user_id"
     t.datetime "next_session_at"
+    t.string "question"
+    t.index ["question"], name: "index_pledges_on_question"
     t.index ["user_id"], name: "index_pledges_on_user_id"
     t.index ["visitor_id"], name: "index_pledges_on_visitor_id"
   end

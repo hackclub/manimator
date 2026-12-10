@@ -1,4 +1,11 @@
 <% content_for :title, "Idea step, generation #{@gen} · Manimator" %>
+<% if @questions %>
+  <% content_for :head do %>
+    <meta name="docs-worker" content="<%= asset_path "workers/python_worker.js" %>">
+    <meta name="docs-manim" content="<%= asset_path "manim.py" %>">
+    <meta name="docs-tex" content="<%= asset_path "tex_paths.js" %>">
+  <% end %>
+<% end %>
 <% id = "ideas-gen#{@gen}"; gen = OnboardingController::IDEA_GENS[@gen] %>
 
 <%# Generations of the idea step (/start/ideas/N), each driven by its own ideas_genN_controller.js. The bar at the top
@@ -21,10 +28,19 @@
     </p>
   </header>
 
+  <% if @questions %>
+    <%# Generation 17: the stage is a live manim scene (docs/_live), given a question's code when you pick one. %>
+    <script type="application/json" data-<%= id %>-target="questions"><%= raw json_escape(@questions.to_json) %></script>
+    <div class="pick__live docs" data-<%= id %>-target="stage" hidden>
+      <h1 class="pick__question" data-<%= id %>-target="question"></h1>
+      <%= docs_live({ "id" => "proof-problem", "code" => "self.wait()", "title" => "The problem" }, layout: "hero") %>
+    </div>
+  <% else %>
   <div class="pick__stage">
     <canvas data-<%= id %>-target="stage" aria-hidden="true"></canvas>
     <span class="pick__tag" data-<%= id %>-target="tag" hidden>π's rough sketch</span>
   </div>
+  <% end %>
 
   <section class="pick__dialog" aria-live="polite">
     <div class="pick__portrait" data-<%= id %>-target="portrait"></div>

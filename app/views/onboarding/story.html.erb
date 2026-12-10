@@ -1,9 +1,15 @@
 <% content_for :title, "Start · Manimator" %>
+<%# The idea step plays real manim scenes, baked by the docs' Python worker (docs/engine). %>
+<% content_for :head do %>
+  <meta name="docs-worker" content="<%= asset_path "workers/python_worker.js" %>">
+  <meta name="docs-manim" content="<%= asset_path "manim.py" %>">
+  <meta name="docs-tex" content="<%= asset_path "tex_paths.js" %>">
+<% end %>
 
 <%# Onboarding (/start), as a story. π drops into a vector field, and as you go you meet friends who
     each show you something and bring a tool with them: ∫ the examples, { } the code, ∞ your buddy, Σ the board, √ the docs. The
-    editor assembles itself around you as they arrive, and you leave with a signed Pledge and your idea in the editor. Your idea is π's sketch on the stage, from
-    onboarding/sketches.js. %>
+    editor assembles itself around you as they arrive, and you leave with a signed Pledge and your idea in the editor. Your idea is a question whose problem scene
+    plays on the stage: real manim, from config/demos (OnboardingController#questions). %>
 <div class="story" data-controller="story"
      data-story-poses-value="<%= pi_pose_urls %>"
      data-story-auth-images-value="<%= %w[bg-light bg-dark].to_h { |n| [ n, image_path("hack_club_auth/#{n}.webp") ] }.merge("hc" => image_path("hack_club_auth/hc-square.png"), "pi" => image_path("hack_club_auth/pi.png")).to_json %>"
@@ -15,6 +21,7 @@
      data-story-min-ship-hours-value="<%= Pledge::MIN_HOURS_TO_SHIP %>"
      data-story-video-hours-value="<%= Pledge::HOURS_A_VIDEO.minmax.to_json %>"
      data-story-scenes-url-value="<%= scenes_path %>"
+     data-story-questions-url-value="<%= onboarding_questions_path %>"
      data-story-visit-url-value="<%= visit_path %>"
      data-story-email-arm-value="<%= @email_arm %>"
      <%# Only when there's somewhere to pick up: Stimulus refuses null for an Object value. %>

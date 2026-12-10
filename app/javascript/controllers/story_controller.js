@@ -2,8 +2,10 @@ import { Controller } from "@hotwired/stimulus"
 import { capture, setPerson } from "analytics"
 import { audio } from "audio"
 import { sfx } from "sfx"
-import { Pen, QUESTIONS } from "onboarding/sketches"
-import { sceneFor } from "onboarding/scenes"
+import { Pen } from "onboarding/sketches"
+import { Renderer } from "editor/renderer"
+import { bake } from "docs/engine"
+import { parse, source } from "docs/code"
 import { partsOf } from "editor/parts"
 
 // Onboarding (/start, onboarding/story.html.erb), as a story. π drops into a vector field, and as the story goes on you
@@ -71,8 +73,41 @@ const manimRamp = u => {
   return a.map((v, k) => Math.round(v + (b[k] - v) * f))
 }
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`
-// π's number for a question's what-if: the one the sketch is drawn with and the scene's code starts from.
-const guess = (q, n) => { const [mode, , , , , , own] = q.whatifs[n]; return (own?.code ?? q.code)[1](mode) }
+// A question's problem scene as a clip the stage and the cards can play: { dur, draw(pen, t) }. The scene is real
+// manim, baked once in the page's Python worker (docs/engine) and drawn by the editor's renderer onto a canvas of its
+// own, which the clip copies to wherever it's playing. `fast` plays it that many times faster (the cards), and it
+// holds on its last frame, the question, before it loops.
+// Questions in a random order where any four in a row come from different areas when they can.
+function spread(questions) {
+  const piles = new Map(), order = []
+  for (const q of [...questions].sort(() => Math.random() - .5)) piles.set(q.area, [...(piles.get(q.area) ?? []), q])
+  while (piles.size) {
+    for (const area of [...piles.keys()].sort((a, b) => piles.get(b).length - piles.get(a).length).slice(0, 4)) {
+      order.push(piles.get(area).pop())
+      if (!piles.get(area).length) piles.delete(area)
+    }
+  }
+  return order
+}
+const CARD_SPEED = 3, LEAD_SPEED = 1.5, HELD = 2.5 // the small cards, and the big one in the picker
+function proofClip(q, fast = 1) {
+  if (!q.baked || q.baked.failed) { // a scene that failed (Python didn't load) is tried again when it's dealt again
+    const canvas = document.createElement("canvas"), renderer = new Renderer(canvas)
+    renderer.resize(960, 540)
+    q.baked = { canvas, renderer, store: null, frame: -1, failed: false }
+    bake(q.baked, source(q.name, parse(q.code)), { done: store => { q.baked.store = store }, error: message => { q.baked.failed = true; console.warn(`[story] ${q.slug} would not draw:`, message) } })
+  }
+  return {
+    get dur() { const store = q.baked.store; return store?.length ? store.length / store.fps / fast + HELD : 4 },
+    draw(pen, t) {
+      const b = q.baked, store = b.store
+      if (!store?.length) return pen.text(b.failed ? "Python didn't load. Check your connection and reload." : "Drawing…", [0, 0], { size: .4, color: "#80868e" })
+      const frame = Math.min(store.length - 1, Math.floor(t * fast * store.fps))
+      if (frame !== b.frame) { b.frame = frame; b.renderer.draw(store.frames[frame], store.strings, store.background, { hoverLine: null, cursorLine: null }) }
+      pen.c.drawImage(b.canvas, pen.X(-7.1), pen.Y(4), 14.2 * pen.s, 8 * pen.s)
+    },
+  }
+}
 // What a prize costs: "1 hour", "7 hours".
 const hours = n => n === 1 ? "1 hour" : `${n} hours`
 
@@ -105,7 +140,7 @@ const clockTime = hhmm => { const [h, m] = hhmm.split(":").map(Number); return `
 const shortDate = d => d.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })
 
 // The scene you met π in: the field, as manim code. The code pane shows the same lines as they come in. Each line is
-// [id, text]; ids are what light() points at. Once you have an idea, the scene is π's sketch of it (onboarding/scenes.js).
+// [id, text]; ids are what light() points at. Once you have an idea, the scene is its problem scene (config/demos).
 function sceneLines(k = 1) {
   return [
     ["", "from manim import *"], ["", ""], ["", ""],
@@ -156,7 +191,7 @@ const CIRCLES = epicycles(PI_PATH)
 export default class extends Controller {
   static targets = ["canvas", "front", "bar", "rail", "code", "timeline", "cast", "dialog", "portrait", "name", "text", "choices", "next", "skip", "back", "signIn", "loginHint", "world"]
   static values = { poses: Object, authImages: Object, authBuildUrl: String, prizes: Array, slots: Object, days: Array, sessions: Object,
-    pledgeUrl: String, scenesUrl: String, editorUrl: String, visitUrl: String, minShipHours: Number, videoHours: Array,
+    pledgeUrl: String, scenesUrl: String, questionsUrl: String, editorUrl: String, visitUrl: String, minShipHours: Number, videoHours: Array,
     signedIn: Boolean, name: String, whoamiUrl: String, alert: String, progress: Object, emailArm: String }
 
   connect() {
@@ -165,10 +200,12 @@ export default class extends Controller {
     this.show = { bar: false, rail: false, code: false, timeline: false, dialog: false, frame: false }
     this.rect = { x: 0, y: 0, w: innerWidth, h: innerHeight }
     this.scene = { field: 0, epi: 0, sketch: 0, k: 1 }
-    this.screens = new Map() // the idea step's cards, each canvas and the clip playing on it
+    this.screens = new Map() // the idea step's cards: each canvas → { clip, t, playing }, t in seconds into the clip
     this.touch = matchMedia("(hover: none)").matches
-    // A build, a classroom, food and a sport lead, so the first four aren't all for one kind of person.
-    this.order = QUESTIONS.map((q, i) => [[0, 2, 3, 4].includes(i) ? i : 6 + Math.random(), q]).sort((a, b) => a[0] - b[0]).map(([, q]) => q)
+    // The questions, fetched now so the first four are baked (and Python is up) by the time π asks.
+    this.proofs = []
+    this.order = []
+    this.ready = this.loadQuestions()
     this.offset = 0
     this.want = { field: 1, epi: 0 }
     this.actors = {}
@@ -353,10 +390,37 @@ export default class extends Controller {
 
   light(id) { this.lit = id; this.renderCode() }
 
-  // The scene's lines: the field you met π in, until you have an idea; then π's sketch of it, in manim.
+  // The questions, dealt so people don't all make the same video: the ones fewer than PER_QUESTION people have taken
+  // come first, in a random order where the four dealt together come from different areas when they can. Questions
+  // taken that often already are left out, unless there are too few others to fill a deal; then the least taken come.
+  async loadQuestions() {
+    let per = 2
+    for (let tries = 0; tries < 3 && !this.proofs.length; tries++) {
+      try {
+        const body = await (await fetch(this.questionsUrlValue, { headers: { Accept: "application/json" } })).json()
+        this.proofs = body.questions
+        per = body.per_question
+      } catch { await wait(1500) }
+    }
+    const open = this.proofs.filter(q => q.taken < per)
+    const full = this.proofs.filter(q => q.taken >= per).sort((a, b) => a.taken - b.taken || Math.random() - .5)
+    this.order = [...spread(open), ...(open.length < 8 ? full : [])]
+    this.order.slice(0, 4).forEach(q => { q.plain = proofClip(q, CARD_SPEED) })
+    if (this.answers.slug) { this.showIdea(this.answers); this.renderCode() }
+  }
+
+  proof(slug) { return this.proofs.find(q => q.slug === slug) }
+
+  // The scene's lines: the field you met π in, until you have an idea; then its problem scene, as the editor will
+  // open it. The line with the number you can change is the one light("number") points at.
   lines() {
-    const { qi, wi, idea } = this.answers, q = QUESTIONS[qi]
-    return q?.whatifs[wi] ? sceneFor(q, wi, undefined, idea).lines : sceneLines(this.scene.k)
+    const q = this.proof(this.answers.slug)
+    if (!q) return sceneLines(this.scene.k)
+    q.lines ??= (() => {
+      const marked = q.code.split("\n"), knob = marked.findIndex(line => line.includes("[["))
+      return source(q.name, parse(q.code)).replace(/\n$/, "").split("\n").map((text, i) => [i - 5 === knob ? "number" : "", text])
+    })()
+    return q.lines
   }
 
   get code() { return this.lines().map(([, text]) => text).join("\n") + "\n" }
@@ -763,7 +827,7 @@ export default class extends Controller {
   async askIdea() {
     this.step("idea")
     if (this.answers.idea) {
-      for (const k of ["idea", "qi", "wi", "question", "whatif"]) delete this.answers[k]
+      for (const k of ["idea", "slug", "question"]) delete this.answers[k]
       this.openParts = new Set()
       this.sketch = null
       this.renderCode()
@@ -773,7 +837,7 @@ export default class extends Controller {
     const idea = await this.pickIdea()
     this.choose(false)
     Object.assign(this.answers, idea)
-    capture("onboarding_idea_picked", { variant: "story", question: idea.question, whatif: idea.whatif })
+    capture("onboarding_idea_picked", { variant: "story", question: idea.question, slug: idea.slug })
     this.light("number") // the line with π's number on it: yours to change
     this.reveal("timeline")
     this.renderTimeline()
@@ -828,87 +892,216 @@ export default class extends Controller {
     input.focus({ preventScroll: true })
   }
 
-  // Something that's bugged you, then a what-if π blurts out: your first scene. The video takes π's name for it, and
-  // π's numbers, which are one line each at the top of the scene for you to change in the editor. ◂ back steps back.
+  // A question you'd like the answer to: its problem scene is your first scene, with its number on the first line for
+  // you to change in the editor. The cards each play their scene; the one you pick plays on the stage from the top.
   async pickIdea() {
-    for (;;) {
-      const q = await this.pickQuestion()
-      const n = await this.pickWhatIf(q)
-      if (n === BACK) continue
-      const [mode, whatif, mystery] = q.whatifs[n]
-      this.perform(q.clip(mode, { v: guess(q, n) }))
-      this.tagName = q.name
-      await this.say("pi", `“${q.name}”, then. ${mystery}`, { pose: "awe" })
+    await this.ready
+    const q = await this.pickQuestion()
+    this.offPicker?.()
+    if (q.own) {
+      this.sketch = null
+      await this.say("pi", `“${q.own}”, then. Your first scene is the field we met in, ready for you to change.`, { pose: "awe" })
       if (await this.newcomer()) await this.explain("personal_project", "pi", "At Hack Club we'd call this a personal project: something you make because you want it to exist. Those are the best kind.", { pose: "happy" })
-      return { idea: q.name, qi: QUESTIONS.indexOf(q), wi: n, question: q.title, whatif: `What if ${whatif}` }
+      return { idea: q.own, slug: null, question: q.own }
     }
+    this.perform(proofClip(q))
+    await this.say("pi", `“${q.title}”, then. This scene sets the problem up and stops on the question. Your video is the answer.`, { pose: "awe" })
+    if (await this.newcomer()) await this.explain("personal_project", "pi", "At Hack Club we'd call this a personal project: something you make because you want it to exist. Those are the best kind.", { pose: "happy" })
+    return { idea: q.title, slug: q.slug, question: q.question }
   }
 
-  async pickQuestion() {
-    for (let again = false; ; again = true) {
-      const shown = [0, 1, 2, 3].map(i => this.order[(this.offset + i) % this.order.length])
-      shown.forEach(q => { q.plain ??= q.clip() })
-      this.tagName = null
-      this.perform(shown[0].plain)
-      const q = await this.say("pi", again ? "Which one, then?" : "That's Manimator: write a little, and math moves. Now you. Pick something that's actually bugged you, and I'll draw your first scene.",
-        { pose: again ? "speaking" : "happy", pick: (el, done) => this.questionCards(el, shown, done) })
-      if (q !== MORE) return q
-      this.offset = (this.offset + 4) % this.order.length
-    }
+  pickQuestion() {
+    return this.say("pi", "That's Manimator: write a little, and math moves. Now you. Pick a question you'd like to know the answer to, and it's your first scene.",
+      { pose: "happy", pick: (el, done) => this.questionCards(el, done) })
   }
 
-  // Cards that each play their sketch; pointing at one plays it on the stage too. With no pointer to hover with, the
-  // first tap plays a card on the stage and the second chooses it.
-  questionCards(el, shown, done) {
-    el.className = "pick__choices pick__choices--four"
-    el.innerHTML = shown.map((q, i) => `<button type="button" class="pick__card" style="--i:${i}"><canvas></canvas>
-      <span class="pick__card-title">${esc(q.title)}</span><span class="pick__card-go">Choose this</span></button>`).join("") +
-      `<div class="pick__row"><button type="button" class="story__choice" data-more>Show me the other four</button></div>`
-    const buttons = [...el.querySelectorAll(".pick__card")]
-    buttons.forEach((button, i) => {
-      const q = shown[i]
-      this.screens.set(button.querySelector("canvas"), { clip: q.plain, t0: performance.now() })
-      const show = () => {
-        buttons.forEach(b => b.classList.toggle("pick__card--on", b === button))
-        if (this.sketch?.clip !== q.plain) this.perform(q.plain)
+  // The next n questions in the deal, each with its card's clip; fewer once every question has been dealt.
+  nextQuestions(n) {
+    const out = this.order.slice(this.offset, this.offset + n)
+    this.offset += out.length
+    out.forEach(q => { if (!q.plain || q.baked?.failed) q.plain = proofClip(q, CARD_SPEED) })
+    return out
+  }
+
+  // The picker, over the whole editor. Three questions to start, all the same size, each playing its scene. Choosing
+  // one grows it and brings it to the middle, with the button that takes it, while the rest shrink into a row under
+  // it. Nothing dealt ever goes away: "Show me 3 more" puts the cards back to one size and adds three, which grow in
+  // one after another, scroll into view, and get a golden halo each, with a plink.
+  questionCards(el, done) {
+    el.className = "pick__choices pick__picker"
+    el.innerHTML = `<div class="pick__own-slot"></div><div class="pick__grid"></div>
+      <div class="pick__more-row"><button type="button" class="story__choice" data-more>Show me 3 more</button>
+        <button type="button" class="story__choice" data-own>I have my own idea</button></div>`
+    const grid = el.querySelector(".pick__grid"), more = el.querySelector("[data-more]"), slot = el.querySelector(".pick__own-slot")
+    const scroller = this.dialogTarget, calm = matchMedia("(prefers-reduced-motion: reduce)").matches
+    const cards = new Map() // card element → its question
+    let selected = null, busy = false
+
+    // Moves every card from where it was to where `change` puts it (first, last, invert, play).
+    const flip = change => {
+      const before = new Map([...cards.keys()].map(c => [c, c.getBoundingClientRect()]))
+      change()
+      if (calm) return Promise.resolve()
+      return Promise.all([...cards.keys()].map(c => {
+        const a = before.get(c), b = c.getBoundingClientRect()
+        if (!b.width || (Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1 && Math.abs(a.width - b.width) < 1)) return null
+        return c.animate([
+          { transformOrigin: "0 0", transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})` },
+          { transformOrigin: "0 0", transform: "none" },
+        ], { duration: 480, easing: "cubic-bezier(.2, .8, .2, 1)" }).finished
+      }))
+    }
+
+    // A card's clip, held still on its last frame (the question) until it plays.
+    const play = (card, clip) => {
+      const screen = { clip, t: Infinity, playing: false }
+      this.screens.set(card.querySelector("canvas"), screen)
+      cards.get(card).screen = screen
+      moving()
+    }
+    // Which cards move: the chosen one, and the one under the pointer (or focused). On a phone, the row of cards nearest
+    // the middle of the screen. Everything else holds still.
+    let hovered = null
+    const moving = () => {
+      let row = null
+      if (this.touch) {
+        const view = scroller.getBoundingClientRect(), middle = view.top + view.height / 2
+        let best = Infinity
+        for (const card of cards.keys()) {
+          const box = card.getBoundingClientRect(), d = Math.abs(box.top + box.height / 2 - middle)
+          if (d < best) { best = d; row = Math.round(box.top) }
+        }
       }
-      button.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") show() })
-      button.addEventListener("focus", show)
-      button.addEventListener("click", () => { if (this.touch && !button.classList.contains("pick__card--on")) return show(); sfx.tick(i); done(q) })
-    })
-    if (this.touch) buttons[0]?.classList.add("pick__card--on")
-    el.querySelector("[data-more]").addEventListener("click", () => { sfx.tick(5); done(MORE) })
-  }
+      for (const [card, q] of cards) {
+        if (!q.screen) continue
+        q.screen.playing = card === selected || card === hovered || (row !== null && Math.abs(Math.round(card.getBoundingClientRect().top) - row) < 4)
+      }
+    }
+    const onScroll = () => { if (this.touch) moving() }
+    scroller.addEventListener("scroll", onScroll, { passive: true })
+    this.offPicker?.()
+    this.offPicker = () => scroller.removeEventListener("scroll", onScroll)
 
-  // π blurts "what if…", three cards turn over one after another, and you take one. Pointing at a card plays its
-  // sketch on the stage, so you're choosing with your eyes open.
-  pickWhatIf(q) {
-    this.perform(q.plain)
-    return this.say("pi", "Ooh, I like that one. Wait. Wait wait wait. What if…", { pose: "thinking", back: true, pick: (el, done) => {
-      const order = q.whatifs.map((w, n) => n).sort(() => Math.random() - .5)
-      el.className = "pick__choices"
-      el.innerHTML = `<div class="pick__pulls pick__pulls--open">${order.map((n, i) => `<button type="button" class="pick__pull" style="--i:${i}">
-        <span class="pick__pull-back">π</span><span class="pick__pull-face">What if ${esc(q.whatifs[n][1])}</span></button>`).join("")}</div>`
-      el.querySelectorAll(".pick__pull").forEach((card, i) => {
-        const n = order[i], clip = q.clip(q.whatifs[n][0], {})
-        setTimeout(() => { card.classList.add("pick__pull--up"); sfx.tick(i + 2) }, 250 + i * 280)
-        const show = () => { if (this.sketch?.clip !== clip) this.perform(clip) }
-        card.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") show() })
-        card.addEventListener("focus", show)
-        card.addEventListener("click", () => { sfx.tick(i); done(n) })
-      })
-    } })
+    const select = card => {
+      if (busy || card === selected) return
+      slot.replaceChildren()
+      const was = selected
+      selected = card
+      sfx.tick([...cards.keys()].indexOf(card))
+      const q = cards.get(card)
+      q.lead ??= proofClip(q, LEAD_SPEED)
+      flip(() => {
+        grid.classList.add("pick__grid--focus")
+        was?.classList.remove("pick__card--selected")
+        card.classList.add("pick__card--selected")
+      }).then(moving)
+      if (was) play(was, cards.get(was).plain)
+      play(card, q.lead)
+      scroller.scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" })
+    }
+
+    const deselect = () => {
+      if (!selected) return Promise.resolve()
+      const was = selected
+      selected = null
+      play(was, cards.get(was).plain)
+      return flip(() => {
+        grid.classList.remove("pick__grid--focus")
+        was.classList.remove("pick__card--selected")
+      }).then(moving)
+    }
+
+    const add = questions => questions.map(q => {
+      const card = document.createElement("div")
+      card.className = "pick__card pick__card--grid"
+      card.tabIndex = 0
+      card.setAttribute("role", "button")
+      card.innerHTML = `<canvas></canvas><span class="pick__card-title">${esc(q.question)}</span>
+        <button type="button" class="story__choice pick__go" data-go>Make this my video</button>`
+      grid.append(card)
+      cards.set(card, q)
+      play(card, q.plain)
+      card.addEventListener("click", () => select(card))
+      card.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") { hovered = card; moving() } })
+      card.addEventListener("pointerleave", e => { if (e.pointerType === "mouse" && hovered === card) { hovered = null; moving() } })
+      card.addEventListener("focus", () => { hovered = card; moving() })
+      card.addEventListener("blur", () => { if (hovered === card) { hovered = null; moving() } })
+      card.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target === card) { e.preventDefault(); select(card) } })
+      card.querySelector("[data-go]").addEventListener("click", e => { e.stopPropagation(); sfx.tick(4); done(q) })
+      return card
+    })
+
+    // New cards grow to their height and fade in, a little after one another.
+    const grow = fresh => calm ? Promise.resolve() : Promise.all(fresh.map((card, i) => {
+      const h = card.offsetHeight
+      return card.animate([{ height: "0px", opacity: 0, overflow: "hidden" }, { height: `${h}px`, opacity: 1, overflow: "hidden" }],
+        { duration: 420, delay: i * 110, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "backwards" }).finished
+    }))
+
+    // Scrolls something into view if it isn't, and waits for the scroll to settle.
+    const reveal = card => new Promise(resolve => {
+      const box = card.getBoundingClientRect(), view = scroller.getBoundingClientRect()
+      if (box.bottom <= view.bottom && box.top >= view.top) return resolve()
+      const settle = () => { scroller.removeEventListener("scrollend", settle); clearTimeout(timer); resolve() }
+      const timer = setTimeout(settle, 700)
+      scroller.addEventListener("scrollend", settle)
+      card.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "nearest" })
+    })
+
+    // A golden halo round each new card in turn, with a plink as each one starts.
+    const flourish = fresh => {
+      if (calm) return
+      fresh.forEach((card, i) => setTimeout(() => {
+        card.classList.remove("pick__card--halo"); void card.offsetWidth; card.classList.add("pick__card--halo")
+        card.addEventListener("animationend", () => card.classList.remove("pick__card--halo"), { once: true })
+        sfx.plink(i)
+      }, i * 170))
+    }
+
+    more.addEventListener("click", async () => {
+      if (busy) return
+      busy = true
+      sfx.tick(5)
+      slot.replaceChildren()
+      await deselect()
+      const fresh = add(this.nextQuestions(3))
+      more.disabled = this.offset >= this.order.length
+      await grow(fresh)
+      moving()
+      if (fresh.length) await reveal(more.parentElement) // the new cards, and the buttons under them
+      flourish(fresh)
+      busy = false
+    })
+
+    // Your own idea, above the cards: a line saying what you want to make a video about.
+    el.querySelector("[data-own]").addEventListener("click", async () => {
+      sfx.tick(6)
+      await deselect()
+      slot.innerHTML = `<form class="pick__own">
+          <label class="pick__own-question" for="pick-own">What do you want to make a video about?</label>
+          <input id="pick-own" class="story__input" maxlength="120" spellcheck="true" autocomplete="off" placeholder="Why bubbles are round" required>
+          <p class="pick__own-note">Something you'd like to explain, or a question you'd like to answer. It starts from a blank scene.</p>
+          <button class="story__choice pick__go" disabled>Make this my video</button></form>`
+      const form = slot.querySelector("form"), input = form.querySelector("input"), go = form.querySelector("button")
+      input.addEventListener("input", () => { go.disabled = !input.value.trim() })
+      form.addEventListener("click", e => e.stopPropagation())
+      form.addEventListener("submit", e => { e.preventDefault(); if (input.value.trim()) { sfx.tick(4); done({ own: input.value.trim() }) } })
+      scroller.scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" })
+      input.focus({ preventScroll: true })
+    })
+
+    const first = add(this.nextQuestions(3))
+    if (!calm) first.forEach((card, i) => card.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }],
+      { duration: 360, delay: i * 90, easing: "ease-out", fill: "backwards" }))
   }
 
   // The sketch on the stage, from its beginning.
   perform(clip) { this.sketch = { clip, t0: this.clock } }
 
-  // π's sketch of the idea in answers, as you left it.
-  showIdea({ qi, wi }) {
-    const q = QUESTIONS[qi]
-    if (!q?.whatifs[wi]) return
-    this.perform(q.clip(q.whatifs[wi][0], { v: guess(q, wi) }))
-    this.tagName = this.answers.idea
+  // The problem scene of the idea in answers, as you left it (once the questions have loaded).
+  showIdea({ slug }) {
+    const q = this.proof(slug)
+    if (q) this.perform(proofClip(q))
   }
 
   async askWhen() {
@@ -977,7 +1170,7 @@ export default class extends Controller {
       shown = this.prizesValue.filter(p => all || p.featured || p.id === this.answers.prize)
       const choices = shown.map(p => ({ label: p.name, sub: hours(p.hours), image: p.image, value: p.id }))
       if (!all) choices.push({ label: `${rest.length} more`, sub: "shirts, a tie, a notebook…", peek: rest.slice(0, 3).map(p => p.image), value: MORE })
-      prizeId = await this.say("int", all ? "The whole shelf. Pick the one you want." : `Every hour you work fills in more of this. One video is ${hours(this.minShipHoursValue)} at least, and a series, or something as big as an explorable explanation, gets you to the big prizes. Pick the one you're working toward.`,
+      prizeId = await this.say("int", all ? "The whole shelf. Pick the one you want." : `Every hour you work fills in more of this. One video usually takes at least ${hours(this.minShipHoursValue)}, enough for something small. A longer video, or even a whole series, gets you to the bigger prizes! Pick the one you're working toward.`,
         { choices, back: true })
       if (prizeId !== MORE) break
       this.curve.all = true
@@ -1310,17 +1503,16 @@ export default class extends Controller {
     const a = this.answers
     try {
       await this.post(this.pledgeUrlValue, { pledge: {
-        idea: a.idea, prize: a.prize, build_time: a.when, days_per_week: a.days,
+        idea: a.idea, question: a.slug, prize: a.prize, build_time: a.when, days_per_week: a.days,
         session_minutes: a.minutes, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       } })
     } catch { /* offline */ }
-    capture("onboarding_pledge_signed", { variant: "story", idea: a.idea, question: a.question, whatif: a.whatif, prize: a.prize, when: a.when, days: a.days, minutes: a.minutes })
+    capture("onboarding_pledge_signed", { variant: "story", idea: a.idea, question: a.question, slug: a.slug, prize: a.prize, when: a.when, days: a.days, minutes: a.minutes })
     // Your scene, saved now, so the editor opens this one even if you have others. Offline, it waits in localStorage
     // instead, which the editor turns into a scene when you have none yet.
     try {
-      const q = QUESTIONS[a.qi]
-      const from = q?.whatifs[a.wi] ? { idea: q.slug, whatif: q.whatifs[a.wi][0] } : {}
-      const response = await this.post(this.scenesUrlValue, { scene: { code: this.code, ...from } })
+      await this.ready // the scene's code comes from the questions
+      const response = await this.post(this.scenesUrlValue, { scene: { code: this.code } })
       if (response.ok) this.sceneId = (await response.json()).id
     } catch { /* offline */ }
     try {
@@ -1540,7 +1732,7 @@ export default class extends Controller {
     ctx.save()
     ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, this.show.frame ? 10 : 0); ctx.clip()
     ctx.fillStyle = STAGE_BG; ctx.fillRect(r.x, r.y, r.w, r.h)
-    if (this.scene.sketch > .01) this.drawSketch(this.scene.sketch)
+    if (this.scene.sketch > .01 && this.sketch) this.drawSketch(this.scene.sketch)
 
     const ux = r.w / 2 / s, uy = r.h / 2 / s, field = Math.max(this.scene.field * (1 - this.scene.idea), this.vortex ?? 0)
     // The plane.
@@ -2072,18 +2264,26 @@ export default class extends Controller {
     ctx.restore()
   }
 
-  // The idea step's cards, each playing its own sketch.
+  // The idea step's cards. A card moves on only while it's playing (pointed at, or the row in the middle of a phone's
+  // screen); otherwise it holds still on whatever frame it was on, which starts as the last one: the question. A card
+  // that isn't moving isn't redrawn unless its canvas changed size.
   drawScreens(now) {
-    const ratio = Math.min(2, devicePixelRatio || 1)
-    for (const [canvas, { clip, t0 }] of this.screens) {
-      const w = Math.round(canvas.clientWidth * ratio), h = Math.round(canvas.clientHeight * ratio)
+    const ratio = Math.min(2, devicePixelRatio || 1), dt = this.screensAt ? Math.min(.1, (now - this.screensAt) / 1000) : 0
+    this.screensAt = now
+    for (const [canvas, screen] of this.screens) {
+      const { clip } = screen, w = Math.round(canvas.clientWidth * ratio), h = Math.round(canvas.clientHeight * ratio)
       if (!w || !h) continue
-      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
-      const ctx = canvas.getContext("2d"), t = (now - t0) / 1000 % clip.dur
+      const resized = canvas.width !== w || canvas.height !== h
+      if (resized) { canvas.width = w; canvas.height = h }
+      const dur = clip.dur
+      if (screen.playing) screen.t = ((screen.t === Infinity ? 0 : screen.t) + dt) % dur
+      // A clip still drawing ("Drawing…") has a stand-in length; once baked, the card draws again
+      const key = `${screen.t}|${dur}`
+      if (!resized && !screen.playing && screen.drawn === key) continue
+      screen.drawn = key
+      const t = screen.t === Infinity ? dur - .01 : screen.t, ctx = canvas.getContext("2d")
       ctx.clearRect(0, 0, w, h)
       clip.draw(new Pen(ctx, w, h), t)
-      const fade = clip.seamless ? 0 : Math.max(1 - smooth(clamp(t / .35, 0, 1)), smooth(clamp((t - clip.dur + .35) / .35, 0, 1)))
-      if (fade > 0) { ctx.globalAlpha = fade; ctx.fillStyle = "#08090a"; ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 1 }
     }
   }
 

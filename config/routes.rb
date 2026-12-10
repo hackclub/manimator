@@ -13,6 +13,8 @@ Rails.application.routes.draw do
   root "pages#home"
 
   get "start" => "onboarding#show", as: :onboarding
+  # The questions the story's idea step deals, each with its problem scene (config/demo_questions.yml, config/demos).
+  get "start/questions" => "onboarding#questions", as: :onboarding_questions
   get "start/auth_build" => "onboarding#auth_build", as: :onboarding_auth_build
   # Generations of a new idea step, not linked from anywhere: /start/ideas is the newest, /start/ideas/2 the second.
   get "start/ideas(/:gen)" => "onboarding#ideas", as: :onboarding_ideas
