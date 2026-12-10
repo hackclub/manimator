@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { sfx } from "sfx"
 
 // One manim colour per letter of Manimator, for the ring a strummed letter sends out.
 const RING_COLORS = ["88,196,221", "92,208,179", "131,193,103", "244,211,69", "252,98,85", "154,114,172", "88,196,221", "131,193,103", "244,211,69"]
@@ -8,7 +9,9 @@ const RING_COLORS = ["88,196,221", "92,208,179", "131,193,103", "244,211,69", "2
 // Until the first click, the letter nearest the pointer stretches toward it like a pulled
 // string, and clicking lets it snap back with its note (that click is also what lets the
 // browser play sound).
-// Without a title target the strokes just drift (the footer).
+// Press and hold to charge: the strokes spiral in under the pointer while a tone rises, and letting go bursts them
+// out, further the longer you held. Hold on past full and it wails like a siren, then goes off.
+// Without a title target the strokes just drift.
 export default class extends Controller {
   static targets = ["canvas", "title"]
 
@@ -41,14 +44,47 @@ export default class extends Controller {
   disconnect() {
     cancelAnimationFrame(this.raf)
     clearTimeout(this.buildTimer)
+    sfx.hush()
     this.resizeObserver?.disconnect()
     this.visibilityObserver?.disconnect()
   }
 
-  // Touch has no hover, so a drag starts stirring from where the finger lands.
+  // Touch has no hover, so a drag starts stirring from where the finger lands. Pressing anywhere but a link or button
+  // starts a charge.
   press(event) {
-    if (!this.width || event.pointerType !== "touch") return
-    this.cursor = this.point(event)
+    if (!this.width) return
+    if (event.pointerType === "touch") this.cursor = this.point(event)
+    if (!this.hasTitleTarget || event.target.closest("a, button, img")) return
+    const [x, y] = this.point(event)
+    this.charge = { t0: performance.now() / 1000, x, y, amt: 0 }
+    try { this.element.setPointerCapture(event.pointerId) } catch {}
+  }
+
+  release() {
+    const charge = this.charge
+    if (!charge) return
+    this.charge = null
+    sfx.hush()
+    if (this.alarming) { this.alarming = false; this.dispatch("alarm", { detail: { on: false } }) }
+    if (charge.amt > .12) { this.released = true; this.clicked = true; this.burst(charge.amt) }
+  }
+
+  // Held on past full: a flash, a shockwave from the pointer, the page shakes, and the strokes fly further than ever.
+  detonate() {
+    const { x, y } = this.charge
+    this.charge = null
+    this.alarming = false
+    this.released = true
+    sfx.hush()
+    sfx.boom()
+    this.shock = { x, y, t0: performance.now() / 1000 }
+    this.burst(3.2, { quiet: true })
+    const flash = document.createElement("div")
+    flash.className = "hero__flash"
+    this.element.append(flash)
+    setTimeout(() => flash.remove(), 1700)
+    this.element.animate([{ translate: "0 0" }, { translate: "-9px 6px" }, { translate: "9px -5px" }, { translate: "-6px 4px" }, { translate: "4px -3px" }, { translate: "0 0" }], { duration: 900, easing: "ease-out" })
+    this.dispatch("boom")
   }
 
   move(event) {
@@ -66,17 +102,24 @@ export default class extends Controller {
   }
 
   scatter(event) {
+    if (this.released) { this.released = false; return }
     if (event.target.closest("a, button, img")) return
     const first = !this.clicked
     this.clicked = true
     if (first && this.lean >= 0 && this.leanAmt > .2) return this.snap(this.lean)
+    this.burst(0)
+  }
+
+  // Throw the strokes out; power above 0 (from a charge) throws them further and plays a chord.
+  burst(power, { quiet = false } = {}) {
     this.setLean(-1)
     this.particles.forEach(p => {
-      p.w = -.2 - Math.random() * 1.1
-      const a = Math.random() * 6.283, v = 4 + Math.random() * 10
+      p.w = -.2 - Math.random() * (1.1 + power * .8)
+      const a = Math.random() * 6.283, v = (4 + Math.random() * 10) * (1 + power * 1.4)
       p.vx += Math.cos(a) * v
       p.vy += Math.sin(a) * v
     })
+    if (power > 0 && !quiet) sfx.burst(power)
     this.dispatch("scatter")
   }
 
@@ -141,7 +184,7 @@ export default class extends Controller {
       const L = this.letters
       if (cur[0] > L[0][0] - 10 && cur[0] < L[L.length - 1][1] + 10) i = this.letterAt(cur[0])
     }
-    if (i >= 0 && i !== this.lastLetter) {
+    if (i >= 0 && i !== this.lastLetter && !this.charge) {
       const [left, right] = this.letters[i], x = (left + right) / 2
       this.particles.forEach(p => { if (p.li === i) { p.vx += (Math.random() - .5) * 2.4; p.vy += (Math.random() - .5) * 2.4 } })
       this.rings.push({ x, y: this.mid, t0: performance.now() / 1000, color: RING_COLORS[i] })
@@ -172,7 +215,16 @@ export default class extends Controller {
     ctx.fillStyle = this.trail; ctx.fillRect(0, 0, W, H)
     ctx.lineWidth = 1.7; ctx.lineCap = "round"
     if (!this.drift) this.reach()
-    const lean = this.lean, pull = this.leanAmt * .012
+    // A quick click isn't a charge: nothing gathers until the press has lasted a moment.
+    const charge = this.charge && t - this.charge.t0 > .15 ? this.charge : null
+    if (charge) {
+      charge.amt = Math.min(1, (t - charge.t0) / 2.2)
+      const over = Math.max(0, (t - charge.t0 - 2.6) / 3.4)
+      sfx.hum(charge.amt, Math.min(1, over))
+      if (over > 0 && !this.alarming) { this.alarming = true; this.dispatch("alarm", { detail: { on: true } }) }
+      if (over >= 1) this.detonate()
+    }
+    const lean = this.charge ? -1 : this.lean, pull = this.leanAmt * .012, amt = this.charge?.amt || 0
     for (let i = 0; i < this.count; i++) {
       const p = this.particles[i]
       p.w = Math.min(1, p.w + dt * .5)
@@ -181,7 +233,11 @@ export default class extends Controller {
       const fy = .45 * Math.cos(p.x / 160 - t * .5) + .3 * Math.cos(p.y / 70 - t * .8)
       p.vx = p.vx * .86 + fx * (1 - w) * .5 + (tg[0] - p.x) * .02 * w + fx * .05 * w
       p.vy = p.vy * .86 + fy * (1 - w) * .5 + (tg[1] - p.y) * .02 * w + fy * .05 * w
-      if (lean >= 0) {
+      if (charge && this.charge) {
+        p.w = -.25
+        const dx = charge.x - p.x, dy = charge.y - p.y, r = Math.hypot(dx, dy) + 1, k = (.25 + 1.1 * amt) * Math.min(1, 220 / r)
+        p.vx += (dx / r * .9 - dy / r * 1.3) * k; p.vy += (dy / r * .9 + dx / r * 1.3) * k
+      } else if (lean >= 0) {
         if (p.li === lean) { p.vx += (cur[0] - p.x) * pull * .5; p.vy += (cur[1] - p.y) * pull }
       } else if (cur) {
         const dx = p.x - cur[0], dy = p.y - cur[1], r2 = dx * dx + dy * dy
@@ -194,6 +250,14 @@ export default class extends Controller {
       const m = Math.hypot(p.vx, p.vy)
       ctx.strokeStyle = m < .5 ? "rgba(236,233,226,.95)" : this.color(m * .6)
       ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(p.x + .01, p.y); ctx.stroke()
+    }
+    if (this.shock) {
+      const u = t - this.shock.t0
+      if (u > 1.6) this.shock = null
+      else {
+        ctx.strokeStyle = `rgba(255,248,220,${(1 - u / 1.6) * .9})`; ctx.lineWidth = 6 * (1 - u / 1.6) + 1
+        ctx.beginPath(); ctx.arc(this.shock.x, this.shock.y, u * Math.max(W, H) * 1.1, 0, 6.283); ctx.stroke()
+      }
     }
     this.rings = this.rings.filter(r => {
       const u = (t - r.t0) / .8

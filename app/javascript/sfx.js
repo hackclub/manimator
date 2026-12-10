@@ -84,6 +84,7 @@ function sweep(t, from, to, dur, { gain = .2, type = "sine" } = {}) {
 }
 
 let presses = 0
+let hum = null
 
 export const sfx = {
   // A button going down: a soft wooden tock.
@@ -239,6 +240,66 @@ export const sfx = {
     const t = audio.ctx.currentTime + .01
     bell(t, scale(0) - 12, { gain: .09, decay: 2.4, wet: .9 })
     air(t, .6, { gain: .025 })
+  },
+
+  // Holding the hero down: two voices a fifth apart rise and brighten with the charge (0 to 1). Held on past full,
+  // `over` (0 to 1) makes them wail like a siren. Call every frame while held; hush() lets go.
+  hum(amt, over = 0) {
+    if (!ready()) return
+    const ctx = audio.ctx, t = ctx.currentTime
+    if (!hum) {
+      const f = ctx.createBiquadFilter(), g = ctx.createGain(), a = ctx.createOscillator(), b = ctx.createOscillator()
+      f.type = "lowpass"; f.Q.value = 4; a.type = "sine"; b.type = "triangle"; g.gain.value = 0
+      a.connect(f); b.connect(f); f.connect(g); g.connect(audio.sfx)
+      const send = ctx.createGain(); send.gain.value = .4; g.connect(send).connect(audio.room)
+      a.start(); b.start()
+      hum = { f, g, a, b }
+    }
+    const wail = 1 + over * (.35 + .3 * Math.sin(performance.now() / 1000 * 2.4 * Math.PI))
+    const base = hz(scale(0) - 24) * 2 ** (amt * 19 / 12) * wail
+    hum.a.frequency.setTargetAtTime(base, t, .05)
+    hum.b.frequency.setTargetAtTime(base * 1.5, t, .05)
+    hum.f.frequency.setTargetAtTime(300 + 3200 * amt * amt, t, .05)
+    hum.g.gain.setTargetAtTime(.012 + .05 * amt + .03 * over, t, .08)
+  },
+
+  hush() {
+    if (!hum || !audio.ctx) return
+    const h = hum, t = audio.ctx.currentTime
+    hum = null
+    h.g.gain.cancelScheduledValues(t)
+    h.g.gain.setTargetAtTime(0, t, .03)
+    setTimeout(() => { h.a.stop(); h.b.stop() }, 300)
+  },
+
+  // Letting go of a charge: a rush of air and a chord, fuller the longer it was held.
+  burst(power) {
+    if (!ready()) return
+    const t = audio.ctx.currentTime + .01
+    air(t, .45 + power * .5, { from: 500, to: 3200, gain: .03 + power * .04 })
+    ;[0, 2, 4, 5, 7, 9].slice(0, 2 + Math.round(Math.min(1, power) * 4)).forEach((s, i) => bell(t + .02 + i * .035, scale(s + 2), { gain: .06, decay: 2, pan: -.5 + i * .2 }))
+  },
+
+  // Held far too long: a deep boom, a rumble that sinks, and a faint ringing in your ears after.
+  boom() {
+    if (!ready()) return
+    const ctx = audio.ctx, t = ctx.currentTime + .01, dur = 3.2, len = Math.ceil(ctx.sampleRate * dur), buf = ctx.createBuffer(2, len, ctx.sampleRate)
+    for (let c = 0; c < 2; c++) {
+      const d = buf.getChannelData(c)
+      let last = 0
+      for (let i = 0; i < len; i++) { last = last * .97 + (Math.random() * 2 - 1) * .03; d[i] = last * 6 * (1 - i / len) ** 2 }
+    }
+    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain()
+    src.buffer = buf; f.type = "lowpass"
+    f.frequency.setValueAtTime(1400, t); f.frequency.exponentialRampToValueAtTime(70, t + 2.4)
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.6, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + dur)
+    src.connect(f).connect(g); g.connect(audio.sfx); g.connect(audio.room)
+    src.start(t); src.stop(t + dur)
+    sweep(t, 70, 24, 1.8, { gain: .35 })
+    const r = ctx.createOscillator(), rg = ctx.createGain()
+    r.frequency.value = 3950
+    rg.gain.setValueAtTime(.0001, t + .3); rg.gain.exponentialRampToValueAtTime(.012, t + .6); rg.gain.exponentialRampToValueAtTime(.0001, t + 4.5)
+    r.connect(rg).connect(audio.sfx); r.start(t + .3); r.stop(t + 4.6)
   },
 
   // The pointer running across the wordmark: each letter it crosses, a softer pluck of its note.

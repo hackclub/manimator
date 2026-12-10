@@ -4,7 +4,7 @@
 
 <section id="hero" class="hero"
          data-controller="particles pi"
-         data-action="pointerdown->particles#press pointermove->particles#move pointerleave->particles#leave click->particles#scatter particles:hover->pi#stir particles:scatter->pi#scattered"
+         data-action="pointerdown->particles#press pointerup->particles#release pointercancel->particles#release pointermove->particles#move pointerleave->particles#leave click->particles#scatter particles:hover->pi#stir particles:scatter->pi#scattered particles:alarm->pi#alarm particles:boom->pi#boomed"
          data-pi-variant-value="hero" data-pi-poses-value="<%= pi_pose_urls %>">
   <canvas class="hero__canvas" data-particles-target="canvas"></canvas>
 
