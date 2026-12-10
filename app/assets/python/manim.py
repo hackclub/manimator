@@ -323,6 +323,16 @@ def _user_frame():
     return None
 
 
+def _construct_frame():
+    """construct()'s own frame, from anywhere below it on the stack (a helper it calls included)."""
+    f = sys._getframe(1)
+    while f is not None:
+        if f.f_code.co_filename == USER_FILENAME and f.f_code.co_name == "construct":
+            return f
+        f = f.f_back
+    return None
+
+
 def _lane(mob, frame):
     """The timeline lane for a mobject: the user's variable holding it, or one that contains it."""
     local = frame.f_locals if frame is not None else {}
@@ -2498,6 +2508,9 @@ class Scene:
         self._new_strings = []
         self._sections = []
         self._adds = []
+        self._named = {}  # variable name -> line, for every mobject construct() has named (a lane, animated or not)
+        self._new_named = []
+        self._construct = None  # construct()'s frame, kept to read its variables once it has returned
         self._trackers = {}  # lane name -> ValueTracker whose value the timeline plots
         self._values = {}
 
@@ -2516,6 +2529,7 @@ class Scene:
 
     def add(self, *mobs):
         frame = sys._getframe(1)
+        self._note_names()
         if frame.f_code.co_filename == USER_FILENAME:
             for m in mobs:
                 self._adds.append({**self._lane_info(m, frame), "frame": self._frame_count, "line": frame.f_lineno})
@@ -2524,6 +2538,21 @@ class Scene:
                 self.mobjects.remove(m)
             self.mobjects.append(m)
         return self
+
+    def _note_names(self, frame=None):
+        """Every mobject construct() holds in a variable gets a timeline lane, even one nothing animates (a
+        Transform's target, say). Parts of another named mobject (a loop's `d` over `dots`) share its lane."""
+        frame = frame or _construct_frame()
+        if frame is None:
+            return
+        self._construct = frame
+        mobs = {k: v for k, v in frame.f_locals.items() if isinstance(v, Mobject) and not k.startswith("_")}
+        parts = {id(x) for v in mobs.values() for x in v.get_family()[1:]}
+        for k, v in mobs.items():
+            if id(v) in parts or self._named.get(k) == v._src:
+                continue
+            self._named[k] = v._src
+            self._new_named.append({"lane": k, "lane_line": v._src})
 
     def _lane_info(self, mob, frame):
         name, owner = _lane(mob, frame)
@@ -2576,6 +2605,7 @@ class Scene:
             if rate_func is not None:
                 a.rate_func = rate_func
         total = max(a.run_time for a in anims)
+        self._note_names()
         frame = _user_frame()
         line = frame.f_lineno if frame is not None else 0
         start = self._frame_count
@@ -2592,6 +2622,7 @@ class Scene:
         self._section(start, line, ", ".join(a.label() for a in anims), clips)
 
     def wait(self, duration=1.0, stop_condition=None, frozen_frame=None):
+        self._note_names()
         line = _user_line()
         start = self._frame_count
         self._run([], duration)
@@ -2703,7 +2734,7 @@ class Scene:
 
     def _flush(self):
         if not self._frames or self._emit is None:
-            if self._emit is not None and self._sections:
+            if self._emit is not None and (self._sections or self._new_named):
                 self._emit(np.zeros(0, dtype=np.float32), np.zeros(0, dtype=np.int32), self._meta())
             return
         data = np.concatenate(self._frames).astype(np.float32)
@@ -2716,6 +2747,7 @@ class Scene:
             "strings": self._new_strings,
             "sections": self._sections,
             "adds": self._adds,
+            "names": self._new_named,
             "values": self._values,
             "background": rgb_to_hex(color_to_rgb(self.camera.background_color)),
             "fps": self.fps,
@@ -2723,12 +2755,15 @@ class Scene:
         self._new_strings = []
         self._sections = []
         self._adds = []
+        self._new_named = []
         self._values = {}
         return json.dumps(meta)
 
     def render(self):
         self.setup()
         self.construct()
+        if self._construct is not None:
+            self._note_names(self._construct)  # mobjects made after its last play()/wait(): their variables as it ended
         if self._frame_count == 0:
             self._capture()
         self._flush()

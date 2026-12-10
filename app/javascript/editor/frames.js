@@ -7,6 +7,7 @@ export class FrameStore {
   strings = []
   sections = []
   adds = []
+  names = [] // every mobject construct() named: { lane, lane_line }, a lane each even if nothing animates it
   values = {} // ValueTracker lane name -> value per frame
   background = "#000000"
   fps = 30
@@ -25,6 +26,7 @@ export class FrameStore {
     this.strings.push(...meta.strings)
     this.sections.push(...meta.sections)
     this.adds.push(...meta.adds)
+    this.names.push(...(meta.names ?? []))
     for (const [name, { start, values }] of Object.entries(meta.values)) {
       const arr = (this.values[name] ??= [])
       values.forEach((v, i) => { arr[start + i] = v })
