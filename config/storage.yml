@@ -1,5 +1,5 @@
 # Where uploads (shipped videos) are kept: on disk in development, in a temp folder in tests, and in Cloudflare R2
-# in production, through its S3 API. R2's endpoint is https://<account id>.r2.cloudflarestorage.com.
+# in production, through its S3 API, with its endpoint, keys and bucket in the credentials (r2:).
 test:
   service: Disk
   root: <%= Rails.root.join("tmp/storage") %>
@@ -10,10 +10,10 @@ local:
 
 r2:
   service: S3
-  endpoint: <%= ENV["R2_ENDPOINT"] %>
-  access_key_id: <%= ENV["R2_ACCESS_KEY_ID"] %>
-  secret_access_key: <%= ENV["R2_SECRET_ACCESS_KEY"] %>
-  bucket: <%= ENV["R2_BUCKET"] %>
+  endpoint: <%= Rails.application.credentials.dig(:r2, :endpoint) %>
+  access_key_id: <%= Rails.application.credentials.dig(:r2, :access_key_id) %>
+  secret_access_key: <%= Rails.application.credentials.dig(:r2, :secret_access_key) %>
+  bucket: <%= Rails.application.credentials.dig(:r2, :bucket) %>
   region: auto
   request_checksum_calculation: "when_required"
   response_checksum_validation: "when_required"
