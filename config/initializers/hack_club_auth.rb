@@ -50,6 +50,11 @@ end
 
 OmniAuth.config.logger = Rails.logger
 
+# In development, onboarding's sign-in skips Hack Club Auth (which needs this app registered with it) and comes straight
+# back as a local dev user (DevController#auth), so the story can be gone through to the editor. Against a local Hack
+# Club Auth (HACK_CLUB_AUTH_URL), it's the real thing.
+Rails.application.config.x.dev_auth = Rails.env.development? && !local_auth
+
 # Hack Club Auth's whoami (https://github.com/hackclub/auth/pull/279), as hackclub/wrong-tool uses it: the
 # browser asks it, with HCA's own session cookie, for the first name of whoever's signed in to Hack Club Auth,
 # so the pledge can be signed in their name before OAuth. An HCA admin enables it for our app and allowlists this

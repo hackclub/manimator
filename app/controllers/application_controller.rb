@@ -33,6 +33,14 @@ class ApplicationController < ActionController::Base
 
     # Whoever this is before they sign in: a random id kept in a cookie. Signing in takes along what's kept under it
     # (User#adopt!).
+    # Only paths on this site, so a return path (Hack Club Auth's origin) can't send people somewhere else.
+    def safe_return_path(origin)
+      path = URI.parse(origin.to_s).path.presence
+      path if path&.start_with?("/") && !path.start_with?("//")
+    rescue URI::InvalidURIError
+      nil
+    end
+
     def visitor_id
       cookies.permanent.signed[:visitor_id] ||= SecureRandom.uuid
     end

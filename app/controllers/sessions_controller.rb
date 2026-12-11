@@ -20,13 +20,4 @@ class SessionsController < ApplicationController
     reset_session
     redirect_to root_path
   end
-
-  private
-    # Only paths on this site, so the origin can't send people somewhere else.
-    def safe_return_path(origin)
-      path = URI.parse(origin.to_s).path.presence
-      path if path&.start_with?("/") && !path.start_with?("//")
-    rescue URI::InvalidURIError
-      nil
-    end
 end
