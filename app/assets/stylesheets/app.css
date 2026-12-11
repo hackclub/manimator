@@ -618,7 +618,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* An example's card: its Reset in the corner of its picture */
 .scene-card-wrap { position: relative; display: flex; min-width: 0; }
 .scene-card-wrap > .scene-card { flex: 1; }
-.scene-card__reset, .resume__reset {
+.app .scene-card__reset, .app .resume__reset {
   height: 24px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--line-hover); background: color-mix(in srgb, var(--bg) 80%, transparent);
   color: var(--ink-muted); font: 11.5px var(--mono); white-space: nowrap; cursor: pointer;
 }

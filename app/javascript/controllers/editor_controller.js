@@ -3858,13 +3858,13 @@ export default class extends Controller {
   // it. The open scene gets the code in the editor; another's card is just told it's back.
   async resetScene(e) {
     e.stopPropagation()
-    const button = e.currentTarget, id = Number(e.params.id)
+    const button = e.currentTarget, id = Number(e.params.id), label = b => b.dataset.label || "Reset" // its words at rest
     if (!id) return
     if (button.dataset.armed !== "1") {
       button.dataset.armed = "1"
       button.textContent = "Reset? Click again"
       clearTimeout(button.disarm)
-      button.disarm = setTimeout(() => { button.dataset.armed = ""; button.textContent = "Reset" }, 4000)
+      button.disarm = setTimeout(() => { button.dataset.armed = ""; button.textContent = label(button) }, 4000)
       return
     }
     clearTimeout(button.disarm)
@@ -3897,7 +3897,7 @@ export default class extends Controller {
     if (done) {
       done.dataset.armed = ""
       done.textContent = "Reset ✓"
-      setTimeout(() => { done.textContent = "Reset" }, 2000)
+      setTimeout(() => { done.textContent = label(done) }, 2000)
     }
   }
 
