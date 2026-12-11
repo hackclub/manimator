@@ -3,7 +3,7 @@ import { EXAMPLES } from "editor/examples"
 import { FrameStore } from "editor/frames"
 import { highlightLine } from "editor/highlight"
 import { Renderer } from "editor/renderer"
-import { CALL_ARGS, MAKE_ARGS, MAKE_POSITIONAL, METHOD_ARG, defaultOf, makeDefaultOf, evaluate, kwargChange, scrubValue, summary, turnWords } from "editor/args"
+import { CALL_ARGS, CALL_POSITIONAL, MAKE_ARGS, MAKE_POSITIONAL, METHOD_ARG, TEXT_ARG, callItem, defaultOf, makeDefaultOf, evaluate, kwargChange, labelOf, scrubValue, summary, turnWords, vectorCode } from "editor/args"
 
 // Where the editor kept your code before scenes were saved on the server: read once, to save it as your first scene.
 const STORAGE_KEY = "manimator:code"
@@ -19,13 +19,19 @@ const FIRST_EXAMPLE = EXAMPLES[Object.keys(EXAMPLES)[0]]
 // Half-typed code doesn't run, so an error only shows once typing has stopped for this long. A render that works
 // in the meantime means it never shows.
 const ERROR_QUIET_MS = 1200
+const STUCK_MS = 5000 // a bake with no new frame this long is said to be still running, with a way to stop it
 // The timeline's zoom: pixels per second of scene, set with its slider (log scale) and remembered
-const ZOOM_KEY = "manimator:timeline-zoom"
+// Where the slider sits, 0 to 100 (not a scale: that depends on the video), kept for each scene: zoomed in close on
+// one long video, the next one opened (or a new one, seconds long) starts with the whole of itself in view
+const ZOOM_KEY = "manimator:timeline-zoom-at"
+const zoomKey = id => `${ZOOM_KEY}:${id}`
+const FPS_KEY = "manimator:fps" // the frame rate picked: the preview bakes at it and Export renders at it
 const SIZES_KEY = "manimator:pane-sizes" // the code's width and the timeline's height, as dragged (wide layout)
-// Zoomed out, a few minutes of scene fit across the timeline; zoomed in, a frame at 30 fps is a few pixels wide
-const PPS_MIN = 2, PPS_MAX = 160, PPS_DEFAULT = 40
-const ppsFromSlider = v => PPS_MIN * (PPS_MAX / PPS_MIN) ** (v / 100)
-const sliderFromPps = pps => (100 * Math.log(pps / PPS_MIN)) / Math.log(PPS_MAX / PPS_MIN)
+// The zoom slider, the same for every video: all the way left, the whole video fills the timeline (however short:
+// up to PPS_FIT_MAX); all the way right, PPS_MAX, a frame at 30 fps a few pixels wide, or for a video short enough
+// that it fits closer than that, four times its fit. Pixels per second between, on a log scale.
+const PPS_MAX = 160, PPS_FIT_MAX = 400, ZOOM_DEFAULT = 0
+const ppsFromSlider = (v, min) => min * (Math.max(PPS_MAX, min * 4) / min) ** (v / 100)
 // Ruler steps, in seconds: the smallest that keeps ticks this far apart
 const TICK_STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300]
 const TICK_GAP_PX = 56
@@ -198,6 +204,12 @@ export default class extends Controller {
   static values = { worker: String, manim: String, tex: String, scenesUrl: String, scene: Object, scenes: Array }
 
   async connect() {
+    // Which control focus came to with a press of the pointer (not Tab): Space there still plays (key)
+    this.notePointer = () => { this.pointerAt = performance.now() }
+    this.noteFocus = e => { this.clickFocused = performance.now() - (this.pointerAt ?? -Infinity) < 600 ? e.target : null }
+    window.addEventListener("pointerdown", this.notePointer, true)
+    window.addEventListener("focusin", this.noteFocus, true)
+    this.loadManimNames()
     // Playback state
     this.renderer = new Renderer(this.stageTarget)
     this.thumbRenderer = new Renderer(this.thumbTarget)
@@ -214,10 +226,15 @@ export default class extends Controller {
     this.playing = false
     this.playClock = { t: 0, frame: 0 }
     this.hoverLine = null
-    this.pps = Math.min(PPS_MAX, Math.max(PPS_MIN, Number(load(ZOOM_KEY, PPS_DEFAULT)) || PPS_DEFAULT))
-    this.zoomTarget.value = sliderFromPps(this.pps)
+    // The frame rate picked last time, if it's one the menu has (else its own default)
+    const fps = load(FPS_KEY, null)
+    if (fps && [...this.fpsTarget.options].some(o => o.value === fps)) this.fpsTarget.value = fps
+    this.zoomTarget.value = this.savedZoom(this.sceneValue.id)
+    this.ppsMin = 40 // until a video's length is known (fitZoom)
+    this.pps = ppsFromSlider(Number(this.zoomTarget.value), this.ppsMin)
     // The scene being edited ({ id: null } until its first save makes it), and your others, newest first
-    this.scene = { id: this.sceneValue.id ?? null, status: this.sceneValue.status ?? "making", seconds: this.sceneValue.seconds ?? 0 }
+    // base: the version of its code this tab has (its edited_at), sent with each save so another tab's isn't written over
+    this.scene = { id: this.sceneValue.id ?? null, status: this.sceneValue.status ?? "making", seconds: this.sceneValue.seconds ?? 0, base: this.sceneValue.edited_at ?? null }
     this.scenes = this.scenesValue
     this.minShipSeconds = this.sceneValue.min_ship_seconds ?? 3 * 3600
     // The open video's time, as each heartbeat counts it (heartbeat_controller)
@@ -233,6 +250,12 @@ export default class extends Controller {
     this.saving = Promise.resolve()
     this.onPageHide = () => this.save({ keepalive: true })
     window.addEventListener("pagehide", this.onPageHide)
+    // A save that failed (offline, the server down) goes again as soon as the browser is back online, and closing the
+    // tab before it has gone in asks first
+    this.onOnline = () => { if (this.saveFailed) this.save() }
+    this.onBeforeUnload = e => { if ((this.saveFailed || this.conflict) && this.unsaved) e.preventDefault() }
+    window.addEventListener("online", this.onOnline)
+    window.addEventListener("beforeunload", this.onBeforeUnload)
     this.dirty = true
     this.timelineDirty = false
     this.view = this.element.dataset.view
@@ -294,10 +317,15 @@ export default class extends Controller {
       onChange: code => {
         this.dispatch("changed", { detail: { code } })
         clearTimeout(this.errorTimer)
+        // An error's fix button holds places in the code as it was: once that changes they'd land in the wrong place,
+        // so it goes, and the next bake's error brings one back for the code as it is
+        this.errorTarget.querySelector(".app__error-fix")?.remove()
+        if (!this.undoing) this.dropUndo() // the code's moved on: an undo now would take that back, not the delete
         if (!this.opening) this.edited()
         clearTimeout(this.debounce)
         this.debounce = setTimeout(() => this.requestRun(code), 120)
       },
+      onPlayKey: () => this.setPlaying(!this.playing),
       onScrub: () => {
         clearTimeout(this.debounce)
         this.requestRun(this.editor.code)
@@ -350,6 +378,8 @@ export default class extends Controller {
   }
 
   disconnect() {
+    window.removeEventListener("pointerdown", this.notePointer, true)
+    window.removeEventListener("focusin", this.noteFocus, true)
     cancelAnimationFrame(this.raf)
     clearTimeout(this.debounce)
     clearTimeout(this.errorTimer)
@@ -363,6 +393,9 @@ export default class extends Controller {
     this.closeEditMenu()
     clearTimeout(this.newClipTimer)
     window.removeEventListener("pagehide", this.onPageHide)
+    window.removeEventListener("online", this.onOnline)
+    window.removeEventListener("beforeunload", this.onBeforeUnload)
+    clearTimeout(this.retryTimer)
     window.removeEventListener("heartbeat:tick", this.onTick)
     this.save({ keepalive: true })
     this.worker?.terminate()
@@ -387,6 +420,9 @@ export default class extends Controller {
     this.playing = p
     this.playClock = { t: performance.now(), frame: this.frame }
     this.playTarget.textContent = p ? "❚❚" : "▶"
+    // What a press will do, said (the glyph alone isn't read out as anything)
+    this.playTarget.setAttribute("aria-label", p ? "Pause" : "Play")
+    this.playTarget.title = `${p ? "Pause" : "Play"} (space; ⌘/Ctrl+Enter in the code)`
   }
 
   tick(now) {
@@ -403,7 +439,11 @@ export default class extends Controller {
         else this.playClock = { t: now, frame: this.frame } // buffering: wait for the bake to catch up
       } else this.setFrame(f)
     }
-    if (this.timelineDirty && !this.renaming) this.renderTimeline() // not under a name being typed: it waits
+    if (this.timelineDirty && !this.renaming) {
+      this.renderTimeline() // not under a name being typed: it waits
+      this.openNewClip()
+      this.revealAdded()
+    }
     if (this.dirty) this.draw()
     this.raf = requestAnimationFrame(this.tick)
   }
@@ -427,7 +467,11 @@ export default class extends Controller {
         : n.how === "turn" ? { turn: n.to - from } : { scale: from ? n.to / from : 1 }
       if (by.dx || by.dy || by.turn || (by.scale && by.scale !== 1)) shown = this.renderer.adjusted(shown, n.line, by)
     }
-    this.renderer.draw(shown, src?.strings ?? [], src?.background ?? "#000", { hoverLine: this.hoverLine, cursorLine: this.cursorLine, focus: this.focus })
+    // A thing being dragged in the preview (or just let go, until its new code is baked and on screen)
+    const d = this.stageDrag
+    if (d && (d.code != null && src?.code === d.code && store?.frames[frame])) this.stageDrag = null
+    else if (shown && d?.moved && (d.dx || d.dy)) shown = this.renderer.adjusted(shown, d.line, { dx: d.dx, dy: d.dy })
+    this.renderer.draw(shown, src?.strings ?? [], src?.background ?? "#000", { hoverLine: this.hoverLine, overLine: this.overLine, focus: this.focus })
     const fps = store?.fps ?? 30
     const total = store?.length ?? 0
     this.timeTarget.textContent = (frame / fps).toFixed(2)
@@ -464,7 +508,7 @@ export default class extends Controller {
     const lanes = new Map()
     const lane = c => {
       let l = lanes.get(c.lane)
-      if (!l) lanes.set(c.lane, l = { name: c.lane, line: c.lane_line, redraw: false, clips: [], first: Infinity })
+      if (!l) lanes.set(c.lane, l = { name: c.lane, line: c.lane_line, redraw: false, clips: [], first: Infinity, unnamed: !!c.unnamed })
       l.redraw ||= c.redraw
       return l
     }
@@ -525,15 +569,20 @@ export default class extends Controller {
     const parts = []
     if (made) {
       const positional = MAKE_POSITIONAL[made.fn] ?? []
-      made.args.items.filter(i => !i.name).forEach((it, k) => parts.push(summary(positional[k] ?? "", it.text)))
+      // Positional values only where they mean something by name (a Text's words, an Arrow's ends), not a Polygon's corners
+      made.args.items.filter(i => !i.name).forEach((it, k) => { if (positional[k]) parts.push(summary(positional[k], it.text)) })
       for (const it of made.args.items.filter(i => i.name)) parts.push(summary(it.name, it.text))
     }
     const found = c.add ? null : this.editor?.animationsAt(c.line)
     const a = found?.anims[this.matchAnimation(found.anims, { lane, name: c.label })]
     if (a?.kind === "call") {
-      a.args.items.forEach((it, k) => {
+      const positional = CALL_POSITIONAL[a.fn] ?? []
+      let k = -1
+      a.args.items.forEach(it => {
+        if (!it.name) k++
         if (it.name === "run_time" || (!it.name && k === 0)) return // its run_time, and the thing it animates
-        parts.push(it.name ? summary(it.name, it.text) : it.text)
+        // (a value in its place reads as it would by name: Rotate(star, PI / 4) is 45°)
+        parts.push(it.name ? summary(it.name, it.text) : positional[k - 1] ? summary(positional[k - 1], it.text) : it.text)
       })
     } else if (a?.kind === "animate") {
       for (const m of a.methods) {
@@ -544,15 +593,67 @@ export default class extends Controller {
     return parts.filter(Boolean).join(" · ")
   }
 
+  // True when the name's only on the line that makes it (and lines that change it: name.method(...) or name = ...)
+  unusedAfter(name, line) {
+    const doc = this.editor?.view.state.doc
+    if (!doc) return false
+    const word = new RegExp(`\\b${name}\\b`), own = new RegExp(`^\\s*${name}\\s*(=|\\.\\w+\\()`)
+    for (let n = 1; n <= doc.lines; n++) {
+      if (n === line) continue
+      const t = doc.line(n).text.replace(/#.*/, "").replace(/("[^"]*"|'[^']*')/g, "")
+      if (word.test(t) && !own.test(t)) return false
+    }
+    return true
+  }
+
   // A lane's name in the column: the name alone, and the line it's made on when hovered
-  nameButton({ name, line }) {
-    const b = el("button", "tl__name", name)
-    b.title = `${name} · line ${line}`
-    b.dataset.action = "editor#nameClick pointerenter->editor#nameHover pointerleave->editor#nameUnhover"
+  // A thing no variable holds (a copy TransformFromCopy makes) has no name to rename or animate: a click shows its line
+  nameButton({ name, line, unnamed, clips }) {
+    const b = el("button", `tl__name${unnamed ? " tl__name--unnamed" : ""}`, name)
+    b.title = unnamed ? `${name} · first on line ${line}. Give it a name in the code to animate it here.` : `${name} · line ${line}`
+    // Made and then never used: nothing can put it on screen (an empty row is otherwise often a Transform's target,
+    // which is seen, under the thing it turns from)
+    if (!unnamed && !clips?.length && this.unusedAfter(name, line)) {
+      b.classList.add("tl__name--unseen")
+      b.title = `${name} · line ${line}. Made, but nothing puts it on screen: animate it in with the + in its row, or self.add(${name}).`
+    }
+    b.dataset.action = `${unnamed ? "editor#pickLine" : "editor#nameClick"} pointerenter->editor#nameHover pointerleave->editor#nameUnhover`
     b.dataset.editorLineParam = line
     b.dataset.editorNameParam = name
     if (this.store?.values[name]) b.classList.add("tl__name--tall")
+    // → from a name goes into its row, to its first clip
+    b.addEventListener("keydown", e => {
+      if (e.key !== "ArrowRight") return
+      const first = this.clipEls?.filter(c => c.lane === name && c.el.tabIndex === 0).sort((x, y) => x.start - y.start)[0]
+      if (!first) return
+      e.preventDefault()
+      e.stopPropagation()
+      first.el.focus()
+      first.el.scrollIntoView({ block: "nearest", inline: "nearest" })
+    })
     return b
+  }
+
+  // Arrow keys on a clip: ← → along its row (← off the first goes back to its name), ↑ ↓ to the nearest clip in the
+  // next row up or down that has any
+  focusClipFrom(from, key) {
+    const all = (this.clipEls ?? []).filter(c => c.el.tabIndex === 0)
+    const rows = (this.laneData ?? []).map(l => l.name).filter(n => all.some(c => c.lane === n))
+    let to = null
+    if (key === "ArrowLeft" || key === "ArrowRight") {
+      const row = all.filter(c => c.lane === from.lane).sort((x, y) => x.start - y.start)
+      const i = row.indexOf(from) + (key === "ArrowRight" ? 1 : -1)
+      if (i < 0) return this.nameEls?.find(n => n.el.dataset.editorNameParam === from.lane)?.el.focus()
+      to = row[i]
+    } else {
+      const r = rows.indexOf(from.lane) + (key === "ArrowDown" ? 1 : -1)
+      const mid = (from.start + from.end) / 2
+      to = all.filter(c => c.lane === rows[r])
+        .sort((x, y) => Math.abs((x.start + x.end) / 2 - mid) - Math.abs((y.start + y.end) / 2 - mid))[0]
+    }
+    if (!to) return
+    to.el.focus()
+    to.el.scrollIntoView({ block: "nearest", inline: "nearest" })
   }
 
   renderTimeline() {
@@ -596,13 +697,25 @@ export default class extends Controller {
       b.dataset.editorLineParam = s.line // pointed at, the code peeks at its line; clicked, goes there (as a clip does)
       const dur = el("span", "tl__playblock-dur", seconds(Math.round(((s.end - s.start) / store.fps) * 10) / 10))
       const handle = el("span", "tl__playblock-handle")
-      handle.dataset.action = "pointerdown->editor#retime"
+      handle.dataset.action = "pointerdown->editor#retime keydown->editor#retimeKey focusout->editor#retimeBlur"
       handle.dataset.editorSectionParam = i
-      handle.title = `Drag to change how long it takes (line ${s.line})`
+      handle.title = `Drag to change how long it takes (line ${s.line}), or focus it and use ←/→`
+      // From the keyboard too: a slider for its length, ←/→ (or ↓/↑) a tenth of a second, with Shift a second
+      const secs = Math.round(((s.end - s.start) / store.fps) * 10) / 10
+      handle.tabIndex = 0
+      handle.setAttribute("role", "slider")
+      handle.setAttribute("aria-label", `How long line ${s.line} takes (${s.clips.length ? s.label : "wait"})`)
+      handle.setAttribute("aria-valuemin", "0.1")
+      handle.setAttribute("aria-valuenow", String(secs))
+      handle.setAttribute("aria-valuetext", `${secs} seconds`)
       b.append(dur, handle)
       return { el: b, start: s.start, end: s.end, section: i, dur, line: s.line }
     })
     this.playsTarget.replaceChildren(...this.playEls.map(b => b.el))
+    // A length being changed from the keyboard: its handle (drawn again) keeps the focus, so the next key carries on
+    if (this.retimeFocus != null) {
+      this.playEls[this.retimeFocus]?.el.querySelector(".tl__playblock-handle")?.focus({ preventScroll: true })
+    }
 
     // Names already shown: a lane not among them is new, and grows in (none on the first drawing)
     const shown = this.drawnOnce ? new Set([...this.laneNamesTarget.querySelectorAll(":scope > .tl__name")].map(n => n.dataset.editorNameParam ?? n.value)) : null
@@ -638,21 +751,42 @@ export default class extends Controller {
       for (const c of l.clips) {
         const clip = el("div", `clip clip--${clipKind(c.label)}${values ? " clip--ghost" : ""}`)
         clip.style.left = px(c.start)
-        clip.title = `line ${c.line}: ${c.label}`
         clip.dataset.editorLineParam = c.line
         const label = el("span", "clip__label", c.label) // its length is in the plays bar, with its play's
         const props = this.clipProps(c, l.name, c === first ? made : null)
-        if (props) label.append(el("span", "clip__props", ` ${props}`))
+        const propsEl = props ? el("span", "clip__props", ` ${props}`) : null
+        if (propsEl) label.append(propsEl)
+        clip.title = `line ${c.line}: ${c.label}${props ? ` ${props}` : ""}` // all of it, however much shows
         clip.append(label)
         row.append(clip)
         if (this.newClip && !c.add && l.name === this.newClip.lane && c.line === this.newClip.line) fresh.push(clip)
-        this.clipEls.push({ el: clip, start: c.start, end: c.end, section: c.section, line: c.line, label, lane: l.name, name: c.label, add: !!c.add, creates: c === first })
+        const entry = { el: clip, start: c.start, end: c.end, section: c.section, line: c.line, label, lane: l.name, name: c.label, add: !!c.add, creates: c === first, parts: props ? props.split(" · ") : [], propsEl }
+        this.clipEls.push(entry)
+        // From the keyboard too: Tab to it, Enter or Space opens its bar (as a click does); one only added has none
+        if (!c.add) {
+          const fps = store.fps
+          clip.tabIndex = 0
+          clip.setAttribute("role", "button")
+          clip.setAttribute("aria-label", `${c.label} ${l.name}${props ? ` ${props}` : ""}, line ${c.line}, ${(c.start / fps).toFixed(1)} to ${(c.end / fps).toFixed(1)} seconds`)
+          clip.addEventListener("keydown", e => {
+            if (e.key.startsWith("Arrow")) {
+              e.preventDefault()
+              e.stopPropagation() // not a frame's step
+              return this.focusClipFrom(entry, e.key)
+            }
+            if (e.key !== "Enter" && e.key !== " ") return
+            e.preventDefault()
+            e.stopPropagation() // Space here opens it, not play
+            this.openEditMenu(entry)
+          })
+        }
       }
       // On each border where a new play can go, a +: clicked, a new play there (a click in the cell joins that play)
-      for (const i of this.gapAt) {
+      for (const i of l.unnamed ? [] : this.gapAt.filter(i => !(l.line && l.line > store.sections[i].line))) {
         const sec = store.sections[i]
         const g = el("button", "tl__newplay")
         g.type = "button"
+        g.tabIndex = -1 // for the pointer: one per lane per border is hundreds of stops for Tab; each lane's "Add something here" is the keyboard's way
         g.dataset.section = i
         g.style.left = px(sec.end)
         g.title = g.ariaLabel = `Animate ${l.name} in a new play after line ${sec.line}`
@@ -709,9 +843,15 @@ export default class extends Controller {
       : Math.round(Math.min(Math.max(px, 110), main.height - 160))
   }
 
+  // Kept as a share of the space (0 to 1), so a timeline dragged tall on a big window isn't as many pixels on a
+  // smaller one, squeezing the code to a few lines; sizes kept before as pixels still work
   applySizes(sizes) {
+    const main = this.mainTarget.getBoundingClientRect()
     for (const size of ["left", "tl"]) {
-      if (sizes[size]) this.mainTarget.style.setProperty(`--${size}`, `${this.clampSize(size, sizes[size])}px`)
+      const v = sizes[size]
+      const room = size === "left" ? main.width : main.height
+      const px = v > 0 && v <= 1 ? v * room : Math.min(v, room * 0.6) // (pixels: kept from before, on whatever window)
+      if (v) this.mainTarget.style.setProperty(`--${size}`, `${this.clampSize(size, px)}px`)
       else this.mainTarget.style.removeProperty(`--${size}`)
     }
   }
@@ -745,12 +885,35 @@ export default class extends Controller {
       handle.classList.remove("app__split--on")
       main.classList.remove("app__main--resizing")
       document.body.style.cursor = ""
-      if (px != null) this.paneSizes = { ...this.paneSizes, [size]: px }
+      if (px != null) {
+        const room = size === "left" ? box.width : box.height
+        this.paneSizes = { ...this.paneSizes, [size]: Math.round((px / room) * 1000) / 1000 }
+      }
       this.sizeTrack?.()
     }
     handle.addEventListener("pointermove", move)
     handle.addEventListener("pointerup", up, { once: true })
     handle.addEventListener("pointercancel", up, { once: true })
+  }
+
+  // From the keyboard too (Tab to a divider): arrows move it 24px (96 with Shift), Home and End to its smallest and
+  // largest, Enter back to the default; kept as a drag's is
+  resizeKey(e) {
+    const { size } = e.params
+    if (this.stacked) return
+    if (e.key === "Enter") { e.preventDefault(); return this.resizeReset(e) }
+    const dir = (size === "left" ? { ArrowRight: 1, ArrowLeft: -1 } : { ArrowUp: 1, ArrowDown: -1 })[e.key]
+    if (!dir && e.key !== "Home" && e.key !== "End") return
+    e.preventDefault()
+    e.stopPropagation() // not a frame's step or a jump to the start or end
+    const box = this.mainTarget.getBoundingClientRect(), h = e.currentTarget.getBoundingClientRect()
+    const rail = parseFloat(getComputedStyle(this.element).getPropertyValue("--rail")) || 64
+    const now = size === "left" ? h.left + h.width / 2 - box.left - rail : box.bottom - (h.top + h.height / 2)
+    const px = this.clampSize(size, e.key === "Home" ? 0 : e.key === "End" ? Infinity : now + dir * (e.shiftKey ? 96 : 24))
+    this.mainTarget.style.setProperty(`--${size}`, `${px}px`)
+    const room = size === "left" ? box.width : box.height
+    this.paneSizes = { ...this.paneSizes, [size]: Math.round((px / room) * 1000) / 1000 }
+    this.sizeTrack?.()
   }
 
   resizeReset({ params: { size } }) {
@@ -810,6 +973,7 @@ export default class extends Controller {
     if (this.insertMenu) this.closeInsertMenu(true)
     this.closeAddMenu(true) // one menu at a time
     this.closeEditMenu(true)
+    this.closeMakeMenu(true)
     if (same) return // its + again: just closes
     // Where it goes in the code: after the statement of the row above, or first in construct() for the top
     const anchor = at > 0 && this.nameEls[at - 1] ? { line: this.nameEls[at - 1].line, where: "after" } : { line: -1, where: "before" }
@@ -817,7 +981,6 @@ export default class extends Controller {
     const above = at > 0 ? this.nameEls[at - 1]?.el.dataset.editorNameParam : null
     const where = above ? `on the line after ${above}'s` : "at the top of construct()"
     menu.settled = () => `Add something new to the scene, made ${where}.`
-    let pick = null // { thing: [label, base, code, what], args, v }
     const codeOf = (code, args, v) => withArgs(code, args.filter(a => v[a] != null).map(a => `${a}=${v[a]}`))
     const textOf = ([, base, , what], args, v) => {
       const looks = `${v.color ? `, in ${say("color", v.color)}` : ""}${v.fill_opacity ? `, filled in (${say("fill_opacity", v.fill_opacity)})` : ""}`
@@ -834,32 +997,17 @@ export default class extends Controller {
         const b = this.menuButton(thing[0], thing[2])
         const args = INSERT_ARGS[group] ?? []
         const blank = () => Object.fromEntries(args.map(a => [a, null]))
-        this.menuOption(menu, b, () => lookAt(thing, args, blank(), false), () => choose(thing, args, b))
+        this.menuOption(menu, b, () => lookAt(thing, args, blank(), false), () => choose(thing))
         return b
       })))
       this.menuStage(menu, rows)
     }
-    const choose = (thing, args, from) => {
-      pick = { thing, args, v: Object.fromEntries(args.map(a => [a, null])) }
-      this.menuChip(menu, 0, thing[0], from, clear)
-      menu.current = () => lookAt(pick.thing, pick.args, pick.v)
-      menu.commit = () => {
-        this.endPreview(false) // the edit itself runs the scene
-        this.closeInsertMenu()
-        this.insertThing({ base: pick.thing[1], code: codeOf(pick.thing[2], pick.args, pick.v) }, at, anchor)
-      }
-      this.menuReady(menu, `Add ${thing[0]}`)
-      menu.current()
-      this.menuStage(menu, this.argPanel(menu, {
-        names: args, get: a => pick.v[a], base: a => (a === "fill_opacity" ? "0.5" : a === "color" ? "BLUE" : null),
-        set: (a, code) => { pick.v[a] = code; menu.current() },
-        where: () => this.ghostAt(),
-      }))
-    }
-    const clear = () => {
-      pick = null
-      this.menuUnchoose(menu, 0)
-      showThings()
+    // Chosen: written straight into the code (its name ready to type over); what it's made with is edited on the clip
+    // that brings it in
+    const choose = thing => {
+      this.endPreview(false) // the edit itself runs the scene
+      this.closeInsertMenu()
+      this.insertThing({ base: thing[1], code: thing[2] }, at, anchor)
     }
     menu.say(menu.settled())
     showThings()
@@ -867,7 +1015,7 @@ export default class extends Controller {
     this.dockMenu(menu, () => this.closeInsertMenu())
     this.menuAnchor = anchorEl
     anchorEl.classList.add("tl__gap--open")
-    this.menuOutside = ev => { if (!menu.contains(ev.target) && ev.target !== anchorEl) this.closeInsertMenu() }
+    this.menuOutside = ev => { if (!menu.contains(ev.target) && ev.target !== anchorEl && !ev.target.closest?.(".tl__rulerbox")) this.closeInsertMenu() }
     document.addEventListener("pointerdown", this.menuOutside, true)
   }
 
@@ -912,6 +1060,7 @@ export default class extends Controller {
     this.timelineDirty = true
     this.unpeek(false)
     this.editor.placeCursor(line) // the new line, glided into view
+    this.openMakeMenu(name, line, { thenWords: true })
     this.startRename(button, name, line)
     if (!shown) growIn(this.renaming?.input ?? button, this.lanesTarget.children[at])
   }
@@ -926,18 +1075,22 @@ export default class extends Controller {
   // The spot on a lane at a point in time: the block there (the last one, past the end), or null if nothing can go there
   spotAt(row, clientX) {
     const lane = this.laneData?.[row]
-    if (!lane || !this.store || !this.editor) return null
+    if (!lane || lane.unnamed || !this.store || !this.editor) return null
     const f = ((clientX - this.timelineTarget.getBoundingClientRect().left) / this.pps) * this.store.fps
     const secs = this.store.sections
     let i = secs.findIndex(s => f >= s.start && f < s.end)
     if (i < 0) i = f < 0 ? 0 : secs.length - 1
-    return this.spotFor(row, lane, i)
+    const spot = this.spotFor(row, lane, i)
+    if (spot && secs.length && f >= secs.at(-1).end) spot.past = true // after the end: what's added comes after it all
+    return spot
   }
 
   spotFor(row, lane, i) {
     const secs = this.store.sections, s = secs[i], name = lane.name
     // Nothing plays yet: a first play, just after the thing is made
     if (!s) return { row, name, section: -1, join: null, why: "there's no play here yet", after: { line: lane.line, at: 0, onScreen: false } }
+    // Not made yet at this play: animating it there would use the name before the line that makes it (as moveTarget)
+    if (lane.line && lane.line > s.line) return null
     let join = null, why = null
     if (!s.clips.length) why = "this is a wait, not a play"
     else {
@@ -947,7 +1100,7 @@ export default class extends Controller {
       if (play.insertAt == null) why = play.why
       else if (turns.some(x => x.clips.some(c => c.lane === name))) why = `${name} already animates in this play${turns.length > 1 ? " (in one of its turns)" : ""}`
       else join = {
-        line: s.line, start: s.start, end: s.end, label: s.label, onScreen: !!s.on_start?.includes(name),
+        line: s.line, start: s.start, end: s.end, label: s.label, onScreen: !!s.on_start?.includes(name), shown: s.on_start ?? null,
         repeats: turns.length, blocks: turns.map(x => [x.start, x.end]),
       }
     }
@@ -957,7 +1110,7 @@ export default class extends Controller {
     if (range) {
       let j = i
       while (secs[j + 1] && secs[j + 1].line >= range[0] && secs[j + 1].line <= range[1]) j++
-      after = { line: range[1], at: secs[j].end, label: secs[j].label, onScreen: !!secs[j].on_end?.includes(name) }
+      after = { line: range[1], at: secs[j].end, label: secs[j].label, onScreen: !!secs[j].on_end?.includes(name), shown: secs[j].on_end ?? null }
     }
     if (!join && !after) return null
     return { row, name, section: i, join, why, after }
@@ -995,7 +1148,7 @@ export default class extends Controller {
       return spot
     }
     const spot = this.spotAt(r, clientX)
-    if (spot) spot.mode = spot.join ? "join" : "new"
+    if (spot) spot.mode = spot.join && !(spot.past && spot.after) ? "join" : "new" // past the end: a new play there
     return spot
   }
 
@@ -1066,10 +1219,10 @@ export default class extends Controller {
     this.closeAddMenu(true) // another spot's
     this.closeInsertMenu(true)
     this.closeEditMenu(true)
+    this.closeMakeMenu(true)
     const menu = this.menuShell(`Animate ${spot.name}`, "tl__menu--add")
     const n = spot.name
     menu.subject = n
-    let pick = null // { entry, v }
     // Just what it does: when is on the timeline already (the band or the gap, the playhead there)
     menu.settled = () => `Animate ${n}`
     menu.unlook = () => this.markMode(spot, spot.mode)
@@ -1097,33 +1250,22 @@ export default class extends Controller {
       if (!on) return this.menuStage(menu, [group("Bring in · not on screen yet", spot.mode === "new" ? [...BRING_IN, APPEAR] : BRING_IN)])
       // Only into things already made by then (made above the line the animation goes on), or it fails to run
       const at = spot.mode === "join" ? spot.join.line : spot.after.line + 1
-      const others = (this.laneData ?? []).filter(l => l.name !== n && l.line < at && !this.store?.values[l.name]).map(l => l.name)
+      // …and not one taken off screen by then (faded out, uncreated): one never shown yet is what a Transform is for
+      const shown = (spot.mode === "join" ? spot.join : spot.after).shown
+      const upTo = (this.store?.sections ?? []).slice(0, Math.max(0, spot.section) + (spot.mode === "join" ? 0 : 1))
+      const gone = name => !!shown && !shown.includes(name) && upTo.some(x => x.on_start?.includes(name) || x.on_end?.includes(name))
+      const others = (this.laneData ?? []).filter(l => l.name !== n && l.line < at && !this.store?.values[l.name] && !gone(l.name)).map(l => l.name)
       this.menuStage(menu, [
         group("Change", CHANGE), group("Point it out", POINT_AT),
         ...(others.length ? [group("Transform into", others.map(transformInto))] : []),
         group("Take out", TAKE_OUT),
       ])
     }
-    const chooseAnimation = (entry, from) => {
-      pick = { entry, v: entryValues(entry) }
-      this.menuChip(menu, 0, entry.label, from, clearAnimation)
-      menu.current = () => lookAt(pick.entry, pick.v)
-      menu.commit = () => this.addAnimation(spot, writes(pick.entry, pick.v))
-      this.menuReady(menu, `Add ${entry.label}`)
-      menu.current()
-      const fn = entry.fn ?? null, own = entry.method && METHOD_ARG[entry.method]
-      this.menuStage(menu, this.argPanel(menu, {
-        names: entryArgs(entry), get: a => pick.v[a], base: a => entry.init?.[a] ?? defaultOf(fn, a),
-        fallback: a => (fn ? defaultOf(fn, a) : null),
-        set: (a, code) => { if (code == null && a === own) return; pick.v[a] = code; this.pinPreview(); menu.current() }, // a method needs its value
-        where: () => this.ghostAt(),
-      }))
-    }
-    const clearAnimation = () => {
-      pick = null
-      this.previewPinned = false
-      this.menuUnchoose(menu, 0)
-      showAnimations()
+    // Chosen: written straight into the code, and its clip opened to edit once the scene has baked with it
+    const chooseAnimation = entry => {
+      const w = writes(entry, entryValues(entry))
+      if (w.code) this.editNewClip = { lane: n }
+      this.addAnimation(spot, w)
     }
     this.addMenu = menu
     menu.focusLine = this.laneData?.find(l => l.name === n)?.line
@@ -1132,8 +1274,9 @@ export default class extends Controller {
     showAnimations()
     this.dockMenu(menu, () => this.closeAddMenu())
     this.markMode(spot, spot.mode)
+    this.keepLaneInView(n)
     // A press anywhere else closes it, but not one on the lanes: that picks the spot (and the menu follows it) or a clip
-    this.addMenuOutside = ev => { if (!menu.contains(ev.target) && !ev.target.closest?.(".tl__lanes")) this.closeAddMenu() }
+    this.addMenuOutside = ev => { if (!menu.contains(ev.target) && !ev.target.closest?.(".tl__lanes, .tl__rulerbox")) this.closeAddMenu() }
     document.addEventListener("pointerdown", this.addMenuOutside, true)
   }
 
@@ -1178,6 +1321,7 @@ export default class extends Controller {
     this.closeEditMenu(true)
     this.closeAddMenu(true)
     this.closeInsertMenu(true)
+    this.closeMakeMenu(true)
     const line = clip.line
     const now = () => editor.animationsAt(line) // read again for every change: the code moves under it
     const anim = () => now()?.anims[index]
@@ -1206,14 +1350,15 @@ export default class extends Controller {
     const playsTime = () => {
       const x = now(), own = x?.anims[index]
       const mine = own?.kind === "call" ? own.args.items.some(i => i.name === "run_time") : !!own?.animateArgs?.items.some(i => i.name === "run_time")
-      return !mine && x?.play.items.some(i => i.name === "run_time")
+      // (one in a group isn't timed by the play: the play's run_time is the whole group's; its own is its own)
+      return !mine && !own?.group && x?.play.items.some(i => i.name === "run_time")
     }
     const get = name => {
       if (isMake(name)) return makeItem(name)?.text ?? null
       const x = anim()
       if (!x) return null
       if (name === "run_time" && playsTime()) return now().play.items.find(i => i.name === "run_time").text
-      if (x.kind === "call") return x.args.items.find(i => i.name === name)?.text ?? null
+      if (x.kind === "call") return callItem(x, name)?.text ?? null // by name, or in its place (Rotate(star, TAU))
       if (name === "run_time") return x.animateArgs?.items.find(i => i.name === "run_time")?.text ?? null
       return method(name)?.args.items.find(i => !i.name)?.text ?? null
     }
@@ -1227,8 +1372,18 @@ export default class extends Controller {
         if (it && !it.name) { if (code == null) return; change = { from: it.from, to: it.to, insert: code } } // positional: kept
         else change = kwargChange(list, name, code)
       } else if (name === "run_time" && playsTime()) change = kwargChange(x.play, "run_time", code)
-      else if (y.kind === "call") change = kwargChange(y.args, name, code)
-      else if (name === "run_time") {
+      else if (y.kind === "call") {
+        // One given in its place is changed there (not given again by name, which Python refuses); taken back to the
+        // default, it can only go if nothing comes after it in its place
+        const it = callItem(y, name)
+        if (it && !it.name) {
+          const after = y.args.items.slice(y.args.items.indexOf(it) + 1).some(i => !i.name)
+          if (code == null && after) return
+          change = code == null
+            ? { from: y.args.items[y.args.items.indexOf(it) - 1].to, to: it.to, insert: "" }
+            : { from: it.from, to: it.to, insert: code }
+        } else change = kwargChange(y.args, name, code)
+      } else if (name === "run_time") {
         if (y.animateArgs) change = kwargChange(y.animateArgs, "run_time", code)
         else if (code != null) change = { from: y.animateEnd, to: y.animateEnd, insert: `(run_time=${code})` }
       } else {
@@ -1258,6 +1413,7 @@ export default class extends Controller {
       let does
       if (x.kind === "call") {
         const v = Object.fromEntries(x.args.items.filter(i => i.name).map(i => [i.name, i.text]))
+        for (const n of CALL_POSITIONAL[x.fn] ?? []) if (!(n in v) && callItem(x, n)) v[n] = callItem(x, n).text
         const entry = x.fn === "Transform" || /Transform/.test(x.fn)
           ? transformInto(x.args.items.filter(i => !i.name)[1]?.text ?? "another shape")
           : CATALOGUE.find(e => e.fn === x.fn)
@@ -1283,11 +1439,14 @@ export default class extends Controller {
     menu.confirm.hidden = false
     menu.commit = () => this.closeEditMenu()
     // Its x: back to choosing what animation it is, the one chosen taking this one's place
-    this.menuChip(menu, 0, a.kind === "call" ? fn : `.animate.${a.methods.map(m => m.name).join(".")}`, null, () => this.replaceClip(clip))
+    // Named as the add menu names it ("Move to", "Scale + Color"), not as code
+    const methodLabel = m => CATALOGUE.find(e => e.method === m.name)?.label ?? m.name
+    this.menuChip(menu, 0, a.kind === "call" ? fn : a.methods.map(methodLabel).join(" + "), null, () => this.replaceClip(clip))
     this.menuStage(menu, this.argPanel(menu, {
       names, get, set,
-      base: name => (isMake(name) ? makeDefaultOf(makeFn, name) : fn ? defaultOf(fn, name) : null),
-      fallback: name => (isMake(name) ? makeDefaultOf(makeFn, name) : fn ? defaultOf(fn, name) : null),
+      // Unset, a value shows manim's own default (an .animate's duration, 1s, as a call's is)
+      base: name => (isMake(name) ? makeDefaultOf(makeFn, name) : defaultOf(fn, name)),
+      fallback: name => (isMake(name) ? makeDefaultOf(makeFn, name) : defaultOf(fn, name)),
       note: name => (name === "run_time" && playsTime() ? "This is the whole play's run_time, which sets every animation in it." : null),
       settle: () => { if (this.retiming?.dragging) { this.retiming.dragging = false; this.endRetime() } }, // a run_time let go
       where: name => {
@@ -1309,13 +1468,17 @@ export default class extends Controller {
         return it ? { from: it.from, to: it.to } : { from: y.from, to: y.to }
       },
     }))
+    this.menuDelete(menu, "Delete", "Take this animation out of the code (Delete key)", () => {
+      if (this.deleteAnimation(line, index)) { this.closeEditMenu(); this.offerUndo(`Took out ${fn ?? clip.lane + ".animate"}`) }
+    })
     this.editMenu = menu
     this.editing = { lane: clip.lane, line, index, section: clip.section }
     menu.focusLine = this.laneData?.find(l => l.name === clip.lane)?.line
     this.focusOn(menu.focusLine)
     this.dockMenu(menu, () => this.closeEditMenu())
     this.loopEdited()
-    this.editMenuOutside = ev => { if (!menu.contains(ev.target) && !ev.target.closest?.(".tl__lanes")) this.closeEditMenu() }
+    this.keepLaneInView(clip.lane)
+    this.editMenuOutside = ev => { if (!menu.contains(ev.target) && !ev.target.closest?.(".tl__lanes, .tl__rulerbox")) this.closeEditMenu() }
     document.addEventListener("pointerdown", this.editMenuOutside, true)
   }
 
@@ -1408,6 +1571,280 @@ export default class extends Controller {
     this.openAddMenu()
   }
 
+  // A thing's own bar (its lane's name clicked, or just made): what it's made with, where it starts (a .move_to()
+  // chained on its making), and Delete. Each change goes straight into the code, the preview following at the playhead.
+  openMakeMenu(name, line, { thenWords = false } = {}) {
+    const editor = this.editor
+    const cur = { name, line }
+    const made = () => editor?.madeAt(cur.line, cur.name)
+    const first = made()
+    if (!first) return
+    this.closeEditMenu(true)
+    this.closeAddMenu(true)
+    this.closeInsertMenu(true)
+    this.closeMakeMenu(true)
+    const fn = first.fn, positional = MAKE_POSITIONAL[fn] ?? []
+    const names = [...new Set([...(MAKE_ARGS[fn] ?? []), ...first.args.items.filter(i => i.name).map(i => i.name)]), "position"]
+    const item = n => {
+      const items = made()?.args.items ?? [], k = positional.indexOf(n)
+      return (k >= 0 ? items.filter(i => !i.name)[k] : null) ?? items.find(i => i.name === n)
+    }
+    const moveTo = () => made()?.methods.find(m => m.name === "move_to")
+    // Where it starts, if it's placed by anything but a .move_to() of its own (to_edge, next_to, its points, a .shift
+    // from a drag): read off the bake, less the .shift() that ends its line, so "start at" shows where it really is
+    // and setting it writes that .shift() (a .move_to() after the rest would throw their placing away)
+    const trailingShift = () => {
+      const last = made()?.methods.at(-1)
+      if (last?.name !== "shift") return null
+      const arg = last.args.items.find(i => !i.name), v = arg && evaluate(arg.text)
+      return Array.isArray(v) ? { last, arg, v } : null
+    }
+    // Read once there's a bake of this code to read it off: the bar opened by a drag comes up before the drag's code
+    // is baked, and read only then it was never read at all ("start at (0, 0)" for a thing just dragged elsewhere)
+    let placed = null
+    const place = () => {
+      if (placed || first.methods.at(-1)?.name === "move_to" || this.store?.code !== editor.code) return placed
+      const at = this.startCenter(cur.line, cur.name)
+      if (!at) return null
+      const s = trailingShift()?.v ?? [0, 0]
+      return (placed = [at[0] - s[0], at[1] - s[1]])
+    }
+    place()
+    const round = v => Number(v.toFixed(2))
+    const placedGet = () => {
+      const s = trailingShift()?.v ?? [0, 0]
+      return vectorCode([round(placed[0] + s[0]), round(placed[1] + s[1])])
+    }
+    const placedSet = code => {
+      const m = made(), v = code == null ? placed : evaluate(code)
+      if (!m || !Array.isArray(v)) return null
+      const by = vectorCode([round(v[0] - placed[0]), round(v[1] - placed[1])]), sh = trailingShift()
+      if (by === "ORIGIN") return sh ? { from: sh.last.from, to: sh.last.to, insert: "" } : null
+      return sh ? { from: sh.arg.from, to: sh.arg.to, insert: by } : { from: m.end, to: m.end, insert: `.shift(${by})` }
+    }
+    const get = n => (n === "position" ? (place() ? placedGet() : moveTo()?.args.items.find(i => !i.name)?.text ?? null) : item(n)?.text ?? null)
+    const said = () => `${cur.name} is made on line ${cur.line} with ${fn}(). Changes go into the code as you make them.`
+    const set = (n, code) => {
+      const m = made()
+      if (!m) return
+      let change = null
+      if (n === "position" && place()) {
+        change = placedSet(code)
+      } else if (n === "position") {
+        const mt = moveTo(), arg = mt?.args.items.find(i => !i.name)
+        if (mt && code == null) change = { from: mt.from, to: mt.to, insert: "" }
+        else if (arg) change = { from: arg.from, to: arg.to, insert: code }
+        else if (mt) change = { from: mt.args.open, to: mt.args.open, insert: code }
+        else if (code != null) change = { from: m.end, to: m.end, insert: `.move_to(${code})` }
+      } else {
+        const it = item(n)
+        if (it && !it.name) { if (code == null) return; change = { from: it.from, to: it.to, insert: code } }
+        else change = kwargChange(m.args, n, code)
+      }
+      if (!change) return
+      editor.change(change)
+      if (!this.playing) this.requestSeek(editor.code, this.frame) // the preview, at the playhead, as it changes
+      menu.say(said())
+    }
+    const menu = this.menuShell(`Edit ${name}`, "tl__menu--edit")
+    menu.subject = name
+    menu.settled = said
+    menu.say(said())
+    menu.confirm.textContent = "Done"
+    menu.confirm.hidden = false
+    menu.commit = () => this.closeMakeMenu()
+    this.menuChip(menu, 0, fn, null, null)
+    this.menuDelete(menu, `Delete ${name}`, `Take ${name} out of the scene: where it's made and every animation of it (Delete key)`, () => {
+      if (this.deleteObject(cur.name, cur.line, menu)) { this.closeMakeMenu(); this.offerUndo(`Took out ${cur.name}`) }
+    })
+    this.menuStage(menu, this.argPanel(menu, {
+      names, get, set: (n, code) => set(n, code),
+      base: n => (n === "position" ? (place() ? vectorCode(placed.map(round)) : "ORIGIN") : makeDefaultOf(fn, n)),
+      fallback: n => (n === "position" ? (place() ? vectorCode(placed.map(round)) : "ORIGIN") : makeDefaultOf(fn, n)),
+      note: n => (n === "position" ? (place()
+        ? "Where its middle is when it first comes on screen (a .shift at the end of the line that makes it)."
+        : "Where it is when it first comes on screen (.move_to on the line that makes it).") : null),
+      where: n => {
+        const m = made()
+        if (!m) return null
+        if (n === "position" && place()) {
+          const sh = trailingShift()
+          return sh ? { from: sh.arg.from, to: sh.arg.to } : { from: m.args.open - 1, to: m.end }
+        }
+        if (n === "position") {
+          const mt = moveTo(), arg = mt?.args.items.find(i => !i.name)
+          return arg ? { from: arg.from, to: arg.to } : mt ? { from: mt.from, to: mt.to } : { from: m.args.open - 1, to: m.end }
+        }
+        const it = item(n)
+        return it ? { from: it.from, to: it.to } : { from: m.args.open - 1, to: m.args.close + 1 }
+      },
+    }))
+    // Renamed while it's open: it follows the new name. A new Text: once named, straight on to typing its words.
+    menu.renamed = to => {
+      cur.name = to
+      menu.subject = to
+      menu.setAttribute("aria-label", `Edit ${to}`)
+      const del = menu.querySelector(".tl__menu-delete")
+      if (del) Object.assign(del, { textContent: `Delete ${to}`, title: `Take ${to} out of the scene: where it's made and every animation of it (Delete key)` })
+      menu.say(said())
+    }
+    const words = TEXT_ARG[fn]
+    if (thenWords && words) {
+      menu.afterRename = () => {
+        menu.afterRename = null
+        const chip = [...menu.querySelectorAll(".tl__arg")].find(c => c.querySelector(".tl__arg-name")?.textContent === labelOf(words))
+        setTimeout(() => chip?.querySelector(".tl__arg-val")?.click(), 0)
+      }
+    }
+    this.makeMenu = menu
+    menu.focusLine = line
+    this.focusOn(line)
+    this.dockMenu(menu, () => this.closeMakeMenu())
+    this.keepLaneInView(name)
+    // A press anywhere else closes it, but not one on the names (the rename field is there), the lanes or the ruler
+    this.makeMenuOutside = ev => { if (!menu.contains(ev.target) && !ev.target.closest?.(".tl__names, .tl__lanes, .tl__rulerbox")) this.closeMakeMenu() }
+    document.addEventListener("pointerdown", this.makeMenuOutside, true)
+  }
+
+  closeMakeMenu(instant = false) {
+    if (!this.makeMenu) return
+    document.removeEventListener("pointerdown", this.makeMenuOutside, true)
+    const menu = this.makeMenu
+    menu.unshowArgs?.()
+    this.makeMenu = null
+    this.undockMenu(menu, instant)
+    this.dirty = true
+  }
+
+  // A Delete button in a bar's header, before Done
+  menuDelete(menu, text, title, act) {
+    const b = el("button", "tl__menu-delete", text)
+    b.type = "button"
+    b.title = title
+    b.addEventListener("click", act)
+    menu.heading.insertBefore(b, menu.confirm)
+  }
+
+  // A play without some of its animations (drop(anim) says which), groups included: a LaggedStart keeps the rest of
+  // its animations, or goes if none are left. The change to its argument list, or { empty: true } when no animation
+  // is left in the play at all (the whole statement should go), or null if nothing's dropped.
+  playWithout(found, drop) {
+    const doc = this.editor.view.state.doc, slice = (a, b) => doc.sliceString(a, b)
+    const leaves = new Map(), groups = new Map()
+    for (const a of found.anims) {
+      leaves.set(a.from, a)
+      for (let g = a.group; g; g = g.group) groups.set(g.from, g)
+    }
+    let dropped = false
+    // An item's text, or null where it's taken out
+    const itemText = item => {
+      if (item.name) return slice(item.nameFrom, item.to)
+      const g = groups.get(item.from)
+      if (g) return listText(g.args, inner => `${slice(g.from, g.args.open)}${inner}${slice(g.args.close, g.to)}`)
+      const a = leaves.get(item.from)
+      if (a && drop(a)) { dropped = true; return null }
+      return slice(item.nameFrom, item.to)
+    }
+    const listText = (list, wrap) => {
+      const parts = list.items.map(i => ({ named: !!i.name, text: itemText(i) })).filter(p => p.text != null)
+      return parts.some(p => !p.named) ? wrap(parts.map(p => p.text).join(", ")) : null
+    }
+    const items = found.play.items
+    const inner = listText(found.play, t => t)
+    if (!dropped) return null
+    if (inner == null) return { empty: true }
+    return { from: items[0].nameFrom, to: items.at(-1).to, insert: inner }
+  }
+
+  // The lines a statement starting on a line takes up, as a change that removes them (and their line break)
+  dropStatement(first, last = first) {
+    const doc = this.editor.view.state.doc
+    const a = doc.line(first), b = doc.line(last)
+    return b.number < doc.lines ? { from: a.from, to: b.to + 1, insert: "" } : { from: Math.max(0, a.from - 1), to: b.to, insert: "" }
+  }
+
+  // An animation out of its play (or its group): the play goes too if it was the only one. One undo puts it back.
+  deleteAnimation(line, index) {
+    const editor = this.editor, found = editor?.animationsAt(line)
+    const a = found?.anims[index]
+    if (!a) return false
+    const change = this.playWithout(found, x => x === a)
+    if (!change) return false
+    editor.change(change.empty ? this.dropStatement(found.line, editor.view.state.doc.lineAt(found.play.close).number) : change)
+    return true
+  }
+
+  // A thing out of the scene: the line that makes it and every animation of it (a play left empty goes, as does a
+  // self.add of it alone). Anything else that uses it (a group made of it, a line in a loop) would be left broken, so
+  // then it isn't deleted and the bar says where it's used.
+  deleteObject(name, line, menu) {
+    const editor = this.editor
+    if (!editor || !editor.madeAt(line, name)) return false
+    const doc = editor.view.state.doc, uses = new RegExp(`(?<![\\w.])${name}(?!\\w)`)
+    const changes = []
+    const range = editor.statementLines(line)
+    if (!range || range[0] !== range[1]) return false
+    changes.push(this.dropStatement(line))
+    for (let n = line + 1; n <= doc.lines; n++) {
+      if (!uses.test(doc.line(n).text)) continue
+      const found = editor.animationsAt(n)
+      const stmt = editor.statementLines(n)
+      if (found && found.line === n) {
+        const last = doc.lineAt(found.play.close).number
+        const change = this.playWithout(found, a => uses.test(doc.sliceString(a.from, a.to)))
+        if (!change) return this.cantDelete(menu, name, n) // used there, but not in an animation of its own
+        if (!change.empty) changes.push(change)
+        else if (stmt && stmt[0] === n && stmt[1] === last) changes.push(this.dropStatement(n, last))
+        else return this.cantDelete(menu, name, n)
+        n = last
+        continue
+      }
+      // self.add(name) / self.remove(name) and the like, of it alone: the line goes
+      if (stmt && stmt[0] === n && stmt[1] === n && new RegExp(`^\\s*self\\.\\w+\\(\\s*${name}\\s*\\)\\s*$`).test(doc.line(n).text)) {
+        changes.push(this.dropStatement(n))
+        continue
+      }
+      return this.cantDelete(menu, name, n)
+    }
+    editor.change(changes)
+    return true
+  }
+
+  // After a Delete from a bar, an Undo for a while: the keys aren't there on a touch screen, and the bar that had the
+  // Delete is gone, focus with it, so Undo takes focus (it's where a keyboard user is now). Any other edit drops it.
+  offerUndo(text) {
+    this.dropUndo()
+    const note = el("div", "tl__undo", text)
+    note.setAttribute("role", "status")
+    const undo = el("button", "tl__undo-btn", "Undo")
+    undo.type = "button"
+    undo.title = "Put it back (⌘/Ctrl+Z)"
+    undo.addEventListener("click", () => {
+      this.undoing = true
+      this.editor?.undo()
+      this.undoing = false
+      this.dropUndo()
+    })
+    note.append(undo)
+    this.element.querySelector(".app__timeline")?.append(note)
+    this.undoNote = note
+    undo.focus({ preventScroll: true })
+    this.undoTimer = setTimeout(() => this.dropUndo(), 8000)
+  }
+
+  dropUndo() {
+    clearTimeout(this.undoTimer)
+    this.undoNote?.remove()
+    this.undoNote = null
+  }
+
+  cantDelete(menu, name, line) {
+    menu?.say(`${name} is also used on line ${line}, which deleting it would break. Change that line first.`)
+    menu?.classList.add("tl__menu--warn")
+    this.editor?.placeCursor(line)
+    return false
+  }
+
   closeEditMenu(instant = false) {
     if (!this.editMenu) return
     document.removeEventListener("pointerdown", this.editMenuOutside, true)
@@ -1460,6 +1897,7 @@ export default class extends Controller {
     menu.heading.append(words, add)
     // What it says; the row's name (menu.subject), wherever it comes up, bright white as the row's own label is
     menu.say = text => {
+      menu.trail.title = text // where the sentence isn't shown (an edit bar, wide), it's what's chosen's tooltip
       const name = menu.subject
       if (!name) return void (words.textContent = text)
       const parts = text.split(new RegExp(`(?<![\\w.])(${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})(?!\\w)`))
@@ -1585,17 +2023,36 @@ export default class extends Controller {
     const label = name => {
       const code = get(name), def = fallback(name)
       const chip = chips.get(name)
-      chip.querySelector(".tl__arg-val")?.remove()
+      // A key on a focused number (↑/↓, Enter after typing) rebuilds it: focus goes back to the same number, so the
+      // next key carries on from where it was
+      const old = chip.querySelector(".tl__arg-val")
+      const focused = old ? [...old.querySelectorAll(".tl__arg-num, .tl__arg-input")].indexOf(document.activeElement) : -1
+      old?.remove()
       chip.append(scrubValue(name, code, code ?? base(name) ?? def, {
-        set: (c, live) => { set(name, c, live); held = name; show(); if (!live) label(name) },
+        // A value typed (or stepped by a key) is done with: its field goes, so the light follows the pointer again
+        set: (c, live) => {
+          set(name, c, live)
+          held = live ? name : null
+          if (!live) label(name)
+          show()
+        },
         done: () => { settle(name); label(name); held = null; show() }, // a drag let go (or typing given up)
       }))
-      chip.title = [note(name), code == null ? `${name}: manim's default${def ? ` (${def})` : ""}` : `${name}=${code}`,
-        "Drag the number sideways to change it, or click it to type."].filter(Boolean).join("\n")
+      if (focused >= 0) chip.querySelectorAll(".tl__arg-num")[focused]?.focus()
+      chip.title = [note(name), code == null ? `${name}: manim's default${def ? ` (${def})` : ""}` : name === "position" ? (/\.shift/.test(note(name) ?? "") ? `its middle at ${code}` : `.move_to(${code})`) : `${name}=${code}`,
+        "Drag the number sideways to change it, click it to type, or use ↑/↓ (with Shift, ten steps at a time)."].filter(Boolean).join("\n")
     }
     for (const name of names) {
       const chip = el("span", "tl__arg")
-      chip.append(el("span", "tl__arg-name", name))
+      const tag = el("span", "tl__arg-name", labelOf(name))
+      // Dragging the name scrubs the value (its first number), as dragging the number does
+      tag.addEventListener("pointerdown", e => {
+        const n = chip.querySelector(".tl__arg-num")
+        if (!n || e.button) return
+        e.preventDefault()
+        n.dispatchEvent(new PointerEvent("pointerdown", e))
+      })
+      chip.append(tag)
       chip.addEventListener("pointerenter", () => { pointed = name; show() })
       chip.addEventListener("pointerleave", () => { if (pointed === name) pointed = null; show() })
       chip.addEventListener("pointerdown", () => { held = name; show() })
@@ -1609,10 +2066,28 @@ export default class extends Controller {
     return [row]
   }
 
+  // A bar opening along the bottom shrinks the lanes: the row it's about is scrolled to stay in sight, as it grows
+  // (now, and once it's grown)
+  keepLaneInView(name) {
+    const fit = () => {
+      const k = this.laneData?.findIndex(l => l.name === name) ?? -1
+      const row = this.lanesTarget.children[k], body = this.tlBodyTarget
+      if (!row) return
+      const r = row.getBoundingClientRect(), b = body.getBoundingClientRect()
+      if (r.bottom > b.bottom - 4) body.scrollTop += r.bottom - b.bottom + 8
+      else if (r.top < b.top) body.scrollTop -= b.top - r.top + 4
+    }
+    fit()
+    clearTimeout(this.laneViewTimer)
+    this.laneViewTimer = setTimeout(fit, 340)
+  }
+
   dockMenu(menu, close) {
     menu.addEventListener("keydown", e => {
       menu.pointer = "key"
-      const items = [...menu.querySelectorAll(".tl__menu-item, .tl__menu-chip-x, .tl__menu-confirm:not([hidden])")]
+      // (←/→ walk them all, values too, in the order they sit; ↑/↓ on a value change it, so there they don't walk)
+      const items = [...menu.querySelectorAll(".tl__menu-item, .tl__menu-chip-x, .tl__arg-num, .tl__menu-delete, .tl__menu-confirm:not([hidden])")]
+        .filter(x => x.offsetParent)
       const i = items.indexOf(document.activeElement)
       const step = { ArrowDown: 1, ArrowUp: -1, ArrowRight: 1, ArrowLeft: -1 }[e.key]
       if (e.key === "Escape") { e.preventDefault(); close() }
@@ -1701,7 +2176,7 @@ export default class extends Controller {
     // Wide, the bar eases down to nothing (the lanes taking back the room) before it goes
     if (bar && !instant) smoothHeight(menu, null, { done: () => menu.remove() })
     else menu.remove()
-    if (!this.insertMenu && !this.addMenu && !this.editMenu) this.element.classList.remove("app--docked")
+    if (!this.insertMenu && !this.addMenu && !this.editMenu && !this.makeMenu) this.element.classList.remove("app--docked")
   }
 
   // Shows a planned edit in the code and, once the pointer rests on it, runs the scene with it
@@ -1725,6 +2200,16 @@ export default class extends Controller {
   ghostAt() {
     const p = this.previewKey != null ? this.previewPlan : null
     return p ? { from: p.from, to: p.to ?? p.from } : null
+  }
+
+  // An animation just chosen from the add menu: its clip, once the scene has baked with it, opens to edit
+  openNewClip() {
+    const want = this.editNewClip
+    if (!want?.line || !this.store?.done || this.store.preview || this.store.code !== this.editor?.code) return
+    const clip = this.clipEls.find(c => c.lane === want.lane && c.line === want.line)
+    if (!clip) return
+    this.editNewClip = null
+    this.openEditMenu(clip)
   }
 
   // A previewed animation's moment, played over and over: the play it joins, or the new one
@@ -1792,8 +2277,9 @@ export default class extends Controller {
       from = l.from + l.text.indexOf(text)
     }
     this.newClip = { lane: spot.name, line }
+    if (this.editNewClip) this.editNewClip = { lane: spot.name, line } // its own copy: newClip goes once it's drawn
     clearTimeout(this.newClipTimer)
-    this.newClipTimer = setTimeout(() => { this.newClip = null }, 15000)
+    this.newClipTimer = setTimeout(() => { this.newClip = this.editNewClip = null }, 15000)
     this.closeAddMenu()
     this.clearPick()
     this.drawGhost(null, true)
@@ -1833,16 +2319,42 @@ export default class extends Controller {
     for (const g of this.gapsAround(currentTarget)) g?.classList.add("tl__gap--near")
   }
 
-  nameUnhover({ currentTarget }) {
+  nameUnhover({ currentTarget, pointerType }) {
     if (this.renaming) return
+    // A tap is a hover that ends as the finger lifts, so a long name (cut off in a phone's narrow column, with no
+    // tooltip on touch) was never there to read: after a tap it stays open until the next touch anywhere
+    if (pointerType === "touch" && !this.nameHeld) {
+      this.nameHeld = () => {
+        this.nameHeld = null
+        this.nameUnhover({ currentTarget })
+      }
+      return setTimeout(() => window.addEventListener("pointerdown", this.nameHeld, { once: true, capture: true }))
+    }
     currentTarget.classList.remove("tl__name--open")
     this.widenNames(null)
     for (const g of this.gapsAround(currentTarget)) g?.classList.remove("tl__gap--near")
   }
 
+  // Every name `from manim import *` brings in (classes, functions, constants like UP or BLUE, and the modules it
+  // imports), read off the shim's top level: a thing renamed to one would hide it from the rest of the scene
+  async loadManimNames() {
+    try {
+      const src = await (await fetch(this.manimValue)).text()
+      const names = new Set()
+      for (const [, n] of src.matchAll(/^(?:class|def)\s+(\w+)/gm)) names.add(n)
+      for (const [, lhs] of src.matchAll(/^([A-Za-z_][\w, ]*?(?:\s*=\s*[A-Za-z_][\w, ]*?)*)\s*=(?!=)/gm))
+        for (const n of lhs.split(/[=,]/)) names.add(n.trim())
+      for (const [, n, as] of src.matchAll(/^import\s+(\w+)(?:\s+as\s+(\w+))?/gm)) names.add(as ?? n)
+      this.manimNames = new Set([...names].filter(n => n && !n.startsWith("_")))
+      ;(await import("editor/code_editor")).setManimNames(this.manimNames) // what the code completes as it's typed
+    } catch {}
+  }
+
+  // A lane's name: renamed in place, and what it's made with (and where it starts) in the bar below
   nameClick(e) {
     const { line, name } = e.params
     this.pickLine({ params: { line } })
+    this.openMakeMenu(name, line)
     this.startRename(e.currentTarget, name, line)
   }
 
@@ -1868,6 +2380,8 @@ export default class extends Controller {
       if (to === name) return null
       if (!isIdentifier(to)) return to ? `${to} isn't a name Python allows` : "a name is needed"
       if (this.editor?.usesName(to)) return `${to} is already used in the code`
+      if (this.manimNames?.has(to)) return `${to} is one of manim's own names`
+      if (PY_BUILTINS.has(to)) return `${to} is one of Python's own names`
       return null
     }
     const finish = keep => {
@@ -1875,6 +2389,7 @@ export default class extends Controller {
       done = true
       const to = input.value.trim()
       this.renaming = null
+      why.remove()
       input.replaceWith(button)
       this.clearGaps()
       button.classList.remove("tl__name--open")
@@ -1883,13 +2398,26 @@ export default class extends Controller {
       if (keep && to !== name && !problem(to) && this.editor?.renameVariable(name, to)) {
         button.firstChild.textContent = to // until the next bake redraws the lanes under their new names
         button.dataset.editorNameParam = to
+        this.makeMenu?.renamed?.(to)
       }
+      if (keep) this.makeMenu?.afterRename?.()
     }
+    // Why the name won't do, said under the field (not only in its tooltip): Enter does nothing until it's fixed
+    const why = el("div", "tl__name-why")
+    why.id = `rename-why-${line}`
+    why.setAttribute("role", "status")
+    input.setAttribute("aria-describedby", why.id)
     input.addEventListener("input", () => {
-      const why = problem(input.value.trim())
-      input.classList.toggle("tl__name-input--bad", !!why)
-      input.title = why ?? `Rename ${name} everywhere in the code`
+      const reason = problem(input.value.trim())
+      input.classList.toggle("tl__name-input--bad", !!reason)
+      input.setAttribute("aria-invalid", !!reason)
+      input.title = reason ?? `Rename ${name} everywhere in the code`
       this.widenNames(input.value || name, input)
+      why.textContent = reason ? `${reason}. Esc keeps ${name}.` : ""
+      if (!reason) return why.remove()
+      if (!why.isConnected) document.body.append(why)
+      const r = input.getBoundingClientRect()
+      Object.assign(why.style, { left: `${r.left}px`, top: `${r.bottom + 2}px` })
     })
     input.addEventListener("keydown", ev => {
       if (ev.key === "Enter") {
@@ -1960,7 +2488,16 @@ export default class extends Controller {
     c.el.classList.toggle("clip--tiny", w < 2 + 16)
     this.clipFont ??= getComputedStyle(c.el).font
     const room = w - 2 - 16 // border, padding
-    const text = c.label.textContent
+    // Its values, as many whole ones as fit after its name (the last ones go first), rather than all of them cut off
+    // mid-word; one shortened, only if it's the only one and the name fits with room to spare
+    if (c.propsEl) {
+      let k = c.parts.length
+      const fits = n => textWidth(`${c.name} ${c.parts.slice(0, n).join(" · ")}`, this.clipFont) <= room
+      while (k > 0 && !fits(k)) k--
+      c.propsEl.textContent = k ? ` ${c.parts.slice(0, k).join(" · ")}` : ` ${c.parts[0]}`
+      c.propsEl.hidden = !k && textWidth(`${c.name} ${c.parts[0].slice(0, 6)}…`, this.clipFont) > room
+    }
+    const text = c.propsEl?.hidden ? c.name : c.label.textContent
     const whole = textWidth(text, this.clipFont) <= room
     const least = textWidth(`${text.slice(0, CLIP_LABEL_MIN_CHARS)}…`, this.clipFont) // the fewest worth showing
     c.label.hidden = !whole && room < least
@@ -2025,6 +2562,23 @@ export default class extends Controller {
     this.headInView = x >= body.scrollLeft && x <= body.scrollLeft + view - 16
   }
 
+  // A video's first whole bake sets what the slider's left end means (the whole video in view), keeping where the
+  // slider is. Only then, not as plays are stretched, so the timeline doesn't rescale under a drag.
+  savedZoom(id) {
+    const at = id ? Number(load(zoomKey(id), ZOOM_DEFAULT)) : ZOOM_DEFAULT
+    return Number.isFinite(at) ? Math.min(100, Math.max(0, at)) : ZOOM_DEFAULT
+  }
+
+  fitZoom() {
+    const secs = (this.store?.length ?? 0) / (this.store?.fps ?? 30), view = this.tlBodyTarget.clientWidth
+    if (!secs || !view) return
+    this.ppsMin = Math.min(PPS_FIT_MAX, Math.max(0.5, (view - 24) / secs))
+    const pps = ppsFromSlider(Number(this.zoomTarget.value), this.ppsMin)
+    if (Math.abs(pps - this.pps) < 1e-6) return
+    this.pps = pps
+    this.timelineDirty = true
+  }
+
   // The slider: zooms about the playhead when it's in view, else about the middle of the view
   zoom() {
     const body = this.tlBodyTarget
@@ -2032,8 +2586,8 @@ export default class extends Controller {
     const head = this.px(this.frame) - body.scrollLeft
     const anchor = head >= 0 && head <= view ? head : view / 2
     const at = (body.scrollLeft + anchor) / this.pps
-    this.pps = ppsFromSlider(Number(this.zoomTarget.value))
-    try { localStorage.setItem(ZOOM_KEY, String(Math.round(this.pps))) } catch { /* not kept: fine */ }
+    this.pps = ppsFromSlider(Number(this.zoomTarget.value), this.ppsMin)
+    if (this.scene?.id) try { localStorage.setItem(zoomKey(this.scene.id), String(Math.round(Number(this.zoomTarget.value) * 10) / 10)) } catch { /* not kept: fine */ }
     if (!this.store) return
     this.renderTimeline()
     body.scrollLeft = Math.max(0, at * this.pps - anchor)
@@ -2055,7 +2609,7 @@ export default class extends Controller {
   // Code -> timeline: the cursor's line brings what it made into view, gliding sideways and up or down as needed: the
   // clips its play() made, or, on the line that makes a mobject, that mobject's lane (empty or not). Left alone if
   // one of them is already in view.
-  revealCursorClips() {
+  revealCursorClips({ instant = false } = {}) {
     const line = this.cursorLine
     if (!line || !this.clipEls) return
     const body = this.tlBodyTarget
@@ -2081,7 +2635,7 @@ export default class extends Controller {
       top = rowTop(r) - Math.max(0, (room - r.offsetHeight) / 3) // a little way down, not jammed at the top
       top = Math.max(0, Math.min(top, body.scrollHeight - body.clientHeight))
     }
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches
+    const still = instant || matchMedia("(prefers-reduced-motion: reduce)").matches
     body.scrollTo({ left, top, behavior: still ? "auto" : "smooth" })
   }
 
@@ -2199,13 +2753,91 @@ export default class extends Controller {
     window.addEventListener("pointercancel", up)
   }
 
+  // The same from the keyboard, on a focused handle: ←/→ (or ↓/↑) a tenth of a second shorter or longer, Shift a whole
+  // second, Home the shortest it can be. Written into run_time= (or wait()) and baked again.
+  retimeKey(e) {
+    const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]
+    if (!step && e.key !== "Home") return
+    e.preventDefault()
+    e.stopPropagation()
+    const i = e.params.section, sec = this.store?.sections[i]
+    if (!sec || !this.editor) return
+    const now = this.retimeTo?.section === i ? this.retimeTo.secs : Math.round(((sec.end - sec.start) / this.store.fps) * 10) / 10
+    const next = e.key === "Home" ? 0.1 : Math.max(0.1, Math.round((now + step * (e.shiftKey ? 1 : 0.1)) * 10) / 10)
+    if (next === now || !this.editor.setRunTime(sec.line, next)) return
+    this.retimeTo = { section: i, secs: next } // keys faster than the bakes count from what was last written
+    this.retimeFocus = i
+    const h = e.currentTarget
+    h.setAttribute("aria-valuenow", String(next))
+    h.setAttribute("aria-valuetext", `${next} seconds`)
+    h.closest(".tl__playblock")?.querySelector(".tl__playblock-dur")?.replaceChildren(seconds(next))
+    clearTimeout(this.valueTimer)
+    this.editor.showValue(sec.line)
+    this.valueTimer = setTimeout(() => this.editor?.showValue(null), 900)
+    clearTimeout(this.debounce)
+    this.requestRun(this.editor.code)
+  }
+
+  // Focus leaving a handle (not to its own redrawn self): nothing's kept focused across redraws any more
+  retimeBlur(e) {
+    if (e.relatedTarget?.classList?.contains("tl__playblock-handle")) return
+    setTimeout(() => {
+      if (!document.activeElement?.classList?.contains("tl__playblock-handle")) this.retimeFocus = this.retimeTo = null
+    })
+  }
+
   // A recipe from the docs pane (docs_live_controller#insert): its lines go at the end of construct() as a named part,
   // and the code comes back into view with them selected.
   addRecipe({ detail: { name, lines } }) {
-    if (!this.editor) return
+    if (!this.editor || this.scene.status !== "making") return
     this.element.querySelector('.app__rail-item[data-view="code"]')?.click()
-    this.editor.addToConstruct([`# ── ${name}`, ...lines])
+    // A name the scene already has (a second circle from the same recipe) gets a number, so it's a thing of its own,
+    // with its own row, rather than the first one made again on top of itself
+    const code = this.editor.code
+    const taken = n => new RegExp(`^[ \\t]*${n}\\s*=(?!=)`, "m").test(code)
+    for (const n of new Set(lines.flatMap(l => [...l.matchAll(/^(\w+)\s*=(?!=)/g)].map(m => m[1])))) {
+      if (!taken(n)) continue
+      let k = 2
+      while (taken(`${n}${k}`)) k++
+      const word = new RegExp(`("[^"]*"|'[^']*')|\\b${n}\\b`, "g") // not inside a string: Text("circle") stays
+      lines = lines.map(l => l.replace(word, (m, quoted) => quoted ?? `${n}${k}`))
+    }
+    this.editor.addToConstruct([`# ── ${name}`, ...lines], this.playedScene)
     this.editor.view.focus()
+    // Where it went (the last such heading, in case it was added before): once baked, the video plays from there, so
+    // what it does is seen, not left at the end past where the playhead was
+    const doc = this.editor.view.state.doc
+    for (let n = doc.lines; n >= 1; n--) if (doc.line(n).text.trim() === `# ── ${name}`) { this.showAdded = n; break }
+  }
+
+  // A recipe just added (addRecipe), baked: the playhead to its first play, the timeline scrolled to it, and playing
+  showAddedPart() {
+    const from = this.showAdded
+    this.showAdded = null
+    const sec = this.store?.sections.find(s => s.line > from)
+    if (!sec) return
+    this.closeEditMenu(true)
+    this.setFrame(sec.start)
+    const body = this.tlBodyTarget, x = this.px(sec.start)
+    if (x < body.scrollLeft || x > body.scrollLeft + body.clientWidth - 40) body.scrollLeft = Math.max(0, x - body.clientWidth * 0.25)
+    this.headInView = true
+    this.setPlaying(true)
+    // …and down to its row, each time the timeline's redrawn for a moment (new things get new rows, at the bottom, and
+    // the rows are put in order again once the whole bake is in)
+    this.reveal = { line: sec.line, until: performance.now() + 1500 }
+    this.revealAdded()
+    // (the timeline can still grow a little after its last redraw, as its rows settle: aimed once more after that)
+    for (const ms of [300, 900]) setTimeout(() => this.revealAdded(), ms)
+  }
+
+  revealAdded() {
+    const want = this.reveal
+    if (!want) return
+    if (performance.now() > want.until) { this.reveal = null; return }
+    // The cursor's on its play (addToConstruct left it there): the timeline goes to that line's clips as it does for
+    // any cursor move, aimed again at each redraw so the last aim is at where the row ends up
+    // (at once: it's playing, and the playhead's sideways follow would cut a glide short)
+    if (this.cursorLine === want.line) this.revealCursorClips({ instant: true })
   }
 
   // Clicking a clip (see scrub) or a lane name: the cursor goes to its line, and the editor stays there rather than
@@ -2220,7 +2852,14 @@ export default class extends Controller {
   // names containers (not each clip), since the timeline rebuilds its clips under a resting pointer on every bake.
   peekTimeline(e) {
     if (e.pointerType === "touch" || this.retiming || !this.editor) return
-    this.peekWhenStill(Number(e.target.closest("[data-editor-line-param]")?.dataset.editorLineParam) || null)
+    const line = Number(e.target.closest("[data-editor-line-param]")?.dataset.editorLineParam) || null
+    // The thing whose clip or name is under the pointer right now (no rest; its lane's line, where it's made): the
+    // preview outlines a menu's thing only while it's there
+    let k = line ? [...this.lanesTarget.children].findIndex(r => r.contains(e.target)) : -1
+    if (line && k < 0) k = this.nameEls?.findIndex(n => n.el.contains(e.target)) ?? -1
+    const over = k >= 0 ? this.laneData?.[k]?.line ?? null : null
+    if (over !== this.overLine) { this.overLine = over; this.dirty = true }
+    this.peekWhenStill(line)
   }
 
   // Anything that peeks (a clip, a lane name, something in the preview) calls this on every pointer move: the peek
@@ -2246,6 +2885,7 @@ export default class extends Controller {
   // Off a clip, the code scrolls back the moment the pointer rests (or after a short while if it keeps moving), so
   // sliding from one clip to the next doesn't bounce the code back in between, but stopping never feels slow.
   unpeekSoon() {
+    if (this.overLine != null && !this.tlBodyTarget.matches(":hover") && !this.laneNamesTarget.matches(":hover")) { this.overLine = null; this.dirty = true }
     clearTimeout(this.unpeekTimer)
     clearTimeout(this.peekTimer) // left before resting: that peek never happens
     if (this.peekedLine == null || this.retiming || this.scrubbing) return // they hold the pointer, which reads as leaving
@@ -2329,7 +2969,7 @@ export default class extends Controller {
       const id = ++this.runSeq
       this.busy = true
       this.runSeek = seek
-      this.worker.postMessage({ type: "run", id, code: seek.code, fps: Number(this.fpsTarget.value), scene: this.sceneName, seek: seek.frame })
+      this.worker.postMessage({ type: "run", id, code: seek.code, fps: Number(this.fpsTarget.value), scene: this.sceneToPlay(), seek: seek.frame })
       return
     }
     this.runSeek = null
@@ -2341,7 +2981,8 @@ export default class extends Controller {
     this.runIsPreview = !!this.pendingPreview
     this.incoming.preview = this.runIsPreview
     this.incoming.code = this.runCode // what it's a bake of (nudgeEdited: where the thing is in it)
-    this.worker.postMessage({ type: "run", id, code: this.pendingCode, fps: Number(this.fpsTarget.value), scene: this.sceneName })
+    this.worker.postMessage({ type: "run", id, code: this.pendingCode, fps: Number(this.fpsTarget.value), scene: this.sceneToPlay() })
+    this.watchStuck(id)
     this.pendingCode = null
   }
 
@@ -2360,6 +3001,7 @@ export default class extends Controller {
           return
         }
         if (msg.id !== this.runSeq || !this.incoming) return
+        this.watchStuck(msg.id)
         this.incoming.append(msg.data, msg.lengths, msg.meta)
         // The new bake takes the screen once it has reached the playhead (or there's nothing else to show): until then
         // the last one stays, so the playhead isn't pulled back to the few frames baked so far
@@ -2375,6 +3017,7 @@ export default class extends Controller {
         return
       case "done":
         this.busy = false
+        this.unstuck()
         if (this.runSeek) {
           this.runSeek = null
           return this.dispatchRun()
@@ -2383,20 +3026,52 @@ export default class extends Controller {
           clearTimeout(this.errorTimer)
           this.incoming.done = true
           this.store = this.incoming
+          this.setFrame(this.frame) // a shorter bake than where the playhead was: it comes back to the new end
           this.clearError()
+          // An open bar's values that are read off the bake (where a thing starts) show it now, unless a value in it
+          // is being typed or dragged: the bar opened by a stage drag came up before its bake and said "(0, 0)"
+          for (const m of [this.makeMenu, this.editMenu]) {
+            if (m?.isConnected && !m.querySelector(".tl__arg-input") && !this.editing?.pinned) m.refreshArgs?.()
+          }
           this.updateSceneSelect(msg.scenes, msg.scene)
           this.sceneNameTargets.forEach(t => t.textContent = msg.scene)
+          this.playedScene = msg.scene // the class the video is of: where the docs' "Add to my scene" adds to
+          // The tab too, so two scenes open in two tabs can be told apart
+          if (msg.scene) document.title = `${msg.scene} · Manimator`
           // Rebuilt only if what it shows changed: scrubbing a colour or a position re-bakes, but leaves it be
           // (and the words a text's clips show, which are in the code, not the bake)
+          const key = this.scene?.id ?? "local"
+          // Rows keep their places from bake to bake, but those are first set while the first bake streams in, before
+          // what comes on later is known: once it's all in, they're put in order again, the once
+          if (!this.runIsPreview && this.laneOrderFor !== key) {
+            this.laneOrderFor = key
+            this.laneOrder = null
+            this.timelineSig = null
+          }
           const sig = `${timelineSig(this.store)}|${this.clipsSaid()}`
           if (sig !== this.timelineSig) {
             this.timelineSig = sig
             this.timelineDirty = true
           }
           this.dirty = true
+          // A scene's first bake fits it; later ones refit only all the way out (the whole video kept in view as it
+          // grows), never while something's being dragged
+          const fitted = this.zoomFitFor === key
+          if (!this.runIsPreview && (!fitted || (Number(this.zoomTarget.value) === 0 && !this.retiming && !this.scrubbing))) {
+            // Another scene's first bake: its own zoom (or the whole of it), from its start, not the last one's.
+            // (Not a new scene just given its id by its first save: that's the same scene.)
+            if (!fitted && this.zoomFitFor !== "local") {
+              this.zoomTarget.value = key === "local" ? ZOOM_DEFAULT : this.savedZoom(key)
+              this.tlBodyTarget.scrollLeft = 0
+            }
+            this.zoomFitFor = key
+            this.fitZoom()
+          }
           if (this.view === "home") this.renderHome()
           if (!this.runIsPreview) this.dispatch("rendered", { detail: { code: this.runCode, frames: msg.frames } })
-          if (!this.runIsPreview && this.editMenu) this.loopEdited()
+          if (!this.runIsPreview) this.keepThumb()
+          if (!this.runIsPreview && this.showAdded) this.showAddedPart()
+          else if (!this.runIsPreview && this.editMenu) this.loopEdited()
           else if (this.previewing) this.loopPreview()
         }
         this.dispatchRun()
@@ -2405,17 +3080,54 @@ export default class extends Controller {
       case "cancelled":
         this.busy = false
         this.runSeek = null
+        this.unstuck()
+        if (this.stopping) { // Stop pressed: what was running when it stopped
+          this.stopping = false
+          this.showError(msg.line ? "Stopped: this line was still running. A loop that never ends?" : "Stopped: the scene never finished. A loop that never ends?", msg.line, msg.traceback ?? "")
+        }
         this.dispatchRun()
         this.endRetime()
         return
       case "error":
         this.busy = false
+        this.unstuck()
         if (this.runSeek) { this.runSeek = null; return this.dispatchRun() } // a value mid-scrub that doesn't run: the bake says why
         if (msg.id === this.runSeq || msg.id === -1) this.showErrorWhenQuiet(msg)
         this.dispatchRun()
         this.endRetime()
         return
     }
+  }
+
+  // A bake that's gone quiet (no frame for STUCK_MS) says so in the error bar, with Stop: until then the old bake
+  // stays on screen and in the timeline as if it were this code's
+  watchStuck(id) {
+    clearTimeout(this.stuckTimer)
+    this.stuckTimer = setTimeout(() => {
+      if (!this.busy || this.runSeq !== id || this.runSeek) return
+      clearTimeout(this.errorTimer)
+      this.showError("Still running, with nothing new for 5 seconds. A loop that never ends?", null, "")
+      this.errorTarget.classList.add("app__error--stuck")
+      const stop = el("button", "app__error-stop", "Stop")
+      stop.type = "button"
+      stop.addEventListener("click", e => { e.stopPropagation(); this.stopRun() })
+      this.errorTarget.querySelector(".app__error-head").append(stop)
+    }, STUCK_MS)
+  }
+
+  unstuck() {
+    clearTimeout(this.stuckTimer)
+    if (this.errorTarget.classList.contains("app__error--stuck")) this.clearError()
+  }
+
+  stopRun() {
+    if (!this.busy) return
+    this.pendingCode = null // not baked again until it's edited
+    this.stopping = true
+    if (this.interrupt) return Atomics.store(this.interrupt, 0, 2)
+    this.worker.terminate() // no interrupt (not cross-origin isolated): nothing comes back, so said here
+    this.startWorker()
+    this.onWorkerMessage({ type: "cancelled", id: this.runSeq })
   }
 
   showErrorWhenQuiet({ message, line, traceback }) {
@@ -2430,12 +3142,57 @@ export default class extends Controller {
   }
 
   showError(message, line, traceback) {
+    // Code with no scene in it (an empty file, say): said without Python's "RuntimeError:", with a button that adds one
+    const noScene = /^(?:RuntimeError: )?(No scene to play\b.*)/.exec(message ?? "")
+    if (noScene) message = noScene[1]
     const box = this.errorTarget
     box.classList.add("app__error--on") // a class, not hidden, so the stacked bar can slide in and out
     const head = el("div", "app__error-head")
     // The error is a one-line bar under the code until it's opened (errorClicked); the caret says which
-    head.append(el("span", "app__error-caret", "▸"), el("span", "app__error-text", line ? `line ${line}: ${message}` : message))
-    if (line) head.addEventListener("click", e => { if (!e.target.closest(".app__error-caret")) this.editor?.placeCursor(line) })
+    // Buttons, so the keyboard reaches them too: the caret opens the traceback, the message goes to its line
+    const caret = el("button", "app__error-caret", "▸")
+    caret.type = "button"
+    caret.setAttribute("aria-label", "Full error")
+    caret.setAttribute("aria-expanded", String(this.element.classList.contains("app--error-open")))
+    const text = el(line ? "button" : "span", "app__error-text", line ? `line ${line}: ${message}` : message)
+    if (line) { text.type = "button"; text.title = `Go to line ${line}` }
+    head.append(caret, text)
+    // Python's "Did you mean: 'Circle'?" (a misspelt name, keyword or method) as a button that makes the change, on
+    // that line, rather than a hint to go and retype it
+    // And a manim name that isn't defined because the import that brings them all in is gone: a button that puts it back
+    const doc = this.editor?.view.state.doc
+    let fix = line && this.scene?.status === "making" ? suggestedFix(message, doc, line) : null
+    const missing = /name '(\w+)' is not defined/.exec(message ?? "")?.[1]
+    if (!fix && line && this.scene?.status === "making" && missing && this.manimNames?.has(missing) &&
+        !/^\s*(from\s+manim\s+import|import\s+manim)\b/m.test(doc?.toString() ?? "")) {
+      const blank = doc.line(1).text.trim() === "" // the line it was on, left empty: it goes back there
+      fix = { label: "Add from manim import *", title: `${missing} comes from manim: this line at the top brings it in`,
+        changes: blank ? { from: 0, to: doc.line(1).to, insert: "from manim import *" } : { from: 0, insert: "from manim import *\n\n" },
+        at: blank ? line : line + 2 }
+    }
+    if (!fix && noScene && doc && this.scene?.status === "making") {
+      const text = doc.toString(), imported = /^\s*(from\s+manim\s+import|import\s+manim)\b/m.test(text)
+      const name = (this.sceneNameTargets[0]?.textContent.trim().match(/^[A-Za-z_]\w*$/) ?? ["MyScene"])[0]
+      const scene = BLANK.replace("class MyScene", `class ${name}`).replace(/^from manim import \*\n+/, "")
+      // Under what's there (the import on top, if it isn't yet), or the whole blank scene in an empty file
+      const changes = !text.trim() ? { from: 0, to: doc.length, insert: BLANK.replace("class MyScene", `class ${name}`) }
+        : [...(imported ? [] : [{ from: 0, insert: "from manim import *\n\n" }]),
+           { from: doc.length, insert: `${text.endsWith("\n") ? "" : "\n"}\n\n${scene}` }]
+      fix = { label: `Add a scene (${name})`, title: "A class with a construct() that draws a circle, to start from", changes, at: null }
+    }
+    if (fix) {
+      const use = el("button", "app__error-stop app__error-fix", fix.label ?? `Use ${fix.to}`)
+      use.type = "button"
+      use.title = fix.title ?? `Change ${fix.from} to ${fix.to} on line ${line}`
+      use.addEventListener("click", e => {
+        e.stopPropagation()
+        this.editor?.view.dispatch({ changes: fix.changes })
+        const at = fix.at === null ? /^class\s/m.exec(this.editor?.code ?? "") : null
+        this.editor?.placeCursor(at ? this.editor.view.state.doc.lineAt(at.index).number : fix.at ?? line)
+      })
+      head.append(use)
+    }
+    if (line) head.addEventListener("click", e => { if (!e.target.closest(".app__error-caret, .app__error-fix")) this.editor?.placeCursor(line) })
     box.replaceChildren(head, el("pre", null, traceback))
     this.editor?.setMarks({ error: line })
   }
@@ -2445,23 +3202,37 @@ export default class extends Controller {
   // themselves doesn't (the message goes to its line; the traceback can be selected).
   errorClicked(e) {
     const open = this.element.classList.contains("app--error-open")
+    if (e.detail === 0 && !e.target.closest(".app__error-caret")) return // Enter on the message: it goes to the line, that's all
     if (open && !e.target.closest(".app__error-caret")) {
       if (!window.getSelection().isCollapsed) return // the end of selecting some of it
       const words = this.errorTarget.querySelectorAll(".app__error-text, pre")
       if ([...words].some(w => overText(w, e.clientX, e.clientY))) return
     }
     this.element.classList.toggle("app--error-open", !open)
+    this.errorTarget.querySelector(".app__error-caret")?.setAttribute("aria-expanded", String(!open))
   }
 
   clearError() {
-    this.errorTarget.classList.remove("app__error--on")
+    this.errorTarget.classList.remove("app__error--on", "app__error--stuck")
     this.element.classList.remove("app--error-open")
     this.editor?.setMarks({ error: null })
+  }
+
+  // The class to play: the one chosen in the menu, else the one already playing. A class written below it (a second
+  // scene started in the same file) isn't a reason to switch the video, its title and its timeline to that one
+  sceneToPlay() {
+    return this.sceneName ?? this.playedScene ?? null
   }
 
   updateSceneSelect(scenes, current) {
     this.sceneTarget.hidden = scenes.length < 2
     this.sceneTarget.replaceChildren(...scenes.map(s => new Option(s, s, false, s === current)))
+    // The preview plays one; the video made (and shipped) is all of them, one after another: said where both are
+    const many = scenes.length > 1
+    this.sceneTarget.title = many ? `The scene the preview plays. The exported video has all ${scenes.length}, in order: ${scenes.join(", then ")}.` : ""
+    this.exportButtonTarget.title = many ? `One video of all ${scenes.length} scenes, one after another: ${scenes.join(", then ")}` : ""
+    if (many) this.exportButtonTarget.dataset.scenes = scenes.length
+    else delete this.exportButtonTarget.dataset.scenes
   }
 
   // ---------------------------------------------------------------------------
@@ -2530,15 +3301,42 @@ export default class extends Controller {
       b.dataset.shellViewParam = "code"
       const text = el("div", "stack stack--6")
       text.append(el("span", "scene-card__name", s.name), el("span", "mono-sm c-faint", `edited ${ago(Date.parse(s.edited_at))}`))
-      b.append(el("div", "scene-card__thumb"), text)
+      const thumb = el("div", "scene-card__thumb")
+      const shot = localStorage.getItem(THUMB_KEY + s.id)
+      if (shot) {
+        thumb.classList.add("scene-card__thumb--shot")
+        thumb.style.backgroundImage = `url("${shot}")`
+      }
+      b.append(thumb, text)
       return b
     }))
   }
 
+  // The scene as it ends, small, kept in this browser for its card among "other scenes" (so two scenes with the same
+  // name, or none drawn yet, can be told apart at a glance). Only for code that's saved under a scene and baked whole.
+  keepThumb() {
+    const store = this.store, id = this.scene?.id
+    if (!id || !store?.done || store.code !== this.editor?.code || !store.length) return
+    try {
+      const canvas = document.createElement("canvas")
+      const r = new Renderer(canvas)
+      r.resizePixels(320, 180)
+      r.draw(store.frames[store.length - 1], store.strings ?? [], store.background ?? "#000", {})
+      localStorage.setItem(THUMB_KEY + id, canvas.toDataURL("image/jpeg", 0.7))
+    } catch {} // storage full or the frame unreadable: the card keeps its plain picture
+  }
+
+  // A blank scene, named apart from your others (Scene2, Scene3, …: its class is its name)
   async newScene() {
     await this.save()
+    const taken = new Set([...(this.scenes ?? []).map(s => s.name), this.sceneName].filter(Boolean))
+    let k = Math.max(2, (this.scenes?.length ?? 0) + 1)
+    while (taken.has(`Scene${k}`)) k++
     this.switchTo({ id: null })
-    this.replaceCode(BLANK)
+    // Not saved until it's changed: a "New scene" clicked and left alone isn't one more blank scene in your list for
+    // good (there's no deleting one). The first edit makes it (save's POST)
+    this.opening = true
+    try { this.replaceCode(BLANK.replace("class MyScene", `class Scene${k}`)) } finally { this.opening = false }
   }
 
   async openScene({ params: { id } }) {
@@ -2548,7 +3346,7 @@ export default class extends Controller {
     const scene = await response.json()
     this.switchTo(scene)
     this.cursorLine = scene.cursor_line ?? null
-    this.laneOrder = null // another scene: its rows in their own order
+    this.laneOrder = this.laneOrderFor = null // another scene: its rows in their own order
     this.editedAt = Date.parse(scene.edited_at)
     // Opening isn't an edit: no save, and it stays where it is in your list
     this.opening = true
@@ -2557,7 +3355,8 @@ export default class extends Controller {
   }
 
   switchTo(scene) {
-    this.scene = { id: scene.id ?? null, status: scene.status ?? "making", seconds: scene.seconds ?? 0 }
+    this.scene = { id: scene.id ?? null, status: scene.status ?? "making", seconds: scene.seconds ?? 0, base: scene.edited_at ?? null }
+    this.conflict = null
     this.cursorMoved = false
     this.showSceneInUrl()
     this.renderOthers()
@@ -2571,13 +3370,20 @@ export default class extends Controller {
   // Export: the whole video, every scene in order, as an MP4 (editor/exporter)
   // ---------------------------------------------------------------------------
 
+  // What a video is called when saved: the scene's (its class, as in the header), not "video"
+  videoName() {
+    return (this.sceneName || this.sceneNameTargets[0]?.textContent || "").trim().replace(/[^\w.-]+/g, "_") || "video"
+  }
+
   async exportVideo() {
     if (this.exporting || !this.editor) return
     this.exporting = true
     const button = this.exportButtonTarget
-    const idle = button.innerHTML // "Export MP4", its first word in a span that narrow screens hide
+    clearTimeout(this.exportedTimer)
+    const idle = this.exportIdle ??= button.innerHTML // "Export MP4", its first word in a span that narrow screens hide
     const code = this.editor.code
     const scene = this.scene
+    const name = this.videoName() // now: another scene opened while it renders doesn't rename this one's file
     button.disabled = true
     try {
       const { exportVideo } = await import("editor/exporter")
@@ -2590,13 +3396,20 @@ export default class extends Controller {
       this.dispatch("exported", { detail: this.exported })
       const link = document.createElement("a")
       link.href = URL.createObjectURL(blob)
-      link.download = `${this.sceneName || "video"}.mp4`
+      link.download = `${name}.mp4`
       link.click()
       setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
       button.textContent = `Exported ${seconds.toFixed(1)}s`
+      // Said a moment, then it's the button again (else it reads "Exported" for good, edits and all)
+      clearTimeout(this.exportedTimer)
+      this.exportedTimer = setTimeout(() => { if (!this.exporting) button.innerHTML = idle }, 3000)
     } catch (error) {
       button.innerHTML = idle
-      this.showError(`Export failed: ${error.message}`, null, "")
+      // An error in the code: on its line, as when it bakes (the line marked, a click goes there), if that code is
+      // still the one open (else its line would mark another scene's)
+      if (scene !== this.scene) this.showError(`Export of ${name} failed: ${error.summary ?? error.message}${error.line ? ` (line ${error.line})` : ""}`, null, "")
+      else if (error.line) this.showError(`Export failed: ${error.summary}`, error.line, error.traceback ?? "")
+      else this.showError(`Export failed: ${error.message}`, null, "")
     } finally {
       button.disabled = false
       this.exporting = false
@@ -2611,6 +3424,12 @@ export default class extends Controller {
     const { id, status, seconds } = this.scene
     const button = this.shipButtonTarget
     this.editor?.setLocked(status !== "making")
+    // The docs' "Add to my scene" can't add to a shipped video either: off, saying why, rather than a click that only
+    // switches to the code and leaves it as it was
+    for (const add of this.element.querySelectorAll('[data-action~="docs-live#insert"]')) {
+      add.disabled = status !== "making"
+      add.title = add.disabled ? "This video is shipped, so it can’t change" : ""
+    }
     button.hidden = !id
     if (this.hasDevApproveTarget) this.devApproveTarget.hidden = status !== "in_review"
     if (status !== "making") this.setSaved("locked", "green")
@@ -2659,7 +3478,7 @@ export default class extends Controller {
       }
       progress(`uploading ${(video.size / 1e6).toFixed(1)} MB`)
       const form = new FormData()
-      form.append("video", video, `${this.sceneName || "video"}.mp4`)
+      form.append("video", video, `${this.videoName()}.mp4`)
       form.append("note", note)
       const response = await fetch(`${this.scenesUrlValue}/${scene.id}/ship`, {
         method: "POST", body: form,
@@ -2703,20 +3522,27 @@ export default class extends Controller {
   // Sends what's unsaved, after any save already on its way (so a scene's first save, which makes it, comes first).
   save({ keepalive = false } = {}) {
     clearTimeout(this.saveTimer)
+    clearTimeout(this.retryTimer)
     if (!this.editor || !(this.unsaved || (this.cursorMoved && this.scene.id))) return this.saving
     // A shipped video stays as it shipped
     if (this.scene.status !== "making") { this.unsaved = this.cursorMoved = false; return this.saving }
     const scene = this.scene
-    const body = JSON.stringify({ scene: { code: this.editor.code, cursor_line: this.cursorLine } })
+    const edit = { code: this.editor.code, cursor_line: this.cursorLine }
     this.unsaved = this.cursorMoved = false
     this.saving = this.saving.then(async () => {
+      // The base as it is once the save before this one is in (that one moved it on), not when this was asked for
+      const body = JSON.stringify({ scene: edit, base: scene.base })
       const response = await fetch(scene.id ? `${this.scenesUrlValue}/${scene.id}` : this.scenesUrlValue, {
         method: scene.id ? "PATCH" : "POST", body, keepalive,
         headers: { "Content-Type": "application/json", Accept: "application/json",
           "X-CSRF-Token": document.querySelector("meta[name=csrf-token]")?.content },
       })
+      if (response.status === 409) return this.showConflict(scene, await response.json())
       if (!response.ok) throw new Error(`save failed: ${response.status}`)
       const saved = await response.json()
+      this.saveFailed = false
+      this.retryIn = 0
+      scene.base = saved.edited_at
       if (!scene.id) {
         scene.id = saved.id
         forget(OLD_KEYS)
@@ -2731,14 +3557,63 @@ export default class extends Controller {
       // For whoever keeps something else of the scene's up to date (goal_controller's picture of it)
       if (scene === this.scene) this.dispatch("saved", { detail: { id: scene.id } })
     }).catch(() => {
-      // Tried again on the next edit
-      if (scene === this.scene) { this.unsaved = true; this.setSaved("couldn’t save · trying again on your next edit", "red") }
+      // Tried again by itself, waiting longer each time (5 s, 10 s, … a minute), and at once on any edit or when the
+      // browser says it's back online: not only on the next edit, which may never come
+      if (scene !== this.scene) return
+      this.unsaved = true
+      this.saveFailed = true
+      this.retryIn = Math.min(60, (this.retryIn || 2.5) * 2)
+      clearTimeout(this.retryTimer)
+      this.retryTimer = setTimeout(() => this.save(), this.retryIn * 1000)
+      this.setSaved(navigator.onLine === false ? "offline · your changes will save when you’re back online" : "couldn’t save · trying again", "red")
     })
     return this.saving
   }
 
+  // Signing out (the avatar): what's typed is saved first. Sent as the page went, a save came after the sign-out
+  // and was refused (the session gone), losing the last edit. One that can't be saved is asked about
+  async signOut(e) {
+    const form = e.currentTarget
+    if (form.dataset.saved) return // the second time, after the save: off it goes
+    e.preventDefault()
+    this.setSaved("saving…", "yellow")
+    await Promise.race([this.save(), new Promise(r => setTimeout(r, 4000))])
+    if (this.unsaved && !confirm("Your latest changes couldn’t be saved. Sign out anyway, and lose them?")) return
+    form.dataset.saved = "1"
+    form.requestSubmit()
+  }
+
+  // Another tab (or device) saved this scene's code since this one last had it: nothing is written over. Load theirs,
+  // or keep this one's (saved over theirs, which undo can't bring back, so it's asked)
+  showConflict(scene, theirs) {
+    if (scene !== this.scene) return
+    this.unsaved = true
+    this.conflict = theirs
+    this.setSaved("This scene was changed in another tab since you opened it. ", "red")
+    const load = el("button", "app__saved-choice", "Load that version")
+    const keep = el("button", "app__saved-choice", "Keep mine")
+    load.type = keep.type = "button"
+    load.addEventListener("click", () => {
+      this.conflict = null
+      scene.base = theirs.edited_at
+      this.opening = true // what's loaded isn't an edit to save
+      try { this.replaceCode(theirs.code) } finally { this.opening = false }
+      this.unsaved = false
+      this.setSaved("saved", "green")
+    })
+    keep.addEventListener("click", () => {
+      this.conflict = null
+      scene.base = theirs.edited_at
+      this.unsaved = true
+      this.save()
+    })
+    this.savedTarget.append(load, " ", keep)
+    this.savedTarget.classList.add("app__saved--choice") // wraps onto a panel: on a phone the buttons were off the screen
+  }
+
   // Saving is quiet when it works: only a failure shows, as a red line under the title
   setSaved(text, color) {
+    this.savedTarget.classList.remove("app__saved--choice")
     this.savedTarget.hidden = color !== "red"
     this.savedTarget.textContent = color === "red" ? text : ""
   }
@@ -2754,6 +3629,13 @@ export default class extends Controller {
   replaceCode(code) {
     if (!this.editor) return
     this.sceneName = null
+    this.playedScene = null // another file: its own last class, until one is chosen
+    // Its name from its class at once, not when (if) it first bakes: else the last scene's stays, or "scene"
+    const name = /^class\s+(\w+)\s*\(/m.exec(code)?.[1]
+    if (name) {
+      this.sceneNameTargets.forEach(t => t.textContent = name)
+      document.title = `${name} · Manimator`
+    }
     this.editor.setDoc(code)
     this.setFrame(0)
     this.setPlaying(true)
@@ -2774,9 +3656,14 @@ export default class extends Controller {
   }
 
   changeFps() {
-    const t = this.store ? this.frame / this.store.fps : 0
+    try { localStorage.setItem(FPS_KEY, this.fpsTarget.value) } catch { /* not kept: fine */ }
+    // The time it was at when the rate last changed, if it hasn't moved since: 0.50 s is 0.53 at 15 fps (no frame at
+    // 0.50), and back at 30 it's 0.50 again, not 0.53
+    const held = this.fpsHeld && this.fpsHeld.frame === this.frame ? this.fpsHeld.t : null
+    const t = held ?? (this.store ? this.frame / this.store.fps : 0)
     if (this.editor) this.requestRun(this.editor.code)
     this.frame = Math.round(t * Number(this.fpsTarget.value))
+    this.fpsHeld = { t, frame: this.frame }
   }
 
   toggle() {
@@ -2788,7 +3675,30 @@ export default class extends Controller {
 
   key(e) {
     if (this.view === "home" || e.target.closest(".cm-editor, select, input, textarea")) return
+    // A key a control took for itself (a docs number's arrows) isn't also a step of the video
+    if (e.defaultPrevented) return
+    // Space on a button reached with Tab presses it (Export, Ship, a row's name…), as it does everywhere, not play. One
+    // just clicked keeps focus too: there Space still plays (a key press makes it :focus-visible, so that can't tell).
+    const control = e.target.closest?.("button, a[href], summary, [role=button], [role=slider], [role=checkbox]")
+    if (e.code === "Space" && control && !control.contains(this.clickFocused)) return
     if (e.key === "Escape" && this.picked) return this.clearPick()
+    // Undo and redo work wherever you are, not only in the code: what the timeline does is an edit to it. A bar that's
+    // open shows values the undo may take away, so it closes first.
+    const mod = e.metaKey || e.ctrlKey
+    if (mod && !e.altKey && (e.key.toLowerCase() === "z" || (e.ctrlKey && e.key.toLowerCase() === "y"))) {
+      e.preventDefault()
+      this.closeEditMenu?.(true)
+      this.closeMakeMenu?.(true)
+      if (e.shiftKey || e.key.toLowerCase() === "y") this.editor?.redo()
+      else this.editor?.undo()
+      return
+    }
+    // Delete or Backspace takes out what's selected: the animation, or the thing, whose bar is open (one undo puts it back)
+    if ((e.key === "Backspace" || e.key === "Delete") && !mod) {
+      const del = (this.editMenu ?? this.makeMenu)?.querySelector(".tl__menu-delete")
+      if (del) { e.preventDefault(); del.click() }
+      return
+    }
     if (e.code === "Space") {
       e.preventDefault()
       this.setPlaying(!this.playing)
@@ -2797,7 +3707,21 @@ export default class extends Controller {
       this.setPlaying(false)
       const step = (e.shiftKey ? 10 : 1) * (e.code === "ArrowRight" ? 1 : -1)
       this.setFrame(this.frame + step)
+      this.showPlayhead()
+    } else if ((e.key === "Home" || e.key === "End") && this.store) {
+      e.preventDefault()
+      this.setPlaying(false)
+      this.glide = null
+      this.setFrame(e.key === "Home" ? 0 : this.store.length - 1)
+      this.showPlayhead()
     }
+  }
+
+  // Stepped by a key off the part of the timeline in view (zoomed in): the view goes along, so you see where it is
+  showPlayhead() {
+    const body = this.tlBodyTarget
+    const x = this.px(this.frame), view = body.clientWidth
+    if (x < body.scrollLeft + 16 || x > body.scrollLeft + view - 16) body.scrollLeft = Math.max(0, x - view / 2)
   }
 
   // Timeline scrubbing
@@ -2882,9 +3806,24 @@ export default class extends Controller {
     try { track.setPointerCapture(e.pointerId) } catch { /* not a live pointer */ }
     this.scrubTo(e.clientX, true)
     let dragged = false
+    // A clip dragged sideways goes to another play: it follows the pointer, the play it would join lit up above
+    const held = e.target.closest(".clip") ? this.clipEls?.find(c => c.el === e.target.closest(".clip") && !c.add) : null
+    let moving = false, dropAt = null
     const move = ev => {
       if (!dragged && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return // a click's jitter: the glide goes on
       dragged = true
+      if (held && (moving || Math.abs(ev.clientX - x0) > 8)) {
+        moving = true
+        this.glide = null
+        held.el.classList.add("clip--moving")
+        held.el.style.transform = `translateX(${ev.clientX - x0}px)`
+        dropAt = this.moveTarget(held, ev.clientX)
+        for (const b of this.playEls ?? []) {
+          b.el.classList.toggle("tl__playblock--drop", b.section === dropAt?.section && !dropAt.after)
+          b.el.classList.toggle("tl__playblock--dropafter", b.section === dropAt?.section && !!dropAt.after)
+        }
+        return
+      }
       this.scrubTo(ev.clientX)
     }
     const up = ev => {
@@ -2892,7 +3831,15 @@ export default class extends Controller {
       track.removeEventListener("pointerup", up)
       track.removeEventListener("pointercancel", up)
       this.scrubbing = false
-      const click = ev.type === "pointerup" && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5
+      if (moving) {
+        held.el.classList.remove("clip--moving")
+        held.el.style.transform = ""
+        for (const b of this.playEls ?? []) b.el.classList.remove("tl__playblock--drop", "tl__playblock--dropafter")
+        if (ev.type === "pointerup" && dropAt) this.moveAnimation(held, dropAt)
+        return
+      }
+      // On the ruler, only the playhead moves: whatever's picked or open stays as it is
+      const click = ev.type === "pointerup" && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5 && !e.target.closest(".tl__rulerbox")
       if (click) this.pickSpot(e.target, ev.clientX) // a lane's empty space picks a spot to add to; a clip lets it go
       if (click && line) this.pickLine({ params: { line } })
       if (click) this.editClipAt(e.target)
@@ -2901,6 +3848,61 @@ export default class extends Controller {
     track.addEventListener("pointermove", move)
     track.addEventListener("pointerup", up)
     track.addEventListener("pointercancel", up)
+  }
+
+  // Where a clip dragged to x would go: { section, line, after }. On a play, it joins that play; on a wait, or past
+  // the end, it gets a new play of its own just after (after: true). Not its own play, and not before the line that
+  // makes its thing. One inside a LaggedStart can go too: out of the group, which keeps the rest.
+  moveTarget(clip, clientX) {
+    const secs = this.store?.sections ?? []
+    if (!secs.length) return null
+    const raw = ((clientX - this.timelineTarget.getBoundingClientRect().left) / this.pps) * this.store.fps
+    let i = secs.findIndex(s => raw >= s.start && raw < s.end)
+    if (i < 0 && raw >= secs.at(-1).end) i = secs.length - 1
+    const sec = secs[i]
+    if (!sec) return null
+    const after = !sec.clips.length || raw >= secs.at(-1).end
+    if (sec.line === clip.line) return null
+    const lane = this.laneData?.find(l => l.name === clip.lane)
+    if (!lane || lane.unnamed || (lane.line && lane.line > sec.line)) return null
+    const from = this.editor?.animationsAt(clip.line)
+    if (!from?.anims[this.matchAnimation(from.anims, clip)]) return null
+    if (!after && !this.editor.animationsAt(sec.line)?.anims.length) return null
+    return { section: i, line: sec.line, after }
+  }
+
+  // An animation out of its play (or its group) and into another, or into a new play after a line, as one edit (one
+  // undo puts it back): the play it left goes if it's left empty, and its clip's bar opens where it landed
+  moveAnimation(clip, { line: toLine, after = false }) {
+    const editor = this.editor, doc = editor?.view.state.doc
+    const from = editor?.animationsAt(clip.line)
+    const a = from?.anims[this.matchAnimation(from.anims, clip)]
+    if (!a) return false
+    const out = this.playWithout(from, x => x === a)
+    if (!out) return false
+    const text = doc.sliceString(a.from, a.to)
+    let put, landed
+    if (after) {
+      // A new play under the statement there (all of it, if it runs over lines), indented as it is
+      const end = editor.statementLines(toLine)?.[1] ?? toLine
+      const indent = doc.line(toLine).text.match(/^\s*/)[0]
+      put = { from: doc.line(end).to, to: doc.line(end).to, insert: `\n${indent}self.play(${text})` }
+      landed = end + 1
+    } else {
+      const to = editor.animationsAt(toLine)
+      if (!to) return false
+      const last = to.play.items.filter(i => !i.name).at(-1)
+      put = { from: last.to, to: last.to, insert: `, ${text}` }
+      landed = toLine
+    }
+    const leftLast = doc.lineAt(from.play.close).number
+    editor.change([out.empty ? this.dropStatement(from.line, leftLast) : out, put].sort((x, y) => x.from - y.from))
+    // Where it landed now: lines fewer if the play it left, above it, went
+    if (out.empty && from.line < landed) landed -= leftLast - from.line + 1
+    this.editNewClip = { lane: clip.lane, line: landed }
+    clearTimeout(this.newClipTimer)
+    this.newClipTimer = setTimeout(() => { this.newClip = this.editNewClip = null }, 15000)
+    return true
   }
 
   // Canvas <-> code
@@ -2913,7 +3915,7 @@ export default class extends Controller {
   hover(e) {
     const line = this.lineAtStage(e)
     if (!this.retiming) this.peekWhenStill(line)
-    this.stageTarget.style.cursor = line ? "pointer" : "default"
+    if (!this.stageDrag?.moved) this.stageTarget.style.cursor = !line ? "default" : this.laneData?.some(l => l.line === line && !l.unnamed) ? "grab" : "pointer"
     const tip = this.tooltipTarget
     tip.hidden = !line || !this.editor
     if (tip.hidden) return
@@ -2931,11 +3933,90 @@ export default class extends Controller {
     this.unpeekSoon()
   }
 
+  // A named thing in the preview dragged: it follows the pointer, and let go, where it starts is moved by as much (to
+  // a tenth of a unit) on the line that makes it: the .move_to() or .shift() that ends it changed, if it has a value,
+  // or a .shift() put there. One undo puts it back.
+  stageDown(e) {
+    if (e.button !== 0 || !this.editor || this.retiming) return
+    const line = this.lineAtStage(e)
+    const lane = line && this.laneData?.find(l => l.line === line && !l.unnamed)
+    if (!lane || !this.editor.madeAt(line, lane.name)) return
+    const r = this.stageTarget.getBoundingClientRect(), unit = r.width / ((8 * 16) / 9) // CSS px to a unit
+    const drag = { line, name: lane.name, x: e.clientX, y: e.clientY, dx: 0, dy: 0, moved: false }
+    const move = ev => {
+      if (!drag.moved && Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) < 4) return
+      if (!drag.moved) { drag.moved = true; if (this.playing) this.setPlaying(false); this.tooltipTarget.hidden = true }
+      drag.dx = Math.round(((ev.clientX - drag.x) / unit) * 10) / 10
+      drag.dy = Math.round((-(ev.clientY - drag.y) / unit) * 10) / 10
+      this.stageTarget.style.cursor = "grabbing"
+      this.dirty = true
+    }
+    const up = ev => {
+      removeEventListener("pointermove", move)
+      removeEventListener("pointerup", up)
+      removeEventListener("pointercancel", up)
+      this.stageTarget.style.cursor = "grab"
+      if (!drag.moved) { this.stageDrag = null; return }
+      this.stageDragged = true
+      setTimeout(() => { this.stageDragged = false }, 0) // a click comes straight after, or not at all
+      if (ev.type !== "pointerup" || (!drag.dx && !drag.dy) || !this.moveThing(drag)) { this.stageDrag = null; this.dirty = true; return }
+      drag.code = this.editor.code // held where it was let go until a bake of this code is on screen
+      this.openMakeMenu(drag.name, drag.line)
+      if (!this.playing) this.requestSeek(this.editor.code, this.frame)
+    }
+    this.stageDrag = drag
+    addEventListener("pointermove", move)
+    addEventListener("pointerup", up)
+    addEventListener("pointercancel", up)
+  }
+
+  // The middle of what's made on a line once it's on screen (units): at the end of the clip that brings it in (a
+  // Write or Create part-way through draws only some of it), else the first frame it's in. Null if it never is.
+  startCenter(line, name) {
+    const frames = this.store?.frames ?? []
+    const intro = this.clipEls?.find(c => c.lane === name && c.creates)
+    const at = intro ? (intro.add ? intro.start : intro.end - 1) : -1
+    for (const f of at >= 0 && frames[at] ? [frames[at], ...frames] : frames) {
+      const mine = [...this.renderer.items(f)].filter(it => it.line === line)
+      if (!mine.length) continue
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+      for (const it of mine) for (let i = 0; i < it.n; i++) {
+        const x = f[it.offset + i * 2], y = f[it.offset + i * 2 + 1]
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y)
+      }
+      if (x0 <= x1) return [(x0 + x1) / 2, (y0 + y1) / 2]
+    }
+    return null
+  }
+
+  // Where a thing starts, moved by { dx, dy } units, in the code that makes it (stageDown)
+  moveThing({ line, name, dx, dy }) {
+    const m = this.editor.madeAt(line, name)
+    if (!m) return false
+    const add = v => vectorCode([Number((v[0] + dx).toFixed(2)), Number((v[1] + dy).toFixed(2))])
+    const valueOf = meth => {
+      const arg = meth?.args.items.find(i => !i.name)
+      const v = arg && evaluate(arg.text)
+      return Array.isArray(v) ? { arg, v } : null
+    }
+    // Only the last one counts (a .move_to() before a .next_to() places nothing)
+    const last = m.methods.at(-1), at = ["move_to", "shift"].includes(last?.name) ? valueOf(last) : null
+    const change = at ? { from: at.arg.from, to: at.arg.to, insert: add(at.v) } : { from: m.end, to: m.end, insert: `.shift(${add([0, 0])})` }
+    this.editor.change(change)
+    return true
+  }
+
   // Clicking something in the preview: its line, the way clicking a clip goes to one (a glide, not a jump), whether
   // or not the pointer rested on it long enough to peek
+  // A named thing clicked is picked as its name is: its bar opens (what it's made with, where it starts) and its row
+  // comes into view; a part of one (a word in a group) goes to its line.
   jump(e) {
+    if (this.stageDragged) { this.stageDragged = false; return } // the end of a drag, not a click
     const line = this.lineAtStage(e)
-    if (line) this.pickLine({ params: { line } })
+    if (!line) return
+    this.pickLine({ params: { line } })
+    const lane = this.laneData?.find(l => l.line === line && !l.unnamed)
+    if (lane && this.editor?.madeAt(line, lane.name)) this.openMakeMenu(lane.name, line)
   }
 }
 
@@ -2979,6 +4060,81 @@ function growIn(...els) {
 // A name Python would take for a variable (not a keyword, which would break the code)
 const PY_KEYWORDS = new Set(("False None True and as assert async await break class continue def del elif else except " +
   "finally for from global if import in is lambda nonlocal not or pass raise return try while with yield").split(" "))
+const THUMB_KEY = "manimator:thumb:"
+const PY_BUILTINS = new Set(("abs all any bool dict enumerate filter float int len list map max min print range " +
+  "reversed round set sorted str sum tuple type zip self").split(" "))
+// What an error's "Did you mean: 'right'?" would change: the word it's about (the last one quoted before it) wherever it
+// stands alone on the error's line, or null if it isn't there to change
+function suggestedFix(message, doc, line) {
+  // A line that makes an animation and drops it, or names self.play without its brackets: the line itself, finished
+  const dropped = /made but never played: put it inside self\.play/.test(message ?? ""), named = /is named but not run: it needs brackets/.test(message ?? "")
+  if ((dropped || named) && doc && line >= 1 && line <= doc.lines) {
+    // The whole statement (FadeOut(\n circle,\n) over several lines), up to any comment after it
+    const rows = statementLines(doc, line), first = rows[0], last = rows.at(-1)
+    const start = first.from + first.text.length - first.text.trimStart().length
+    const end = last.from + codeLength(last.text)
+    const code = doc.sliceString(start, end).replace(/\s+/g, " ").trim()
+    if (end > start) {
+      return dropped
+        ? { label: "Put it in self.play(…)", title: `Play it: self.play(${code})`, changes: [{ from: start, insert: "self.play(" }, { from: end, insert: ")" }] }
+        : { label: "Add ()", title: `Run it: ${code}()`, changes: { from: end, insert: "()" } }
+    }
+  }
+  // A number in quotes ("2" is text, not a number): each "2" on the line loses its quotes
+  const text = /(?:^|: )((["'])(-?\d+(?:\.\d+)?)\2) is text, not a number/.exec(message ?? "")
+  if (text && doc && line >= 1 && line <= doc.lines) {
+    const lit = text[1], changes = []
+    for (const l of statementLines(doc, line))
+      for (let i = l.text.indexOf(lit); i >= 0; i = l.text.indexOf(lit, i + lit.length))
+        changes.push({ from: l.from + i, to: l.from + i + lit.length, insert: text[3] })
+    if (changes.length) return { from: lit, to: text[3], changes, at: doc.lineAt(changes[0].from).number, label: `Use ${text[3]}`,
+      title: `Take the quotes off ${lit} on line ${doc.lineAt(changes[0].from).number}` }
+  }
+  const m = /^(.*)Did you mean:? '(\w+)'\?/s.exec(message ?? "")
+  const from = m && [...m[1].matchAll(/'(\w+)'/g)].at(-1)?.[1]
+  if (!from || !doc || line < 1 || line > doc.lines) return null
+  // Python names a statement by its first line: a call spread over several (Circle(\n color=…,\n fil_opacity=…)) is
+  // looked through to its closing bracket for the word, and the cursor goes where it was
+  const rows = statementLines(doc, line), changes = []
+  for (const l of rows)
+    for (const w of l.text.matchAll(new RegExp(`("[^"]*"|'[^']*')|\\b${from}\\b`, "g")))
+      if (!w[1]) changes.push({ from: l.from + w.index, to: l.from + w.index + from.length, insert: m[2] }) // not inside a string: Text("circel") stays
+  // A colour given as a string ("bleu") whose fix is a constant (BLUE): the string, quotes and all, becomes the name
+  if (!changes.length && /^[A-Z][A-Z_0-9]*$/.test(m[2]))
+    for (const l of rows)
+      for (const w of l.text.matchAll(new RegExp(`(["'])${from}\\1`, "g")))
+        changes.push({ from: l.from + w.index, to: l.from + w.index + w[0].length, insert: m[2] })
+  if (!changes.length) return null
+  const at = doc.lineAt(changes[0].from).number
+  return { from, to: m[2], changes, at, title: `Change ${from} to ${m[2]} on line ${at}` }
+}
+
+// How long a line's code is, without a comment after it ("#" outside strings) or the spaces before one
+function codeLength(text) {
+  let quote = null
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (quote) { if (c === "\\") i++; else if (c === quote) quote = null }
+    else if (c === '"' || c === "'") quote = c
+    else if (c === "#") return text.slice(0, i).trimEnd().length
+  }
+  return text.trimEnd().length
+}
+
+// The lines of the statement that starts on `line`: on to the one that closes every bracket it opens (strings and
+// comments skipped), at most 40
+function statementLines(doc, line) {
+  const rows = []
+  let depth = 0
+  for (let n = line; n <= Math.min(doc.lines, line + 40); n++) {
+    const l = doc.line(n)
+    rows.push(l)
+    for (const t of l.text.replace(/("[^"]*"|'[^']*')/g, "").replace(/#.*/, "")) depth += "([{".includes(t) ? 1 : ")]}".includes(t) ? -1 : 0
+    if (depth <= 0) break
+  }
+  return rows
+}
+
 function isIdentifier(text) {
   return /^[A-Za-z_][A-Za-z0-9_]*$/.test(text) && !PY_KEYWORDS.has(text)
 }

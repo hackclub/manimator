@@ -125,10 +125,10 @@ export class Renderer {
           ctx.stroke()
         }
       }
-      if (it.line && (it.line === hl.hoverLine || it.line === hl.cursorLine)) overlays.push(it)
+      if (it.line && it.line === hl.hoverLine) overlays.push(it) // only what the pointer is resting on
     }
-    for (const it of overlays) this.drawOverlay(frame, it, it.line === hl.hoverLine)
-    if (hl.focus?.line) this.drawFocus(frame, hl.focus)
+    for (const it of overlays) this.drawOverlay(frame, it, true)
+    if (hl.focus?.line && hl.focus.line === hl.overLine) this.drawFocus(frame, hl.focus) // a menu's thing, while its clip is under the pointer
   }
 
   // The thing a timeline menu is changing: a box around everything made on its line, and a tag naming what changes

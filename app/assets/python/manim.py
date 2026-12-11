@@ -16,6 +16,7 @@ kind 0 = cubic bezier path (points come in groups of 4), kind 1 = text box
 """
 
 import copy as _copy
+import difflib
 import inspect
 import json
 import math
@@ -56,6 +57,10 @@ FRAME_X_RADIUS = FRAME_WIDTH / 2
 FRAME_Y_RADIUS = FRAME_HEIGHT / 2
 
 WHITE = "#FFFFFF"
+# Text's weight= and slant=, as manim names them (accepted; the preview draws one weight)
+THIN, ULTRALIGHT, LIGHT, BOOK, NORMAL, MEDIUM = "THIN", "ULTRALIGHT", "LIGHT", "BOOK", "NORMAL", "MEDIUM"
+SEMIBOLD, BOLD, ULTRABOLD, HEAVY, ULTRAHEAVY = "SEMIBOLD", "BOLD", "ULTRABOLD", "HEAVY", "ULTRAHEAVY"
+ITALIC, OBLIQUE = "ITALIC", "OBLIQUE"
 BLACK = "#000000"
 GRAY = GREY = "#888888"
 LIGHT_GRAY = LIGHT_GREY = "#BBBBBB"
@@ -101,7 +106,17 @@ def color_to_rgb(c):
         h = c.lstrip("#")
         if len(h) == 3:
             h = "".join(ch * 2 for ch in h)
-        return np.array([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)])
+        if len(h) == 6 and all(ch in "0123456789abcdefABCDEF" for ch in h):
+            return np.array([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)])
+        # A colour by name, as a string ("red", "light_grey"): the constant of that name. Anything else is said
+        # plainly, with the nearest name, not as int()'s "invalid literal for base 16"
+        names = {k: v for k, v in globals().items() if k.isupper() and isinstance(v, str) and v.startswith("#")}
+        key = c.strip().upper().replace(" ", "_")
+        if key in names:
+            return color_to_rgb(names[key])
+        near = difflib.get_close_matches(key, sorted(names), n=1, cutoff=0.6)
+        hint = f" Did you mean '{near[0]}'?" if near else ""
+        raise ValueError(f"{c!r} isn't a colour: use a name like BLUE (no quotes) or a hex code like \"#58C4DD\".{hint}")
     arr = np.array(c, dtype=float)
     if arr.max() > 1:
         arr = arr / 255
@@ -137,6 +152,23 @@ def color_gradient(colors, n):
         j = min(int(t), len(rgbs) - 2)
         out.append(rgb_to_hex(rgbs[j] * (1 - (t - j)) + rgbs[j + 1] * (t - j)))
     return out
+
+
+def average_color(*colors):
+    return rgb_to_hex(np.mean([color_to_rgb(c) for c in colors], axis=0))
+
+
+def invert_color(color):
+    return rgb_to_hex(1 - color_to_rgb(color))
+
+
+def random_color():
+    import random
+    return random.choice([v for k, v in globals().items() if k.isupper() and k.endswith(("_A", "_B", "_C", "_D", "_E"))])
+
+
+def random_bright_color():
+    return interpolate_color(random_color(), WHITE, 0.5)
 
 
 def interpolate(a, b, alpha):
@@ -289,6 +321,74 @@ def ease_out_bounce(t):
     return n1 * t * t + 0.984375
 
 
+def wiggle(t, wiggles=2):
+    return there_and_back(t) * math.sin(wiggles * PI * t)
+
+
+def lingering(t):
+    return min(max(t / 0.8, 0), 1)  # the whole move in the first 80%, then still
+
+
+def exponential_decay(t, half_life=0.1):
+    return 1 - math.exp(-t / half_life)
+
+
+def running_start(t, pull_factor=-0.5):
+    # a little back first, then on (a cubic Bezier through 0, 0, pull, pull, 1, 1, 1)
+    c = [0, 0, pull_factor, pull_factor, 1, 1, 1]
+    n = len(c) - 1
+    return sum(math.comb(n, k) * (1 - t) ** (n - k) * t ** k * c[k] for k in range(n + 1))
+
+
+def not_quite_there(func=smooth, proportion=0.7):
+    return lambda t, *a, **k: proportion * func(t, *a, **k)
+
+
+def squish_rate_func(func, a=0.4, b=0.6):
+    def squished(t):
+        if a == b:
+            return float(t >= a)
+        return func(min(max((t - a) / (b - a), 0), 1))
+    return squished
+
+
+def _ease(name, fn):
+    globals()[name] = fn
+    fn.__name__ = name
+
+
+_C1, _C2, _C3, _C4, _C5 = 1.70158, 1.70158 * 1.525, 2.70158, TAU / 3, TAU / 4.5
+for _n, _f in {
+    "ease_in_sine": lambda t: 1 - math.cos(t * PI / 2),
+    "ease_out_sine": lambda t: math.sin(t * PI / 2),
+    "ease_in_quad": lambda t: t * t,
+    "ease_out_quad": lambda t: 1 - (1 - t) ** 2,
+    "ease_in_out_quad": lambda t: 2 * t * t if t < 0.5 else 1 - (-2 * t + 2) ** 2 / 2,
+    "ease_in_out_cubic": lambda t: 4 * t ** 3 if t < 0.5 else 1 - (-2 * t + 2) ** 3 / 2,
+    "ease_in_quart": lambda t: t ** 4,
+    "ease_out_quart": lambda t: 1 - (1 - t) ** 4,
+    "ease_in_out_quart": lambda t: 8 * t ** 4 if t < 0.5 else 1 - (-2 * t + 2) ** 4 / 2,
+    "ease_in_quint": lambda t: t ** 5,
+    "ease_out_quint": lambda t: 1 - (1 - t) ** 5,
+    "ease_in_out_quint": lambda t: 16 * t ** 5 if t < 0.5 else 1 - (-2 * t + 2) ** 5 / 2,
+    "ease_in_expo": lambda t: 0 if t == 0 else 2 ** (10 * t - 10),
+    "ease_out_expo": lambda t: 1 if t == 1 else 1 - 2 ** (-10 * t),
+    "ease_in_out_expo": lambda t: 0 if t == 0 else 1 if t == 1 else (2 ** (20 * t - 10) / 2 if t < 0.5 else (2 - 2 ** (-20 * t + 10)) / 2),
+    "ease_in_circ": lambda t: 1 - math.sqrt(1 - t * t),
+    "ease_out_circ": lambda t: math.sqrt(1 - (t - 1) ** 2),
+    "ease_in_out_circ": lambda t: (1 - math.sqrt(1 - (2 * t) ** 2)) / 2 if t < 0.5 else (math.sqrt(1 - (-2 * t + 2) ** 2) + 1) / 2,
+    "ease_in_back": lambda t: _C3 * t ** 3 - _C1 * t * t,
+    "ease_out_back": lambda t: 1 + _C3 * (t - 1) ** 3 + _C1 * (t - 1) ** 2,
+    "ease_in_out_back": lambda t: ((2 * t) ** 2 * ((_C2 + 1) * 2 * t - _C2)) / 2 if t < 0.5 else ((2 * t - 2) ** 2 * ((_C2 + 1) * (t * 2 - 2) + _C2) + 2) / 2,
+    "ease_in_elastic": lambda t: t if t in (0, 1) else -(2 ** (10 * t - 10)) * math.sin((t * 10 - 10.75) * _C4),
+    "ease_out_elastic": lambda t: t if t in (0, 1) else 2 ** (-10 * t) * math.sin((t * 10 - 0.75) * _C4) + 1,
+    "ease_in_out_elastic": lambda t: t if t in (0, 1) else (-(2 ** (20 * t - 10) * math.sin((20 * t - 11.125) * _C5)) / 2 if t < 0.5 else (2 ** (-20 * t + 10) * math.sin((20 * t - 11.125) * _C5)) / 2 + 1),
+    "ease_in_bounce": lambda t: 1 - ease_out_bounce(1 - t),
+    "ease_in_out_bounce": lambda t: (1 - ease_out_bounce(1 - 2 * t)) / 2 if t < 0.5 else (1 + ease_out_bounce(2 * t - 1)) / 2,
+}.items():
+    _ease(_n, _f)
+
+
 class rate_functions:
     linear = staticmethod(linear)
     smooth = staticmethod(smooth)
@@ -300,6 +400,16 @@ class rate_functions:
     ease_out_cubic = staticmethod(ease_out_cubic)
     ease_in_cubic = staticmethod(ease_in_cubic)
     ease_out_bounce = staticmethod(ease_out_bounce)
+    wiggle = staticmethod(wiggle)
+    lingering = staticmethod(lingering)
+    exponential_decay = staticmethod(exponential_decay)
+    running_start = staticmethod(running_start)
+    not_quite_there = staticmethod(not_quite_there)
+    squish_rate_func = staticmethod(squish_rate_func)
+
+
+for _n in [k for k in globals() if k.startswith("ease_")]:
+    setattr(rate_functions, _n, staticmethod(globals()[_n]))
 
 
 # ---------------------------------------------------------------------------
@@ -321,6 +431,13 @@ def _user_frame():
             return f
         f = f.f_back
     return None
+
+
+def _made_line():
+    """Where a thing is made, as the timeline sees it: the line of construct() running now (grid_b = grid(...), not
+    the line inside the helper grid() that builds it), else the user's code nearest."""
+    f = _construct_frame()
+    return f.f_lineno if f is not None else _user_line()
 
 
 def _construct_frame():
@@ -345,10 +462,22 @@ def _lane(mob, frame):
     return mob.name, mob
 
 
+def _leaves(anim, t0, t1):
+    """Each animation inside a group (LaggedStart, Succession…), with when it runs, in seconds into the play: a
+    group's are staggered through its time."""
+    if isinstance(anim, AnimationGroup) and anim.animations and anim.max_end > 0:
+        for a, (s, e) in zip(anim.animations, anim.timings):
+            yield from _leaves(a, t0 + (t1 - t0) * s / anim.max_end, t0 + (t1 - t0) * e / anim.max_end)
+    else:
+        yield anim, t0, t1
+
+
 def _targets(anim):
     """The mobjects an animation acts on, looking through groups."""
     if isinstance(anim, AnimationGroup):
         return [m for a in anim.animations for m in _targets(a)]
+    if getattr(anim, "lane_target", None) is not None:  # Circumscribe, Flash: on what they point out
+        return [anim.lane_target]
     return [anim.mobject] if anim.mobject is not None and not isinstance(anim, Wait) else []
 
 
@@ -356,10 +485,70 @@ def _targets(anim):
 # Mobjects
 # ---------------------------------------------------------------------------
 
+# Keywords manim's things take that nothing here does (the shim lets them be)
+_MANIM_KWARGS = {
+    "sheen_factor", "sheen_direction", "z_index", "name", "background_stroke_width", "background_stroke_color",
+    "background_stroke_opacity", "joint_type", "cap_style", "line_spacing", "slant", "disable_ligatures", "tex_template",
+    "arg_separator", "substrings_to_isolate", "tex_to_color_map", "t2c", "t2f", "t2s", "t2w", "gradient", "dim",
+    "target", "shade_in_3d", "tip_shape", "tip_style", "should_center", "unit", "include_sign", "group_with_commas",
+    "edge_to_fix", "use_svg_cache", "make_smooth_after_applying_functions", "close_new_points",
+    "tolerance_for_point_equality", "n_points_per_cubic_curve", "max_stroke_width_to_length_ratio", "mob_class",
+    "fill_color", "stroke_color", "stroke_opacity", "fill_opacity", "stroke_width", "color", "height", "width",
+    # ...and animations
+    "suspend_mobject_updating", "remover", "introducer", "reverse_rate_function", "use_override", "path_func",
+    "_on_finish", "group", "path_arc_axis", "path_arc_centers", "replace_mobject_with_target_in_scene",
+}
+
+# What a thing's making takes, by keyword: every __init__ up its classes (cached per class)
+_KNOWN_KWARGS = {}
+_ALL_KWARGS = None  # every keyword any thing here takes
+
+
+def _init_kwargs(cls):
+    known = _KNOWN_KWARGS.get(cls)
+    if known is None:
+        known = set()
+        for k in cls.__mro__:
+            init = k.__dict__.get("__init__")
+            if init:
+                known |= {n for n, p in inspect.signature(init).parameters.items()
+                          if p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY) and n != "self"}
+        _KNOWN_KWARGS[cls] = known
+    return known
+
+
+def _kwarg_typos(cls, kwargs):
+    """A keyword that's no word manim uses but one slip from one this thing takes (fill_opacty) raises, as manim itself
+    would, naming the one meant. A real word (height on a Text, sheen_factor) is let be: manim may take it somewhere the
+    shim doesn't draw, and stopping a scene that runs in manim would be worse than missing a slip."""
+    global _ALL_KWARGS
+    if not kwargs:
+        return
+    known = _init_kwargs(cls)
+    if _ALL_KWARGS is None:
+        everything, todo = set(), [Mobject, Animation]
+        while todo:
+            c = todo.pop()
+            everything |= _init_kwargs(c)
+            todo.extend(c.__subclasses__())
+        _ALL_KWARGS = everything | _MANIM_KWARGS
+    for key in kwargs:
+        if key in known or key in _ALL_KWARGS:
+            continue
+        near = difflib.get_close_matches(key, sorted(known), n=1, cutoff=0.8)
+        if near:
+            raise TypeError(f"{cls.__name__}() got an unexpected keyword argument '{key}'. Did you mean '{near[0]}'?")
+
+
 class Mobject:
     drawable = False
+    z_index = 0  # drawn over what has less, whatever the order they were added in (manim's rule)
+    _behind = False  # drawn before the mobject it's part of, not after (a background rectangle)
 
     def __init__(self, color=None, **kwargs):
+        _kwarg_typos(type(self), kwargs)
+        if kwargs.get("z_index"):
+            self.z_index = kwargs["z_index"]
         self.points = np.zeros((0, 3))
         self.submobjects = []
         self.updaters = []
@@ -369,7 +558,7 @@ class Mobject:
         self.stroke_rgba = np.array([1.0, 1.0, 1.0, 1.0])
         self.fill_rgba = np.array([1.0, 1.0, 1.0, 0.0])
         self.stroke_width = 0.0
-        self._src = _user_line()
+        self._src = _made_line()
         self.name = type(self).__name__
 
     # --- family ---------------------------------------------------------
@@ -408,7 +597,9 @@ class Mobject:
         return len(self.submobjects)
 
     def copy(self):
-        return _copy.deepcopy(self)
+        new = _copy.deepcopy(self)
+        new._lane_from = (self, "copy of")  # an unnamed copy's lane is named for what it copies
+        return new
 
     def __deepcopy__(self, memo):
         cls = self.__class__
@@ -417,6 +608,8 @@ class Mobject:
         for k, v in self.__dict__.items():
             if k == "updaters":
                 new.updaters = list(v)
+            elif k == "_lane_from":
+                new._lane_from = v  # points at the original; never a copy of it
             elif callable(v) and not isinstance(v, Mobject):
                 setattr(new, k, v)
             elif isinstance(v, np.ndarray):
@@ -444,6 +637,21 @@ class Mobject:
 
     def get_center(self):
         return self.get_critical_point(ORIGIN)
+
+    def get_boundary_point(self, direction):
+        """The point of its outline furthest that way (the top of a circle for UP, not its box's corner)."""
+        # Points on the curves themselves: a curve's handles lie off it (a circle's top has two, either side)
+        pts = [m.point_from_proportion(a) for m in self.family_members_with_points()
+               if hasattr(m, "point_from_proportion") for a in np.linspace(0, 1, 361)]
+        pts = np.array(pts) if pts else self.get_all_points()
+        if len(pts) == 0:
+            return self.get_center()
+        d = _vec(direction)
+        best = pts @ d
+        top = best.max()
+        # several as far (a square's side, for UP): the middle of them, as manim gives
+        tied = pts[best >= top - 1e-6]
+        return (tied.min(axis=0) + tied.max(axis=0)) / 2
 
     def get_top(self):
         return self.get_critical_point(UP)
@@ -597,6 +805,137 @@ class Mobject:
     def set_height(self, h, **kwargs):
         return self.scale_to_fit_height(h, **kwargs)
 
+    def stretch_to_fit_width(self, w, **kwargs):
+        cur = self.get_width()
+        return self.stretch(w / cur, 0, **kwargs) if cur else self
+
+    def stretch_to_fit_height(self, h, **kwargs):
+        cur = self.get_height()
+        return self.stretch(h / cur, 1, **kwargs) if cur else self
+
+    def get_z(self):
+        return self.get_center()[2]
+
+    def set_z(self, z):
+        return self.shift(OUT * (z - self.get_z()))
+
+    def get_zenith(self):
+        return self.get_critical_point(OUT)
+
+    def get_nadir(self):
+        return self.get_critical_point(IN)
+
+    def get_start_and_end(self):
+        return self.get_start(), self.get_end()
+
+    def length_over_dim(self, dim):
+        lo, hi = self._bbox()
+        return hi[dim] - lo[dim]
+
+    def has_points(self):
+        return len(self.points) > 0
+
+    def get_num_points(self):
+        return len(self.points)
+
+    def apply_function(self, function, **kwargs):
+        for m in self.get_family():
+            if len(m.points):
+                m.points = np.array([function(p) for p in m.points], dtype=float)
+        return self
+
+    def apply_matrix(self, matrix, about_point=ORIGIN, **kwargs):
+        full = np.identity(3)
+        mat = np.array(matrix, dtype=float)
+        full[:mat.shape[0], :mat.shape[1]] = mat
+        about = _vec(about_point)
+        return self.apply_function(lambda p: about + full @ (p - about))
+
+    def rotate_about_origin(self, angle, axis=OUT):
+        return self.rotate(angle, axis, about_point=ORIGIN)
+
+    def add_to_back(self, *mobjects):
+        self.submobjects = list(mobjects) + [m for m in self.submobjects if m not in mobjects]
+        return self
+
+    def set_submobjects(self, submobject_list):
+        self.submobjects = list(submobject_list)
+        return self
+
+    def invert(self, recursive=False):
+        self.submobjects.reverse()
+        if recursive:
+            for s in self.submobjects:
+                s.invert(True)
+        return self
+
+    def shuffle(self, recurse=False):
+        import random
+        random.shuffle(self.submobjects)
+        if recurse:
+            for s in self.submobjects:
+                s.shuffle(True)
+        return self
+
+    def sort(self, point_to_num_func=lambda p: p[0], submob_func=None):
+        key = submob_func or (lambda m: point_to_num_func(m.get_center()))
+        self.submobjects.sort(key=key)
+        return self
+
+    def reverse_points(self):
+        for m in self.get_family():
+            m.points = m.points[::-1].copy()
+        return self
+
+    def suspend_updating(self, recursive=True):
+        for m in (self.get_family() if recursive else [self]):
+            m._updating_suspended = True
+        return self
+
+    def resume_updating(self, recursive=True):
+        for m in (self.get_family() if recursive else [self]):
+            m._updating_suspended = False
+        return self
+
+    def get_fill_color(self):
+        return rgb_to_hex(self.fill_rgba[:3])
+
+    def get_stroke_color(self):
+        return rgb_to_hex(self.stroke_rgba[:3])
+
+    def get_stroke_width(self):
+        return self.stroke_width
+
+    def get_stroke_opacity(self):
+        return float(self.stroke_rgba[3])
+
+    # Another mobject's size, place or look, taken on
+    def match_width(self, mobject, stretch=False, **kwargs):
+        fit = self.stretch_to_fit_width if stretch else self.scale_to_fit_width
+        return fit(mobject.get_width(), **kwargs)
+
+    def match_height(self, mobject, stretch=False, **kwargs):
+        fit = self.stretch_to_fit_height if stretch else self.scale_to_fit_height
+        return fit(mobject.get_height(), **kwargs)
+
+    def match_x(self, mobject, direction=ORIGIN):
+        side = _vec(direction) * np.array([1, 0, 0])  # an edge given: that edge of each lined up, else the centres
+        return self.align_to(mobject, side) if np.any(side) else self.set_x(mobject.get_x())
+
+    def match_y(self, mobject, direction=ORIGIN):
+        side = _vec(direction) * np.array([0, 1, 0])  # an edge given: that edge of each lined up, else the centres
+        return self.align_to(mobject, side) if np.any(side) else self.set_y(mobject.get_y())
+
+    def match_color(self, mobject):
+        return self.set_color(mobject.get_color())
+
+    def match_style(self, mobject, family=True):
+        pairs = zip(self.get_family(), mobject.get_family()) if family else [(self, mobject)]
+        for m, o in pairs:
+            m.fill_rgba, m.stroke_rgba = o.fill_rgba.copy(), o.stroke_rgba.copy()
+            m.stroke_width = o.stroke_width
+        return self
+
     def arrange(self, direction=RIGHT, buff=DEFAULT_MOBJECT_TO_MOBJECT_BUFFER, center=True, **kwargs):
         for a, b in zip(self.submobjects, self.submobjects[1:]):
             b.next_to(a, direction, buff, **kwargs)
@@ -674,8 +1013,27 @@ class Mobject:
     def get_fill_opacity(self):
         return float(self.fill_rgba[3])
 
-    def set_z_index(self, z):
+    def set_z_index(self, z_index_value, family=True):
+        for m in (self.get_family() if family else [self]):
+            m.z_index = z_index_value
         return self
+
+    def add_background_rectangle(self, color=None, opacity=0.75, **kwargs):
+        """A dark box behind it (part of it: it moves with it), so it reads over whatever's beneath."""
+        rect = BackgroundRectangle(self, color=color or BLACK, fill_opacity=opacity, **kwargs)
+        rect._src, rect._behind, rect.z_index = self._src, True, self.z_index
+        self.submobjects.insert(0, rect)
+        self.background_rectangle = rect
+        return self
+
+    def _draw_order(self):
+        """Its family as drawn: a part marked _behind before it, the rest after."""
+        behind = [s for s in self.submobjects if s._behind]
+        out = [d for b in behind for d in b._draw_order()] + [self]
+        for s in self.submobjects:
+            if not s._behind:
+                out.extend(s._draw_order())
+        return out
 
     # --- updaters ---------------------------------------------------------
     def add_updater(self, fn, call_updater=False):
@@ -702,6 +1060,8 @@ class Mobject:
 
     def update(self, dt=0):
         for m in self.get_family():
+            if getattr(m, "_updating_suspended", False):  # suspend_updating(): held until resume_updating()
+                continue
             for fn, wants_dt in list(m.updaters):
                 m._run_updater(fn, wants_dt, dt)
         return self
@@ -874,7 +1234,7 @@ class VMobject(Mobject):
 
     def __init__(self, color=None, stroke_color=None, stroke_width=DEFAULT_STROKE_WIDTH,
                  stroke_opacity=1.0, fill_color=None, fill_opacity=0.0, **kwargs):
-        super().__init__()
+        super().__init__(**kwargs)
         base = color_to_rgb(color if color is not None else WHITE)
         self.stroke_rgba = np.append(color_to_rgb(stroke_color) if stroke_color is not None else base,
                                      stroke_opacity)
@@ -1006,6 +1366,15 @@ class Rectangle(Polygon):
         super().__init__([w, h, 0], [-w, h, 0], [-w, -h, 0], [w, -h, 0], color=color, **kwargs)
 
 
+def _round_corners(self, radius=0.5):
+    c, w, h = self.get_center(), self.get_width(), self.get_height()
+    self.points = RoundedRectangle(width=w, height=h, corner_radius=radius).points + c
+    return self
+
+
+Rectangle.round_corners = _round_corners
+
+
 class Square(Rectangle):
     def __init__(self, side_length=2.0, **kwargs):
         super().__init__(width=side_length, height=side_length, **kwargs)
@@ -1108,11 +1477,98 @@ class DoubleArrow(Arrow):
         self.add(tip2)
 
 
+def _fit_ends(mob, start, end):
+    """Its points turned, scaled and moved so its first point is at start and its last at end."""
+    s0, e0 = mob.points[0].copy(), mob.points[-1].copy()
+    v0, v1 = e0 - s0, _vec(end) - _vec(start)
+    k = np.linalg.norm(v1) / (np.linalg.norm(v0) or 1)
+    a = math.atan2(v1[1], v1[0]) - math.atan2(v0[1], v0[0])
+    rot = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]])
+    mob.points = _vec(start) + (mob.points - s0) @ rot.T * k
+    return mob
+
+
+class ArcBetweenPoints(Arc):
+    """An arc from start to end turning anticlockwise through angle, as manim's does (so LEFT to RIGHT dips below;
+    a negative angle bends the other way)."""
+
+    def __init__(self, start, end, angle=TAU / 4, radius=None, **kwargs):
+        if radius is not None:  # manim: the angle that radius gives over this chord
+            half = np.linalg.norm(_vec(end) - _vec(start)) / 2
+            angle = math.copysign(2 * math.asin(min(half / radius, 1)), angle or 1)
+        super().__init__(radius=1, start_angle=-PI / 2 - angle / 2 if angle else 0, angle=angle or 1e-6, **kwargs)
+        if not angle:
+            self.points = _line_curve(_vec(start), _vec(end))
+        else:
+            self.points = self.points - self.points[0]
+            _fit_ends(self, start, end)
+
+
+def _tip_at(mob, end_index, length, color):
+    """An arrow tip at one end of a curve, pointing the way the curve goes there."""
+    pts = mob.points
+    tip_pt, prev = (pts[-1], pts[-2]) if end_index else (pts[0], pts[1])
+    d = tip_pt - prev
+    if not np.any(d):
+        d = tip_pt - (pts[-4] if end_index else pts[3])
+    tip = ArrowTip(length=length, color=color)
+    tip.rotate(math.atan2(d[1], d[0]), about_point=ORIGIN).shift(tip_pt)
+    tip._src = mob._src
+    return tip
+
+
+class CurvedArrow(ArcBetweenPoints):
+    def __init__(self, start_point, end_point, angle=TAU / 4, tip_length=0.3, color=WHITE, **kwargs):
+        super().__init__(start_point, end_point, angle=angle, color=color, **kwargs)
+        self.tip = _tip_at(self, 1, tip_length, color)
+        self.add(self.tip)
+
+
+class CurvedDoubleArrow(CurvedArrow):
+    def __init__(self, start_point, end_point, tip_length=0.3, color=WHITE, **kwargs):
+        super().__init__(start_point, end_point, tip_length=tip_length, color=color, **kwargs)
+        self.start_tip = _tip_at(self, 0, tip_length, color)
+        self.add(self.start_tip)
+
+
+class CubicBezier(VMobject):
+    def __init__(self, start_anchor, start_handle, end_handle, end_anchor, **kwargs):
+        super().__init__(**kwargs)
+        self.points = np.array([_vec(start_anchor), _vec(start_handle), _vec(end_handle), _vec(end_anchor)], dtype=float)
+
+
+class TangentLine(Line):
+    """A line touching a curve at alpha of the way along it (0 the start, 1 the end), length long."""
+
+    def __init__(self, vmob, alpha, length=1, d_alpha=1e-6, **kwargs):
+        a1, a2 = max(alpha - d_alpha, 0), min(alpha + d_alpha, 1)
+        p1, p2 = vmob.point_from_proportion(a1), vmob.point_from_proportion(a2)
+        u = (p2 - p1) / (np.linalg.norm(p2 - p1) or 1)
+        mid = vmob.point_from_proportion(alpha)
+        super().__init__(mid - u * length / 2, mid + u * length / 2, **kwargs)
+
+
+class Elbow(VMobject):
+    """A right-angle mark: two short sides meeting at a corner."""
+
+    def __init__(self, width=0.2, angle=0, **kwargs):
+        super().__init__(**kwargs)
+        self.set_points_as_corners([UP * width, (UP + RIGHT) * width, RIGHT * width])
+        self.rotate(angle, about_point=ORIGIN)
+
+
 class SurroundingRectangle(Rectangle):
     def __init__(self, mobject, color=YELLOW, buff=SMALL_BUFF, **kwargs):
         super().__init__(width=mobject.get_width() + 2 * buff, height=mobject.get_height() + 2 * buff,
                          color=color, **kwargs)
         self.move_to(mobject)
+
+
+class Underline(Line):
+    def __init__(self, mobject, buff=SMALL_BUFF, **kwargs):
+        super().__init__(LEFT, RIGHT, **kwargs)
+        self.scale_to_fit_width(mobject.get_width())
+        self.next_to(mobject, DOWN, buff=buff)
 
 
 class BackgroundRectangle(SurroundingRectangle):
@@ -1286,7 +1742,7 @@ class Text(Mobject):
     drawable = True
 
     def __init__(self, text, font_size=DEFAULT_FONT_SIZE, color=WHITE, font="", weight=None, **kwargs):
-        super().__init__()
+        super().__init__(**kwargs)
         self.text = str(text)
         self.font = self._font_kind()
         self.fill_rgba = np.append(color_to_rgb(color), 1.0)
@@ -1397,7 +1853,7 @@ def _tex_shapes(tex):
             _tex_cache.pop(next(iter(_tex_cache)))
     got = _tex_cache[tex]
     if isinstance(got, str):
-        raise _NoGlyph(got) if got.startswith("no glyph") else ValueError(f"LaTeX error: {got} in {tex!r}")
+        raise _NoGlyph(got) if got.startswith("no glyph") else ValueError(f"LaTeX error: {got}, in: {tex}")  # as written (a repr doubled every backslash)
     return got
 
 
@@ -1567,6 +2023,52 @@ class Tex(MathTex):
 SingleStringMathTex = MathTex
 
 
+class LabeledDot(Dot):
+    """A dot with a label inside it (the dot's made big enough to hold it)."""
+
+    def __init__(self, label, radius=None, **kwargs):
+        lab = label if isinstance(label, Mobject) else MathTex(str(label), color=BLACK)
+        if radius is None:
+            radius = 0.1 + max(lab.get_width(), lab.get_height()) / 2
+        super().__init__(radius=radius, **kwargs)
+        lab.move_to(self.get_center())
+        self.label = lab
+        self.add(lab)
+
+
+class Title(Tex):
+    """Text at the top of the frame, underlined."""
+
+    def __init__(self, *text_parts, include_underline=True, match_underline_width_to_text=False,
+                 underline_buff=MED_SMALL_BUFF, **kwargs):
+        super().__init__(*text_parts, **kwargs)
+        self.to_edge(UP)
+        if include_underline:
+            width = self.get_width() if match_underline_width_to_text else FRAME_WIDTH - 2
+            line = Line(LEFT, RIGHT).scale_to_fit_width(width).next_to(self, DOWN, buff=underline_buff)
+            line._src = self._src
+            self.underline = line
+            self.add(line)
+
+
+class BulletedList(VGroup):
+    """Items under one another, each after a bullet; list[i] is the i-th item."""
+
+    def __init__(self, *items, buff=MED_LARGE_BUFF, dot_scale_factor=2, font_size=DEFAULT_FONT_SIZE, **kwargs):
+        lines = [Tex(r"$\bullet$ " + str(item), font_size=font_size, **kwargs) for item in items]
+        for line in lines:
+            line._src = _made_line()
+        super().__init__(*lines)
+        self.arrange(DOWN, aligned_edge=LEFT, buff=buff)
+
+    def fade_all_but(self, index_or_string, opacity=0.5):
+        keep = index_or_string if isinstance(index_or_string, int) else \
+            next(i for i, m in enumerate(self.submobjects) if str(index_or_string) in m.tex_string)
+        for i, part in enumerate(self.submobjects):
+            part.set_opacity(1 if i == keep else opacity)
+        return self
+
+
 class DecimalNumber(Text):
     def __init__(self, number=0, num_decimal_places=2, include_sign=False, unit=None, **kwargs):
         self.num_decimal_places = num_decimal_places
@@ -1629,6 +2131,17 @@ class ValueTracker(Mobject):
 
     def __isub__(self, d):
         return self.increment_value(-d)
+
+
+def always_shift(mobject, direction=RIGHT, rate=0.1):
+    """Moving that way all the time, rate units a second."""
+    d = _vec(direction)
+    return mobject.add_updater(lambda m, dt: m.shift(d * rate * dt))
+
+
+def always_rotate(mobject, rate=20 * DEGREES, **kwargs):
+    """Turning all the time, rate radians a second (about its centre, unless about_point is given)."""
+    return mobject.add_updater(lambda m, dt: m.rotate(rate * dt, **kwargs))
 
 
 def always_redraw(func):
@@ -1711,6 +2224,19 @@ class Axes(VGroup):
         return g
 
     get_graph = plot
+
+    def get_graph_label(self, graph, label="f(x)", x_val=None, direction=RIGHT, buff=MED_SMALL_BUFF, color=None,
+                        dot=False, dot_config=None):
+        """A label by a plotted graph, at its right end (or at x_val), in the graph's colour."""
+        tex = label if isinstance(label, Mobject) else MathTex(label, color=color or graph.get_color())
+        if color is not None and isinstance(label, Mobject):
+            tex.set_color(color)
+        x = self.x_range[1] if x_val is None else x_val
+        point = self.c2p(x, graph.underlying_function(x))
+        tex.next_to(point, direction, buff=buff)
+        if dot:
+            tex.add(Dot(point, **(dot_config or {})))
+        return tex
 
     def get_axis_labels(self, x_label="x", y_label="y"):
         xl = (x_label if isinstance(x_label, Mobject) else MathTex(x_label, font_size=32))
@@ -1939,6 +2465,7 @@ class Animation:
     remover = False
 
     def __init__(self, mobject=None, run_time=1.0, rate_func=smooth, lag_ratio=0.0, **kwargs):
+        _kwarg_typos(type(self), kwargs)  # Create(c, run_tim=2): stopped, not a second-long Create
         self.mobject = mobject
         self.run_time = run_time
         self.rate_func = rate_func
@@ -2094,6 +2621,8 @@ class Transform(Animation):
     def clean_up(self, scene):
         if self.replace:
             scene.replace(self.mobject, self.target_mobject)
+        if self.remover:  # FadeOut and the like: gone from the scene once done, as Animation.clean_up has it
+            scene.remove(self.mobject)
 
     def label(self):
         # The Transform family (ReplacementTransform, TransformFromCopy…) as one; what's built on it (Indicate) by its own name
@@ -2281,7 +2810,9 @@ class Circumscribe(Animation):
     def __init__(self, mobject, color=YELLOW, buff=SMALL_BUFF, run_time=1, **kwargs):
         rect = SurroundingRectangle(mobject, color=color, buff=buff)
         rect._src = mobject._src
+        rect._lane_from = (mobject, "box around")
         super().__init__(rect, run_time=run_time, rate_func=linear, **kwargs)
+        self.lane_target = mobject  # on the timeline, a clip on what it circles, not on its box
         self.remover = True
 
     def interpolate_mobject(self, alpha):
@@ -2307,6 +2838,8 @@ class Flash(Animation):
         self.time_width = time_width
         super().__init__(lines, run_time=run_time, **kwargs)
         self.remover = True
+        if isinstance(point, Mobject):
+            self.lane_target = point  # flashing a thing: the clip is on its lane
 
     def interpolate_submobject(self, m, s, alpha):
         if len(s.points) == 0:
@@ -2315,6 +2848,166 @@ class Flash(Animation):
         lower = upper - self.time_width
         m.pointwise_become_partial(s, min(max(lower, 0), 1), min(max(upper, 0), 1))
         m.stroke_rgba[3] = s.stroke_rgba[3] * (1 if 0 < alpha < 1 else 0)
+
+
+class ScaleInPlace(Transform):
+    def __init__(self, mobject, scale_factor, **kwargs):
+        self.scale_factor = scale_factor
+        super().__init__(mobject, **kwargs)
+
+    def create_target(self):
+        return self.mobject.copy().scale(self.scale_factor)
+
+
+class FadeToColor(Transform):
+    def __init__(self, mobject, color, **kwargs):
+        self.color = color
+        super().__init__(mobject, **kwargs)
+
+    def create_target(self):
+        return self.mobject.copy().set_color(self.color)
+
+
+class ApplyMatrix(Transform):
+    def __init__(self, matrix, mobject, about_point=ORIGIN, **kwargs):
+        self.matrix, self.about_point = matrix, about_point
+        super().__init__(mobject, **kwargs)
+
+    def create_target(self):
+        return self.mobject.copy().apply_matrix(self.matrix, about_point=self.about_point)
+
+
+class ApplyFunction(Transform):
+    """function(a copy of it) is what it becomes."""
+
+    def __init__(self, function, mobject, **kwargs):
+        self.function = function
+        super().__init__(mobject, **kwargs)
+
+    def create_target(self):
+        return self.function(self.mobject.copy())
+
+
+class ApplyPointwiseFunction(Transform):
+    """Each of its points p moved to function(p)."""
+
+    def __init__(self, function, mobject, **kwargs):
+        self.function = function
+        super().__init__(mobject, **kwargs)
+
+    def create_target(self):
+        return self.mobject.copy().apply_function(self.function)
+
+
+class ShrinkToCenter(Transform):
+    def create_target(self):
+        return self.mobject.copy().scale(0)
+
+
+class CyclicReplace(Transform):
+    """Each moves to where the next one is, the last to where the first was, along an arc."""
+
+    def __init__(self, *mobjects, path_arc=PI / 2, **kwargs):
+        self.group = VGroup(*mobjects)
+        super().__init__(self.group, path_arc=path_arc, **kwargs)
+
+    def create_target(self):
+        target = self.group.copy()
+        subs = target.submobjects
+        centers = [m.get_center() for m in self.group.submobjects]
+        for i, m in enumerate(subs):
+            m.move_to(centers[(i + 1) % len(centers)])
+        return target
+
+
+class Swap(CyclicReplace):
+    pass
+
+
+class ShowPassingFlash(Animation):
+    """A short stretch of the outline that runs along it once, start to end: the shape itself isn't left behind."""
+    introducer = True
+
+    def __init__(self, mobject, time_width=0.1, **kwargs):
+        self.time_width = time_width
+        super().__init__(mobject, **kwargs)
+        self.remover = True
+
+    def interpolate_submobject(self, m, s, alpha):
+        if len(s.points) == 0:
+            return
+        upper = alpha * (1 + self.time_width)
+        lower = upper - self.time_width
+        m.pointwise_become_partial(s, min(max(lower, 0), 1), min(max(upper, 0), 1))
+        m.fill_rgba[3] = 0
+
+
+class FocusOn(Animation):
+    """A spotlight that closes in on a point (or a mobject's centre), from wider than the frame."""
+    introducer = True
+
+    def __init__(self, focus_point, opacity=0.2, color=GREY, run_time=2, **kwargs):
+        center = focus_point.get_center() if isinstance(focus_point, Mobject) else _vec(focus_point)
+        dot = Dot(center, radius=FRAME_X_RADIUS + FRAME_Y_RADIUS, color=color, fill_opacity=0)
+        dot._src = focus_point._src if isinstance(focus_point, Mobject) else _user_line()
+        self.opacity = opacity
+        super().__init__(dot, run_time=run_time, **kwargs)
+        self.remover = True
+        if isinstance(focus_point, Mobject):
+            self.lane_target = focus_point
+
+    def interpolate_mobject(self, alpha):
+        self.mobject.become(self.starting_mobject)
+        self.mobject.scale(interpolate(1, 0.0001, alpha))
+        self.mobject.fill_rgba[3] = self.opacity * alpha
+
+
+class ApplyWave(Animation):
+    """A ripple that runs across the mobject from left to right, pushing it aside (up, by default) as it passes."""
+
+    def __init__(self, mobject, direction=UP, amplitude=0.2, time_width=1, ripples=1, run_time=2, **kwargs):
+        self.direction, self.amplitude = _vec(direction), amplitude
+        self.time_width, self.ripples = time_width, ripples
+        super().__init__(mobject, run_time=run_time, rate_func=linear, **kwargs)
+
+    def begin(self):
+        super().begin()
+        self.left, self.width = self.starting_mobject.get_left()[0], max(self.starting_mobject.get_width(), 1e-6)
+
+    def interpolate_submobject(self, m, s, alpha):
+        if len(s.points) == 0:
+            return
+        u = (s.points[:, 0] - self.left) / self.width  # 0 at the left edge, 1 at the right
+        phase = (u - (alpha * (1 + self.time_width) - self.time_width)) / self.time_width
+        inside = (phase >= 0) & (phase <= 1)
+        p = np.clip(phase, 0, 1)
+        lift = np.where(inside, np.sin(p * PI * self.ripples) * np.sin(p * PI), 0)  # ripples, eased in and out
+        m.points = s.points + np.outer(lift * self.amplitude, self.direction)
+
+
+class Broadcast(Animation):
+    """Rings that spread out from a point one after another and fade as they go."""
+    introducer = True
+
+    def __init__(self, focal_point, n_mobs=5, initial_opacity=1, final_opacity=0, initial_width=0, remover=True,
+                 color=WHITE, big_radius=1, run_time=3, lag_ratio=0.2, **kwargs):
+        center = focal_point.get_center() if isinstance(focal_point, Mobject) else _vec(focal_point)
+        rings = VGroup(*[Circle(radius=big_radius, color=color).move_to(center) for _ in range(n_mobs)])
+        rings._src = focal_point._src if isinstance(focal_point, Mobject) else _user_line()
+        for ring in rings:
+            ring._src = rings._src
+        self.center, self.small = center, max(initial_width / 2, 1e-4) / big_radius
+        self.opacities = (initial_opacity, final_opacity)
+        super().__init__(rings, run_time=run_time, rate_func=linear, lag_ratio=lag_ratio, **kwargs)
+        self.remover = remover
+        if isinstance(focal_point, Mobject):
+            self.lane_target = focal_point
+
+    def interpolate_submobject(self, m, s, alpha):
+        if len(s.points) == 0:
+            return
+        m.points = self.center + (s.points - self.center) * interpolate(self.small, 1, smooth(alpha))
+        m.stroke_rgba[3] = interpolate(*self.opacities, alpha) if 0 < alpha < 1 else 0
 
 
 class Restore(Transform):
@@ -2519,6 +3212,7 @@ class Scene:
         self._new_named = []
         self._construct = None  # construct()'s frame, kept to read its variables once it has returned
         self._trackers = {}  # lane name -> ValueTracker whose value the timeline plots
+        self._unnamed = {}  # id -> (mobject, lane, line) for things no variable holds: a lane each
         self._values = {}
         self._seek = None  # a frame number: bake only that frame (as fast as can be) and stop
 
@@ -2564,6 +3258,20 @@ class Scene:
 
     def _lane_info(self, mob, frame):
         name, owner = _lane(mob, frame)
+        local = frame.f_locals if frame is not None else {}
+        if owner is mob and not any(v is mob for v in local.values()):
+            # Nothing names it (a copy TransformFromCopy makes, Circumscribe's box): a lane of its own, named for
+            # what it came from where that's known, at the line it first shows up on
+            known = self._unnamed.get(id(mob))
+            if known is None:
+                came = getattr(mob, "_lane_from", None)
+                base = f"{came[1]} {_lane(came[0], frame)[0]}" if came else mob.name
+                taken = {k for _, k, _ in self._unnamed.values()}
+                label, n = base, 2
+                while label in taken or label in local:
+                    label, n = f"{base} ({n})", n + 1
+                known = self._unnamed[id(mob)] = (mob, label, frame.f_lineno if frame is not None else mob._src)
+            return {"lane": known[1], "lane_line": known[2], "redraw": bool(mob.updaters), "unnamed": True}
         if isinstance(owner, ValueTracker):
             self._trackers.setdefault(name, owner)
         return {"lane": name, "lane_line": owner._src, "redraw": bool(owner.updaters)}
@@ -2602,9 +3310,13 @@ class Scene:
 
     # --- time ---------------------------------------------------------------
     def play(self, *args, run_time=None, rate_func=None, lag_ratio=None, **kwargs):
+        for key in kwargs:  # self.play(..., run_tim=2): a slip, said, not a play at its old length
+            near = difflib.get_close_matches(key, ["run_time", "rate_func", "lag_ratio"], n=1, cutoff=0.8)
+            if near:
+                raise TypeError(f"play() got an unexpected keyword argument '{key}'. Did you mean '{near[0]}'?")
         anims = [_to_animation(a) for a in args]
-        if not anims:
-            return
+        if not anims:  # as manim does: a play with nothing in it is a slip, not a step that silently isn't there
+            raise ValueError("self.play() has nothing to play: put an animation in it, like self.play(Create(circle))")
         for a in anims:
             if run_time is not None:
                 a.run_time = run_time
@@ -2618,19 +3330,24 @@ class Scene:
         line = frame.f_lineno if frame is not None else 0
         start = self._frame_count
         clips, seen = [], set()
-        for a in anims:
-            length = max(1, int(round(a.run_time * self.fps)))
-            for m in _targets(a):
-                info = self._lane_info(m, frame)
-                if (info["lane"], id(a)) in seen:
-                    continue
-                seen.add((info["lane"], id(a)))
-                clips.append({**info, "label": a.label(), "start": start, "end": start + length})
+        for top in anims:
+            # A group's animations each a clip of its own, when it runs in the group (a LaggedStart's one after another)
+            for a, t0, t1 in _leaves(top, 0.0, top.run_time):
+                first = start + int(round(t0 * self.fps))
+                last = max(first + 1, start + int(round(t1 * self.fps)))
+                for m in _targets(a):
+                    info = self._lane_info(m, frame)
+                    if (info["lane"], id(a)) in seen:
+                        continue
+                    seen.add((info["lane"], id(a)))
+                    clips.append({**info, "label": a.label(), "start": first, "end": last})
         on_start = self._on_screen()
         self._run(anims, total)
         self._section(start, line, ", ".join(a.label() for a in anims), clips, on_start)
 
     def wait(self, duration=1.0, stop_condition=None, frozen_frame=None):
+        if isinstance(duration, (int, float)) and duration <= 0:  # manim too: no wait of no time, or less
+            raise ValueError(f"self.wait({duration:g}) is {'no time at all' if duration == 0 else 'less than no time'}: a wait is some seconds more than 0, like self.wait(0.5)")
         self._note_names()
         line = _user_line()
         start = self._frame_count
@@ -2736,24 +3453,28 @@ class Scene:
         center = frame.get_center()[:2]
         zoom = FRAME_WIDTH / max(frame.get_width(), 1e-6)
         moved = abs(zoom - 1) > 1e-9 or np.abs(center).max() > 1e-9
+        order = []
         for top in self.mobjects:
-            for m in top.get_family():
+            for m in top._draw_order():
                 if id(m) in seen or not m.drawable or len(m.points) == 0:
                     continue
                 seen.add(id(m))
-                if m.text is not None:
-                    if m.fill_rgba[3] <= 0 or m.reveal <= 0:
-                        continue
-                    kind, sidx = 1, self._str_index(m.text)
-                else:
-                    if (m.stroke_rgba[3] <= 0 or m.stroke_width <= 0) and m.fill_rgba[3] <= 0:
-                        continue
-                    kind, sidx = 0, 0
-                pts = (m.points[:, :2] - center) * zoom if moved else m.points[:, :2]
-                hdr = np.array([kind, m._src, len(pts), *m.stroke_rgba, m.stroke_width * (zoom if moved else 1), *m.fill_rgba,
-                                sidx, m.reveal, m.font], dtype=np.float32)
-                parts.append(hdr)
-                parts.append(pts.astype(np.float32).ravel())
+                order.append(m)
+        order.sort(key=lambda m: m.z_index)  # stable: the same z keeps the order they're in
+        for m in order:
+            if m.text is not None:
+                if m.fill_rgba[3] <= 0 or m.reveal <= 0:
+                    continue
+                kind, sidx = 1, self._str_index(m.text)
+            else:
+                if (m.stroke_rgba[3] <= 0 or m.stroke_width <= 0) and m.fill_rgba[3] <= 0:
+                    continue
+                kind, sidx = 0, 0
+            pts = (m.points[:, :2] - center) * zoom if moved else m.points[:, :2]
+            hdr = np.array([kind, m._src, len(pts), *m.stroke_rgba, m.stroke_width * (zoom if moved else 1), *m.fill_rgba,
+                            sidx, m.reveal, m.font], dtype=np.float32)
+            parts.append(hdr)
+            parts.append(pts.astype(np.float32).ravel())
         self._frames.append(np.concatenate(parts) if parts else np.zeros(0, dtype=np.float32))
         for name, tracker in self._trackers.items():
             self._values.setdefault(name, {"start": self._frame_count, "values": []})["values"].append(tracker.get_value())
@@ -2831,14 +3552,125 @@ class ZoomedScene(MovingCameraScene):
 # ---------------------------------------------------------------------------
 
 def _run_user_scene(source, emit, fps=30, scene_name=None, seek=None):
+    try:
+        return _run_user_scene_inner(source, emit, fps, scene_name, seek)
+    except NameError as e:
+        _hint_name(e)
+        raise
+    except AttributeError as e:
+        if getattr(e, "name", None) in _NOT_YET_METHODS:
+            _not_yet(e, f".{e.name}()")
+        raise
+    except TypeError as e:
+        text = _text_number(e, source)
+        if text is None:
+            raise
+        raise TypeError(text).with_traceback(e.__traceback__) from None
+
+
+def _text_number(e, source):
+    """A number written in quotes (radius="2") ends up in numpy's arithmetic as a string, and the error is about
+    ufuncs and dtype('<U1'). Said plainly instead, naming the quoted number on the line it came from."""
+    import re
+    import traceback
+    msg = str(e)
+    about_text = "dtype('<U" in msg or re.search(r"\bstr\b", msg)
+    if not about_text:
+        return None
+    lines = [f.lineno for f in traceback.extract_tb(e.__traceback__) if f.filename == USER_FILENAME]
+    row = source.splitlines()[lines[-1] - 1] if lines and 0 < lines[-1] <= len(source.splitlines()) else ""
+    quoted = re.search(r"""(["'])(-?\d+(?:\.\d+)?)\1""", row)
+    if not quoted and "dtype('<U" not in msg:
+        return None  # some other str mix-up ("a" + 1): Python's own words name it well enough
+    if not quoted:
+        return "A number was given as text (in quotes): write numbers without quotes, like 2 rather than \"2\""
+    return (f"{quoted.group(0)} is text, not a number: write it without the quotes. "
+            f"Did you mean '{quoted.group(2)}'?")
+
+
+# manim's own names that Manimator hasn't got yet: said so, not "Did you mean" something close in spelling (BOLD isn't
+# GOLD, match_height isn't get_height), which its fix button would put in the code
+_NOT_YET = set("""
+RegularPolygram DashedVMobject AnnotationDot Matrix IntegerMatrix DecimalMatrix MobjectMatrix ComplexPlane PolarPlane
+UnitInterval BarChart ImplicitFunction StreamLines Graph DiGraph SVGMobject ImageMobject VMobjectFromSVGPath
+ComplexValueTracker FadeTransformPieces Homotopy ComplexHomotopy ApplyComplexFunction ChangeDecimalToValue ChangeSpeed
+MaintainPositionRelativeTo Blink ShowIncreasingSubsets ShowSubmobjectsOneByOne AddTextWordByWord
+RemoveTextLetterByLetter TypeWithCursor SpiralIn turn_animation_into_updater ThreeDScene SpecialThreeDScene ThreeDAxes
+ThreeDCamera Surface Sphere Cube Prism Cone Cylinder Torus Dot3D Line3D Arrow3D Polyhedron Tetrahedron Octahedron
+Icosahedron Dodecahedron LinearTransformationScene VectorScene ManimBanner SampleSpace
+""".split())
+_NOT_YET_METHODS = set("""
+set_sheen apply_complex_function proportion_from_point get_anchors get_points_defining_boundary insert_n_curves
+add_points_as_corners make_smooth get_subcurve get_arc_length set_shade_in_3d
+""".split())
+
+
+def _not_yet(e, name):
+    e.args = (f"{name} is part of manim, but Manimator doesn't have it yet: the docs tab shows what it has",)
+    e.name = None  # so Python's traceback doesn't add a "Did you mean" of its own
+
+
+def _hint_name(e):
+    """A name Python finds no near one for (BLEU, Sqaure: letters swapped, which it doesn't count as close), offered
+    from manim's own names when one is near enough. Python's own hint, when it has one, is left as it is."""
+    import difflib
+    import traceback
+    name = getattr(e, "name", None)
+    if not name or not e.args:
+        return
+    if name in _NOT_YET:
+        return _not_yet(e, name)
+    try:
+        if traceback._compute_suggestion_error(e, e.__traceback__, name):
+            return
+    except Exception:
+        pass
+    import builtins
+    known = [k for k in globals() if not k.startswith("_")] + [k for k in dir(builtins) if not k.startswith("_")]
+    near = difflib.get_close_matches(name, known, n=1, cutoff=0.7) or difflib.get_close_matches(name.upper(), known, n=1, cutoff=0.7)
+    if near and near[0] != name:
+        e.args = (f"{e.args[0]}. Did you mean: '{near[0]}'?",) + e.args[1:]
+
+
+def _check_bare(source):
+    """Each line that is only an expression (FadeOut(c), self.play) goes through _bare, which says so when what it made
+    can't do anything there. Line numbers are kept, so the error points at the line."""
+    import ast
+    tree = ast.parse(source, USER_FILENAME)
+
+    class Wrap(ast.NodeTransformer):
+        def visit_Expr(self, node):
+            if isinstance(node.value, ast.Constant):  # a docstring
+                return node
+            call = ast.Call(func=ast.Name(id="_manimator_bare", ctx=ast.Load()), args=[node.value], keywords=[])
+            node.value = ast.copy_location(call, node.value)
+            return node
+
+    return ast.fix_missing_locations(Wrap().visit(tree))
+
+
+def _bare(value):
+    """A line that makes an animation and drops it, or names a method without calling it: said, not silently nothing"""
+    if isinstance(value, (Animation, _AnimationBuilder)):
+        raise TypeError("This animation is made but never played: put it inside self.play(...)")
+    func = getattr(value, "__func__", None)
+    owner = getattr(value, "__self__", None)
+    if func is not None and isinstance(owner, (Scene, Mobject)):
+        raise TypeError(f"{func.__name__} is named but not run: it needs brackets, like {func.__name__}()")
+    return value
+
+
+def _run_user_scene_inner(source, emit, fps, scene_name, seek):
     config.frame_rate = fps
     config.background_color = BLACK
     ns = {"__name__": "__scene__"}
-    exec(compile(source, USER_FILENAME, "exec"), ns)
+    ns["_manimator_bare"] = _bare
+    exec(compile(_check_bare(source), USER_FILENAME, "exec"), ns)
     scenes = [v for v in ns.values() if isinstance(v, type) and issubclass(v, Scene) and v.__module__ == "__scene__"
               and v is not Scene]
     if not scenes:
-        raise RuntimeError("No Scene subclass found. Define e.g. `class MyScene(Scene):` with a construct() method.")
+        # Said plainly (it's shown as text, so no backticks), and matched by the editor, which offers to add one
+        raise RuntimeError("No scene to play: the code needs a class like class MyScene(Scene): with a construct(self) in it")
     cls = next((s for s in scenes if s.__name__ == scene_name), scenes[-1])
     scene = cls(emit=emit)
     if seek is None:

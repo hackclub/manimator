@@ -41,8 +41,18 @@ const KINDS = {
   start: { kind: "vector" },
   end: { kind: "vector" },
   point: { kind: "vector" },
+  position: { kind: "point" }, // where a thing starts: a .move_to() chained on what makes it
 }
 export const kindOf = name => KINDS[name] ?? { kind: "text" }
+
+// What each argument is called on its chip: plain words, where manim's name is jargon (the real name is in the chip's
+// tooltip, and in the code)
+const LABELS = {
+  point_or_mobject: "to", position: "start at", run_time: "duration", scale_factor: "grow by", path_arc: "arc",
+  fill_opacity: "fill", stroke_width: "line width", lag_ratio: "stagger", tex_strings: "math", font_size: "text size",
+  side_length: "side", outer_radius: "outer radius", inner_radius: "inner radius", n: "sides", buff: "gap",
+}
+export const labelOf = name => LABELS[name] ?? name.replace(/_/g, " ")
 
 // The arguments each animation takes (the ones worth offering), and manim's defaults for them (shown when unwritten)
 export const CALL_ARGS = {
@@ -51,6 +61,14 @@ export const CALL_ARGS = {
   GrowFromCenter: ["run_time"], SpinInFromNothing: ["run_time"], Rotate: ["angle", "run_time"],
   Indicate: ["color", "scale_factor", "run_time"], Circumscribe: ["color", "run_time"], Wiggle: ["run_time"], Flash: ["color", "run_time"],
   Transform: ["path_arc", "run_time"], ReplacementTransform: ["path_arc", "run_time"], TransformMatchingShapes: ["run_time"],
+}
+// An animation's values that can be given in their place, after the thing it animates (Rotate(star, TAU): angle), by
+// name in order, as manim's own signatures have them
+export const CALL_POSITIONAL = { Rotate: ["angle"], Indicate: ["scale_factor", "color"], Circumscribe: ["shape"] }
+// The value an animation call has for name: given by name, or in its place (CALL_POSITIONAL), or none
+export const callItem = (call, name) => {
+  const k = (CALL_POSITIONAL[call.fn] ?? []).indexOf(name)
+  return call.args.items.find(i => i.name === name) ?? (k >= 0 ? call.args.items.filter(i => !i.name)[k + 1] : null) ?? null
 }
 export const DEFAULTS = {
   run_time: "1", color: "YELLOW", angle: "PI", path_arc: "0", shift: "ORIGIN", scale: "1", scale_factor: "1.2",
@@ -264,6 +282,14 @@ export function scrubValue(name, code, start, { set, done }) {
     const i = values.push(value) - 1
     const s = el("span", "tl__arg-num", fmt(value))
     s.tabIndex = 0
+    // A spin button to a screen reader: what it is, what it says (and its number, and how far it goes), and that
+    // ↑/↓ change it (with Shift, or Page Up/Down, ten steps at a time; Home/End to either end)
+    s.setAttribute("role", "spinbutton")
+    s.setAttribute("aria-label", name)
+    s.setAttribute("aria-valuetext", s.textContent)
+    s.setAttribute("aria-valuenow", String(value))
+    if (Number.isFinite(min)) s.setAttribute("aria-valuemin", String(min))
+    if (Number.isFinite(max)) s.setAttribute("aria-valuemax", String(max))
     nums.push({ s, step, px, min, max, fmt, i })
     return s
   }
@@ -277,8 +303,14 @@ export function scrubValue(name, code, start, { set, done }) {
     wrap.append(scrub(deg, { step: 5, px: 4, min: -720, max: 720 }), el("span", "tl__arg-unit", "°"))
     write = ([d]) => angleCode(d)
   } else if ((spec.kind === "vector" || spec.kind === "point") && Array.isArray(v)) {
-    const o = { step: 0.1, px: 3, min: -14, max: 14 } // fine steps: the thing glides as it's dragged
-    wrap.append("(", scrub(v[0], o), ", ", scrub(v[1], o), ")")
+    // Fine steps: the thing glides as it's dragged. A point (where a thing goes) stays inside the frame, which is
+    // about 14 across and 8 high; a vector (a shift) can reach across it.
+    const o = { step: 0.1, px: 3, min: -14, max: 14 }
+    const [ox, oy] = spec.kind === "point" ? [{ ...o, min: -7, max: 7 }, { ...o, min: -4, max: 4 }] : [o, o]
+    const [sx, sy] = [scrub(v[0], ox), scrub(v[1], oy)]
+    sx.setAttribute("aria-label", `${name} x`)
+    sy.setAttribute("aria-label", `${name} y`)
+    wrap.append("(", sx, ", ", sy, ")")
     write = ([x, y]) => vectorCode([x, y])
   } else if (spec.kind === "color" && NAMES.includes(start)) {
     const swatch = el("span", "tl__arg-swatch")
@@ -302,6 +334,8 @@ export function scrubValue(name, code, start, { set, done }) {
     if (value === values[n.i]) return
     values[n.i] = value
     n.s.textContent = n.fmt(value)
+    n.s.setAttribute("aria-valuetext", n.s.textContent)
+    n.s.setAttribute("aria-valuenow", String(value))
     wrap.classList.remove("tl__arg-val--unset")
     set(write(values), live)
   }
@@ -325,34 +359,72 @@ export function scrubValue(name, code, start, { set, done }) {
         n.s.removeEventListener("pointercancel", up)
         document.documentElement.classList.remove("scrubbing-value")
         if (moved) done()
-        else if (ev.type === "pointerup") type()
+        else if (ev.type === "pointerup") type(n)
       }
       n.s.addEventListener("pointermove", move)
       n.s.addEventListener("pointerup", up)
       n.s.addEventListener("pointercancel", up)
     })
     n.s.addEventListener("keydown", e => {
-      const d = { ArrowUp: 1, ArrowDown: -1 }[e.key]
-      if (d) { e.preventDefault(); e.stopPropagation(); change(n, values[n.i] + d * n.step, false) }
-      else if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); type() }
+      const d = { ArrowUp: 1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key]
+      const end = { Home: n.min, End: n.max }[e.key]
+      if (d) { e.preventDefault(); e.stopPropagation(); change(n, values[n.i] + d * (e.shiftKey ? 10 : 1) * n.step, false) }
+      else if (end !== undefined && Number.isFinite(end)) { e.preventDefault(); e.stopPropagation(); change(n, end, false) }
+      else if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); type(n) }
     })
   }
-  // Typing the code itself, in place
+  // Typing the code itself, in place; or, clicking one of its numbers (an x, an angle's degrees), just that number,
+  // written back the way scrubbing it would be (the rest of the value kept)
   const str = spec.kind === "string" ? stringValue(code ?? start) : null
-  const type = () => {
-    const shown = str ? str.text : code ?? ""
+  const type = (n = null) => {
+    const one = n && n.fmt === num ? n : null
+    if (one) {
+      const input = Object.assign(el("input", "tl__arg-input"), { type: "text", value: num(values[one.i]) })
+      input.size = Math.max(3, input.value.length + 1)
+      let finished = false
+      const finish = keep => {
+        if (finished) return
+        finished = true
+        const t = Number(input.value.trim())
+        if (keep && input.value.trim() !== "" && Number.isFinite(t) && t !== values[one.i]) {
+          values[one.i] = Math.min(one.max, Math.max(one.min, t))
+          set(write(values), false)
+        } else done()
+      }
+      input.addEventListener("keydown", e => {
+        e.stopPropagation()
+        if (e.key === "Enter") { e.preventDefault(); finish(true) }
+        else if (e.key === "Escape") { e.preventDefault(); finish(false) }
+      })
+      input.addEventListener("input", () => { input.size = Math.max(3, input.value.length + 1) })
+      input.addEventListener("blur", () => finish(true))
+      input.addEventListener("pointerdown", e => e.stopPropagation())
+      one.s.replaceWith(input)
+      input.focus()
+      input.select()
+      return
+    }
+    // A color is shown as its chip shows it (red), and typed any way: a name in any case, or a hex with or without quotes
+    const asColor = t => {
+      if (t.toUpperCase() in COLORS) return t.toUpperCase()
+      const hex = t.replace(/^["']|["']$/g, "")
+      return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex) ? `"${hex.toUpperCase()}"` : t
+    }
+    const isColor = spec.kind === "color"
+    const shown = str ? str.text : isColor && code in COLORS ? code.toLowerCase() : code ?? ""
     const input = Object.assign(el("input", "tl__arg-input"), { type: "text", value: shown, spellcheck: !!str, placeholder: str ? "" : start ?? "default" })
     input.size = Math.max(4, shown.length + 1)
-    let finished = false
+    let finished = false, sent = shown // words go in as they're typed: what the code has now
     const finish = keep => {
       if (finished) return
       finished = true
-      if (str) { // words: kept as typed (spaces too), quoted back
-        if (keep && input.value !== shown) set(stringCode(input.value, str), false)
+      if (str) { // words: kept as typed (spaces too), quoted back; Escape puts back what was there
+        const want = keep ? input.value : shown
+        if (want !== shown || sent !== shown) set(stringCode(want, str), false)
         else done()
         return
       }
-      const t = input.value.trim()
+      const typed = input.value.trim(), t = isColor && typed ? asColor(typed) : typed
       if (keep && t !== (code ?? "")) set(t || null, false)
       else done()
     }
@@ -361,7 +433,10 @@ export function scrubValue(name, code, start, { set, done }) {
       if (e.key === "Enter") { e.preventDefault(); finish(true) }
       else if (e.key === "Escape") { e.preventDefault(); finish(false) }
     })
-    input.addEventListener("input", () => { input.size = Math.max(4, input.value.length + 1) })
+    input.addEventListener("input", () => {
+      input.size = Math.max(4, input.value.length + 1)
+      if (str && input.value !== sent) { sent = input.value; set(stringCode(sent, str), true) } // the preview follows
+    })
     input.addEventListener("blur", () => finish(true))
     input.addEventListener("pointerdown", e => e.stopPropagation())
     wrap.replaceChildren(input)

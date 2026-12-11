@@ -61,12 +61,12 @@ function run(id, code, fps, scene, seek = null) {
     self.postMessage({ type: "done", id, ms: performance.now() - t0, frames, scene: name, scenes })
   } catch (err) {
     const text = String(err?.message ?? err)
-    if (text.includes("KeyboardInterrupt")) {
-      self.postMessage({ type: "cancelled", id })
-      return
-    }
     const lines = [...text.matchAll(/File "<scene>", line (\d+)/g)]
     const line = lines.length ? Number(lines[lines.length - 1][1]) : null
+    if (text.includes("KeyboardInterrupt")) {
+      self.postMessage({ type: "cancelled", id, line, traceback: cleanTraceback(text) }) // the line it was on, if stopped
+      return
+    }
     const summary = text.trim().split("\n").filter(Boolean).pop() ?? text
     self.postMessage({ type: "error", id, message: summary, line, traceback: cleanTraceback(text) })
   }

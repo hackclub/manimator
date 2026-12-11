@@ -42,7 +42,7 @@ class Scene < ApplicationRecord
 
   # What the editor needs to switch to it.
   def as_json(*)
-    { id:, name:, code:, cursor_line:, edited_at: edited_at.iso8601, seconds:, status:, min_ship_seconds: MIN_SHIP_SECONDS,
+    { id:, name:, code:, cursor_line:, edited_at: edited_at.iso8601(6), seconds:, status:, min_ship_seconds: MIN_SHIP_SECONDS,
       ship_note:, plan: idea&.plan(whatif) }
   end
 

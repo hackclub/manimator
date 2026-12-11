@@ -89,7 +89,7 @@ function startPython(workerUrl, manimUrl, texUrl, onProgress) {
         pending.resolve(pending.store)
         pending = null
       } else if (msg.type === "error" || msg.type === "cancelled") {
-        pending.reject(new Error(msg.line ? `line ${msg.line}: ${msg.message}` : msg.message ?? "cancelled"))
+        pending.reject(Object.assign(new Error(msg.line ? `line ${msg.line}: ${msg.message}` : msg.message ?? "cancelled"), { line: msg.line, summary: msg.message ?? "cancelled", traceback: msg.traceback }))
         pending = null
       }
     }

@@ -1,11 +1,12 @@
 import { basicSetup, EditorView } from "codemirror"
-import { python } from "@codemirror/lang-python"
-import { codeFolding, ensureSyntaxTree, foldEffect, foldService, HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language"
+import { localCompletionSource, pythonLanguage } from "@codemirror/lang-python"
+import { completeFromList } from "@codemirror/autocomplete"
+import { codeFolding, ensureSyntaxTree, LanguageSupport, syntaxTree, foldEffect, foldService, HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language"
 import { tags as t } from "@lezer/highlight"
-import { Annotation, EditorState, StateEffect, StateField } from "@codemirror/state"
+import { EditorState, Prec, StateEffect, StateField } from "@codemirror/state"
 import { Decoration, keymap, ViewPlugin, WidgetType } from "@codemirror/view"
 import { PART, partsOf } from "editor/parts"
-import { indentWithTab } from "@codemirror/commands"
+import { indentWithTab, redo, undo } from "@codemirror/commands"
 
 // The landing page's look: raised panel, Computer Modern Typewriter, 3Blue1Brown colors.
 const theme = EditorView.theme({
@@ -25,6 +26,20 @@ const theme = EditorView.theme({
   ".cm-tooltip": { backgroundColor: "var(--bg)", border: "1px solid var(--line-hover)", borderRadius: "8px" },
   ".cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "var(--line-strong)", color: "var(--ink)" },
   ".cm-panels": { backgroundColor: "var(--bg)", color: "var(--ink)" },
+  // Find and replace (⌘F) in the editor's own dark look, not CodeMirror's light grey buttons
+  ".cm-panels-bottom": { borderTop: "1px solid var(--line-strong)" },
+  ".cm-search": { padding: "6px 10px 8px", fontFamily: "var(--mono)", fontSize: "12px" },
+  ".cm-search .cm-textfield": { backgroundColor: "var(--bg-raised)", color: "var(--ink)", border: "1px solid var(--line-hover)",
+    borderRadius: "4px", padding: "3px 6px", font: "inherit" },
+  ".cm-search .cm-textfield:focus": { outline: "none", borderColor: "var(--blue)" },
+  ".cm-search .cm-button": { backgroundImage: "none", backgroundColor: "transparent", color: "var(--ink-muted)",
+    border: "1px solid var(--line-hover)", borderRadius: "4px", padding: "2px 8px", font: "inherit", cursor: "pointer" },
+  ".cm-search .cm-button:hover": { color: "var(--ink)", borderColor: "var(--ink-faint)" },
+  ".cm-search label": { color: "var(--ink-muted)", fontSize: "inherit" },
+  ".cm-search input[type=checkbox]": { accentColor: "var(--blue)" },
+  ".cm-search [name=close]": { color: "var(--ink-faint)", fontSize: "16px", cursor: "pointer" },
+  ".cm-searchMatch": { backgroundColor: "rgba(244, 211, 69, .18)", outline: "1px solid rgba(244, 211, 69, .35)" },
+  ".cm-searchMatch-selected": { backgroundColor: "rgba(244, 211, 69, .4)" },
   // An edit a timeline menu is pointing at, not made yet (previewField)
   ".cm-preview": { color: "var(--blue)", backgroundColor: "rgba(88, 196, 221, .12)", borderRadius: "3px", boxShadow: "0 0 0 1px rgba(88, 196, 221, .35)" },
   ".cm-replaced": { textDecoration: "line-through", opacity: ".45" },
@@ -370,23 +385,90 @@ const partFolding = [
   }, { decorations: v => v.decorations }),
 ]
 
+// Long lines wrap, rather than running off the pane's edge with no scrollbar to show there's more (a third of a
+// scene's lines, in a code pane half the window). What wraps hangs under its line, four in from where it starts, so
+// a wrapped line still reads as one, at its own depth: padding pushes the whole line in, and text-indent takes the
+// first row back out to where it was
+const wrapIndented = [
+  EditorView.lineWrapping,
+  ViewPlugin.fromClass(class {
+    constructor(view) { this.decorations = this.build(view) }
+    update(u) { if (u.docChanged || u.viewportChanged) this.decorations = this.build(u.view) }
+    build(view) {
+      const marks = []
+      for (const { from, to } of view.visibleRanges) {
+        for (let pos = from; pos <= to;) {
+          const line = view.state.doc.lineAt(pos)
+          const lead = line.text.match(/^[ \t]*/)[0].replace(/\t/g, "    ").length
+          if (line.length) {
+            const n = lead + 4
+            // Not capped to leave a narrow screen more room: past the line's own indent, its rows would read as a
+            // statement of their own, less indented, which in Python is a different thing
+            marks.push(Decoration.line({ attributes: { style: `padding-left: calc(${n}ch + 6px); text-indent: -${n}ch` } }).range(line.from))
+          }
+          pos = line.to + 1
+        }
+      }
+      return Decoration.set(marks)
+    }
+  }, { decorations: v => v.decorations }),
+]
+
+// Completing a name as it's typed: the scene's own (circle, title), and manim's (Square, Create, BLUE) once
+// setManimNames has them, where Python's own would offer every exception class there is (Cir → ConnectionError).
+// A few builtins a scene uses, and self. → what a Scene does.
+let manimOptions = []
+const BUILTINS = ["range", "len", "list", "enumerate", "zip", "abs", "min", "max", "round", "int", "float", "str",
+  "print", "sum", "sorted", "reversed", "True", "False", "None", "lambda", "for", "in", "def", "return", "import"]
+  .map(label => ({ label, type: /^[A-Z]|^[a-z]+$/.test(label) && label.length > 4 ? "function" : "keyword", boost: -1 }))
+const SCENE_METHODS = ["play", "wait", "add", "remove", "clear", "bring_to_front", "bring_to_back", "next_section"]
+  .map(label => ({ label, type: "method", detail: "Scene" }))
+// thing. (or thing.animate.) → what a thing does, the common ones first
+const THING_METHODS = ["animate", "shift", "move_to", "next_to", "to_edge", "to_corner", "scale", "rotate", "set_color",
+  "set_fill", "set_stroke", "set_opacity", "copy", "arrange", "align_to", "get_center", "get_top", "get_bottom",
+  "get_left", "get_right", "width", "height", "flip", "stretch", "become", "add", "match_height", "match_width"]
+  .map((label, i) => ({ label, type: label === "animate" || label === "width" || label === "height" ? "property" : "method", boost: -i / 100 }))
+export function setManimNames(names) {
+  manimOptions = [...names].map(label => ({
+    label,
+    type: /^[A-Z][A-Z0-9_]+$/.test(label) ? "constant" : /^[A-Z]/.test(label) ? "class" : /^[a-z]/.test(label) ? "function" : "variable",
+    detail: "manim",
+  }))
+}
+const fromManim = ctx => completeFromList([...manimOptions, ...BUILTINS])(ctx)
+function manimCompletions(ctx) {
+  const node = syntaxTree(ctx.state).resolveInner(ctx.pos, -1)
+  if (/String|Comment/.test(node.name)) return null
+  const member = ctx.matchBefore(/\bself\.\w*/)
+  if (member) return { from: member.from + 5, options: SCENE_METHODS, validFor: /^\w*$/ }
+  const thing = ctx.matchBefore(/\b[a-z_]\w*\.\w*/)
+  if (thing && !/^(np|math|random|rate_functions)\./.test(thing.text)) {
+    const dot = thing.text.lastIndexOf(".")
+    return { from: thing.from + dot + 1, options: THING_METHODS.filter(o => !(/^animate\.$/.test(thing.text.slice(0, dot + 1)) && o.label === "animate")), validFor: /^\w*$/ }
+  }
+  if (ctx.matchBefore(/\.\w*/)) return null // a method of a module, or a call's result: not guessed
+  return fromManim(ctx)
+}
+const pythonForManim = new LanguageSupport(pythonLanguage, [
+  pythonLanguage.data.of({ autocomplete: localCompletionSource }),
+  pythonLanguage.data.of({ autocomplete: manimCompletions }),
+])
+
 // How long scrollTo takes to glide the code to a line and back
 const GLIDE_MS = 200
 
-// A whole new file (setDoc): the only change a locked editor takes
-const wholeFile = Annotation.define()
 
 export function createEditor(parent, doc, hooks) {
   // A shipped video's code stays as it shipped: no typing, no scrubbing a number, no dragging a clip
   let locked = false
-  const view = new EditorView({
-    parent,
-    state: EditorState.create({
-      doc,
-      extensions: [
+  const extensions = [
         basicSetup,
         keymap.of([indentWithTab]),
-        python(),
+        // Play and pause from the code (where Space types a space): ahead of CodeMirror's own Mod-Enter, a blank line
+        Prec.high(keymap.of([{ key: "Mod-Enter", run: () => { hooks.onPlayKey?.(); return !!hooks.onPlayKey } }])),
+        pythonForManim,
+        // Its name to a screen reader (else just "edit text")
+        EditorView.contentAttributes.of({ "aria-label": "Scene code, Python" }),
         // Python's four spaces. CodeMirror's default unit is two, so a new line under a def or a for came out short.
         indentUnit.of("    "),
         EditorState.tabSize.of(4),
@@ -395,7 +477,8 @@ export function createEditor(parent, doc, hooks) {
         marksField,
         previewField,
         partFolding,
-        EditorState.transactionFilter.of(tr => (locked && tr.docChanged && !tr.annotation(wholeFile) ? [] : tr)),
+        wrapIndented,
+        EditorState.transactionFilter.of(tr => (locked && tr.docChanged ? [] : tr)), // a new file (setDoc) is a new state, not a change
         numberScrubber(hooks.onScrub, () => locked),
         EditorView.updateListener.of((u) => {
           if (u.docChanged) hooks.onChange(u.state.doc.toString())
@@ -403,9 +486,8 @@ export function createEditor(parent, doc, hooks) {
             hooks.onCursorLine(u.state.doc.lineAt(u.state.selection.main.head).number)
           }
         }),
-      ],
-    }),
-  })
+  ]
+  const view = new EditorView({ parent, state: EditorState.create({ doc, extensions }) })
 
   let marks = { playing: null, hover: null, error: null, value: null }
   let glide = null // a scrollTo in progress
@@ -598,7 +680,8 @@ export function createEditor(parent, doc, hooks) {
     // argument list, for its run_time), or null if the line isn't a play. An animation is
     //   { kind: "call", fn, target, args }                          Rotate(circle, angle=PI / 2)
     //   { kind: "animate", target, methods: [{ name, args }], animateArgs | animateEnd }   sq.animate(run_time=2).shift(UP)
-    //   { kind: "other" }                                           anything else (a variable, LaggedStart(...))
+    //   { kind: "other" }                                           anything else (a variable, a list)
+    // (the animations inside a LaggedStart / AnimationGroup / Succession are listed each as its own, with group)
     // where args is { open, close, items: [{ name (null for a positional one), nameFrom, from, to, text }] }.
     animationsAt(line) {
       const state = view.state, doc = state.doc
@@ -642,8 +725,20 @@ export function createEditor(parent, doc, hooks) {
           return { ...base, kind: "other" }
         }
       }
+      // A group (LaggedStart(Create(a), Create(b), lag_ratio=0.3)) stands for the animations in it, each its own,
+      // with group: the group's call ({ from, to, fn, args }) it sits in
+      const GROUPS = ["LaggedStart", "AnimationGroup", "Succession"]
+      const flat = (node, group = null) => {
+        const head = node.name === "CallExpression" ? node.firstChild : null, args = node.getChild?.("ArgList")
+        if (head?.name === "VariableName" && GROUPS.includes(text(head)) && args) {
+          const g = { from: node.from, to: node.to, fn: text(head), args: argList(args), group }
+          return g.args.items.filter(i => !i.name).flatMap(i => flat(i.node, g))
+        }
+        const a = parse(node)
+        return [group ? { ...a, group } : a]
+      }
       const play = argList(call.getChild("ArgList"))
-      return { anims: play.items.filter(i => !i.name).map(i => parse(i.node)), play, line: doc.lineAt(stmt.from).number }
+      return { anims: play.items.filter(i => !i.name).flatMap(i => flat(i.node)), play, line: doc.lineAt(stmt.from).number }
     },
     // How a thing is made, on the line it's made on (name = Text("Hi", font_size=56).to_edge(UP)): the call that makes
     // it, { fn, args } (args as animationsAt's), past any methods chained after it. Null if it isn't made by a call.
@@ -659,13 +754,22 @@ export function createEditor(parent, doc, hooks) {
       const target = stmt?.firstChild
       if (!target || state.sliceDoc(target.from, target.to) !== name) return null
       let value = stmt.getChild("AssignOp")?.nextSibling
+      // The methods chained after it (.move_to(UP), in order), each from its dot to its end; end: the whole value's
+      const end = value?.to, methods = []
       while (value?.name === "CallExpression") {
         const head = value.firstChild, args = value.getChild("ArgList")
-        if (head?.name === "VariableName" && args) return { fn: state.sliceDoc(head.from, head.to), args: argListOf(state, args) }
+        if (head?.name === "VariableName" && args) return { fn: state.sliceDoc(head.from, head.to), args: argListOf(state, args), methods: methods.reverse(), end }
+        if (head?.name === "MemberExpression" && args) {
+          const prop = head.getChild("PropertyName")
+          methods.push({ name: prop ? state.sliceDoc(prop.from, prop.to) : "", args: argListOf(state, args), from: head.firstChild.to, to: value.to })
+        }
         value = head?.name === "MemberExpression" ? head.firstChild : null // .to_edge(UP) and the like: the call before it
       }
       return null
     },
+    // Undo and redo from outside the code (the timeline's edits are edits to it): true if there was one to do
+    undo() { return undo(view) },
+    redo() { return redo(view) },
     // Makes changes ({ from, to, insert }, one or several) as one edit, which one undo takes back
     change(changes) {
       view.dispatch({ changes, userEvent: "input" })
@@ -822,11 +926,17 @@ export function createEditor(parent, doc, hooks) {
     // Adds lines to the end of construct() (the last one in the file, which is the scene that renders), indented to
     // match, and selects them. They go before a closing self.wait(), so the scene still ends on its pause. Returns the
     // first new line's number, or null if there's no construct() to add to.
-    addToConstruct(lines) {
+    // To `scene`'s construct (the class the video is of, when a file has more than one), else the file's last one
+    addToConstruct(lines, scene = null) {
       const doc = view.state.doc
       const indentOf = text => text.match(/^[ \t]*/)[0].length
-      let def = 0
-      for (let i = 1; i <= doc.lines; i++) if (/^[ \t]*def construct\s*\(/.test(doc.line(i).text)) def = i
+      let def = 0, inScene = false, found = 0
+      for (let i = 1; i <= doc.lines; i++) {
+        const text = doc.line(i).text, cls = /^class\s+(\w+)/.exec(text)
+        if (cls) inScene = cls[1] === scene
+        if (/^[ \t]*def construct\s*\(/.test(text)) { def = i; if (inScene && !found) found = i }
+      }
+      if (found) def = found
       if (!def) return null
       const indent = indentOf(doc.line(def).text) + 4
       let last = def
@@ -840,14 +950,16 @@ export function createEditor(parent, doc, hooks) {
       const before = last > def && indentOf(end.text) === indent && /^\s*self\.wait\(\s*\)\s*$/.test(end.text)
       const text = lines.map(line => " ".repeat(indent) + line).join("\n")
       const from = before ? end.from : end.to
-      const start = before ? from : from + 1
+      // A blank line between it and what's above, unless that's already a blank line or the def itself
+      const gap = !before && last > def ? "\n" : ""
+      const start = before ? from : from + 1 + gap.length
       view.dispatch({
-        changes: { from, insert: before ? text + "\n" : "\n" + text },
+        changes: { from, insert: before ? text + "\n" : gap + "\n" + text },
         selection: { anchor: start + indent, head: start + text.length },
         effects: EditorView.scrollIntoView(start, { y: "center" }),
         userEvent: "input",
       })
-      return before ? last : last + 1
+      return before ? last : last + 1 + gap.length
     },
     // Folds the scene's named parts, all but the ones named in `open`: how a scene from the story arrives, folded as
     // you left it there.
@@ -855,8 +967,13 @@ export function createEditor(parent, doc, hooks) {
       const effects = partRanges(view.state).filter(r => !open.includes(r.name)).map(({ from, to }) => foldEffect.of({ from, to }))
       if (effects.length) view.dispatch({ effects })
     },
+    // Another file (a scene opened, a new one): a fresh state, so its undo history starts here. As one edit, a Cmd+Z
+    // right after opening a scene put the last scene's code back in this one, and saved it over this one
     setDoc(text) {
-      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, annotations: wholeFile.of(true) })
+      view.setState(EditorState.create({ doc: text, extensions }))
+      marks = { playing: null, hover: null, error: null, value: null } // the marks went with the old state
+      hooks.onChange(text)
+      hooks.onCursorLine(1)
     },
     setLocked(on) {
       locked = on

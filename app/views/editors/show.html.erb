@@ -1,4 +1,4 @@
-<% content_for :title, "Manimator" %>
+<% content_for :title, [@scene&.name.presence, "Manimator"].compact.join(" · ") %>
 <% content_for :head do %>
   <%# The isolation headers only apply on a full page load, not a Turbo visit %>
   <meta name="turbo-visit-control" content="reload">
@@ -42,7 +42,7 @@
     </span>
     <span class="app__slash">/</span>
     <span class="app__crumb app__crumb--home">home</span>
-    <span class="app__crumb app__crumb--scene" data-editor-target="sceneName">scene</span>
+    <span class="app__crumb app__crumb--scene" data-editor-target="sceneName"><%= @scene&.name.presence || "scene" %></span>
     <span class="app__video-time mono-sm c-faint" data-heartbeat-target="video"></span>
     <button class="app__ship" hidden data-editor-target="shipButton" data-action="editor#openShip">Ship</button>
     <% if Rails.env.development? %>
@@ -60,17 +60,17 @@
 
   <div class="app__main" data-editor-target="main">
     <%# Drag to resize (wide layout only): code against the preview, and the timeline's height. Double-click resets. %>
-    <div class="app__split app__split--left" data-action="pointerdown->editor#resizeDown dblclick->editor#resizeReset" data-editor-size-param="left" role="separator" aria-orientation="vertical" aria-label="Resize the code"></div>
-    <div class="app__split app__split--tl" data-action="pointerdown->editor#resizeDown dblclick->editor#resizeReset" data-editor-size-param="tl" role="separator" aria-orientation="horizontal" aria-label="Resize the timeline"></div>
+    <div class="app__split app__split--left" data-action="pointerdown->editor#resizeDown dblclick->editor#resizeReset keydown->editor#resizeKey" data-editor-size-param="left" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Resize the code" title="Drag, or arrow keys; double-click or Enter to reset"></div>
+    <div class="app__split app__split--tl" data-action="pointerdown->editor#resizeDown dblclick->editor#resizeReset keydown->editor#resizeKey" data-editor-size-param="tl" tabindex="0" role="separator" aria-orientation="horizontal" aria-label="Resize the timeline" title="Drag, or arrow keys; double-click or Enter to reset"></div>
     <nav class="app__rail">
       <%# Each tool is one of π's friends (FriendsHelper), the ones you meet in the story onboarding. %>
       <% shown_views.each do |view| %>
-        <button class="app__rail-item <%= "app__rail-item--on" if view == view_now %>" data-view="<%= view %>" data-action="shell#show" data-shell-view-param="<%= view %>">
+        <button class="app__rail-item <%= "app__rail-item--on" if view == view_now %>" data-view="<%= view %>" data-action="shell#show" data-shell-view-param="<%= view %>" aria-label="<%= view.capitalize %>"<%= ' aria-current="page"'.html_safe if view == view_now %>>
           <span class="app__glyph"><%= friend_glyph(view) %></span><span class="app__rail-label"><%= view %></span>
         </button>
       <% end %>
       <div class="app__spacer"></div>
-      <%= button_to logout_path, method: :delete, class: "app__me", title: "Signed in as #{current_user.display_name}. Sign out", form: { class: "app__me-form", data: { turbo: false, posthog_reset: true } } do %>
+      <%= button_to logout_path, method: :delete, class: "app__me", title: "Signed in as #{current_user.display_name}. Sign out", form: { class: "app__me-form", data: { turbo: false, posthog_reset: true, action: "submit->editor#signOut" } } do %>
         <%= avatar current_user.initial, current_user.avatar_color %>
       <% end %>
     </nav>
@@ -78,7 +78,7 @@
     <section class="app__left">
       <div class="app__pane app__pane--code">
         <div class="app__code" data-editor-target="code"></div>
-        <div class="app__error" data-editor-target="error" data-action="click->editor#errorClicked"></div>
+        <div class="app__error" role="status" aria-live="polite" data-editor-target="error" data-action="click->editor#errorClicked"></div>
       </div>
 
       <%# Buddies and the board aren't built yet: their friends say so rather than show made-up people. %>
@@ -107,7 +107,7 @@
     </section>
 
     <section class="app__stage" data-editor-target="wrap">
-      <canvas data-editor-target="stage" data-action="mousemove->editor#hover mouseleave->editor#unhover click->editor#jump"></canvas>
+      <canvas data-editor-target="stage" data-action="pointerdown->editor#stageDown mousemove->editor#hover mouseleave->editor#unhover click->editor#jump"></canvas>
       <div class="app__tooltip" hidden data-editor-target="tooltip"></div>
     </section>
 
@@ -115,7 +115,7 @@
       <div class="tl__bar">
         <%# Play and time: here on a wide screen; stacked, editor_controller moves them to the bottom row %>
         <div class="tl__transport" data-editor-target="transport">
-        <button class="tl__play" aria-label="Play / pause (space)" data-editor-target="play" data-action="editor#toggle">▶</button>
+        <button class="tl__play" aria-label="Play" aria-keyshortcuts="Space Control+Enter Meta+Enter" title="Play (space; ⌘/Ctrl+Enter in the code)" data-editor-target="play" data-action="editor#toggle">▶</button>
         <span class="tl__time"><span data-editor-target="time">0.00</span><span class="c-faint tl__wide"> / <span data-editor-target="total">0.00</span></span><span class="c-faint">s</span></span>
         </div>
         <input type="range" class="tl__zoom" min="0" max="100" step="any" aria-label="Timeline zoom" title="Timeline zoom" data-editor-target="zoom" data-action="input->editor#zoom">
@@ -159,7 +159,7 @@
         </div>
         <div class="resume">
           <div class="resume__code">
-            <div class="resume__head"><span>scene.py</span><span class="c-teal" data-editor-target="sceneName">scene</span><div class="app__spacer"></div><span class="badge badge--yellow">in progress</span></div>
+            <div class="resume__head"><span>scene.py</span><span class="c-teal" data-editor-target="sceneName"><%= @scene&.name.presence || "scene" %></span><div class="app__spacer"></div><span class="badge badge--yellow">in progress</span></div>
             <div class="resume__lines" data-editor-target="resume"></div>
             <div class="resume__meta" data-editor-target="resumeMeta"></div>
           </div>
@@ -171,7 +171,8 @@
         <div class="mono-sm c-faint">other scenes</div>
         <div class="home__scenes">
           <div class="home__others" data-editor-target="others"></div>
-          <button class="scene-card scene-card--new" data-action="shell#show" data-shell-view-param="examples"><span class="scene-card__plus">+</span>start blank or from an example</button>
+          <%# A blank scene, as "New scene" up top makes (the examples pane, which replaced your code, is hidden: recipes are in docs) %>
+          <button class="scene-card scene-card--new" data-action="editor#newScene shell#show" data-shell-view-param="code"><span class="scene-card__plus">+</span>start a new scene</button>
         </div>
       </div>
 
