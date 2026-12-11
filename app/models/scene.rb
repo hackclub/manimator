@@ -40,6 +40,9 @@ class Scene < ApplicationRecord
 
   class NotShippable < StandardError; end
 
+  # Everyone has a copy of this one among their scenes, a regular scene of their own (User#add_feature_demo).
+  FEATURE_DEMO = Rails.root.join("db/scenes/feature_demo.py").read.freeze
+
   # What the editor needs to switch to it.
   def as_json(*)
     { id:, name:, code:, cursor_line:, edited_at: edited_at.iso8601(6), seconds:, status:, min_ship_seconds: MIN_SHIP_SECONDS,

@@ -370,9 +370,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* The add menu for a lane's picked spot (a play joined, or a new one at a border's +): what to do (openAddMenu) */
 .tl__menu-title { min-height: 2.7em; padding: 6px 6px 2px; font-size: 12.5px; line-height: 1.35; color: var(--ink); }
 .tl__menu-note { padding: 6px 6px 0; font-size: 11px; color: var(--ink-faint); }
-/* Docked (editor_controller dockMenu): a pane of the layout, not a box over it. Wide, a bar along the bottom of the
-   timeline, the lanes above it getting shorter to make room; stacked, the bottom quarter of the screen (see
-   the stacked rules) */
+/* Docked (editor_controller dockMenu). Wide, a bar on the timeline's top edge, over the code and the preview (which
+   keep their size); stacked, a pane of the layout, the bottom quarter of the screen (see the stacked rules) */
 .tl__menu--dock {
   position: static; flex: none; width: auto; max-width: none; max-height: 52%; box-sizing: border-box;
   padding: 4px 12px 12px; border: 0; border-top: 1px solid var(--line-hover); border-radius: 0; box-shadow: none; outline: none;
@@ -397,6 +396,12 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   background: none; color: var(--ink-muted); font: 500 12px var(--mono); cursor: pointer;
 }
 .tl__menu-delete:hover, .tl__menu-delete:focus-visible { color: var(--red); border-color: var(--red); }
+/* A group's Ungroup: as Delete looks, but not red (nothing's lost but the group) */
+.tl__menu-ungroup {
+  flex: none; height: 28px; padding: 0 12px; margin-right: 8px; border: 1px solid var(--line, #2a2d33); border-radius: 7px;
+  background: none; color: var(--ink-muted); font: 500 12px var(--mono); cursor: pointer;
+}
+.tl__menu-ungroup:hover, .tl__menu-ungroup:focus-visible { color: var(--ink); border-color: var(--ink-muted); outline: none; }
 .tl__menu--dock .tl__menu-note { padding: 0 0 4px; }
 .tl__menu-group { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 0 8px; align-items: start; padding: 2px 0; }
 .tl__menu--dock .tl__menu-head { padding: 6px 0 0; }
@@ -404,14 +409,15 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__menu--dock .tl__menu-item { flex: none; padding: 4px 8px; }
 @keyframes tl-dock-in { from { max-height: 0; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .tl__menu--dock { animation: none; } }
-/* The wide bar: as wide as the timeline, its top edge lit so it's seen coming up. It takes its room from the lanes
-   above it, which get shorter; the timeline stays the height it was. */
+/* The wide bar: as wide as the timeline, sitting on its top edge and over the bottom of the code and the preview,
+   which keep their size (nothing moves under it). It grows up from the timeline, its top edge lit so it's seen. */
 .app__timeline > .tl__menu--dock {
-  flex: none; max-height: 60%; padding: 0 20px 10px; animation: none; /* eased in and out by editor_controller (smoothHeight) */
-  border-top: 1px solid color-mix(in srgb, var(--blue) 55%, var(--line-hover)); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--blue) 20%, transparent);
+  position: absolute; left: 0; right: 0; bottom: 100%; z-index: 20; max-height: min(45vh, 360px);
+  padding: 0 20px 10px; animation: none; /* eased in and out by editor_controller (smoothHeight) */
+  background: var(--panel); border-top: 1px solid color-mix(in srgb, var(--blue) 55%, var(--line-hover));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--blue) 20%, transparent), 0 -10px 28px rgb(0 0 0 / .35);
 }
 .app__timeline > .tl__menu--dock .tl__menu-title { margin: 0 -20px; padding: 8px 20px; }
-.app--docked .app__timeline { overflow: hidden; }
 /* A clip being dragged to another play, and the play it would join */
 .clip.clip--moving { z-index: 5; opacity: .85; cursor: grabbing; box-shadow: 0 4px 14px rgb(0 0 0 / .45); transition: none; }
 /* …or, dropped on a wait or past the end, a new play just after it: a bright bar at its right edge */
@@ -506,6 +512,22 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__name--tall { height: 40px; }
 .tl__track { position: relative; min-height: 100%; cursor: pointer; touch-action: none; user-select: none; }
 .tl__waits { position: absolute; inset: 0; pointer-events: none; }
+/* A play's groups: a dashed bracket round each one's clips, its name on a tab at its top right (the tab opens it) */
+.tl__groups { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.tl__group {
+  position: absolute; box-sizing: border-box; border: 1px dashed color-mix(in srgb, var(--ink) 35%, transparent); border-radius: 8px;
+  transition: border-color .15s, background-color .15s;
+}
+.tl__group--d1 { border-radius: 7px; border-color: color-mix(in srgb, var(--ink) 25%, transparent); }
+.tl__group--d2 { border-radius: 6px; border-color: color-mix(in srgb, var(--ink) 18%, transparent); }
+.app .tl__group-tab {
+  position: absolute; top: -7px; right: 8px; height: 13px; padding: 0 5px; border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent);
+  border-radius: 4px; background: var(--panel); color: var(--ink-muted); font: 9.5px/11px var(--mono); cursor: pointer; pointer-events: auto;
+  white-space: nowrap;
+}
+.tl__group-tab:hover, .tl__group-tab:focus-visible { color: var(--ink); border-color: var(--ink-muted); outline: none; }
+.tl__group--picked { border-style: solid; border-color: var(--blue); background: color-mix(in srgb, var(--blue) 6%, transparent); }
+.tl__group--picked > .tl__group-tab { color: var(--ink); border-color: var(--blue); }
 /* The add menu's mode on the timeline (editor_controller drawMark). Only the spot picked is lit (its ghost, .tl__ghost),
    with, for a new play, everything after it sliding along to make room. The band over the play's whole column is drawn
    but not seen: it's what the timeline scrolls into view (markMode). */

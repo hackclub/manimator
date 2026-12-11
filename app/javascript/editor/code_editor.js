@@ -681,7 +681,9 @@ export function createEditor(parent, doc, hooks) {
     //   { kind: "call", fn, target, args }                          Rotate(circle, angle=PI / 2)
     //   { kind: "animate", target, methods: [{ name, args }], animateArgs | animateEnd }   sq.animate(run_time=2).shift(UP)
     //   { kind: "other" }                                           anything else (a variable, a list)
-    // (the animations inside a LaggedStart / AnimationGroup / Succession are listed each as its own, with group)
+    // (the animations inside a LaggedStart / AnimationGroup / Succession are listed each as its own, with group; and
+    // groups: every group call in the play, a group before what's in it, as the scene's run reports them. A
+    // LaggedStartMap(FadeIn, dots) is a group whose animations aren't written out: it's "other" in anims)
     // where args is { open, close, items: [{ name (null for a positional one), nameFrom, from, to, text }] }.
     animationsAt(line) {
       const state = view.state, doc = state.doc
@@ -728,17 +730,25 @@ export function createEditor(parent, doc, hooks) {
       // A group (LaggedStart(Create(a), Create(b), lag_ratio=0.3)) stands for the animations in it, each its own,
       // with group: the group's call ({ from, to, fn, args }) it sits in
       const GROUPS = ["LaggedStart", "AnimationGroup", "Succession"]
+      const groups = []
       const flat = (node, group = null) => {
         const head = node.name === "CallExpression" ? node.firstChild : null, args = node.getChild?.("ArgList")
         if (head?.name === "VariableName" && GROUPS.includes(text(head)) && args) {
-          const g = { from: node.from, to: node.to, fn: text(head), args: argList(args), group }
+          const g = { from: node.from, to: node.to, fn: text(head), args: argList(args), group, index: groups.length }
+          groups.push(g)
           return g.args.items.filter(i => !i.name).flatMap(i => flat(i.node, g))
+        }
+        if (head?.name === "VariableName" && text(head) === "LaggedStartMap" && args) {
+          const g = { from: node.from, to: node.to, fn: "LaggedStartMap", args: argList(args), group, index: groups.length, map: true }
+          groups.push(g)
+          return [{ from: node.from, to: node.to, text: text(node), kind: "other", group: g }]
         }
         const a = parse(node)
         return [group ? { ...a, group } : a]
       }
       const play = argList(call.getChild("ArgList"))
-      return { anims: play.items.filter(i => !i.name).flatMap(i => flat(i.node)), play, line: doc.lineAt(stmt.from).number }
+      const anims = play.items.filter(i => !i.name).flatMap(i => flat(i.node))
+      return { anims, groups, play, line: doc.lineAt(stmt.from).number }
     },
     // How a thing is made, on the line it's made on (name = Text("Hi", font_size=56).to_edge(UP)): the call that makes
     // it, { fn, args } (args as animationsAt's), past any methods chained after it. Null if it isn't made by a call.

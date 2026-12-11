@@ -139,6 +139,6 @@ class ScenesTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
     patch scene_path(scene), params: { scene: { code: "x" } }, as: :json
     assert_response :unauthorized
-    assert_equal [ CODE ], Scene.pluck(:code)
+    assert_equal [ CODE ], Scene.where.not(name: "FeatureDemo").pluck(:code)
   end
 end

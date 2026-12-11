@@ -402,6 +402,7 @@ export default class extends Controller {
     clearTimeout(this.valueTimer)
     this.resizeObserver.disconnect()
     this.zoomObserver?.disconnect()
+    this.groupRowsObserver?.disconnect()
     this.stackedQuery?.removeEventListener("change", this.placeOut)
     window.removeEventListener("resize", this.fitSizes)
     this.closeInsertMenu()
@@ -514,6 +515,7 @@ export default class extends Controller {
       b.el.classList.toggle("tl__playblock--hover", b.line === this.hoverLine)
       b.el.classList.toggle("tl__playblock--picked", b.line === this.makeMenu?.playLine)
     }
+    for (const g of this.groupEls ?? []) g.el.classList.toggle("tl__group--picked", `${g.line}:${g.index}` === this.makeMenu?.groupKey)
     this.editor?.setMarks({ playing: sec?.line ?? null, hover: this.hoverLine })
   }
 
@@ -531,7 +533,7 @@ export default class extends Controller {
     }
     this.store.sections.forEach((s, i) => s.clips.forEach(c => {
       const l = lane(c)
-      l.clips.push({ label: c.label.replace(/^\.animate\./, ""), start: c.start, end: c.end, line: s.line, section: i })
+      l.clips.push({ label: c.label.replace(/^\.animate\./, ""), start: c.start, end: c.end, line: s.line, section: i, group: c.group ?? null })
       l.first = Math.min(l.first, c.start)
     }))
     for (const a of this.store.adds) {
@@ -779,7 +781,7 @@ export default class extends Controller {
         clip.append(label)
         row.append(clip)
         if (this.newClip && !c.add && l.name === this.newClip.lane && c.line === this.newClip.line) fresh.push(clip)
-        const entry = { el: clip, start: c.start, end: c.end, section: c.section, line: c.line, label, lane: l.name, name: c.label, add: !!c.add, creates: c === first, parts: props ? props.split(" · ") : [], propsEl }
+        const entry = { el: clip, start: c.start, end: c.end, section: c.section, line: c.line, label, lane: l.name, name: c.label, add: !!c.add, creates: c === first, parts: props ? props.split(" · ") : [], propsEl, group: c.group ?? null }
         this.clipEls.push(entry)
         // From the keyboard too: Tab to it, Enter or Space opens its bar (as a click does); one only added has none
         if (!c.add) {
@@ -828,7 +830,158 @@ export default class extends Controller {
       } else this.clearPick()
     }
     if (this.mark && (this.addMenu || this.insertMenu?.newPlay)) this.drawMark() // the menu's mode on the new clips (after the spot's own ghost)
+    this.drawGroups()
     this.dirty = true
+  }
+
+  // Each group in a play (LaggedStart, Succession, AnimationGroup, LaggedStartMap): a dashed bracket round its clips,
+  // from when it starts to when it ends, over the rows of what's in it (one inside another a little inside that), and
+  // a tab with its name that opens its bar. Over the lanes, but only the tab takes a click.
+  drawGroups() {
+    let layer = this.timelineTarget.querySelector(":scope > .tl__groups")
+    if (!layer) {
+      layer = el("div", "tl__groups")
+      this.timelineTarget.append(layer)
+    }
+    const store = this.store
+    this.groupEls = []
+    if (!store) return layer.replaceChildren()
+    const rowOf = name => (this.laneData ?? []).findIndex(l => l.name === name)
+    const boxes = []
+    store.sections.forEach((s, si) => (s.groups ?? []).forEach((g, gi) => {
+      const at = g.lanes.map(rowOf).filter(r => r >= 0)
+      if (!at.length) return
+      const pad = Math.max(1, 4 - 2 * g.depth)
+      const box = el("div", `tl__group tl__group--d${Math.min(g.depth, 2)}`)
+      box.style.left = `${this.px(g.start) - pad}px`
+      box.style.width = `${this.px(g.end - g.start) + 2 * pad}px`
+      const tab = el("button", "tl__group-tab", g.fn)
+      tab.type = "button"
+      tab.dataset.action = "pointerdown->editor#groupDown click->editor#groupClick"
+      tab.dataset.editorLineParam = s.line
+      tab.dataset.editorIndexParam = gi
+      tab.title = `${g.fn} on line ${s.line}: click to edit it`
+      box.append(tab)
+      boxes.push(box)
+      this.groupEls.push({ el: box, line: s.line, index: gi, section: si, rows: [Math.min(...at), Math.max(...at)], pad })
+    }))
+    layer.replaceChildren(...boxes)
+    this.placeGroups()
+    // Rows grow in (a new thing's) and change height (a value's curve): the brackets follow them
+    if (!this.groupRowsObserver) {
+      this.groupRowsObserver = new ResizeObserver(() => this.placeGroups())
+      this.groupRowsObserver.observe(this.lanesTarget)
+    }
+  }
+
+  // Each bracket from its first row's top to its last row's bottom, as they are now
+  placeGroups() {
+    const rows = this.lanesTarget.children
+    for (const g of this.groupEls ?? []) {
+      const first = rows[g.rows[0]], last = rows[g.rows[1]]
+      if (!first || !last) continue
+      g.el.style.top = `${first.offsetTop - g.pad}px`
+      g.el.style.height = `${last.offsetTop + last.offsetHeight - first.offsetTop + 2 * g.pad}px`
+    }
+  }
+
+  groupDown(e) {
+    e.stopPropagation()
+    e.preventDefault()
+  }
+
+  groupClick(e) {
+    e.stopPropagation()
+    this.openGroupMenu(e.params.line, e.params.index)
+  }
+
+  // A group's bar: how staggered it is (lag_ratio), how long it takes (run_time), and Ungroup, which puts what's in it
+  // back in the play (or the group round it) on its own. Read from the code each time, the group by its place among
+  // the play's groups (as the scene's run counts them). One made elsewhere (a variable played here) can't be edited
+  // from here: the bar says so.
+  openGroupMenu(line, index) {
+    const editor = this.editor
+    if (!editor || !this.store) return
+    if (this.makeMenu?.groupKey === `${line}:${index}`) return // already open on it
+    this.closeEditMenu(true)
+    this.closeAddMenu(true)
+    this.closeInsertMenu(true)
+    this.closeMakeMenu(true)
+    this.clearPick()
+    const group = () => editor.animationsAt(line)?.groups?.[index] ?? null
+    const ran = () => this.store.sections.find(s => s.line === line)?.groups?.[index] ?? null
+    const g0 = group(), r0 = ran()
+    const fn = g0?.fn ?? r0?.fn ?? "group"
+    const LAG = { LaggedStart: 0.05, LaggedStartMap: 0.05, AnimationGroup: 0, Succession: 1 }
+    const secs = () => {
+      const r = ran()
+      return r ? Math.max(0.1, Math.round(((r.end - r.start) / this.store.fps) * 10) / 10) : 1
+    }
+    const item = n => group()?.args.items.find(i => i.name === n) ?? null
+    const lagNow = () => Number(evaluate(item("lag_ratio")?.text ?? "") ?? LAG[fn] ?? 0)
+    const does = () => {
+      const lag = Number.isFinite(lagNow()) ? lagNow() : LAG[fn] ?? 0
+      const how = lag <= 0 ? "all at once" : lag >= 1 ? "one after another" : `each starting ${Math.round(lag * 100)}% of the way into the one before`
+      return `${fn} on line ${line}: what's in it plays ${how}, over ${seconds(secs())}.`
+    }
+    const menu = this.menuShell(`Edit the ${fn} on line ${line}`, "tl__menu--edit")
+    menu.groupKey = `${line}:${index}`
+    menu.settled = () => (group() ? does() : `This ${fn} isn't written in the play on line ${line} (it's made elsewhere): edit it where it's made.`)
+    menu.say(menu.settled())
+    menu.confirm.textContent = "Done"
+    menu.confirm.hidden = false
+    menu.commit = () => this.closeMakeMenu()
+    if (g0) {
+      // Ungroup: what's in it, on its own in the play (or in the group round it), without the group's own values
+      if (!g0.map) {
+        const un = el("button", "tl__menu-ungroup", "Ungroup")
+        un.type = "button"
+        un.title = `Take the ${fn} away and leave what's in it playing on its own (its lag_ratio and run_time go too)`
+        un.addEventListener("click", () => {
+          const g = group()
+          if (!g) return
+          // What's written from its bracket to its last animation, as written (a *[… for d in dots] keeps its star)
+          const last = g.args.items.filter(i => !i.name).at(-1)
+          if (!last) return
+          const inner = editor.view.state.doc.sliceString(g.args.open, last.to).trim().replace(/,\s*$/, "")
+          editor.change({ from: g.from, to: g.to, insert: inner })
+          this.closeMakeMenu()
+          this.offerUndo(`Ungrouped the ${fn}`)
+        })
+        menu.heading.insertBefore(un, menu.confirm)
+      }
+      this.menuStage(menu, this.argPanel(menu, {
+        names: ["lag_ratio", "run_time"],
+        get: n => item(n)?.text ?? null,
+        set: (n, code) => {
+          const g = group()
+          if (!g) return
+          const change = kwargChange(g.args, n, code)
+          if (!change) return
+          editor.change(change)
+          if (!this.playing) this.requestSeek(editor.code, this.frame)
+          menu.say(menu.settled())
+        },
+        base: n => (n === "lag_ratio" ? String(LAG[fn] ?? 0) : String(secs())),
+        fallback: n => (n === "lag_ratio" ? String(LAG[fn] ?? 0) : String(secs())),
+        note: n => (n === "lag_ratio"
+          ? "How far into each animation the next one starts: 0 all at once, 1 one after another."
+          : "How long the whole group takes: what's in it is stretched to fit."),
+        where: n => {
+          const g = group(), it = g?.args.items.find(i => i.name === n)
+          return it ? { from: it.from, to: it.to } : g ? { from: g.from, to: g.args.open } : null
+        },
+      }))
+    } else this.menuStage(menu, [])
+    this.makeMenu = menu
+    menu.focusLine = line
+    editor.placeCursor(line)
+    this.dockMenu(menu, () => this.closeMakeMenu())
+    const r = ran()
+    if (r) this.glideTo(r.start)
+    this.dirty = true
+    this.makeMenuOutside = ev => { if (!menu.contains(ev.target) && !ev.target.closest?.(".tl__rulerbox, .tl__group-tab")) this.closeMakeMenu() }
+    document.addEventListener("pointerdown", this.makeMenuOutside, true)
   }
 
   // Stacked (phones, tablets, narrow windows): code, timeline and preview a third of the screen each
@@ -1462,7 +1615,12 @@ export default class extends Controller {
   openEditMenu(clip) {
     const editor = this.editor
     const found = editor?.animationsAt(clip.line)
-    const index = found ? this.matchAnimation(found.anims, clip) : -1
+    let index = found ? this.matchAnimation(found.anims, clip) : -1
+    // A clip in a group is one of the group's: never an animation beside it that only shares its name (a dot's
+    // FadeOut in a LaggedStart(*[FadeOut(d) for d in dots]) isn't the FadeOut(a) next to it)
+    if (index >= 0 && clip.group != null && !found.anims[index].group) index = -1
+    // Not written out on its own (a LaggedStart(*[FadeIn(d) for d in dots]), a LaggedStartMap): its group's bar
+    if (index < 0 && clip.group != null) return this.openGroupMenu(clip.line, clip.group)
     if (index < 0) return this.closeEditMenu()
     if (this.editMenu && this.editing?.line === clip.line && this.editing.index === index) return // already open on it
     this.closeEditMenu(true)
@@ -1942,6 +2100,26 @@ export default class extends Controller {
       this.closeMakeMenu()
       this.offerUndo(`Took out line ${line}`)
     })
+    // Two or more animations side by side in a play: grouped, as a LaggedStart (staggered), an AnimationGroup (all at
+    // once) or a Succession (one after another); then the group's bar
+    const groupRow = () => {
+      const p = play(), items = p?.items.filter(i => !i.name) ?? []
+      if (kindOf() !== "play" || items.length < 2) return []
+      return [this.menuGroup("Group them", [["LaggedStart", "staggered", ", lag_ratio=0.25"], ["AnimationGroup", "all at once", ""], ["Succession", "one after another", ""]].map(([fn, how, extra]) => {
+        const b = this.menuButton(fn, `Put this play's animations in a ${fn}: ${how}`)
+        b.addEventListener("click", () => {
+          const q = play(), its = q?.items.filter(i => !i.name) ?? []
+          if (its.length < 2) return
+          // What's written, as written (a *[… for d in dots] keeps its star)
+          const from = its[0].from
+          editor.change({ from, to: its.at(-1).to, insert: `${fn}(${doc().sliceString(from, its.at(-1).to)}${extra})` })
+          const at = editor.animationsAt(line)?.groups?.findIndex(g => g.from === from) ?? -1
+          this.closeMakeMenu(true)
+          if (at >= 0) this.openGroupMenu(line, at)
+        })
+        return b
+      }))]
+    }
     const panel = this.argPanel(menu, {
       names: ["run_time"], get, set,
       base: () => String(secsNow()), fallback: () => String(secsNow()),
@@ -1952,7 +2130,7 @@ export default class extends Controller {
         return it ? { from: it.from, to: it.to } : p ? { from: p.open - 1, to: p.close + 1 } : null
       },
     })
-    this.menuStage(menu, panel)
+    this.menuStage(menu, [...panel, ...groupRow()])
     this.makeMenu = menu
     menu.focusLine = line
     this.editor.placeCursor(line)
@@ -2360,8 +2538,8 @@ export default class extends Controller {
     this.element.classList.add("app--docked")
     if (this.stacked) this.mainTarget.append(menu)
     else {
-      // Wide: a bar along the bottom of the timeline, whose lanes get shorter to make room for it. It eases up from
-      // nothing, its content fading in; taking another menu's place, from that one's height.
+      // Wide: a bar on the timeline's top edge, over the code and the preview (which keep their size). It eases up
+      // from nothing, its content fading in; taking another menu's place, from that one's height.
       this.element.querySelector(".app__timeline").append(menu)
       const from = this.barHandoff && performance.now() - this.barHandoff.at < 100 ? this.barHandoff.height : 0
       this.barHandoff = null
@@ -2434,7 +2612,7 @@ export default class extends Controller {
     menu.inert = true
     const bar = !this.stacked && menu.parentElement?.classList.contains("app__timeline")
     if (bar && instant) this.barHandoff = { height: menu.getBoundingClientRect().height, at: performance.now() } // another opens in its place: it grows from here
-    // Wide, the bar eases down to nothing (the lanes taking back the room) before it goes
+    // Wide, the bar eases down to nothing (into the timeline's top edge) before it goes
     if (bar && !instant) smoothHeight(menu, null, { done: () => menu.remove() })
     else menu.remove()
     if (!this.insertMenu && !this.addMenu && !this.editMenu && !this.makeMenu) this.element.classList.remove("app--docked")
