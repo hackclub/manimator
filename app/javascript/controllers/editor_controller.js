@@ -722,27 +722,26 @@ export default class extends Controller {
     }))
     // Manim's time is its play()s and wait()s one after another: a faint line down the whole timeline where each ends,
     // and in the plays bar a block for each, its length in it and its right edge the handle that changes it
-    // At the top of each line (and at the very start), a small pip pointing up at the plays bar: a new play there
+    // In the ruler, where each play() or wait() ends (and at the very start), a small pip pointing down at the plays
+    // bar: a new play there. Each moves as its line does (one of dividerEls).
     const pip = (section, before, at) => {
-      const p = el("button", "tl__pip")
+      const p = el("button", `tl__pip${before ? " tl__pip--start" : ""}`)
       p.type = "button"
       p.dataset.action = "pointerdown->editor#newPlayDown click->editor#newPlayClick"
       p.dataset.editorSectionParam = section
       p.dataset.editorWhereParam = before ? "before" : "after"
-      p.title = p.ariaLabel = `Add a new play at ${seconds(Math.round((at / store.fps) * 10) / 10)}`
+      p.style.left = px(at)
+      if (this.insertMenu && this.newPlayKey === `${section}|${before}`) p.classList.add("tl__pip--on") // its bar is open
+      this.stripTarget.append(p)
       return p
     }
-    if (store.sections.length) {
-      const start = el("div", "tl__divider tl__divider--start")
-      start.append(pip(0, true, 0))
-      this.waitsTarget.append(start)
-    }
-    this.dividerEls = store.sections.map((s, i) => {
+    this.stripTarget.querySelectorAll(".tl__pip").forEach(p => p.remove())
+    if (store.sections.length) pip(0, true, 0)
+    this.dividerEls = store.sections.flatMap((s, i) => {
       const d = el("div", "tl__divider")
       d.style.left = px(s.end)
-      d.append(pip(i, false, s.end))
       this.waitsTarget.append(d)
-      return { el: d, start: s.end, end: s.end, section: i, edge: true }
+      return [{ el: d, start: s.end, end: s.end, section: i, edge: true }, { el: pip(i, false, s.end), start: s.end, end: s.end, section: i, edge: true }]
     })
     this.playEls = store.sections.map((s, i) => {
       const b = el("div", `tl__playblock${s.clips.length ? "" : " tl__playblock--wait"}`)
@@ -1215,10 +1214,12 @@ export default class extends Controller {
 
   newPlayClick(e) {
     e.stopPropagation()
-    const pip = e.currentTarget
-    this.openNewPlayMenu(e.params.section, pip, e.params.where === "before")
-    this.waitsTarget.querySelectorAll(".tl__pip--on").forEach(p => p.classList.remove("tl__pip--on"))
-    if (this.insertMenu) pip.classList.add("tl__pip--on")
+    const pip = e.currentTarget, before = e.params.where === "before", key = `${e.params.section}|${before}`
+    // Its bar already open (the pip redrawn since, so not the same element): it closes
+    if (this.insertMenu && this.newPlayKey === key) return this.closeInsertMenu()
+    this.openNewPlayMenu(e.params.section, pip, before)
+    this.stripTarget.querySelectorAll(".tl__pip--on").forEach(p => p.classList.remove("tl__pip--on"))
+    if (this.insertMenu) { this.newPlayKey = key; pip.classList.add("tl__pip--on") }
   }
 
   // play | wait, as one pill, its thumb sliding to the one picked (←/→ too). pick(kind) when it changes.
@@ -1354,7 +1355,8 @@ export default class extends Controller {
   }
 
   closeInsertMenu(instant = false) {
-    this.waitsTarget?.querySelectorAll(".tl__pip--on").forEach(p => p.classList.remove("tl__pip--on"))
+    this.newPlayKey = null
+    this.stripTarget?.querySelectorAll(".tl__pip--on").forEach(p => p.classList.remove("tl__pip--on"))
     if (!this.insertMenu) return
     document.removeEventListener("pointerdown", this.menuOutside, true)
     const menu = this.insertMenu
@@ -2643,6 +2645,7 @@ export default class extends Controller {
     this.playsTarget.style.removeProperty("--later")
     this.lanesTarget.style.removeProperty("--later")
     this.waitsTarget.style.removeProperty("--later")
+    this.stripTarget.style.removeProperty("--later")
     const m = this.mark
     if (!m || !this.store || this.previewing) return
     const { spot, mode } = m
@@ -2665,6 +2668,7 @@ export default class extends Controller {
       for (const c of this.clipEls) if (c.start >= at) c.el.classList.add("clip--later")
       for (const w of this.waitEls) if (w.start >= at) w.el.classList.add("tl__wait--later")
       this.playsTarget.style.setProperty("--later", shift)
+      this.stripTarget.style.setProperty("--later", shift) // the ruler's pips, which aren't in the plays bar
       for (const x of [...this.playEls, ...this.dividerEls]) if (x.start >= at && !(x.edge && x.start === at)) x.el.classList.add("tl__later")
     }
     this.drawGhost(spot.mode === mode ? spot : { ...spot, mode })
