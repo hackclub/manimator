@@ -3416,7 +3416,7 @@ export default class extends Controller {
     this.peekedLine = line
     this.hoverLine = line
     this.dirty = true
-    this.editor.peekLine(line)
+    this.editor.peekFold(line)
   }
 
   // Off a clip, the code scrolls back the moment the pointer rests (or after a short while if it keeps moving), so
@@ -3446,7 +3446,8 @@ export default class extends Controller {
     this.stopUnpeek()
     clearTimeout(this.peekTimer)
     if (this.peekedLine == null) return
-    if (scrollBack && this.peekFrom != null) this.editor?.scrollTo(this.peekFrom)
+    // Back as it was; or, for a click that goes to the line, unfolded around it where it is
+    this.editor?.unpeekFold(scrollBack ? { restore: this.peekFrom } : { keep: "target" })
     this.peekedLine = null
     this.peekFrom = null
     this.hoverLine = null

@@ -682,6 +682,25 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app .cm-value-scrub { background: rgba(88, 196, 221, .22); box-shadow: 0 0 0 1px var(--blue); border-radius: 3px; }
 .app .cm-line-playing { background: rgba(88, 196, 221, .07); box-shadow: inset 2px 0 0 var(--blue); }
 .app .cm-line-hover { background: rgba(244, 211, 69, .14) !important; }
+/* A peek (code_editor peekFold): the lines between fold away to a thin strip, and grow back after; their line numbers
+   with them. 180ms: FOLD_MS. */
+.app .cm-line.cm-peek-shrink, .app .cm-gutterElement.cm-peek-shrink { overflow: hidden; animation: peek-shrink 180ms ease-in forwards; }
+.app .cm-line.cm-peek-grow, .app .cm-gutterElement.cm-peek-grow { overflow: hidden; animation: peek-grow 180ms ease-out; }
+.app .cm-line.cm-peek-shrink { animation-name: peek-shrink-line; }
+.app .cm-line.cm-peek-grow { animation-name: peek-grow-line; }
+@keyframes peek-shrink-line { from { height: var(--peek-h); } to { height: 0; opacity: 0; } }
+@keyframes peek-grow-line { from { height: 0; opacity: 0; } to { height: var(--peek-h); opacity: 1; } }
+@keyframes peek-shrink { to { height: 0; opacity: 0; } }
+@keyframes peek-grow { from { height: 0; opacity: 0; } }
+/* Where they were: a strip, like a code review's hidden lines */
+.app .cm-peek-gap {
+  display: flex; align-items: center; gap: 8px; height: 22px; padding-left: 6px; box-sizing: border-box;
+  background: color-mix(in srgb, var(--blue) 7%, transparent); color: var(--ink-faint); font: 12px var(--mono);
+  border-top: 1px dashed var(--line-hover); border-bottom: 1px dashed var(--line-hover);
+  animation: peek-gap-in 180ms ease-out;
+}
+.app .cm-peek-gap__dots { color: var(--blue); letter-spacing: 1px; }
+@keyframes peek-gap-in { from { opacity: 0; } }
 .app .cm-line-error { background: rgba(252, 98, 85, .12); box-shadow: inset 2px 0 0 var(--red); }
 
 /* Narrower screens: a smaller code column, then everything stacked */

@@ -3,8 +3,8 @@ import { localCompletionSource, pythonLanguage } from "@codemirror/lang-python"
 import { completeFromList } from "@codemirror/autocomplete"
 import { codeFolding, ensureSyntaxTree, LanguageSupport, syntaxTree, foldEffect, foldService, HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language"
 import { tags as t } from "@lezer/highlight"
-import { EditorState, Prec, StateEffect, StateField } from "@codemirror/state"
-import { Decoration, keymap, ViewPlugin, WidgetType } from "@codemirror/view"
+import { EditorState, Prec, RangeSet, StateEffect, StateField } from "@codemirror/state"
+import { Decoration, GutterMarker, gutterLineClass, keymap, ViewPlugin, WidgetType } from "@codemirror/view"
 import { PART, partsOf } from "editor/parts"
 import { indentWithTab, redo, undo } from "@codemirror/commands"
 
@@ -84,6 +84,60 @@ const marksField = StateField.define({
     return deco
   },
   provide: (f) => EditorView.decorations.from(f),
+})
+
+// Peeking at a line that's out of view (peekFold): rather than scrolling there, the lines between it and the one you're
+// at fold away, leaving a thin "⋯ 41 lines" strip where they were. Three steps, each a setFold: the drawn lines
+// shrink to nothing ("shrink", lines: [[number, height]]), then the strip takes their place ("gap", from–to), and on
+// the way back the lines nearest grow back in ("grow"). null: nothing folded. An edit unfolds it all at once.
+const setFold = StateEffect.define()
+const FOLD_MS = 180 // app.css's cm-peek-shrink and cm-peek-grow animations take this long
+class FoldGapWidget extends WidgetType {
+  constructor(count) { super(); this.count = count }
+  eq(o) { return o.count === this.count }
+  toDOM() {
+    const e = document.createElement("div")
+    e.className = "cm-peek-gap"
+    e.setAttribute("aria-label", `${this.count} lines folded away for now`)
+    const dots = document.createElement("span")
+    dots.className = "cm-peek-gap__dots"
+    dots.textContent = "⋯"
+    e.append(dots, `${this.count} lines`)
+    return e
+  }
+  get estimatedHeight() { return 22 }
+  ignoreEvent() { return true }
+}
+class GutterClass extends GutterMarker {
+  constructor(elementClass) { super(); this.elementClass = elementClass }
+  eq(o) { return o.elementClass === this.elementClass }
+}
+const NO_FOLD = { deco: Decoration.none, gutter: RangeSet.empty }
+function foldDecos(doc, v) {
+  if (!v) return NO_FOLD
+  if (v.mode === "gap") {
+    const block = Decoration.replace({ widget: new FoldGapWidget(v.to - v.from + 1), block: true })
+    return { deco: Decoration.set([block.range(doc.line(v.from).from, doc.line(v.to).to)]), gutter: RangeSet.empty }
+  }
+  // Each line, and its line number beside it, animates its height to nothing (or back up from it)
+  const cls = v.mode === "shrink" ? "cm-peek-shrink" : "cm-peek-grow", marker = new GutterClass(cls)
+  const deco = [], gutter = []
+  for (const [n, h] of v.lines) {
+    if (n < 1 || n > doc.lines) continue
+    const from = doc.line(n).from
+    deco.push(Decoration.line({ class: cls, attributes: { style: `--peek-h: ${h}px` } }).range(from))
+    gutter.push(marker.range(from))
+  }
+  return { deco: Decoration.set(deco, true), gutter: RangeSet.of(gutter, true) }
+}
+const foldField = StateField.define({
+  create: () => NO_FOLD,
+  update(value, tr) {
+    if (tr.docChanged) value = NO_FOLD
+    for (const e of tr.effects) if (e.is(setFold)) value = foldDecos(tr.state.doc, e.value)
+    return value
+  },
+  provide: f => [EditorView.decorations.from(f, v => v.deco), gutterLineClass.from(f, v => v.gutter)],
 })
 
 // An edit being considered (a timeline menu's choice, pointed at): shown as ghost text where it would go, the code
@@ -475,6 +529,7 @@ export function createEditor(parent, doc, hooks) {
         theme,
         syntaxHighlighting(highlight),
         marksField,
+        foldField,
         previewField,
         partFolding,
         wrapIndented,
@@ -491,6 +546,48 @@ export function createEditor(parent, doc, hooks) {
 
   let marks = { playing: null, hover: null, error: null, value: null }
   let glide = null // a scrollTo in progress
+  // A peek's fold ({ anchor, target, from, to }: the line kept still, the line peeked at, the lines folded away), and
+  // its animation ({ raf }) while one runs
+  let fold = null, foldAnim = null
+  const nowDoc = () => view.state.doc
+  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches
+  // A line's top on screen: where it's drawn, or where CodeMirror's heights put it if it isn't (yet)
+  const lineTop = n => {
+    const from = nowDoc().line(n).from
+    return view.coordsAtPos(from, 1)?.top ?? view.documentTop + view.lineBlockAt(from).top
+  }
+  // Wholly inside the code's pane, m pixels in from its edges
+  const inView = (n, m = 0) => {
+    const c = view.coordsAtPos(nowDoc().line(n).from, 1)
+    if (!c) return false
+    const r = view.scrollDOM.getBoundingClientRect()
+    return c.top >= r.top + m && c.bottom <= r.bottom - m
+  }
+  // Scrolls so a line's top is at y on screen again, wherever the lines around it have gone
+  const keepAt = (n, y) => {
+    const now = y == null ? null : lineTop(n)
+    if (now != null && Math.abs(now - y) > 0.5) view.scrollDOM.scrollTop += now - y
+  }
+  const stopFoldAnim = () => {
+    if (foldAnim) { cancelAnimationFrame(foldAnim.raf); clearTimeout(foldAnim.timer) }
+    foldAnim = null
+  }
+  // frame() every frame while the CSS animation runs (FOLD_MS), then done(): on a timer, so a tab that isn't drawing
+  // frames still gets there
+  const animateFold = (frame, done) => {
+    stopFoldAnim()
+    const anim = {}
+    const step = () => { frame(); anim.raf = requestAnimationFrame(step) }
+    anim.raf = requestAnimationFrame(step)
+    anim.timer = setTimeout(() => {
+      cancelAnimationFrame(anim.raf)
+      if (foldAnim !== anim) return
+      foldAnim = null
+      frame()
+      done()
+    }, FOLD_MS + 20)
+    foldAnim = anim
+  }
   return {
     view,
     get code() {
@@ -519,6 +616,113 @@ export function createEditor(parent, doc, hooks) {
       const block = view.lineBlockAt(view.state.doc.line(line).from)
       const docTop = view.documentTop - s.getBoundingClientRect().top + s.scrollTop
       this.scrollTo(docTop + block.top + block.height / 2 - s.clientHeight / 2)
+    },
+    // Brings a line that's out of view into it by folding away the lines between it and the line you're at: the
+    // selection's line, if there is one in view, else the one in the middle of the pane. That line stays still, the lines
+    // past it shrink to nothing, and the line peeked at comes up (or down) beside it, a "⋯ N lines" strip between.
+    // A line already in view, or only a line or two away, is left alone or glided to. unpeekFold() puts it back.
+    peekFold(line) {
+      if (line < 1 || line > nowDoc().lines) return
+      if (fold && view.state.field(foldField).deco.size === 0) fold = null // an edit unfolded it
+      if (fold) {
+        // Already folded: a line on screen as it is (one beside the last) is fine; else the fold reaches it instead
+        if (line === fold.target || inView(line, 8)) return
+        const { anchor } = fold, y = lineTop(anchor)
+        const up = line < anchor, from = up ? line + 1 : anchor + 1, to = up ? anchor - 1 : line - 1
+        stopFoldAnim()
+        if (line === anchor || to - from < 1) {
+          fold = null
+          view.dispatch({ effects: setFold.of(null) })
+          keepAt(anchor, y)
+          if (!inView(line, 8)) this.peekLine(line)
+          return
+        }
+        fold = { anchor, target: line, from, to }
+        view.dispatch({ effects: setFold.of({ mode: "gap", from, to }) })
+        this.settleFold(anchor, y, line)
+        return
+      }
+      if (foldAnim) { stopFoldAnim(); view.dispatch({ effects: setFold.of(null) }) } // still growing back from the last
+      if (inView(line, 8)) return
+      const s = view.scrollDOM
+      const head = nowDoc().lineAt(view.state.selection.main.head).number
+      const mid = () => nowDoc().lineAt(view.lineBlockAtHeight(s.getBoundingClientRect().top + s.clientHeight / 2 - view.documentTop).from).number
+      // The selection's line only when there is one to see: text selected, or the cursor's line lit up while you're in
+      // the code. A cursor merely left somewhere (line 1, untouched) isn't, and folding from the top would take every
+      // line on screen with it.
+      const sel = view.state.selection.main
+      const selected = (!sel.empty || view.hasFocus) && head !== line && inView(head)
+      const anchor = selected ? head : mid()
+      const up = line < anchor, from = up ? line + 1 : anchor + 1, to = up ? anchor - 1 : line - 1
+      if (to - from < 2) return this.peekLine(line) // a line or two between: just glide
+      const y = lineTop(anchor)
+      fold = { anchor, target: line, from, to }
+      if (reduced()) {
+        view.dispatch({ effects: setFold.of({ mode: "gap", from, to }) })
+        return this.settleFold(anchor, y, line)
+      }
+      // The ones drawn shrink first (the rest are off screen, and simply go when the strip comes)
+      const vp = view.viewport, lines = []
+      for (let n = Math.max(from, nowDoc().lineAt(vp.from).number), last = Math.min(to, nowDoc().lineAt(vp.to).number); n <= last; n++) {
+        lines.push([n, view.lineBlockAt(nowDoc().line(n).from).height])
+      }
+      view.dispatch({ effects: setFold.of({ mode: "shrink", lines }) })
+      animateFold(() => keepAt(anchor, y), () => {
+        view.dispatch({ effects: setFold.of({ mode: "gap", from, to }) })
+        this.settleFold(anchor, y, line)
+      })
+    },
+    // After the strip goes in: the anchor where it was (now, and once CodeMirror has measured), then the peeked line
+    // glided the rest of the way in if it still isn't (the anchor was near the pane's edge)
+    settleFold(anchor, y, target) {
+      keepAt(anchor, y)
+      view.requestMeasure({
+        read: () => null,
+        write: () => {
+          keepAt(anchor, y)
+          if (!fold || inView(target, 8)) return
+          const c = view.coordsAtPos(nowDoc().line(target).from, 1)
+          if (!c) return
+          const r = view.scrollDOM.getBoundingClientRect(), m = 24
+          this.scrollTo(view.scrollDOM.scrollTop + (c.top < r.top + m ? c.top - (r.top + m) : c.bottom - (r.bottom - m)))
+        },
+      })
+    },
+    // The folded lines back. keep "anchor": they grow back in around the line that stayed still, and then the code
+    // glides to restore (where it was scrolled before the peek), if given. keep "target": all back at once with the
+    // peeked line held where it is, for a click that goes to it.
+    unpeekFold({ keep = "anchor", restore = null } = {}) {
+      if (fold && view.state.field(foldField).deco.size === 0) fold = null
+      if (!fold) {
+        if (foldAnim) return // already growing back
+        if (restore != null) this.scrollTo(restore)
+        return
+      }
+      const f = fold
+      fold = null
+      stopFoldAnim()
+      const pin = keep === "target" ? f.target : f.anchor, y = lineTop(pin)
+      if (keep === "target" || reduced()) {
+        view.dispatch({ effects: setFold.of(null) })
+        // Held by CodeMirror's estimate of the lines now back, then drawn and measured there (its own measure, which it
+        // would do next frame), and held again by where it really is: wrapped lines make the estimate a line or more out
+        keepAt(pin, y)
+        if (typeof view.measure === "function") view.measure()
+        keepAt(pin, y)
+        if (keep !== "target" && restore != null) this.scrollTo(restore)
+        return
+      }
+      // The lines nearest the anchor, a paneful, grow back; past them they're off screen and come back as they are
+      const lh = view.defaultLineHeight, n = Math.ceil(view.scrollDOM.clientHeight / lh) + 4
+      const up = f.target < f.anchor, lines = []
+      for (let k = up ? Math.max(f.from, f.to - n) : f.from, last = up ? f.to : Math.min(f.to, f.from + n); k <= last; k++) lines.push([k, lh])
+      view.dispatch({ effects: setFold.of({ mode: "grow", lines }) })
+      keepAt(pin, y)
+      animateFold(() => keepAt(pin, y), () => {
+        view.dispatch({ effects: setFold.of(null) })
+        keepAt(pin, y)
+        if (restore != null) this.scrollTo(restore)
+      })
     },
     // Where the code is scrolled to, or headed if it's gliding there
     get scrollTop() {
@@ -980,6 +1184,8 @@ export function createEditor(parent, doc, hooks) {
     // Another file (a scene opened, a new one): a fresh state, so its undo history starts here. As one edit, a Cmd+Z
     // right after opening a scene put the last scene's code back in this one, and saved it over this one
     setDoc(text) {
+      stopFoldAnim()
+      fold = null // went with the old state
       view.setState(EditorState.create({ doc: text, extensions }))
       marks = { playing: null, hover: null, error: null, value: null } // the marks went with the old state
       hooks.onChange(text)
