@@ -1,7 +1,8 @@
 import { Controller } from "@hotwired/stimulus"
 
 const VIEW_KEY = "manimator:view"
-const VIEWS = ["home", "code", "buddy", "board", "examples", "docs"]
+// Buddy, board and examples are hidden for now (show.html.erb): one left open last time opens home instead
+const VIEWS = ["home", "code", "docs"]
 
 // The app shell: the rail switches between home and the editor's side panels.
 export default class extends Controller {

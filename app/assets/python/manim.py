@@ -2096,7 +2096,9 @@ class Transform(Animation):
             scene.replace(self.mobject, self.target_mobject)
 
     def label(self):
-        return "Transform"
+        # The Transform family (ReplacementTransform, TransformFromCopy…) as one; what's built on it (Indicate) by its own name
+        name = type(self).__name__
+        return "Transform" if "Transform" in name else name
 
 
 def _arc_path(p1, p2, alpha, arc):
@@ -2495,6 +2497,11 @@ class _Interrupted(Exception):
     pass
 
 
+class _SeekDone(BaseException):
+    """A seek bake has drawn its one frame: nothing after it is needed (BaseException, so user code's except Exception
+    doesn't catch it)."""
+
+
 class Scene:
     def __init__(self, emit=None):
         self.mobjects = []
@@ -2513,6 +2520,7 @@ class Scene:
         self._construct = None  # construct()'s frame, kept to read its variables once it has returned
         self._trackers = {}  # lane name -> ValueTracker whose value the timeline plots
         self._values = {}
+        self._seek = None  # a frame number: bake only that frame (as fast as can be) and stop
 
     def construct(self):
         pass
@@ -2618,15 +2626,17 @@ class Scene:
                     continue
                 seen.add((info["lane"], id(a)))
                 clips.append({**info, "label": a.label(), "start": start, "end": start + length})
+        on_start = self._on_screen()
         self._run(anims, total)
-        self._section(start, line, ", ".join(a.label() for a in anims), clips)
+        self._section(start, line, ", ".join(a.label() for a in anims), clips, on_start)
 
     def wait(self, duration=1.0, stop_condition=None, frozen_frame=None):
         self._note_names()
         line = _user_line()
         start = self._frame_count
+        on_start = self._on_screen()
         self._run([], duration)
-        self._section(start, line, f"wait({duration:g})")
+        self._section(start, line, f"wait({duration:g})", (), on_start)
 
     pause = wait
 
@@ -2650,7 +2660,20 @@ class Scene:
                     anim_ids.update(id(x) for x in m.get_family())
         n = max(1, int(round(total * self.fps)))
         dt = total / n
-        for i in range(1, n + 1):
+        steps = range(1, n + 1)
+        if self._seek is not None and not self._any_updaters():
+            # Seeking, with nothing that needs every step: jump straight to the frame wanted, or past this play
+            first = self._frame_count
+            if not first <= self._seek < first + n:
+                self._frame_count += n
+                self.time += total
+                steps = ()
+            else:
+                skip = self._seek - first
+                self._frame_count += skip
+                self.time += skip * dt
+                steps = (skip + 1,)
+        for i in steps:
             t = i * dt
             for a in anims:
                 a.interpolate(t / a.run_time if a.run_time > 0 else 1.0)
@@ -2676,6 +2699,11 @@ class Scene:
         if anim.introducer:
             anim.interpolate(0)
 
+    def _any_updaters(self):
+        if self.camera.frame.updaters:
+            return True
+        return any(m.updaters for top in self.mobjects for m in top.get_family())
+
     def _update(self, dt, skip_ids):
         self.time += dt
         frame = self.camera.frame
@@ -2698,6 +2726,9 @@ class Scene:
         return idx
 
     def _capture(self):
+        if self._seek is not None and self._frame_count != self._seek:
+            self._frame_count += 1  # not the frame wanted: only counted
+            return
         parts = []
         seen = set()
         # Where the camera is: everything is placed as the frame sees it, so the page draws frames the same as ever
@@ -2727,12 +2758,28 @@ class Scene:
         for name, tracker in self._trackers.items():
             self._values.setdefault(name, {"start": self._frame_count, "values": []})["values"].append(tracker.get_value())
         self._frame_count += 1
+        if self._seek is not None:
+            self._seek = None
+            self._flush()
+            raise _SeekDone()
 
-    def _section(self, start, line, label, clips=()):
-        self._sections.append({"start": start, "end": self._frame_count, "line": line, "label": label, "clips": list(clips)})
+    def _section(self, start, line, label, clips=(), on_start=None):
+        # Which of construct()'s variables are on screen as it starts and as it ends: the timeline offers an animation
+        # that brings one in, or one for something already there, to suit
+        self._sections.append({"start": start, "end": self._frame_count, "line": line, "label": label, "clips": list(clips),
+                               "on_start": on_start if on_start is not None else self._on_screen(), "on_end": self._on_screen()})
         self._flush()
 
+    def _on_screen(self):
+        frame = self._construct or _construct_frame()
+        if frame is None:
+            return []
+        ids = self._all_family_ids()
+        return sorted(k for k, v in frame.f_locals.items() if isinstance(v, Mobject) and not k.startswith("_") and id(v) in ids)
+
     def _flush(self):
+        if self._seek is not None:
+            return  # seeking: only the one frame is sent
         if not self._frames or self._emit is None:
             if self._emit is not None and (self._sections or self._new_named):
                 self._emit(np.zeros(0, dtype=np.float32), np.zeros(0, dtype=np.int32), self._meta())
@@ -2783,7 +2830,7 @@ class ZoomedScene(MovingCameraScene):
 # Entry point used by the worker
 # ---------------------------------------------------------------------------
 
-def _run_user_scene(source, emit, fps=30, scene_name=None):
+def _run_user_scene(source, emit, fps=30, scene_name=None, seek=None):
     config.frame_rate = fps
     config.background_color = BLACK
     ns = {"__name__": "__scene__"}
@@ -2794,7 +2841,18 @@ def _run_user_scene(source, emit, fps=30, scene_name=None):
         raise RuntimeError("No Scene subclass found. Define e.g. `class MyScene(Scene):` with a construct() method.")
     cls = next((s for s in scenes if s.__name__ == scene_name), scenes[-1])
     scene = cls(emit=emit)
-    scene.render()
+    if seek is None:
+        scene.render()
+    else:
+        # Only frame `seek` (or the last, if the scene is shorter), sent as the one frame of the bake
+        scene._seek = int(seek)
+        try:
+            scene.setup()
+            scene.construct()
+            scene._seek = scene._frame_count
+            scene._capture()
+        except _SeekDone:
+            pass
     return cls.__name__, [s.__name__ for s in scenes]
 
 

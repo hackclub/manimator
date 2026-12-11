@@ -3,7 +3,7 @@ import { python } from "@codemirror/lang-python"
 import { codeFolding, ensureSyntaxTree, foldEffect, foldService, HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language"
 import { tags as t } from "@lezer/highlight"
 import { Annotation, EditorState, StateEffect, StateField } from "@codemirror/state"
-import { Decoration, keymap, ViewPlugin } from "@codemirror/view"
+import { Decoration, keymap, ViewPlugin, WidgetType } from "@codemirror/view"
 import { PART, partsOf } from "editor/parts"
 import { indentWithTab } from "@codemirror/commands"
 
@@ -25,6 +25,10 @@ const theme = EditorView.theme({
   ".cm-tooltip": { backgroundColor: "var(--bg)", border: "1px solid var(--line-hover)", borderRadius: "8px" },
   ".cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "var(--line-strong)", color: "var(--ink)" },
   ".cm-panels": { backgroundColor: "var(--bg)", color: "var(--ink)" },
+  // An edit a timeline menu is pointing at, not made yet (previewField)
+  ".cm-preview": { color: "var(--blue)", backgroundColor: "rgba(88, 196, 221, .12)", borderRadius: "3px", boxShadow: "0 0 0 1px rgba(88, 196, 221, .35)" },
+  ".cm-replaced": { textDecoration: "line-through", opacity: ".45" },
+  ".cm-preview--line": { display: "block", width: "fit-content", whiteSpace: "pre", padding: "0 4px 0 6px", marginLeft: "-6px" },
 }, { dark: true })
 
 const highlight = HighlightStyle.define([
@@ -61,6 +65,40 @@ const marksField = StateField.define({
       if (v && v.to <= tr.state.doc.length && v.from < v.to) ranges.push(Decoration.mark({ class: "cm-value-scrub" }).range(v.from, v.to))
       ranges.sort((a, b) => a.from - b.from)
       deco = Decoration.set(ranges, true)
+    }
+    return deco
+  },
+  provide: (f) => EditorView.decorations.from(f),
+})
+
+// An edit being considered (a timeline menu's choice, pointed at): shown as ghost text where it would go, the code
+// itself unchanged. Text that starts or ends a line of its own shows as a line of its own.
+const setPreview = StateEffect.define()
+class PreviewWidget extends WidgetType {
+  constructor(text, block) { super(); this.text = text; this.block = block }
+  eq(o) { return o.text === this.text && o.block === this.block }
+  toDOM() {
+    const e = document.createElement(this.block ? "div" : "span")
+    e.className = this.block ? "cm-preview cm-preview--line" : "cm-preview"
+    e.textContent = this.text
+    return e
+  }
+  ignoreEvent() { return true }
+}
+const previewField = StateField.define({
+  create: () => Decoration.none,
+  update(deco, tr) {
+    deco = deco.map(tr.changes)
+    for (const e of tr.effects) {
+      if (!e.is(setPreview)) continue
+      const p = e.value
+      if (!p) { deco = Decoration.none; continue }
+      const before = p.insert.startsWith("\n"), after = p.insert.endsWith("\n")
+      const block = before || after
+      const text = block ? p.insert.replace(/^\n|\n$/g, "") : p.insert
+      const ghost = Decoration.widget({ widget: new PreviewWidget(text, block), block, side: before ? 1 : -1 }).range(p.from)
+      // A plan that replaces (p.to): what it replaces struck through, the new text before it
+      deco = Decoration.set(p.to > p.from ? [ghost, Decoration.mark({ class: "cm-replaced" }).range(p.from, p.to)] : [ghost])
     }
     return deco
   },
@@ -271,6 +309,25 @@ function numberScrubber(onScrub, isLocked) {
 }
 
 // A scene's named parts (editor/parts.js) fold from the end of their heading down to their last line.
+// A call's arguments and where they are: { open, close, items: [{ name (null: positional), nameFrom, from, to, text }] }
+function argListOf(state, node) {
+  const text = n => state.sliceDoc(n.from, n.to)
+  const close = node.lastChild?.name === ")" ? node.lastChild.from : node.to
+  const items = []
+  for (let c = node.firstChild; c; c = c.nextSibling) {
+    if (["(", ")", ","].includes(c.name)) continue
+    if (c.name === "VariableName" && c.nextSibling?.name === "AssignOp") {
+      const value = c.nextSibling.nextSibling
+      if (!value) break
+      items.push({ name: text(c), nameFrom: c.from, from: value.from, to: value.to, text: text(value) })
+      c = value
+      continue
+    }
+    items.push({ name: null, nameFrom: c.from, from: c.from, to: c.to, text: text(c), node: c })
+  }
+  return { open: node.from + 1, close, items }
+}
+
 function partRanges(state) {
   const texts = []
   for (let i = 1; i <= state.doc.lines; i++) texts.push(state.doc.line(i).text)
@@ -336,6 +393,7 @@ export function createEditor(parent, doc, hooks) {
         theme,
         syntaxHighlighting(highlight),
         marksField,
+        previewField,
         partFolding,
         EditorState.transactionFilter.of(tr => (locked && tr.docChanged && !tr.annotation(wholeFile) ? [] : tr)),
         numberScrubber(hooks.onScrub, () => locked),
@@ -433,14 +491,25 @@ export function createEditor(parent, doc, hooks) {
     // Lights up the duration on a line and glides the code sideways to bring it into view, if it's off to the
     // right (or left) of a long line. showValue(null) puts the light out.
     showValue(line) {
-      const range = line ? this.durationAt(line) : null
-      const value = range && { ...range }
+      this.showRange(line ? this.durationAt(line) : null, { peek: false })
+    },
+    // Lights up a stretch of code ({ from, to }: a value a timeline menu is changing) and glides the code to it, up or
+    // down only if its line is off toward an edge, sideways if it's off to the side. null puts the light out.
+    showRange(range, { peek = true } = {}) {
+      if (range && (range.from < 0 || range.to > view.state.doc.length || range.from > range.to)) range = null
+      const value = range && range.to > range.from ? { from: range.from, to: range.to } : null
       if (JSON.stringify(value) !== JSON.stringify(marks.value)) {
         marks = { ...marks, value }
         view.dispatch({ effects: setMarks.of(marks) })
       }
       if (!range) return
       const s = view.scrollDOM
+      if (peek) {
+        const block = view.lineBlockAt(range.from)
+        const docTop = view.documentTop - s.getBoundingClientRect().top + s.scrollTop
+        const top = docTop + block.top - this.scrollTop, edge = Math.min(48, s.clientHeight / 4)
+        if (top < edge || top + block.height > s.clientHeight - edge) this.peekLine(view.state.doc.lineAt(range.from).number)
+      }
       if (s.scrollWidth <= s.clientWidth) return
       // Monospace: the value's columns, measured without needing the line drawn yet (it may still be gliding in)
       const l = view.state.doc.lineAt(range.from)
@@ -479,6 +548,240 @@ export function createEditor(parent, doc, hooks) {
       })
       if (changes.length) view.dispatch({ changes, userEvent: "rename" })
       return changes.length
+    },
+    // The self.play(...) a line belongs to, if another animation can join it: a play in construct(), straight in it or
+    // inside a loop or other block there (then an animation joined to it plays in every turn). Not one in a helper
+    // function, where construct()'s names aren't there to use. { why } if it can't be joined.
+    playAt(line) {
+      const state = view.state, doc = state.doc
+      if (!(line >= 1 && line <= doc.lines)) return { why: "it isn't in construct()" }
+      const tree = ensureSyntaxTree(state, doc.length, 500)
+      let body = null
+      tree?.iterate({
+        enter: node => {
+          if (body) return false
+          if (node.name !== "FunctionDefinition") return
+          const name = node.node.getChild("VariableName")
+          if (name && state.sliceDoc(name.from, name.to) === "construct") body = node.node.getChild("Body")
+        },
+      })
+      if (!body) return { why: "there's no construct()" }
+      const l = doc.line(line)
+      const at = l.from + l.text.length - l.text.trimStart().length
+      if (at < body.from || at > body.to) return { why: "that play is in a helper, not in construct()" }
+      // The innermost statement the line starts, inside any loop or block; not one in a function defined in construct()
+      let stmt = null, inLoop = false
+      // (Nodes are new objects at every step up, so construct()'s body is known by where it is, not by identity)
+      for (let n = tree.resolveInner(at, 1); n && !(n.from === body.from && n.to === body.to); n = n.parent) {
+        if (!stmt && n.name === "ExpressionStatement") stmt = n
+        if (n.name === "FunctionDefinition" || n.name === "LambdaExpression") return { why: "that play is in a helper, not in construct()" }
+        if (stmt && (n.name === "ForStatement" || n.name === "WhileStatement")) inLoop = true
+      }
+      if (!stmt) return { why: "that line isn't a self.play(...)" }
+      const call = stmt.firstChild
+      const callee = call?.name === "CallExpression" ? call.firstChild : null
+      if (!callee || state.sliceDoc(callee.from, callee.to).replace(/\s/g, "") !== "self.play") return { why: "that line isn't a self.play(...)" }
+      const args = call.getChild("ArgList")
+      // After the last animation (positional arguments come before run_time= and the like)
+      let after = args.from + 1, any = false
+      for (let c = args.firstChild; c; c = c.nextSibling) {
+        if (["(", ")", ","].includes(c.name)) continue
+        if (c.name === "VariableName" && c.nextSibling?.name === "AssignOp") break // the first keyword argument
+        if (c.name === "AssignOp") continue
+        after = c.to
+        any = true
+      }
+      return { from: stmt.from, line: doc.lineAt(stmt.from).number, insertAt: after, any, inLoop }
+    },
+    // The animations in the self.play(...) on a line, each with its arguments and where they are in the code, so the
+    // timeline's editor can change one argument without touching the rest: { anims, play } (play: the play's own
+    // argument list, for its run_time), or null if the line isn't a play. An animation is
+    //   { kind: "call", fn, target, args }                          Rotate(circle, angle=PI / 2)
+    //   { kind: "animate", target, methods: [{ name, args }], animateArgs | animateEnd }   sq.animate(run_time=2).shift(UP)
+    //   { kind: "other" }                                           anything else (a variable, LaggedStart(...))
+    // where args is { open, close, items: [{ name (null for a positional one), nameFrom, from, to, text }] }.
+    animationsAt(line) {
+      const state = view.state, doc = state.doc
+      if (!(line >= 1 && line <= doc.lines)) return null
+      const tree = ensureSyntaxTree(state, doc.length, 500)
+      if (!tree) return null
+      const l = doc.line(line)
+      const at = l.from + l.text.length - l.text.trimStart().length
+      let stmt = null
+      for (let n = tree.resolveInner(at, 1); n; n = n.parent) if (n.name === "ExpressionStatement") { stmt = n; break }
+      const call = stmt?.firstChild
+      const callee = call?.name === "CallExpression" ? call.firstChild : null
+      if (!callee || state.sliceDoc(callee.from, callee.to).replace(/\s/g, "") !== "self.play") return null
+      const text = n => state.sliceDoc(n.from, n.to)
+      const argList = node => argListOf(state, node)
+      const member = n => (n?.name === "MemberExpression" ? { object: n.firstChild, prop: n.lastChild?.name === "PropertyName" ? text(n.lastChild) : null } : null)
+      const parse = node => {
+        const base = { from: node.from, to: node.to, text: text(node) }
+        if (node.name !== "CallExpression") return { ...base, kind: "other" }
+        const head = node.firstChild, args = node.getChild("ArgList")
+        if (!args) return { ...base, kind: "other" }
+        if (head.name === "VariableName") {
+          const list = argList(args)
+          return { ...base, kind: "call", fn: text(head), target: list.items.find(i => !i.name)?.text ?? null, args: list }
+        }
+        // x.animate....method(...): the methods, from the last back to .animate
+        const methods = []
+        for (let cur = node; ;) {
+          const m = member(cur.firstChild)
+          if (!m || !m.prop) return { ...base, kind: "other" }
+          methods.unshift({ name: m.prop, args: argList(cur.getChild("ArgList")) })
+          const obj = m.object
+          const om = member(obj)
+          if (om?.prop === "animate") return { ...base, kind: "animate", target: text(om.object), methods, animateEnd: obj.to }
+          if (obj?.name === "CallExpression") {
+            const im = member(obj.firstChild)
+            if (im?.prop === "animate" && obj.getChild("ArgList")) return { ...base, kind: "animate", target: text(im.object), methods, animateArgs: argList(obj.getChild("ArgList")) }
+            cur = obj
+            continue
+          }
+          return { ...base, kind: "other" }
+        }
+      }
+      const play = argList(call.getChild("ArgList"))
+      return { anims: play.items.filter(i => !i.name).map(i => parse(i.node)), play, line: doc.lineAt(stmt.from).number }
+    },
+    // How a thing is made, on the line it's made on (name = Text("Hi", font_size=56).to_edge(UP)): the call that makes
+    // it, { fn, args } (args as animationsAt's), past any methods chained after it. Null if it isn't made by a call.
+    madeAt(line, name) {
+      const state = view.state, doc = state.doc
+      if (!(line >= 1 && line <= doc.lines)) return null
+      const tree = ensureSyntaxTree(state, doc.length, 500)
+      if (!tree) return null
+      const l = doc.line(line)
+      const at = l.from + l.text.length - l.text.trimStart().length
+      let stmt = null
+      for (let n = tree.resolveInner(at, 1); n; n = n.parent) if (n.name === "AssignStatement") { stmt = n; break }
+      const target = stmt?.firstChild
+      if (!target || state.sliceDoc(target.from, target.to) !== name) return null
+      let value = stmt.getChild("AssignOp")?.nextSibling
+      while (value?.name === "CallExpression") {
+        const head = value.firstChild, args = value.getChild("ArgList")
+        if (head?.name === "VariableName" && args) return { fn: state.sliceDoc(head.from, head.to), args: argListOf(state, args) }
+        value = head?.name === "MemberExpression" ? head.firstChild : null // .to_edge(UP) and the like: the call before it
+      }
+      return null
+    },
+    // Makes changes ({ from, to, insert }, one or several) as one edit, which one undo takes back
+    change(changes) {
+      view.dispatch({ changes, userEvent: "input" })
+    },
+    // The first and last lines of the construct() statement a line is part of (a loop's whole block, say), or null for
+    // a line outside construct() (in a helper it calls)
+    statementLines(line) {
+      const state = view.state, doc = state.doc
+      if (!(line >= 1 && line <= doc.lines)) return null
+      const tree = ensureSyntaxTree(state, doc.length, 500)
+      let body = null
+      tree?.iterate({
+        enter: node => {
+          if (body) return false
+          if (node.name !== "FunctionDefinition") return
+          const name = node.node.getChild("VariableName")
+          if (name && state.sliceDoc(name.from, name.to) === "construct") body = node.node.getChild("Body")
+        },
+      })
+      if (!body) return null
+      const l = doc.line(line)
+      const at = l.from + l.text.length - l.text.trimStart().length
+      for (let c = body.firstChild; c; c = c.nextSibling) {
+        if (c.name === ":" || c.from > at || c.to < at) continue
+        let end = c.to
+        while (end > c.from && /\s/.test(state.sliceDoc(end - 1, end))) end--
+        return [doc.lineAt(c.from).number, doc.lineAt(end).number]
+      }
+      return null
+    },
+    // Adds an animation to a self.play(...) (playAt says if it can). Returns where its text went.
+    joinPlay(line, anim) {
+      const plan = this.planJoin(line, anim)
+      if (!plan) return null
+      view.dispatch({ changes: { from: plan.from, insert: plan.insert }, userEvent: "input" })
+      const from = plan.from + plan.insert.length - anim.length
+      return { from, to: from + anim.length, line: view.state.doc.lineAt(from).number }
+    },
+    // The change joinPlay would make, without making it: { from, insert, line }
+    planJoin(line, anim) {
+      const play = this.playAt(line)
+      if (play.insertAt == null) return null
+      return { from: play.insertAt, insert: play.any ? `, ${anim}` : anim, line: view.state.doc.lineAt(play.insertAt).number }
+    },
+    // Shows a planned change as ghost text (null takes it away), and brings it into view. A plan with a `to` replaces
+    // from..to instead of inserting
+    showPreview(plan) {
+      const effects = [setPreview.of(plan)]
+      if (plan) effects.push(EditorView.scrollIntoView(plan.from, { y: "nearest", yMargin: 48 }))
+      view.dispatch({ effects })
+    },
+    // The code as it would be with a planned change made
+    codeWith(plan) {
+      const code = view.state.doc.toString()
+      return code.slice(0, plan.from) + plan.insert + code.slice(plan.to ?? plan.from)
+    },
+    // The text of a line, from the editor's own copy, and its start in the document
+    lineStart(line) {
+      return view.state.doc.line(line).from
+    },
+    // Puts the cursor (or a selection) somewhere and glides the code to it, as clicking a clip does
+    select(from, to = from) {
+      const line = view.state.doc.lineAt(from).number
+      this.placeCursor(line)
+      view.dispatch({ selection: { anchor: from, head: to } })
+    },
+    // Puts a new statement in construct(), just after (or before) the statement that holds a line: the whole
+    // statement, so one written over several lines isn't split. With no such line, at the end of construct(). Returns
+    // the new line's number, or null if there's no construct() to put it in.
+    insertStatement(text, line, where = "after") {
+      const plan = this.planStatement(text, line, where)
+      if (!plan) return null
+      view.dispatch({ changes: { from: plan.from, insert: plan.insert }, userEvent: "input" })
+      return plan.line
+    },
+    // The change insertStatement would make, without making it: { from, insert, line (the new line's number) }
+    planStatement(text, line, where = "after") {
+      const state = view.state, doc = state.doc
+      const tree = ensureSyntaxTree(state, doc.length, 500)
+      let body = null
+      tree?.iterate({
+        enter: node => {
+          if (body) return false
+          if (node.name !== "FunctionDefinition") return
+          const name = node.node.getChild("VariableName")
+          if (name && state.sliceDoc(name.from, name.to) === "construct") body = node.node.getChild("Body")
+        },
+      })
+      if (!body) return null
+      let stmt = null
+      if (line === -1) {
+        // The top of construct(): before its first statement
+        for (let c = body.firstChild; c; c = c.nextSibling) if (c.name !== ":" && c.name !== "Comment") { stmt = c; where = "before"; break }
+      } else if (line >= 1 && line <= doc.lines) {
+        const l = doc.line(line)
+        const at = l.from + l.text.length - l.text.trimStart().length
+        for (let c = body.firstChild; c; c = c.nextSibling) {
+          if (c.name === ":" || c.from > at || c.to < at) continue
+          stmt = c
+          break
+        }
+      }
+      if (!stmt) {
+        // The end of construct(): after its last statement
+        for (let c = body.lastChild; c; c = c.prevSibling) if (c.name !== ":" && c.name !== "Comment") { stmt = c; where = "after"; break }
+        if (!stmt) return null
+      }
+      const first = doc.lineAt(stmt.from)
+      const indent = first.text.match(/^[ \t]*/)[0]
+      let end = stmt.to // a block (for, with) ends past its newline: its last line is the last with code on it
+      while (end > stmt.from && /\s/.test(state.sliceDoc(end - 1, end))) end--
+      const last = doc.lineAt(end)
+      const at = where === "before" ? first.from : last.to
+      const insert = where === "before" ? indent + text + "\n" : "\n" + indent + text
+      const newLine = where === "before" ? first.number : last.number + 1
+      return { from: at, insert, line: newLine }
     },
     // Whether the code already uses a name: a variable, a function or class, or something it uses from manim
     usesName(name) {

@@ -60,6 +60,27 @@ export class Renderer {
     }
   }
 
+  // A copy of a frame with everything made on a line moved, turned or scaled (a value being scrubbed, shown before the
+  // scene has baked again): { dx, dy } units, { turn } radians anticlockwise, or { scale }, about its middle
+  adjusted(frame, line, { dx = 0, dy = 0, turn = 0, scale = 1 }) {
+    const f = frame.slice()
+    const mine = [...this.items(f)].filter(it => it.line === line)
+    if (!mine.length) return f
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+    for (const it of mine) for (let i = 0; i < it.n; i++) {
+      const x = f[it.offset + i * 2], y = f[it.offset + i * 2 + 1]
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y)
+    }
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cos = Math.cos(turn), sin = Math.sin(turn)
+    for (const it of mine) for (let i = 0; i < it.n; i++) {
+      const o = it.offset + i * 2
+      const x = (f[o] - cx) * scale, y = (f[o + 1] - cy) * scale
+      f[o] = cx + x * cos - y * sin + dx
+      f[o + 1] = cy + x * sin + y * cos + dy
+    }
+    return f
+  }
+
   tracePath(target, f, off, n) {
     let sx = 0, sy = 0, px = 0, py = 0
     for (let i = 0; i + 3 < n; i += 4) {
@@ -107,6 +128,57 @@ export class Renderer {
       if (it.line && (it.line === hl.hoverLine || it.line === hl.cursorLine)) overlays.push(it)
     }
     for (const it of overlays) this.drawOverlay(frame, it, it.line === hl.hoverLine)
+    if (hl.focus?.line) this.drawFocus(frame, hl.focus)
+  }
+
+  // The thing a timeline menu is changing: a box around everything made on its line, and a tag naming what changes
+  drawFocus(frame, { line, label }) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+    const take = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y) }
+    for (const it of this.items(frame)) {
+      if (it.line !== line) continue
+      if (it.kind === 1) {
+        const m = this.textMetrics(frame, it)
+        const r = Math.hypot(m.w, m.h) / 2
+        take(m.cx - r * Math.abs(Math.cos(m.angle)) - m.h / 2 * Math.abs(Math.sin(m.angle)), m.cy - m.h / 2)
+        take(m.cx + m.w / 2, m.cy + m.h / 2)
+        take(m.cx - m.w / 2, m.cy - m.h / 2)
+      } else {
+        for (let i = 0; i < it.n; i++) {
+          const [x, y] = this.px(frame[it.offset + i * 2], frame[it.offset + i * 2 + 1])
+          take(x, y)
+        }
+      }
+    }
+    if (x0 === Infinity) return // not on screen at this moment
+    const { ctx } = this
+    const d = this.dpr, pad = 7 * d
+    ctx.save()
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.strokeStyle = "rgba(88, 196, 221, 0.95)"
+    ctx.lineWidth = 1.5 * d
+    ctx.setLineDash([5 * d, 4 * d])
+    ctx.beginPath()
+    ctx.roundRect(x0 - pad, y0 - pad, x1 - x0 + pad * 2, y1 - y0 + pad * 2, 6 * d)
+    ctx.stroke()
+    if (label) {
+      ctx.setLineDash([])
+      ctx.font = `${12 * d}px ui-monospace, "SF Mono", Menlo, Consolas, monospace`
+      const tw = ctx.measureText(label).width, th = 20 * d, tp = 7 * d
+      const w = tw + tp * 2
+      // Above the box, or under it if there's no room above; kept inside the frame sideways
+      let ty = y0 - pad - th - 4 * d
+      if (ty < 2 * d) ty = Math.min(this.canvas.height - th - 2 * d, y1 + pad + 4 * d)
+      const tx = Math.max(2 * d, Math.min(this.canvas.width - w - 2 * d, x0 - pad))
+      ctx.fillStyle = "rgba(88, 196, 221, 0.95)"
+      ctx.beginPath()
+      ctx.roundRect(tx, ty, w, th, 5 * d)
+      ctx.fill()
+      ctx.fillStyle = "#0e0f11"
+      ctx.textBaseline = "middle"
+      ctx.fillText(label, tx + tp, ty + th / 2 + d)
+    }
+    ctx.restore()
   }
 
   textMetrics(frame, it) {

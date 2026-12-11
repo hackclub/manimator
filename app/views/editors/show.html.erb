@@ -9,7 +9,10 @@
 <%# After the layout's import map: a module fetch that starts before it gets the map ignored %>
 <%= javascript_importmap_module_preload_tags entry_point: "editor" %>
 <%# ?view= opens on a tool (the story onboarding hands over to code), so the first paint is already right. %>
-<% view_now = params[:view].presence_in(%w[home code buddy board examples docs]) || "home" %>
+<%# Buddy, board and examples are hidden for now (buddy and board aren't built; an example replaces your code), so
+    only these open, and a ?view= for one of them opens home. The panes stay in the page for when they're back. %>
+<% shown_views = %w[home code docs] %>
+<% view_now = params[:view].presence_in(shown_views) || "home" %>
 <div class="app" data-controller="shell editor heartbeat" data-heartbeat-url-value="<%= heartbeat_path %>" data-view="<%= view_now %>"
      data-editor-worker-value="<%= asset_path "workers/python_worker.js" %>" data-editor-manim-value="<%= asset_path "manim.py" %>" data-editor-tex-value="<%= asset_path "tex_paths.js" %>"
      data-editor-scenes-url-value="<%= scenes_path %>" data-editor-scene-value="<%= @scene&.to_json || "{}" %>"
@@ -61,7 +64,7 @@
     <div class="app__split app__split--tl" data-action="pointerdown->editor#resizeDown dblclick->editor#resizeReset" data-editor-size-param="tl" role="separator" aria-orientation="horizontal" aria-label="Resize the timeline"></div>
     <nav class="app__rail">
       <%# Each tool is one of π's friends (FriendsHelper), the ones you meet in the story onboarding. %>
-      <% %w[home code buddy board examples docs].each do |view| %>
+      <% shown_views.each do |view| %>
         <button class="app__rail-item <%= "app__rail-item--on" if view == view_now %>" data-view="<%= view %>" data-action="shell#show" data-shell-view-param="<%= view %>">
           <span class="app__glyph"><%= friend_glyph(view) %></span><span class="app__rail-label"><%= view %></span>
         </button>
@@ -119,7 +122,6 @@
         <div class="app__spacer"></div>
         <%# Rendering and export: here on a wide screen; stacked, editor_controller moves it below the preview %>
         <div class="tl__out" data-editor-target="out">
-        <a href="#" class="tl__reset" hidden data-editor-target="reset" data-action="editor#resetTiming:prevent">reset timing</a>
         <select class="tl__select" aria-label="Scene to render" hidden data-editor-target="scene" data-action="editor#pickScene"></select>
         <button class="tl__export" data-editor-target="exportButton" data-action="editor#exportVideo"><span class="tl__wide">Export </span>MP4</button>
         <select class="tl__select" aria-label="Frames per second" data-editor-target="fps" data-action="editor#changeFps"><option value="15">15 fps</option><option value="30" selected>30 fps</option><option value="60">60 fps</option></select>
@@ -131,6 +133,8 @@
       <div class="tl__rulerbox" data-editor-target="rulerBox" data-action="pointerdown->editor#scrub wheel->editor#rulerWheel:!passive">
         <div class="tl__strip" data-editor-target="strip">
           <div class="tl__ruler" data-editor-target="ruler"></div>
+          <%# A block per play() (and wait()), always in sight: its length, and the handle that changes it %>
+          <div class="tl__plays" data-editor-target="plays" data-action="pointermove->editor#peekTimeline pointerleave->editor#unpeekSoon"></div>
           <div class="tl__head tl__head--ruler" data-editor-target="rulerHead"></div>
         </div>
       </div>
@@ -138,7 +142,7 @@
       <div class="tl__body" data-editor-target="tlBody" data-action="scroll->editor#timelineScrolled">
         <div class="tl__track" data-editor-target="timeline" data-action="pointerdown->editor#scrub">
           <div class="tl__waits" data-editor-target="waits"></div>
-          <div class="tl__lanes" data-editor-target="lanes" data-action="pointermove->editor#peekTimeline pointerleave->editor#unpeekSoon"></div>
+          <div class="tl__lanes" data-editor-target="lanes" data-action="pointermove->editor#peekTimeline pointerleave->editor#unpeekSoon pointermove->editor#hoverSpot pointerleave->editor#unhoverSpot"></div>
           <div class="tl__head" data-editor-target="playhead"></div>
         </div>
       </div>
