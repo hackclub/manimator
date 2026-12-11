@@ -1501,7 +1501,9 @@ export default class extends Controller {
     if (!sec) return
     this.loopRange = [sec.start, sec.end]
     this.dirty = true
-    if (this.editing.pinned) return this.pinEdited() // being changed: it holds on the end, not looping
+    // Being changed: it holds on the end, not looping. Done changing (resumeEdited), this bake is the one to loop.
+    if (this.editing.pinned && this.editing.resume) this.editing.pinned = this.editing.resume = false
+    if (this.editing.pinned) return this.pinEdited()
     // From where the clip was clicked: the playhead may still be gliding there, so it plays once it arrives
     const at = this.glide?.target ?? this.frame
     if (at < sec.start || at >= sec.end) {
@@ -1517,11 +1519,26 @@ export default class extends Controller {
     const e = this.editing, sec = this.store?.sections[e?.section]
     if (!sec) return
     e.pinned = true
+    e.resume = false // changed again: it holds until this change is done with too
     const r = this.retiming
     const end = r?.section === e.section && r.preview != null ? sec.start + r.preview * this.store.fps : sec.end
     if (this.playing) this.setPlaying(false)
     this.glide = null
     this.setFrame(Math.max(sec.start, Math.round(end) - 1))
+  }
+
+  // Done changing a value (a drag let go, or ms after a key): the play loops again from its start, showing the change.
+  // With the change's bake still on its way, the loop waits for it (loopEdited, as it lands), so it isn't the old one.
+  // null: still changing, so nothing's resumed.
+  resumeEdited(ms) {
+    clearTimeout(this.resumeTimer)
+    if (ms == null) return
+    this.resumeTimer = setTimeout(() => {
+      const e = this.editing
+      if (!e?.pinned || this.playing || this.retiming?.dragging) return
+      e.resume = true
+      if (!this.busy && this.pendingCode == null) this.loopEdited()
+    }, ms)
   }
 
   // A move_to or shift's value scrubbed (or a rotate's angle, a scale's factor): what's on screen (held on the play's
@@ -2032,11 +2049,16 @@ export default class extends Controller {
         // A value typed (or stepped by a key) is done with: its field goes, so the light follows the pointer again
         set: (c, live) => {
           set(name, c, live)
+          // Mid-drag it holds on the play's end; a step from a key or typing loops again once the keys pause
+          if (menu === this.editMenu) this.resumeEdited(live ? null : 1000)
           held = live ? name : null
           if (!live) label(name)
           show()
         },
-        done: () => { settle(name); label(name); held = null; show() }, // a drag let go (or typing given up)
+        done: () => { // a drag let go (or typing given up): the play loops again, showing what the change did
+          settle(name); label(name); held = null; show()
+          if (menu === this.editMenu) this.resumeEdited(300)
+        },
       }))
       if (focused >= 0) chip.querySelectorAll(".tl__arg-num")[focused]?.focus()
       chip.title = [note(name), code == null ? `${name}: manim's default${def ? ` (${def})` : ""}` : name === "position" ? (/\.shift/.test(note(name) ?? "") ? `its middle at ${code}` : `.move_to(${code})`) : `${name}=${code}`,
