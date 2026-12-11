@@ -171,9 +171,25 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .example__name { font-size: 20px; }
 
 /* Stage */
-.app__stage { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px 20px; }
-/* Wide: play, time and export on one low row just under the video, as wide as it (editor_controller sets --video-w) */
-.app__controls { display: flex; align-items: center; gap: 8px; width: var(--video-w, 100%); max-width: 100%; height: 30px; margin-top: 6px; font-family: var(--mono); }
+/* The video edge to edge in its pane (gray around it, so it reads as 16:9), over a bar of its controls along the
+   pane's bottom: always there, however little room the video leaves */
+.app__stage { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; background: #131518; }
+.app__stage > canvas { margin: auto 0; flex: none; }
+/* Play, time and export in a bar across the preview's bottom, taking room from the video and nothing else */
+.app__controls {
+  display: flex; align-items: center; gap: 8px; align-self: stretch; flex: none; height: 38px; padding: 0 10px;
+  border-top: 1px solid var(--line); background: var(--bg-footer); font-family: var(--mono);
+}
+/* When the gray beside the video has room for them (editor_controller), no bar: play floats in the left margin and
+   Export in the right, and the video takes the whole height */
+.app__stage--float > .app__controls {
+  position: absolute; inset: 0; height: auto; padding: 0 12px; border: 0; background: none; pointer-events: none;
+}
+.app__stage--float > .app__controls > * { pointer-events: auto; }
+.app__stage--float > .app__controls > .app__spacer { pointer-events: none; }
+.app__stage--float > .app__controls .tl__time { display: none; }
+.app__stage--float > .app__controls .tl__play { width: 36px; height: 36px; font-size: 12px !important; }
+.app__stage--float > .app__poster { top: 50%; }
 .app__controls .tl__transport { gap: 8px; }
 .app__controls .tl__play { width: 26px; height: 26px; font-size: 10px !important; }
 .app__controls .tl__time { font-size: 12px; }
@@ -181,10 +197,10 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app__controls .tl__export, .app__controls .tl__select { height: 24px; font-size: 11.5px; }
 .app__controls .tl__export { padding: 0 9px; border-radius: 6px; }
 .app__controls .tl__select { border-radius: 6px; }
-/* The poster over the video, which sits above the row (30px and its 6px margin) */
-.app__stage > .app__poster { top: calc(50% - 18px); }
+/* The poster over the video, which sits above the bar (38px) */
+.app__stage > .app__poster { top: calc(50% - 19px); border: 0; border-radius: 0; }
 .app__stage canvas {
-  display: block; border-radius: 10px; border: 1px solid var(--line);
+  display: block;
   /* A finger dragged on it moves the thing under it (stageDown), not the page, which has nothing to pan to; two still
      zoom */
   touch-action: pinch-zoom;
@@ -221,7 +237,6 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__zoom:focus-visible { outline: none; }
 .tl__zoom:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 40%, transparent); }
 .tl__out { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.app__out { display: none; }
 .tl__select {
   height: 30px; padding: 0 26px 0 10px; border-radius: 8px; border: 1px solid var(--line-hover); appearance: none; cursor: pointer;
   background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a9aeb5' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 9px center;
@@ -712,7 +727,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   .app__error-text { -webkit-line-clamp: 3; }
   .app--error-open .app__error pre { font-size: 11px; }
   .app--error-open .app__left { flex-grow: 4; }
-  .app--error-open .app__stage { max-height: calc((100% - 72px) / 6); } /* 72px: the tabs and the bottom row */
+  .app--error-open .app__stage { max-height: calc((100% - 34px) / 6); } /* 34px: the tabs */
   /* A timeline menu docked: it comes up from the bottom, a quarter of the screen, and the code, timeline and preview
      close up to a quarter each */
   .app__main > .tl__menu--dock {
@@ -736,22 +751,11 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   .app--docked .app__stage { aspect-ratio: auto; max-height: none; }
   @keyframes tl-dock-up { from { flex-grow: 0; opacity: 0; } }
   .app__left { border-right: 0; border-bottom: 1px solid var(--line); }
-  .app[data-view="home"] .app__left, .app[data-view="home"] .app__stage, .app[data-view="home"] .app__timeline, .app[data-view="home"] .app__out { display: none; }
+  .app[data-view="home"] .app__left, .app[data-view="home"] .app__stage, .app[data-view="home"] .app__timeline { display: none; }
   /* Stacked, the timeline sits between the code and the preview, so the clips are right under what you're editing */
   /* The preview is just the video, edge to edge: as tall as the width makes it, up to a third of the height */
   .app__stage { order: 1; flex: 0 1 auto; width: 100%; aspect-ratio: 16 / 9; max-height: 33%; min-height: 0; padding: 0; background: #131518; /* gray, so the black video reads as 16:9 against it */ transition: max-height .25s ease; }
-  .app__stage canvas { border: 0; border-radius: 0; }
   .app__timeline { border-bottom: 1px solid var(--line); }
-  .app__controls { display: none; } /* its controls are in the bottom row */
-  .app__stage > .app__poster { top: 50%; }
-  /* Stacked: play, time and export go at the very bottom, under the preview, on one low line */
-  .app__out { order: 2; display: flex; align-items: center; gap: 10px; height: 38px; flex: none; padding: 0 10px; border-top: 1px solid var(--line); background: var(--bg-footer); font-family: var(--mono); }
-  .tl__out { flex: 1; gap: 10px; justify-content: flex-end; overflow: hidden; }
-  .tl__out > * { flex-shrink: 0; }
-  .app__out .tl__transport { gap: 8px; }
-  .app__out .tl__play { width: 28px; height: 28px; font-size: 11px !important; }
-  .app__out .tl__time { font-size: 13px; }
-  .app__out .tl__export, .app__out .tl__select { height: 26px; font-size: 12px; }
   /* Stacked: the lanes that don't fit its third scroll inside, by the labels or the track */
   .tl__body { padding-right: 14px; }
   .tl__frame { --names: 84px; }
@@ -773,7 +777,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   .app .app__brand { font-size: 18px; }
   .app .app__slash, .app .app__crumb { font-size: 12px; }
   .app .app__ship { height: 24px; padding: 0 8px; font-size: 11px; }
-  .app__out .tl__wide { display: none; }
+  .app__controls .tl__wide { display: none; }
   .tl__export { padding: 0 10px; }
   .app__rail-item { flex: 0 1 auto; padding: 0 10px; }
   .app__rail-item:not(.app__rail-item--on) .app__rail-label { display: none; }

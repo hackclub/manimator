@@ -26,6 +26,8 @@ const STUCK_MS = 5000 // a bake with no new frame this long is said to be still 
 const ZOOM_KEY = "manimator:timeline-zoom" // (not -at, which kept the slider's old meaning)
 const zoomKey = id => `${ZOOM_KEY}:${id}`
 const FPS_KEY = "manimator:fps" // the frame rate picked: the preview bakes at it and Export renders at it
+// The preview's bar of controls, when they don't float beside the video (app.css .app__controls)
+const CONTROLS_BAR = 38
 const RESOLUTION_KEY = "manimator:export-height" // the export's size picked last: its height (720, 1080, 1440, 2160)
 const SIZES_KEY = "manimator:pane-sizes" // the code's width and the timeline's height, as dragged (wide layout)
 // The zoom slider, the same for every video and every window: a second is a share of the timeline's visible width.
@@ -215,7 +217,7 @@ function el(tag, className, text) {
 // The live Manim editor: CodeMirror, a canvas, a lane timeline, and a Pyodide
 // worker in between that re-bakes the scene on every edit.
 export default class extends Controller {
-  static targets = ["code", "error", "wrap", "stage", "tooltip", "play", "time", "total", "main", "zoom", "tlBody", "tlFrame", "corner", "rulerBox", "strip", "rulerHead", "plays", "out", "outSlot", "transport", "controls",
+  static targets = ["code", "error", "wrap", "stage", "tooltip", "play", "time", "total", "main", "zoom", "tlBody", "tlFrame", "corner", "rulerBox", "strip", "rulerHead", "plays", "out", "transport", "controls",
     "scene", "fps", "timeline", "laneNames", "lanes", "ruler", "waits", "playhead",
     "sceneName", "examples", "resume", "resumeMeta", "thumb", "saved", "others", "exportButton",
     "shipButton", "devApprove", "shipDialog", "shipNote", "shipProgress", "shipGo",
@@ -296,10 +298,12 @@ export default class extends Controller {
     this.stackedQuery = matchMedia("(max-width: 960px)")
     this.resizeObserver = new ResizeObserver(() => {
       const { width, height } = this.wrapTarget.getBoundingClientRect()
-      const edge = this.stackedQuery.matches ? 0 : 1 // stacked, the video fills its pane: no room to spare on a margin
-      const controls = edge ? this.controlsTarget.offsetHeight : 0 // wide, the row of controls under it
-      const w = Math.min(width - 40 * edge, ((height - 32 * edge - controls) * 16) / 9)
-      this.wrapTarget.style.setProperty("--video-w", `${Math.max(0, Math.floor(w))}px`) // the controls as wide as it
+      // As big as fits, edge to edge. Its controls float in the gray beside it when that has room for Export (the wider
+      // of the two); else they're a bar along the preview's bottom, and the video fits above that.
+      const full = Math.min(width, (height * 16) / 9)
+      const float = (width - full) / 2 >= this.outTarget.offsetWidth + 18 // its 12px from the edge, and some air
+      this.wrapTarget.classList.toggle("app__stage--float", float)
+      const w = float ? full : Math.min(width, ((height - CONTROLS_BAR) * 16) / 9)
       this.renderer.resize(Math.max(0, Math.floor(w)), Math.max(0, Math.floor((w * 9) / 16)))
       if (this.poster) Object.assign(this.poster.style, { width: `${Math.floor(w)}px`, height: `${Math.floor((w * 9) / 16)}px` })
       this.dirty = true
@@ -320,17 +324,12 @@ export default class extends Controller {
       this.dirty = true
     })
     this.zoomObserver.observe(this.tlBodyTarget)
-    // Play, time and export: on a wide screen a low row under the video; stacked, the bottom row under the preview.
-    // (The zoom is always in the timeline's corner, above the lane names.)
+    // Play, time and export are in the preview in either layout (the resize observer above floats them or makes a
+    // bar). Switching layouts, an open menu closes: it docks where the layout has room for it.
     this.placeOut = () => {
-      if (this.insertMenu) this.closeInsertMenu() // a menu docks where the layout has room for it
+      if (this.insertMenu) this.closeInsertMenu()
       if (this.addMenu) this.closeAddMenu()
       if (this.editMenu) this.closeEditMenu()
-      const slot = this.stackedQuery.matches ? this.outSlotTarget : this.controlsTarget
-      if (this.transportTarget.parentElement !== slot) {
-        slot.prepend(this.transportTarget)
-        slot.append(this.outTarget)
-      }
     }
     this.placeOut()
     this.stackedQuery.addEventListener("change", this.placeOut)
@@ -3244,7 +3243,7 @@ export default class extends Controller {
       const next = Math.round(exact * 10) / 10
       if (next === last) return
       last = next
-      if (!this.editor.setRunTime(line, next)) return
+      if (!this.writeRunTime(line, next)) return
       this.editor.showValue(line) // a run_time just written in, or one a digit longer: still lit and in view
       clearTimeout(this.debounce)
       this.requestRun(this.editor.code)
@@ -3272,6 +3271,20 @@ export default class extends Controller {
     window.addEventListener("pointercancel", up)
   }
 
+  // A play's or wait's run_time written in: on its own line when it fits there (setRunTime), else into the play's own
+  // arguments, which can span lines (self.play(LaggedStart(\n...\n), run_time=4.4)): its first line alone has no
+  // run_time= to change and doesn't end in the play's ")", so setRunTime can't, and a drag snapped back.
+  writeRunTime(line, secs) {
+    if (this.editor.setRunTime(line, secs)) return true
+    const play = this.editor.animationsAt(line)?.play
+    if (!play) return false
+    const value = Number.isInteger(secs) ? String(secs) : secs.toFixed(1)
+    const change = kwargChange(play, "run_time", value)
+    if (!change) return false
+    if (this.editor.code.slice(change.from, change.to) !== change.insert) this.editor.change(change)
+    return true
+  }
+
   // The same from the keyboard, on a focused handle: ←/→ (or ↓/↑) a tenth of a second shorter or longer, Shift a whole
   // second, Home the shortest it can be. Written into run_time= (or wait()) and baked again.
   retimeKey(e) {
@@ -3288,7 +3301,7 @@ export default class extends Controller {
     if (!sec || !this.editor) return
     const now = this.retimeTo?.section === i ? this.retimeTo.secs : Math.round(((sec.end - sec.start) / this.store.fps) * 10) / 10
     const next = e.key === "Home" ? 0.1 : Math.max(0.1, Math.round((now + step * (e.shiftKey ? 1 : 0.1)) * 10) / 10)
-    if (next === now || !this.editor.setRunTime(sec.line, next)) return
+    if (next === now || !this.writeRunTime(sec.line, next)) return
     this.retimeTo = { section: i, secs: next } // keys faster than the bakes count from what was last written
     this.retimeFocus = i
     const h = e.currentTarget
