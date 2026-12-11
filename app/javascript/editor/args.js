@@ -45,14 +45,9 @@ const KINDS = {
 }
 export const kindOf = name => KINDS[name] ?? { kind: "text" }
 
-// What each argument is called on its chip: plain words, where manim's name is jargon (the real name is in the chip's
-// tooltip, and in the code)
-const LABELS = {
-  point_or_mobject: "to", position: "start at", run_time: "duration", scale_factor: "grow by", path_arc: "arc",
-  fill_opacity: "fill", stroke_width: "line width", lag_ratio: "stagger", tex_strings: "math", font_size: "text size",
-  side_length: "side", outer_radius: "outer radius", inner_radius: "inner radius", n: "sides", buff: "gap",
-}
-export const labelOf = name => LABELS[name] ?? name.replace(/_/g, " ")
+// What each argument is called on its chip: its own name, as it's written in the code (run_time, not "duration"), so
+// what's learnt in the bar is what's typed
+export const labelOf = name => name
 
 // The arguments each animation takes (the ones worth offering), and manim's defaults for them (shown when unwritten)
 export const CALL_ARGS = {
