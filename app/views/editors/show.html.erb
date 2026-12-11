@@ -109,27 +109,29 @@
     <section class="app__stage" data-editor-target="wrap">
       <canvas data-editor-target="stage" data-action="pointerdown->editor#stageDown mousemove->editor#hover mouseleave->editor#unhover click->editor#jump"></canvas>
       <div class="app__tooltip" hidden data-editor-target="tooltip"></div>
-    </section>
-
-    <section class="app__timeline">
-      <div class="tl__bar">
-        <%# Play and time: here on a wide screen; stacked, editor_controller moves them to the bottom row %>
+      <%# Play, time and export: a low row under the video on a wide screen; stacked, editor_controller moves them to
+          the bottom row %>
+      <div class="app__controls" data-editor-target="controls">
         <div class="tl__transport" data-editor-target="transport">
         <button class="tl__play" aria-label="Play" aria-keyshortcuts="Space Control+Enter Meta+Enter" title="Play (space; ⌘/Ctrl+Enter in the code)" data-editor-target="play" data-action="editor#toggle">▶</button>
         <span class="tl__time"><span data-editor-target="time">0.00</span><span class="c-faint tl__wide"> / <span data-editor-target="total">0.00</span></span><span class="c-faint">s</span></span>
         </div>
-        <input type="range" class="tl__zoom" min="0" max="100" step="any" aria-label="Timeline zoom" title="Timeline zoom" data-editor-target="zoom" data-action="input->editor#zoom">
         <div class="app__spacer"></div>
-        <%# Rendering and export: here on a wide screen; stacked, editor_controller moves it below the preview %>
         <div class="tl__out" data-editor-target="out">
         <select class="tl__select" aria-label="Scene to render" hidden data-editor-target="scene" data-action="editor#pickScene"></select>
         <button class="tl__export" data-editor-target="exportButton" data-action="editor#exportVideo"><span class="tl__wide">Export </span>MP4</button>
         <select class="tl__select" aria-label="Frames per second" data-editor-target="fps" data-action="editor#changeFps"><option value="15">15 fps</option><option value="30" selected>30 fps</option><option value="60">60 fps</option></select>
         </div>
       </div>
+    </section>
+
+    <section class="app__timeline">
       <%# Two rows: the ruler (always in sight), then the lanes, which scroll; the ruler follows them sideways %>
       <div class="tl__frame" data-editor-target="tlFrame">
-      <div class="tl__corner" data-editor-target="corner"></div>
+      <%# The zoom, level with the ruler above the lane names %>
+      <div class="tl__corner" data-editor-target="corner">
+        <input type="range" class="tl__zoom" min="0" max="100" step="any" aria-label="Timeline zoom" title="Timeline zoom" data-editor-target="zoom" data-action="input->editor#zoom">
+      </div>
       <div class="tl__rulerbox" data-editor-target="rulerBox" data-action="pointerdown->editor#scrub wheel->editor#rulerWheel:!passive">
         <div class="tl__strip" data-editor-target="strip">
           <div class="tl__ruler" data-editor-target="ruler"></div>
