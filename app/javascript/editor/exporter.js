@@ -2,11 +2,14 @@ import { Muxer, ArrayBufferTarget } from "mp4-muxer"
 import { FrameStore } from "editor/frames"
 import { Renderer } from "editor/renderer"
 
-// What an export is: 1080p H.264, at the frame rate picked in the editor. High profile level 4.2 covers 1080p at 60.
-const WIDTH = 1920
-const HEIGHT = 1080
-const CODEC = "avc1.64002a"
-const BITRATE = 8_000_000
+// What an export is: 16:9 H.264 at a height picked in the editor's export dialog (1080p unless said), at the frame
+// rate picked there. Each height has the High profile level that covers it at 60 fps, and a bitrate to match.
+export const HEIGHTS = {
+  720: { codec: "avc1.640020", bitrate: 5_000_000 }, // level 3.2
+  1080: { codec: "avc1.64002a", bitrate: 8_000_000 }, // level 4.2
+  1440: { codec: "avc1.640032", bitrate: 16_000_000 }, // level 5.0
+  2160: { codec: "avc1.640033", bitrate: 35_000_000 }, // level 5.1
+}
 const KEYFRAME_EVERY_SECONDS = 2
 
 export function canExport() {
@@ -16,10 +19,12 @@ export function canExport() {
 // A video as an MP4: every Scene class in the file, rendered in order, one after another. It runs its own Python
 // worker, so the editor keeps working while it goes. onProgress gets a few words for the editor to show.
 // Resolves to { blob, seconds }.
-export async function exportVideo({ code, workerUrl, manimUrl, texUrl, fps, onProgress = () => {} }) {
+export async function exportVideo({ code, workerUrl, manimUrl, texUrl, fps, height = 1080, onProgress = () => {} }) {
   if (!canExport()) throw new Error("This browser can't make videos. Try Chrome, Edge or Firefox.")
-  const config = { codec: CODEC, width: WIDTH, height: HEIGHT, bitrate: BITRATE, framerate: fps }
-  if (!(await VideoEncoder.isConfigSupported(config)).supported) throw new Error("This browser can't encode 1080p H.264 video.")
+  const { codec, bitrate } = HEIGHTS[height] ?? HEIGHTS[1080]
+  const HEIGHT = HEIGHTS[height] ? height : 1080, WIDTH = Math.round((HEIGHT * 16) / 9)
+  const config = { codec, width: WIDTH, height: HEIGHT, bitrate, framerate: fps }
+  if (!(await VideoEncoder.isConfigSupported(config)).supported) throw new Error(`This browser can't encode ${HEIGHT}p H.264 video. Try a smaller size.`)
 
   const python = await startPython(workerUrl, manimUrl, texUrl, onProgress)
   try {

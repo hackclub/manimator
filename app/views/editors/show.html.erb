@@ -32,6 +32,28 @@
     </form>
   </dialog>
 
+  <%# Exporting: the size and frame rate, then the MP4, downloaded (editor_controller exportVideo) %>
+  <dialog class="ship export" data-editor-target="exportDialog">
+    <form class="ship__form" method="dialog" data-action="submit->editor#exportVideo:prevent">
+      <h2 class="ship__title">Export an MP4</h2>
+      <p class="ship__rule" data-editor-target="exportAbout">Every scene in your file, one after another, as one video.</p>
+      <div class="export__opts">
+        <label class="export__opt"><span class="export__name">Size</span>
+          <select class="tl__select" data-editor-target="resolution" data-action="editor#changeResolution"><option value="720">720p</option><option value="1080" selected>1080p</option><option value="1440">1440p</option><option value="2160">4K</option></select>
+        </label>
+        <label class="export__opt"><span class="export__name">Frame rate</span>
+          <select class="tl__select" data-editor-target="fps" data-action="editor#changeFps"><option value="15">15 fps</option><option value="30" selected>30 fps</option><option value="60">60 fps</option></select>
+        </label>
+      </div>
+      <p class="export__note">The preview plays at this frame rate too.</p>
+      <p class="ship__progress mono-sm c-faint" data-editor-target="exportProgress"></p>
+      <div class="ship__actions">
+        <button type="button" class="ship__cancel" data-action="editor#closeExport">Close</button>
+        <button type="submit" class="ship__go export__go" data-editor-target="exportGo">Export MP4</button>
+      </div>
+    </form>
+  </dialog>
+
   <header class="app__bar">
     <%# Two groups: where you are and shipping on the left, today's goal and your totals on the right %>
     <div class="app__group app__group--left">
@@ -119,8 +141,8 @@
         <div class="app__spacer"></div>
         <div class="tl__out" data-editor-target="out">
         <select class="tl__select" aria-label="Scene to render" hidden data-editor-target="scene" data-action="editor#pickScene"></select>
-        <button class="tl__export" data-editor-target="exportButton" data-action="editor#exportVideo"><span class="tl__wide">Export </span>MP4</button>
-        <select class="tl__select" aria-label="Frames per second" data-editor-target="fps" data-action="editor#changeFps"><option value="15">15 fps</option><option value="30" selected>30 fps</option><option value="60">60 fps</option></select>
+        <%# Small: it opens the export dialog, where the size and frame rate are %>
+        <button class="tl__export" title="Export an MP4" data-editor-target="exportButton" data-action="editor#openExport">Export</button>
         </div>
       </div>
     </section>

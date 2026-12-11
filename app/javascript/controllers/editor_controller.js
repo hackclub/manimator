@@ -26,6 +26,7 @@ const STUCK_MS = 5000 // a bake with no new frame this long is said to be still 
 const ZOOM_KEY = "manimator:timeline-zoom" // (not -at, which kept the slider's old meaning)
 const zoomKey = id => `${ZOOM_KEY}:${id}`
 const FPS_KEY = "manimator:fps" // the frame rate picked: the preview bakes at it and Export renders at it
+const RESOLUTION_KEY = "manimator:export-height" // the export's size picked last: its height (720, 1080, 1440, 2160)
 const SIZES_KEY = "manimator:pane-sizes" // the code's width and the timeline's height, as dragged (wide layout)
 // The zoom slider, the same for every video and every window: a second is a share of the timeline's visible width.
 // All the way left, ZOOM_IN of it (two seconds in view, close up); all the way right, ZOOM_OUT (fifty seconds in
@@ -217,7 +218,8 @@ export default class extends Controller {
   static targets = ["code", "error", "wrap", "stage", "tooltip", "play", "time", "total", "main", "zoom", "tlBody", "tlFrame", "corner", "rulerBox", "strip", "rulerHead", "plays", "out", "outSlot", "transport", "controls",
     "scene", "fps", "timeline", "laneNames", "lanes", "ruler", "waits", "playhead",
     "sceneName", "examples", "resume", "resumeMeta", "thumb", "saved", "others", "exportButton",
-    "shipButton", "devApprove", "shipDialog", "shipNote", "shipProgress", "shipGo"]
+    "shipButton", "devApprove", "shipDialog", "shipNote", "shipProgress", "shipGo",
+    "exportDialog", "exportAbout", "exportProgress", "exportGo", "resolution"]
   static values = { worker: String, manim: String, tex: String, scenesUrl: String, scene: Object, scenes: Array }
 
   async connect() {
@@ -246,6 +248,8 @@ export default class extends Controller {
     // The frame rate picked last time, if it's one the menu has (else its own default)
     const fps = load(FPS_KEY, null)
     if (fps && [...this.fpsTarget.options].some(o => o.value === fps)) this.fpsTarget.value = fps
+    const height = load(RESOLUTION_KEY, null)
+    if (height && [...this.resolutionTarget.options].some(o => o.value === height)) this.resolutionTarget.value = height
     this.zoomTarget.value = this.savedZoom(this.sceneValue.id)
     this.pps = ppsFromSlider(Number(this.zoomTarget.value), this.zoomWidth())
     // The scene being edited ({ id: null } until its first save makes it), and your others, newest first
@@ -713,20 +717,35 @@ export default class extends Controller {
       const w = el("div", "tl__wait")
       w.style.left = px(s.start)
       w.style.width = px(s.end - s.start)
-      w.append(el("span", "tl__wait-label", s.label))
       this.waitEls.push({ el: w, start: s.start, end: s.end, section: store.sections.indexOf(s) })
       return w
     }))
     // Manim's time is its play()s and wait()s one after another: a faint line down the whole timeline where each ends,
     // and in the plays bar a block for each, its length in it and its right edge the handle that changes it
+    // At the top of each line (and at the very start), a small pip pointing up at the plays bar: a new play there
+    const pip = (section, before, at) => {
+      const p = el("button", "tl__pip")
+      p.type = "button"
+      p.dataset.action = "pointerdown->editor#newPlayDown click->editor#newPlayClick"
+      p.dataset.editorSectionParam = section
+      p.dataset.editorWhereParam = before ? "before" : "after"
+      p.title = p.ariaLabel = `Add a new play at ${seconds(Math.round((at / store.fps) * 10) / 10)}`
+      return p
+    }
+    if (store.sections.length) {
+      const start = el("div", "tl__divider tl__divider--start")
+      start.append(pip(0, true, 0))
+      this.waitsTarget.append(start)
+    }
     this.dividerEls = store.sections.map((s, i) => {
       const d = el("div", "tl__divider")
       d.style.left = px(s.end)
+      d.append(pip(i, false, s.end))
       this.waitsTarget.append(d)
       return { el: d, start: s.end, end: s.end, section: i, edge: true }
     })
     this.playEls = store.sections.map((s, i) => {
-      const b = el("div", `tl__playblock${s.clips.length ? "" : " tl__playblock--wait"}${s.start === 0 ? " tl__playblock--first" : ""}`)
+      const b = el("div", `tl__playblock${s.clips.length ? "" : " tl__playblock--wait"}`)
       b.style.left = px(s.start)
       b.title = `line ${s.line}: ${s.clips.length ? s.label : "wait"}. Click to edit it; drag its right edge to change how long it takes.`
       b.dataset.editorLineParam = s.line // pointed at, the code peeks at its line; clicked, goes there (as a clip does)
@@ -743,17 +762,7 @@ export default class extends Controller {
       handle.setAttribute("aria-valuemin", "0.1")
       handle.setAttribute("aria-valuenow", String(secs))
       handle.setAttribute("aria-valuetext", `${secs} seconds`)
-      // Picked (its bar open): a + either side, for a new play before or after it
-      const adds = ["before", "after"].map(where => {
-        const a = el("button", `tl__playblock-add tl__playblock-add--${where}`)
-        a.type = "button"
-        a.dataset.action = "pointerdown->editor#newPlayDown click->editor#newPlayClick"
-        a.dataset.editorSectionParam = i
-        a.dataset.editorWhereParam = where
-        a.title = a.ariaLabel = `Add a new play ${where} line ${s.line}`
-        return a
-      })
-      b.append(dur, handle, ...adds)
+      b.append(dur, handle)
       return { el: b, start: s.start, end: s.end, section: i, dur, line: s.line }
     })
     this.playsTarget.replaceChildren(...this.playEls.map(b => b.el))
@@ -1197,7 +1206,8 @@ export default class extends Controller {
     document.addEventListener("pointerdown", this.menuOutside, true)
   }
 
-  // A picked play's + (either side of it in the plays bar): kept from the press that would scrub; the click opens it
+  // A pip between two plays (under the plays bar): kept from the press that would scrub; the click opens the new-play
+  // bar there, and the pip stays lit while it's open
   newPlayDown(e) {
     e.stopPropagation()
     e.preventDefault()
@@ -1205,7 +1215,10 @@ export default class extends Controller {
 
   newPlayClick(e) {
     e.stopPropagation()
-    this.openNewPlayMenu(e.params.section, e.currentTarget, e.params.where === "before")
+    const pip = e.currentTarget
+    this.openNewPlayMenu(e.params.section, pip, e.params.where === "before")
+    this.waitsTarget.querySelectorAll(".tl__pip--on").forEach(p => p.classList.remove("tl__pip--on"))
+    if (this.insertMenu) pip.classList.add("tl__pip--on")
   }
 
   // play | wait, as one pill, its thumb sliding to the one picked (←/→ too). pick(kind) when it changes.
@@ -1341,6 +1354,7 @@ export default class extends Controller {
   }
 
   closeInsertMenu(instant = false) {
+    this.waitsTarget?.querySelectorAll(".tl__pip--on").forEach(p => p.classList.remove("tl__pip--on"))
     if (!this.insertMenu) return
     document.removeEventListener("pointerdown", this.menuOutside, true)
     const menu = this.insertMenu
@@ -3734,9 +3748,8 @@ export default class extends Controller {
     // The preview plays one; the video made (and shipped) is all of them, one after another: said where both are
     const many = scenes.length > 1
     this.sceneTarget.title = many ? `The scene the preview plays. The exported video has all ${scenes.length}, in order: ${scenes.join(", then ")}.` : ""
-    this.exportButtonTarget.title = many ? `One video of all ${scenes.length} scenes, one after another: ${scenes.join(", then ")}` : ""
-    if (many) this.exportButtonTarget.dataset.scenes = scenes.length
-    else delete this.exportButtonTarget.dataset.scenes
+    this.exportAboutTarget.textContent = many ? `All ${scenes.length} scenes in your file, one after another, as one video: ${scenes.join(", then ")}.`
+      : "Your scene, as a video."
   }
 
   // ---------------------------------------------------------------------------
@@ -3881,21 +3894,37 @@ export default class extends Controller {
     return (this.sceneName || this.sceneNameTargets[0]?.textContent || "").trim().replace(/[^\w.-]+/g, "_") || "video"
   }
 
+  openExport() {
+    if (!this.exporting) this.exportProgressTarget.textContent = ""
+    this.exportDialogTarget.showModal()
+  }
+
+  closeExport() {
+    this.exportDialogTarget.close() // one already going goes on: the Export button says how it's getting on
+  }
+
+  changeResolution() {
+    try { localStorage.setItem(RESOLUTION_KEY, this.resolutionTarget.value) } catch { /* not kept: fine */ }
+  }
+
+  // The export dialog's Export MP4: every scene in the file at the size and frame rate picked, downloaded. Its
+  // progress is said in the dialog and on the Export button, so it can be closed while it goes.
   async exportVideo() {
     if (this.exporting || !this.editor) return
     this.exporting = true
-    const button = this.exportButtonTarget
+    const button = this.exportButtonTarget, go = this.exportGoTarget
     clearTimeout(this.exportedTimer)
-    const idle = this.exportIdle ??= button.innerHTML // "Export MP4", its first word in a span that narrow screens hide
+    const say = text => { this.exportProgressTarget.textContent = text; button.textContent = text }
     const code = this.editor.code
     const scene = this.scene
     const name = this.videoName() // now: another scene opened while it renders doesn't rename this one's file
-    button.disabled = true
+    button.disabled = go.disabled = true
+    this.fpsTarget.disabled = this.resolutionTarget.disabled = true
     try {
       const { exportVideo } = await import("editor/exporter")
       const { blob, seconds } = await exportVideo({
-        code, workerUrl: this.workerValue, manimUrl: this.manimValue, texUrl: this.texValue, fps: Number(this.fpsTarget.value),
-        onProgress: text => { button.textContent = text },
+        code, workerUrl: this.workerValue, manimUrl: this.manimValue, texUrl: this.texValue,
+        fps: Number(this.fpsTarget.value), height: Number(this.resolutionTarget.value), onProgress: say,
       })
       // Kept for shipping: what was exported, from which code
       this.exported = { blob, seconds, code, sceneId: scene.id }
@@ -3905,19 +3934,21 @@ export default class extends Controller {
       link.download = `${name}.mp4`
       link.click()
       setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
+      this.exportProgressTarget.textContent = `Exported ${seconds.toFixed(1)}s as ${name}.mp4`
       button.textContent = `Exported ${seconds.toFixed(1)}s`
       // Said a moment, then it's the button again (else it reads "Exported" for good, edits and all)
-      clearTimeout(this.exportedTimer)
-      this.exportedTimer = setTimeout(() => { if (!this.exporting) button.innerHTML = idle }, 3000)
+      this.exportedTimer = setTimeout(() => { if (!this.exporting) button.textContent = "Export" }, 3000)
     } catch (error) {
-      button.innerHTML = idle
+      button.textContent = "Export"
+      this.exportProgressTarget.textContent = `Export failed: ${error.summary ?? error.message}`
       // An error in the code: on its line, as when it bakes (the line marked, a click goes there), if that code is
       // still the one open (else its line would mark another scene's)
       if (scene !== this.scene) this.showError(`Export of ${name} failed: ${error.summary ?? error.message}${error.line ? ` (line ${error.line})` : ""}`, null, "")
       else if (error.line) this.showError(`Export failed: ${error.summary}`, error.line, error.traceback ?? "")
       else this.showError(`Export failed: ${error.message}`, null, "")
     } finally {
-      button.disabled = false
+      button.disabled = go.disabled = false
+      this.fpsTarget.disabled = this.resolutionTarget.disabled = false
       this.exporting = false
     }
   }
