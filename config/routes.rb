@@ -29,6 +29,8 @@ Rails.application.routes.draw do
   resources :scenes, only: %i[show create update] do
     # Shipping a video: its MP4 and a line about it (ShipsController)
     resource :ship, only: :create
+    # An example's copy, back to the example's code
+    post :reset, on: :member
   end
   # A scene's latest frame as a JPEG, by signed id, for Slack to fetch (FramesController)
   get "frames/:id" => "frames#show", as: :frame

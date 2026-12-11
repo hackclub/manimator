@@ -615,6 +615,17 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .resume__open:hover { transform: translateY(-2px); }
 .home__scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
 .home__others { display: contents; }
+/* An example's card: its Reset in the corner of its picture */
+.scene-card-wrap { position: relative; display: flex; min-width: 0; }
+.scene-card-wrap > .scene-card { flex: 1; }
+.scene-card__reset, .resume__reset {
+  height: 24px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--line-hover); background: color-mix(in srgb, var(--bg) 80%, transparent);
+  color: var(--ink-muted); font: 11.5px var(--mono); white-space: nowrap; cursor: pointer;
+}
+.scene-card__reset { position: absolute; top: 14px; right: 14px; }
+.scene-card__reset:hover, .resume__reset:hover, .scene-card__reset[data-armed="1"], .resume__reset[data-armed="1"] { border-color: var(--yellow); color: var(--yellow); }
+.resume__reset { align-self: flex-end; }
+.resume__reset[hidden] { display: none; }
 /* A scene: its picture across the top, then its name and when it was edited on one line */
 .scene-card {
   display: flex; flex-direction: column; align-items: stretch; gap: 10px; min-width: 0; text-align: left; font: inherit; color: inherit;

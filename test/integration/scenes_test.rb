@@ -131,6 +131,42 @@ class ScenesTest < ActionDispatch::IntegrationTest
     assert_match(/data-editor-scene-value="[^"]*&quot;id&quot;:#{id},[^"]*OrbitScene/, response.body)
   end
 
+  test "an example's copy can be reset to the example's code, as an edit" do
+    user = sign_in
+    demo = user.scenes.find_by!(example: "feature_demo")
+    patch scene_path(demo), params: { scene: { code: CODE, cursor_line: 3 } }, as: :json
+    assert_equal "OrbitScene", demo.reload.name
+    edited = demo.edited_at
+
+    post reset_scene_path(demo), as: :json
+    assert_response :ok
+    assert_equal [ Scene::FEATURE_DEMO, "FeatureDemo", nil ], [ demo.reload.code, demo.name, demo.cursor_line ]
+    assert_operator demo.edited_at, :>, edited
+    assert_equal Scene::FEATURE_DEMO, response.parsed_body["code"]
+    assert response.parsed_body["example"]
+  end
+
+  test "a scene that isn't an example, or someone else's, can't be reset" do
+    user = sign_in
+    mine = user.scenes.create!(code: CODE)
+    post reset_scene_path(mine), as: :json
+    assert_response :unprocessable_content
+    assert_equal CODE, mine.reload.code
+
+    theirs = User.create!(hca_id: "ident!someone").scenes.find_by!(example: "feature_demo")
+    theirs.update!(code: CODE)
+    post reset_scene_path(theirs), as: :json
+    assert_response :not_found
+    assert_equal CODE, theirs.reload.code
+  end
+
+  test "a shipped example can't be reset" do
+    demo = sign_in.scenes.find_by!(example: "feature_demo")
+    demo.update_columns(shipped_at: Time.current, shipped_seconds: 1)
+    post reset_scene_path(demo), as: :json
+    assert_response :unprocessable_content
+  end
+
   test "signed out, the editor's scene calls are a 401 and make nothing" do
     scene = User.create!(hca_id: "ident!someone").scenes.create!(code: CODE)
     post scenes_path, params: { scene: { code: CODE } }, headers: json_headers, as: :json

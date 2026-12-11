@@ -16,7 +16,7 @@
 <div class="app" data-controller="shell editor heartbeat" data-heartbeat-url-value="<%= heartbeat_path %>" data-view="<%= view_now %>"
      data-editor-worker-value="<%= asset_path "workers/python_worker.js" %>" data-editor-manim-value="<%= asset_path "manim.py" %>" data-editor-tex-value="<%= asset_path "tex_paths.js" %>"
      data-editor-scenes-url-value="<%= scenes_path %>" data-editor-scene-value="<%= @scene&.to_json || "{}" %>"
-     data-editor-scenes-value="<%= @scenes.map { |s| { id: s.id, name: s.name, edited_at: s.edited_at.iso8601 } }.to_json %>"
+     data-editor-scenes-value="<%= @scenes.map { |s| { id: s.id, name: s.name, edited_at: s.edited_at.iso8601, example: s.resettable? } }.to_json %>"
      data-action="keydown@window->editor#key shell:changed->editor#viewChanged editor:switched->heartbeat#ask shell:changed->heartbeat#ask docs-live:insert->editor#addRecipe">
   <dialog class="ship" data-editor-target="shipDialog">
     <form class="ship__form" method="dialog" data-action="submit->editor#ship:prevent">
@@ -190,6 +190,8 @@
           <div class="resume__side">
             <canvas class="resume__thumb" data-editor-target="thumb"></canvas>
             <button class="resume__open" data-action="shell#show" data-shell-view-param="code">Open the editor →</button>
+            <%# An example's copy: back to how the example was (editor_controller resetScene) %>
+            <button class="resume__reset" type="button" hidden data-editor-target="resetCurrent" data-action="editor#resetScene" title="Put this example back as it was, undoing your changes to it">Reset</button>
           </div>
         </div>
         <div class="mono-sm c-faint">other scenes</div>

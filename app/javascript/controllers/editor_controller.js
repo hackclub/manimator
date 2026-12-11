@@ -219,7 +219,7 @@ export default class extends Controller {
     "scene", "fps", "timeline", "laneNames", "lanes", "ruler", "waits", "playhead",
     "sceneName", "examples", "resume", "resumeMeta", "thumb", "saved", "others", "exportButton",
     "shipButton", "devApprove", "shipDialog", "shipNote", "shipProgress", "shipGo",
-    "exportDialog", "exportAbout", "exportProgress", "exportGo", "resolution"]
+    "exportDialog", "exportAbout", "exportProgress", "exportGo", "resolution", "resetCurrent"]
   static values = { worker: String, manim: String, tex: String, scenesUrl: String, scene: Object, scenes: Array }
 
   async connect() {
@@ -254,7 +254,7 @@ export default class extends Controller {
     this.pps = ppsFromSlider(Number(this.zoomTarget.value), this.zoomWidth())
     // The scene being edited ({ id: null } until its first save makes it), and your others, newest first
     // base: the version of its code this tab has (its edited_at), sent with each save so another tab's isn't written over
-    this.scene = { id: this.sceneValue.id ?? null, status: this.sceneValue.status ?? "making", seconds: this.sceneValue.seconds ?? 0, base: this.sceneValue.edited_at ?? null }
+    this.scene = { id: this.sceneValue.id ?? null, status: this.sceneValue.status ?? "making", seconds: this.sceneValue.seconds ?? 0, base: this.sceneValue.edited_at ?? null, example: !!this.sceneValue.example }
     this.scenes = this.scenesValue
     this.minShipSeconds = this.sceneValue.min_ship_seconds ?? 3 * 3600
     // The open video's time, as each heartbeat counts it (heartbeat_controller)
@@ -560,12 +560,14 @@ export default class extends Controller {
       l.clips.push({ label: "add", start: a.frame, end: this.store.length, line: a.line, add: true })
       l.first = Math.min(l.first, a.frame)
     }
-    // An add has no length of its own: it's there, as it was added, until the next thing that happens to it on its
-    // row (or the end). Adds go first on their row, so a clip that starts as it comes on is drawn over it.
+    // An add has no length of its own: it takes only the column it happens in (the play or wait it comes on at), so
+    // the rest of its row is free for animating it later; less, if something happens to it sooner. Adds go first on
+    // their row, so a clip that starts as it comes on is drawn over it.
     for (const l of lanes.values()) {
       for (const a of l.clips.filter(c => c.add)) {
+        const column = this.store.sections.find(s => s.start <= a.start && a.start < s.end)
         const next = l.clips.filter(c => c !== a && c.start >= a.start).map(c => c.start)
-        a.end = next.length ? Math.min(...next) : this.store.length
+        a.end = Math.min(column ? column.end : a.start, ...next)
       }
       l.clips.sort((a, b) => (b.add ? 1 : 0) - (a.add ? 1 : 0))
     }
@@ -3815,6 +3817,10 @@ export default class extends Controller {
   // Your other scenes, newest first, to switch to.
   renderOthers() {
     const others = this.scenes.filter(s => s.id !== this.scene.id).slice(0, 5)
+    if (this.hasResetCurrentTarget) {
+      this.resetCurrentTarget.hidden = !(this.scene.id && this.scene.example && this.scene.status === "making")
+      this.resetCurrentTarget.dataset.editorIdParam = this.scene.id ?? ""
+    }
     this.othersTarget.replaceChildren(...others.map(s => {
       const b = el("button", "scene-card")
       b.dataset.action = "editor#openScene shell#show"
@@ -3831,8 +3837,68 @@ export default class extends Controller {
         thumb.style.backgroundImage = `url("${shot}")`
       }
       b.append(thumb, text)
-      return b
+      if (!s.example) return b
+      // An example's copy: a Reset on its card, beside it (a button can't hold another)
+      const card = el("div", "scene-card-wrap")
+      card.append(b, this.resetButton(s.id, "scene-card__reset"))
+      return card
     }))
+  }
+
+  resetButton(id, className) {
+    const r = el("button", className, "Reset")
+    r.type = "button"
+    r.dataset.action = "editor#resetScene"
+    r.dataset.editorIdParam = id
+    r.title = "Put this example back as it was, undoing your changes to it"
+    return r
+  }
+
+  // An example's copy back to the example's code. Two clicks: the first asks, the second (within a few seconds) does
+  // it. The open scene gets the code in the editor; another's card is just told it's back.
+  async resetScene(e) {
+    e.stopPropagation()
+    const button = e.currentTarget, id = Number(e.params.id)
+    if (!id) return
+    if (button.dataset.armed !== "1") {
+      button.dataset.armed = "1"
+      button.textContent = "Reset? Click again"
+      clearTimeout(button.disarm)
+      button.disarm = setTimeout(() => { button.dataset.armed = ""; button.textContent = "Reset" }, 4000)
+      return
+    }
+    clearTimeout(button.disarm)
+    button.disabled = true
+    button.textContent = "Resetting…"
+    if (id === this.scene.id) await this.save() // its unsaved edits go in first, so the reset is what's left
+    const response = await fetch(`${this.scenesUrlValue}/${id}/reset`, {
+      method: "POST",
+      headers: { Accept: "application/json", "X-CSRF-Token": document.querySelector("meta[name=csrf-token]")?.content },
+    })
+    if (!response.ok) {
+      button.disabled = false
+      button.dataset.armed = ""
+      button.textContent = "Couldn’t reset"
+      return
+    }
+    const scene = await response.json()
+    try { localStorage.removeItem(THUMB_KEY + id) } catch {} // its picture was of the old code
+    this.scenes = this.scenes.map(s => (s.id === id ? { ...s, name: scene.name, edited_at: scene.edited_at } : s))
+    if (id === this.scene.id) {
+      this.scene.base = scene.edited_at
+      this.editedAt = Date.parse(scene.edited_at)
+      this.cursorLine = null
+      this.laneOrder = this.laneOrderFor = null
+      this.opening = true // the code as the server has it now: not an edit to save
+      try { this.replaceCode(scene.code) } finally { this.opening = false }
+    }
+    this.renderOthers()
+    const done = id === this.scene.id ? this.resetCurrentTarget : this.othersTarget.querySelector(`[data-editor-id-param="${id}"].scene-card__reset`)
+    if (done) {
+      done.dataset.armed = ""
+      done.textContent = "Reset ✓"
+      setTimeout(() => { done.textContent = "Reset" }, 2000)
+    }
   }
 
   // The scene as it ends, small, kept in this browser for its card among "other scenes" (so two scenes with the same
@@ -3878,7 +3944,7 @@ export default class extends Controller {
   }
 
   switchTo(scene) {
-    this.scene = { id: scene.id ?? null, status: scene.status ?? "making", seconds: scene.seconds ?? 0, base: scene.edited_at ?? null }
+    this.scene = { id: scene.id ?? null, status: scene.status ?? "making", seconds: scene.seconds ?? 0, base: scene.edited_at ?? null, example: !!scene.example }
     this.conflict = null
     this.cursorMoved = false
     this.showSceneInUrl()

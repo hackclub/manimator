@@ -14,7 +14,7 @@ class EditorsController < ApplicationController
   # editor makes one on their first edit.
   def show
     scenes = current_user.scenes
-    @scenes = scenes.recent.select(:id, :name, :edited_at).to_a
+    @scenes = scenes.recent.select(:id, :name, :edited_at, :example, :shipped_at).to_a
     @scene = (scenes.find_by(id: params[:scene]) if params[:scene]) || scenes.recent.first
   end
 end

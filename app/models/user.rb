@@ -131,7 +131,7 @@ class User < ApplicationRecord
     # Everyone starts with the feature demo among their scenes, dated when they joined so it sits under anything
     # they make and the editor never opens it in place of their own work.
     def add_feature_demo
-      scenes.create!(code: Scene::FEATURE_DEMO, edited_at: created_at - 1.second)
+      scenes.create!(code: Scene::FEATURE_DEMO, example: "feature_demo", edited_at: created_at - 1.second)
     end
 
     # A visitor's days become yours. A day you already have time on (you'd worked signed in too) gets theirs added.
