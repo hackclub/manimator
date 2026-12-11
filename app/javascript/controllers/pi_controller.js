@@ -46,6 +46,7 @@ export default class extends Controller {
     clearTimeout(this.timer)
     clearTimeout(this.idleTimer)
     clearTimeout(this.scatterTimer)
+    clearTimeout(this.boomTimer)
     this.observer?.disconnect()
   }
 
@@ -62,6 +63,22 @@ export default class extends Controller {
     this.line = 0
     clearTimeout(this.scatterTimer)
     this.scatterTimer = setTimeout(() => { this.scatteredNow = false; this.render() }, 2600)
+    this.render()
+  }
+
+  // Holding the hero down too long: the charge turns into a siren, then it goes off.
+  alarm({ detail: { on } }) {
+    this.alarmNow = on
+    if (on) this.flash("erm", 3400)
+    this.render()
+  }
+
+  boomed() {
+    this.alarmNow = false
+    this.boomedNow = true
+    this.flash("surprised", 2600)
+    clearTimeout(this.boomTimer)
+    this.boomTimer = setTimeout(() => { this.boomedNow = false; this.render() }, 9000)
     this.render()
   }
 
@@ -110,6 +127,8 @@ export default class extends Controller {
 
   get bubbleText() {
     if (!this.isHero) return this.hotNow ? "Go go go!" : "See you in the render queue."
+    if (this.alarmNow) return "Uh. You can let go now. Please let go."
+    if (this.boomedNow) return "…they always find their way back. Eventually."
     if (this.hotNow) return "Yes! That one."
     if (this.scatteredNow) return "Scattered! Give them a second."
     if (this.line) return LINES[this.line]

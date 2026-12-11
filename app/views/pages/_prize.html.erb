@@ -1,0 +1,4 @@
+<button class="prize" data-controller="chime" data-chime-step-value="<%= step %>" data-chime-kind-value="<%= prize[:kind] == "plushie" ? "squeak" : "note" %>" data-action="chime#play">
+  <span class="prize__pic"><%= image_tag prize[:image], alt: "", class: prize[:photo] ? "is-photo" : "is-art" %></span>
+  <span class="prize__label"><span><%= prize[:name] %></span><span class="prize__hours c-<%= prize[:color] %>"><%= prize[:hours] %> h</span></span>
+</button>
