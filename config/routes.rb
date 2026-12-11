@@ -51,6 +51,8 @@ Rails.application.routes.draw do
   # Shortcuts for working on the app locally, never routed anywhere else (DevController).
   if Rails.env.development?
     get "dev/sign_in(/:id)" => "dev#sign_in", as: :dev_sign_in
+    # Hack Club Auth's stand-in for onboarding's sign-in (Rails.configuration.x.dev_auth)
+    post "dev/auth" => "dev#auth", as: :dev_auth
     post "dev/approve/:id" => "dev#approve", as: :dev_approve
   end
 end

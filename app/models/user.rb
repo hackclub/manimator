@@ -12,6 +12,8 @@ class User < ApplicationRecord
 
   validates :hca_id, presence: true, uniqueness: true
 
+  after_create :add_feature_demo
+
   # Where to post things, from Hack Club Auth (its address claim), as wrong tool keeps it: street_address, locality,
   # region, postal_code and country. Encrypted.
   ADDRESS_FIELDS = %w[street_address locality region postal_code country].freeze
@@ -126,6 +128,12 @@ class User < ApplicationRecord
   end
 
   private
+    # Everyone starts with the feature demo among their scenes, dated when they joined so it sits under anything
+    # they make and the editor never opens it in place of their own work.
+    def add_feature_demo
+      scenes.create!(code: Scene::FEATURE_DEMO, edited_at: created_at - 1.second)
+    end
+
     # A visitor's days become yours. A day you already have time on (you'd worked signed in too) gets theirs added.
     def adopt_activities!(visitor_id)
       transaction do

@@ -462,14 +462,21 @@ def _lane(mob, frame):
     return mob.name, mob
 
 
-def _leaves(anim, t0, t1):
+def _leaves(anim, t0, t1, groups=None, inside=None, depth=0):
     """Each animation inside a group (LaggedStart, Succession…), with when it runs, in seconds into the play: a
-    group's are staggered through its time."""
+    group's are staggered through its time. With groups (a list), each group met is put in it, in the order the code
+    writes them (a group before what's in it), as { fn, t0, t1, depth, parent }; each animation comes with the index
+    there of the innermost group it's in (None: in none)."""
     if isinstance(anim, AnimationGroup) and anim.animations and anim.max_end > 0:
+        here = inside
+        if groups is not None:
+            here = len(groups)
+            groups.append({"fn": getattr(anim, "_made_by", type(anim).__name__), "t0": t0, "t1": t1, "depth": depth,
+                           "parent": inside, "lag_ratio": anim.group_lag})
         for a, (s, e) in zip(anim.animations, anim.timings):
-            yield from _leaves(a, t0 + (t1 - t0) * s / anim.max_end, t0 + (t1 - t0) * e / anim.max_end)
+            yield from _leaves(a, t0 + (t1 - t0) * s / anim.max_end, t0 + (t1 - t0) * e / anim.max_end, groups, here, depth + 1)
     else:
-        yield anim, t0, t1
+        yield anim, t0, t1, inside
 
 
 def _targets(anim):
@@ -3105,7 +3112,9 @@ class Succession(AnimationGroup):
 
 
 def LaggedStartMap(anim_class, group, lag_ratio=0.05, **kwargs):
-    return LaggedStart(*(anim_class(m) for m in group), lag_ratio=lag_ratio, **kwargs)
+    g = LaggedStart(*(anim_class(m) for m in group), lag_ratio=lag_ratio, **kwargs)
+    g._made_by = "LaggedStartMap"  # the timeline names its group as the code does
+    return g
 
 
 class _AnimationBuilder:
@@ -3329,10 +3338,10 @@ class Scene:
         frame = _user_frame()
         line = frame.f_lineno if frame is not None else 0
         start = self._frame_count
-        clips, seen = [], set()
+        clips, seen, groups = [], set(), []
         for top in anims:
             # A group's animations each a clip of its own, when it runs in the group (a LaggedStart's one after another)
-            for a, t0, t1 in _leaves(top, 0.0, top.run_time):
+            for a, t0, t1, g in _leaves(top, 0.0, top.run_time, groups):
                 first = start + int(round(t0 * self.fps))
                 last = max(first + 1, start + int(round(t1 * self.fps)))
                 for m in _targets(a):
@@ -3340,10 +3349,22 @@ class Scene:
                     if (info["lane"], id(a)) in seen:
                         continue
                     seen.add((info["lane"], id(a)))
-                    clips.append({**info, "label": a.label(), "start": first, "end": last})
+                    clips.append({**info, "label": a.label(), "start": first, "end": last, "group": g})
+        # Each group in the play, in frames, with the rows of what's in it (the timeline draws a bracket round them)
+        for i, g in enumerate(groups):
+            g["start"] = start + int(round(g.pop("t0") * self.fps))
+            g["end"] = max(g["start"] + 1, start + int(round(g.pop("t1") * self.fps)))
+            g["lanes"] = []
+        for c in clips:
+            for i in range(len(groups)):  # in a group, and in every group round it
+                j = c["group"]
+                while j is not None and j != i:
+                    j = groups[j]["parent"]
+                if j == i and c["lane"] not in groups[i]["lanes"]:
+                    groups[i]["lanes"].append(c["lane"])
         on_start = self._on_screen()
         self._run(anims, total)
-        self._section(start, line, ", ".join(a.label() for a in anims), clips, on_start)
+        self._section(start, line, ", ".join(a.label() for a in anims), clips, on_start, groups)
 
     def wait(self, duration=1.0, stop_condition=None, frozen_frame=None):
         if isinstance(duration, (int, float)) and duration <= 0:  # manim too: no wait of no time, or less
@@ -3484,10 +3505,11 @@ class Scene:
             self._flush()
             raise _SeekDone()
 
-    def _section(self, start, line, label, clips=(), on_start=None):
+    def _section(self, start, line, label, clips=(), on_start=None, groups=()):
         # Which of construct()'s variables are on screen as it starts and as it ends: the timeline offers an animation
         # that brings one in, or one for something already there, to suit
         self._sections.append({"start": start, "end": self._frame_count, "line": line, "label": label, "clips": list(clips),
+                               "groups": list(groups),
                                "on_start": on_start if on_start is not None else self._on_screen(), "on_end": self._on_screen()})
         self._flush()
 

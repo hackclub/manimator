@@ -32,6 +32,28 @@
     </form>
   </dialog>
 
+  <%# Exporting: the size and frame rate, then the MP4, downloaded (editor_controller exportVideo) %>
+  <dialog class="ship export" data-editor-target="exportDialog">
+    <form class="ship__form" method="dialog" data-action="submit->editor#exportVideo:prevent">
+      <h2 class="ship__title">Export an MP4</h2>
+      <p class="ship__rule" data-editor-target="exportAbout">Every scene in your file, one after another, as one video.</p>
+      <div class="export__opts">
+        <label class="export__opt"><span class="export__name">Size</span>
+          <select class="tl__select" data-editor-target="resolution" data-action="editor#changeResolution"><option value="720">720p</option><option value="1080" selected>1080p</option><option value="1440">1440p</option><option value="2160">4K</option></select>
+        </label>
+        <label class="export__opt"><span class="export__name">Frame rate</span>
+          <select class="tl__select" data-editor-target="fps" data-action="editor#changeFps"><option value="15">15 fps</option><option value="30" selected>30 fps</option><option value="60">60 fps</option></select>
+        </label>
+      </div>
+      <p class="export__note">The preview plays at this frame rate too.</p>
+      <p class="ship__progress mono-sm c-faint" data-editor-target="exportProgress"></p>
+      <div class="ship__actions">
+        <button type="button" class="ship__cancel" data-action="editor#closeExport">Close</button>
+        <button type="submit" class="ship__go export__go" data-editor-target="exportGo">Export MP4</button>
+      </div>
+    </form>
+  </dialog>
+
   <header class="app__bar">
     <%# Two groups: where you are and shipping on the left, today's goal and your totals on the right %>
     <div class="app__group app__group--left">
@@ -109,27 +131,29 @@
     <section class="app__stage" data-editor-target="wrap">
       <canvas data-editor-target="stage" data-action="pointerdown->editor#stageDown mousemove->editor#hover mouseleave->editor#unhover click->editor#jump"></canvas>
       <div class="app__tooltip" hidden data-editor-target="tooltip"></div>
-    </section>
-
-    <section class="app__timeline">
-      <div class="tl__bar">
-        <%# Play and time: here on a wide screen; stacked, editor_controller moves them to the bottom row %>
+      <%# Play, time and export: a low row under the video on a wide screen; stacked, editor_controller moves them to
+          the bottom row %>
+      <div class="app__controls" data-editor-target="controls">
         <div class="tl__transport" data-editor-target="transport">
         <button class="tl__play" aria-label="Play" aria-keyshortcuts="Space Control+Enter Meta+Enter" title="Play (space; ⌘/Ctrl+Enter in the code)" data-editor-target="play" data-action="editor#toggle">▶</button>
         <span class="tl__time"><span data-editor-target="time">0.00</span><span class="c-faint tl__wide"> / <span data-editor-target="total">0.00</span></span><span class="c-faint">s</span></span>
         </div>
-        <input type="range" class="tl__zoom" min="0" max="100" step="any" aria-label="Timeline zoom" title="Timeline zoom" data-editor-target="zoom" data-action="input->editor#zoom">
         <div class="app__spacer"></div>
-        <%# Rendering and export: here on a wide screen; stacked, editor_controller moves it below the preview %>
         <div class="tl__out" data-editor-target="out">
         <select class="tl__select" aria-label="Scene to render" hidden data-editor-target="scene" data-action="editor#pickScene"></select>
-        <button class="tl__export" data-editor-target="exportButton" data-action="editor#exportVideo"><span class="tl__wide">Export </span>MP4</button>
-        <select class="tl__select" aria-label="Frames per second" data-editor-target="fps" data-action="editor#changeFps"><option value="15">15 fps</option><option value="30" selected>30 fps</option><option value="60">60 fps</option></select>
+        <%# Small: it opens the export dialog, where the size and frame rate are %>
+        <button class="tl__export" title="Export an MP4" data-editor-target="exportButton" data-action="editor#openExport">Export</button>
         </div>
       </div>
+    </section>
+
+    <section class="app__timeline">
       <%# Two rows: the ruler (always in sight), then the lanes, which scroll; the ruler follows them sideways %>
       <div class="tl__frame" data-editor-target="tlFrame">
-      <div class="tl__corner" data-editor-target="corner"></div>
+      <%# The zoom, level with the ruler above the lane names %>
+      <div class="tl__corner" data-editor-target="corner">
+        <input type="range" class="tl__zoom" min="0" max="100" step="any" aria-label="Timeline zoom" title="Timeline zoom" data-editor-target="zoom" data-action="input->editor#zoom">
+      </div>
       <div class="tl__rulerbox" data-editor-target="rulerBox" data-action="pointerdown->editor#scrub wheel->editor#rulerWheel:!passive">
         <div class="tl__strip" data-editor-target="strip">
           <div class="tl__ruler" data-editor-target="ruler"></div>
@@ -138,7 +162,7 @@
           <div class="tl__head tl__head--ruler" data-editor-target="rulerHead"></div>
         </div>
       </div>
-      <div class="tl__names" data-editor-target="laneNames" data-action="pointermove->editor#peekTimeline pointerleave->editor#unpeekSoon wheel->editor#namesWheel:!passive pointerdown->editor#namesDown"></div>
+      <div class="tl__names" data-editor-target="laneNames" data-action="pointermove->editor#peekTimeline pointerleave->editor#unpeekSoon wheel->editor#namesWheel:!passive pointerdown->editor#namesDown scroll->editor#namesScrolled"></div>
       <div class="tl__body" data-editor-target="tlBody" data-action="scroll->editor#timelineScrolled">
         <div class="tl__track" data-editor-target="timeline" data-action="pointerdown->editor#scrub">
           <div class="tl__waits" data-editor-target="waits"></div>
