@@ -76,7 +76,11 @@ export default class extends Controller {
     this.lines.forEach((line, i) => {
       const row = this.row(i + headLines + 1, line.key ? "live__line--key" : "")
       if (!line.pieces.length) row.append("\u200b")
-      for (const piece of line.pieces) row.append(typeof piece === "string" ? highlightLine(piece) : this.knob(piece))
+      let before = ""
+      for (const piece of line.pieces) {
+        row.append(typeof piece === "string" ? highlightLine(piece) : this.knob(piece, knobName(before)))
+        before += typeof piece === "string" ? piece : shown(piece) // the line so far: a second knob in a call is named by it too
+      }
       pre.append(row)
     })
     // In a short box, the lines the recipe is about are the ones in view
@@ -91,23 +95,28 @@ export default class extends Controller {
     return row
   }
 
-  knob(k) {
+  // A knob's name is what the code just before it sets (radius=, color=, shift(): what a screen reader says it is,
+  // not only "drag to change"
+  knob(k, what) {
     const el = document.createElement("span")
     el.className = `knob knob--${k.kind}`
     el.textContent = shown(k)
     el.tabIndex = 0
+    const name = () => k.kind === "word" ? `${what}: ${shown(k)}` : what
+    el.setAttribute("aria-label", name())
     const set = (value, how) => {
       if (value === k.value) return
       k.value = value
       el.textContent = shown(k)
       if (k.kind === "number") el.setAttribute("aria-valuenow", value)
+      el.setAttribute("aria-label", name())
       this.unbaked = true
       this.bake()
       if (!this.touched) { this.touched = true; capture("docs_knob_changed", { ...this.where, how }) }
     }
     if (k.kind === "word") {
       el.setAttribute("role", "button")
-      el.title = "click to change"
+      el.title = `${what}: click (or arrow keys) to change`
       const step = by => set(k.words[(k.words.indexOf(k.value) + by + k.words.length) % k.words.length], "click")
       el.addEventListener("click", () => step(1))
       el.addEventListener("keydown", e => {
@@ -120,7 +129,7 @@ export default class extends Controller {
     el.setAttribute("aria-valuemin", k.min)
     el.setAttribute("aria-valuemax", k.max)
     el.setAttribute("aria-valuenow", k.value)
-    el.title = "drag to change"
+    el.title = `${what}: drag (or arrow keys) to change`
     const clamp = v => Number(Math.min(k.max, Math.max(k.min, v)).toFixed(k.decimals))
     el.addEventListener("pointerdown", e => {
       e.preventDefault()
@@ -253,4 +262,12 @@ export default class extends Controller {
     if (id) url.searchParams.set("scene", id)
     location.href = url
   }
+}
+
+// What a knob sets, from the code just before it on its line: a keyword (radius=), else the call it's in (shift(…)
+const knobName = before => {
+  const kw = before.match(/(\w+)\s*=\s*["']?$/)
+  if (kw) return kw[1].replace(/_/g, " ")
+  const call = before.match(/(\w+)\([^()]*$/)
+  return call ? call[1].replace(/_/g, " ") : "value"
 }

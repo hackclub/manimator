@@ -44,6 +44,29 @@ class ScenesTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_content
   end
 
+  test "an edit made on an older version, after another tab saved, is refused with the newer one, unless told to keep it" do
+    sign_in
+    post scenes_path, params: { scene: { code: CODE } }, as: :json
+    id = response.parsed_body["id"]
+    base = response.parsed_body["edited_at"]
+
+    patch scene_path(id), params: { scene: { code: CODE.sub("wait", "wait(2)") }, base: }, as: :json
+    assert_response :ok
+    newer = response.parsed_body["edited_at"]
+    assert_not_equal base, newer
+
+    patch scene_path(id), params: { scene: { code: CODE.sub("wait", "wait(3)") }, base: }, as: :json
+    assert_response :conflict
+    assert_includes response.parsed_body["code"], "wait(2)"
+    assert_includes Scene.find(id).code, "wait(2)"
+
+    patch scene_path(id), params: { scene: { code: CODE.sub("wait", "wait(3)") }, base: newer }, as: :json
+    assert_response :ok
+    patch scene_path(id), params: { scene: { code: CODE.sub("wait", "wait(4)") } }, as: :json
+    assert_response :ok
+    assert_includes Scene.find(id).code, "wait(4)"
+  end
+
   test "moving the cursor doesn't count as an edit" do
     sign_in
     post scenes_path, params: { scene: { code: CODE } }, as: :json

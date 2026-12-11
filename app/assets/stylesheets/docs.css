@@ -19,6 +19,8 @@
 .docs__scroll { padding: 10px 16px 24px; }
 .docs__about { padding-bottom: 6px; font-size: 14.5px; }
 .docs__none { padding-top: 12px; }
+.docs__suggest { font: inherit; color: var(--ink); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.docs__suggest:hover { color: #fff; }
 
 /* A recipe: its title and what it uses, and when it's open, the live example */
 .docs__recipe { border-top: 1px solid var(--line); scroll-margin-top: 52px; }
@@ -95,7 +97,8 @@
 .live__length { font: 13px var(--mono); color: var(--ink-faint); }
 .live__open { margin-left: auto; border-color: var(--blue); color: var(--blue); }
 .live__open:hover { background: var(--blue); color: var(--bg); }
-.live__open:disabled { opacity: .5; }
+.live__open:disabled { opacity: .5; cursor: not-allowed; }
+.live__open:disabled:hover { background: transparent; color: var(--blue); }
 .live__tries { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .docs .chip {
   min-height: 28px; padding: 2px 10px; border-radius: 6px; background: transparent; border: 1px solid var(--line-hover);

@@ -73,8 +73,12 @@ export default class extends Controller {
   show({ streak, total_seconds, scene_seconds, week = [] }) {
     this.streakTargets.forEach(target => { target.textContent = streak })
     this.totalTargets.forEach(target => { target.textContent = duration(total_seconds) })
-    // The time on the video you have open, or nothing when there isn't one
-    this.videoTargets.forEach(target => {
+    // The time on the video you have open, or nothing when there isn't one. Only the code view counts toward it (and
+    // asks for it), but in docs the same video is still on screen: its time stays up rather than blinking out and back.
+    const open = this.application.getControllerForElementAndIdentifier(this.element, "editor")?.scene?.id ?? null
+    if (scene_seconds != null) this.videoFor = open
+    const keep = scene_seconds == null && open != null && open === this.videoFor && this.element.dataset.view !== "code"
+    if (!keep) this.videoTargets.forEach(target => {
       target.textContent = scene_seconds == null ? "" : `${duration(scene_seconds)} on this video`
     })
     this.weekTargets.forEach(target => {
