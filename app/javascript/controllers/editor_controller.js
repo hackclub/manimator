@@ -46,7 +46,13 @@ const FOLD_LANES_MS = 240
 const PRESSABLE = "button, a[href], input, select, textarea, summary, label, [contenteditable=true], [role=button], " +
   "[role=slider], [role=checkbox], [role=menu], [role=dialog], [role=listbox], [role=option], canvas, video, " +
   ".clip, .tl__lanes, .tl__rulerbox, .tl__name, .tl__menu, .app__split, .app__error, .tl__ghost, .tl__scroll"
-const HEAD_EDGE = 2 // px: how far inside the timeline's view the playhead is kept (pushHead, keepHead) // a timeline row folding or opening (app.css .tl__lane)
+// Scrolling the timeline sideways pushes the playhead along (pushBy, pushShare): all of the scroll within PUSH_FULL of
+// the edge it's heading for (a share of the view); paused, none where it was when the scroll began, rising evenly from
+// there; playing, none further than PUSH_PLAYING from that edge. A scroll begins after PUSH_GESTURE_MS without one, or
+// on turning back. Dragging the playhead pushes the view (dragPush): never less than PUSH_MIN of the drag, all of it
+// within DRAG_FULL of the edge.
+const PUSH_FULL = 0.05, PUSH_MIN = 0.1, PUSH_PLAYING = 0.25, DRAG_FULL = 0.15, PUSH_GESTURE_MS = 400
+const HEAD_EDGE = 2 // px: how far inside the timeline's view the playhead is kept (pushBy, holdHead, keepHead) // a timeline row folding or opening (app.css .tl__lane)
 const NAME_FIELD_SIDES = 10 // a lane name's rename field (.tl__name-input): 4px padding and a 1px border each side
 // What the timeline's "+" offers: [label, the name it starts with, the code it writes]. Only what the in-browser manim
 // (app/assets/python/manim.py) can draw, each with a default that shows something.
@@ -564,6 +570,7 @@ export default class extends Controller {
       // (nothing under it to be reached meanwhile: no keys, no focus, no clicks)
       for (const part of this.element.querySelectorAll(".app__bar, .app__main")) part.inert = true
       this.shroudTimer = setTimeout(() => this.liftShroud(), 30000) // (never kept out for good)
+      this.muse(true) // (a random one from the first: a quick load never gets as far as the second)
       this.musing = setInterval(() => this.muse(), 1700)
     }
     this.editedAt = this.sceneValue.edited_at ? Date.parse(this.sceneValue.edited_at) : null
@@ -603,6 +610,7 @@ export default class extends Controller {
       const full = Math.min(width, (height * 16) / 9)
       const float = (width - full) / 2 >= this.outTarget.offsetWidth + 18 // its 12px from the edge, and some air
       this.wrapTarget.classList.toggle("app__stage--float", float)
+      this.wrapTarget.style.setProperty("--gutter", `${Math.max(0, (width - full) / 2)}px`) // (play, in the middle of it)
       const w = float ? full : Math.min(width, ((height - CONTROLS_BAR) * 16) / 9)
       this.renderer.resize(Math.max(0, Math.floor(w)), Math.max(0, Math.floor((w * 9) / 16)))
       if (this.poster) Object.assign(this.poster.style, { width: `${Math.floor(w)}px`, height: `${Math.floor((w * 9) / 16)}px` })
@@ -622,6 +630,7 @@ export default class extends Controller {
       this.renderTimeline()
       body.scrollLeft = at ? Math.max(0, at * this.pps - w / 2) : 0
       this.sizeTrack()
+      this.ownScrolled()
       this.dirty = true
     })
     this.zoomObserver.observe(this.tlBodyTarget)
@@ -732,6 +741,8 @@ export default class extends Controller {
   }
 
   disconnect() {
+    this.stopCascade()
+    clearTimeout(this.blockTipTimer); this.blockTip?.remove()
     clearTimeout(this.auraWait); clearInterval(this.auraTimer); clearTimeout(this.shroudTimer); clearInterval(this.musing); clearTimeout(this.codeAwayTimer)
     if (this.touchElsewhere) document.removeEventListener("pointerdown", this.touchElsewhere, true)
     this.insSizer?.disconnect()
@@ -778,7 +789,7 @@ export default class extends Controller {
   }
 
   // A clip or play the playhead's over, as a progress bar: lit, and filling from its left as far as the playhead's
-  // got through it (--pass, 0 to 1: app.css eases between frames). Carried off its end going forwards (playing, or
+  // got through it (--pass, 0 to 1, set with the playhead: placeHead). Carried off its end going forwards (playing, or
   // a short step: not a jump from far away), it pops, a flash and a bump (--done), and stays filled (--past) for as
   // long as the playhead's beyond it; gone back before its end, the fill goes out.
   passOver(item, base, frame, was) {
@@ -788,7 +799,6 @@ export default class extends Controller {
     // (played through: its fill kept, full, till the playhead goes back before its end)
     const past = frame >= end
     if (past !== !!item.past) { item.past = past; el.classList.toggle(`${base}--past`, past) }
-    if (on) el.style.setProperty("--pass", ((frame - start + 1) / Math.max(1, end - start)).toFixed(4))
     if (item.on && !on && frame >= end && was < end && frame - was <= Math.max(2, (this.store?.fps ?? 30) / 3)) {
       el.classList.remove(`${base}--done`)
       void el.offsetWidth // (again from the start, if it was still popping)
@@ -881,6 +891,7 @@ export default class extends Controller {
       this.revealAdded()
     }
     if (this.dirty) this.draw()
+    else this.placeHead() // (between frames: playing, gliding, pushed by a scroll, it moves on smoothly)
     if (this.aura) this.placeAura()
     this.showTimelineFocus()
     if (this.revealPending && !this.timelineDirty) { this.revealPending = false; requestAnimationFrame(() => requestAnimationFrame(() => this.liftShroud())) }
@@ -922,8 +933,8 @@ export default class extends Controller {
     const total = store?.length ?? 0
     this.timeTarget.textContent = (frame / fps).toFixed(2)
     this.totalTarget.textContent = (total / fps).toFixed(2)
-    const head = this.px(frame)
-    this.playheadTarget.style.left = this.rulerHeadTarget.style.left = `${head}px`
+    this.headDrawnAt = null // (the clips may be new, or another one lit: each fill set afresh)
+    this.placeHead()
     const sec = store?.sectionAt(frame)
     const cursor = this.cursorUnlit ? null : this.cursorLine // (deselect: its things not lit until it moves)
     const was = this.passFrame ?? frame
@@ -1249,6 +1260,9 @@ export default class extends Controller {
         if (this.newClip && !c.add && l.name === this.newClip.lane && c.line === this.newClip.line) fresh.push(clip)
         const entry = { el: clip, start: c.start, end: c.end, section: c.section, line: c.line, label, lane: l.name, name: c.label, add: !!c.add, creates: c === first, parts: props ? props.split(" · ") : [], propsEl, group: c.group ?? null }
         this.clipEls.push(entry)
+        // What the add menu is previewing (its preview's own clip): still provisional, as its ghost was (dashed for a
+        // new play), only now with what it would add on it
+        if (this.isPendingClip(clip)) clip.classList.add("clip--pending", ...(this.picked?.mode === "new" ? ["clip--pending-new"] : []))
         // From the keyboard too: Tab to it, Enter or Space opens its bar (as a click does); one only added has none
         if (!c.add) {
           const fps = store.fps
@@ -1334,6 +1348,12 @@ export default class extends Controller {
     }))
     layer.replaceChildren(...boxes)
     this.placeGroups()
+    // A group's bar opened before the bake that has it: its clips answer now it's here (cascadeGroup)
+    const p = this.pendingCascade
+    if (p && this.bakeIsCurrent()) {
+      this.pendingCascade = null
+      if (this.makeMenu?.groupKey === `${p.line}:${p.index}`) requestAnimationFrame(() => this.cascadeGroup(p.line, p.index))
+    }
     // Rows grow in (a new thing's) and change height (a value's curve): the brackets follow them
     if (!this.groupRowsObserver) {
       this.groupRowsObserver = new ResizeObserver(() => this.placeGroups())
@@ -1461,6 +1481,61 @@ export default class extends Controller {
     this.dirty = true
     this.makeMenuOutside = ev => { if (!menu.contains(ev.target) && !ev.target.closest?.(".tl__rulerbox, .tl__group-tab")) this.closeMakeMenu() }
     document.addEventListener("pointerdown", this.makeMenuOutside, true)
+    this.cascadeGroup(line, index)
+  }
+
+  // A group picked: what's in it answers one after another, in the order they start, each clip glowing for a
+  // moment as its note plucks, walking up the scale (a strum across the group). Any group: LaggedStart's members
+  // spread out as they're staggered, an AnimationGroup's (all at once) come in a quick run. Its members are the clips
+  // of its play on its rows, inside its span (a group in it, too). Found again at each note, as the timeline may
+  // have been drawn anew meanwhile.
+  cascadeGroup(line, index) {
+    this.stopCascade()
+    // Opened right after grouping, the bake is still the code before it (another group, or none, at this index): it
+    // waits for the bake of the code as it is (drawGroups)
+    if (!this.bakeIsCurrent()) { this.pendingCascade = { line, index }; return }
+    const g = this.store?.sections.find(s => s.line === line)?.groups?.[index]
+    if (!g) return
+    const inside = c => !c.add && c.line === line && g.lanes.includes(c.lane) && c.start >= g.start && c.end <= g.end
+    const rowOf = name => (this.laneData ?? []).findIndex(l => l.name === name)
+    const members = (this.clipEls ?? []).filter(inside)
+      .sort((a, b) => a.start - b.start || rowOf(a.lane) - rowOf(b.lane))
+      .map(c => ({ lane: c.lane, start: c.start }))
+    if (!members.length) return
+    const span = Math.max(1, g.end - g.start)
+    const gap = Math.min(80, 640 / members.length) // ms between neighbours, at the least (all within ~2/3 s)
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
+    members.forEach((m, i) => {
+      const when = Math.max(i * gap, ((m.start - g.start) / span) * 640) // as staggered as it plays, compressed
+      this.cascadeTimers.push(setTimeout(() => {
+        const c = this.clipEls?.find(c => inside(c) && c.lane === m.lane && c.start === m.start)
+        if (!c) return
+        if (i < 12) sound("whisper", s => s.strum(i, panAt(c.el.getBoundingClientRect().left + c.el.offsetWidth / 2)))
+        if (reduced) return
+        c.el.classList.remove("clip--answer")
+        void c.el.offsetWidth // (again from the start, if it was still glowing)
+        c.el.classList.add("clip--answer")
+        // (its own animation's end: not the fill's, on ::before, nor another's)
+        const end = e => {
+          if (e.animationName !== "clip-answer" || e.pseudoElement) return
+          c.el.removeEventListener("animationend", end)
+          c.el.classList.remove("clip--answer")
+        }
+        c.el.addEventListener("animationend", end)
+      }, when))
+    })
+  }
+
+  stopCascade() {
+    for (const t of this.cascadeTimers ?? []) clearTimeout(t)
+    this.cascadeTimers = []
+    this.pendingCascade = null
+  }
+
+  // The bake on show is of the code as it is now (not one still to come, nor a preview's)
+  bakeIsCurrent() {
+    const st = this.store
+    return !!st?.done && !st.preview && st.code === this.editor?.code
   }
 
   // Stacked (phones, tablets, narrow windows): code, timeline and preview a third of the screen each
@@ -1619,6 +1694,10 @@ export default class extends Controller {
     this.closeAddMenu(true) // one menu at a time
     this.closeEditMenu(true)
     this.closeMakeMenu(true)
+    // (the spot the add menu was on goes with it: a press from the keyboard never let go of it, and its preview's clip
+    // would be taken for this bar's)
+    this.picked = null
+    this.drawGhost()
     if (same) return // its + again: just closes
     // Where it goes in the code: after the statement of the row above, or first in construct() for the top
     const anchor = at > 0 && this.nameEls[at - 1] ? { line: this.nameEls[at - 1].line, where: "after" } : { line: -1, where: "before" }
@@ -1759,8 +1838,9 @@ export default class extends Controller {
       ? `A new wait ${word} line ${first?.line}: nothing moves for ${waitFor ?? 1}s.`
       : spots.length
         ? `A new play ${word} line ${first.line}. What should it animate?`
-        : "Nothing can be animated in a new play here: make something first (the + beside the rows)."
+        : "Nothing made yet can be animated here: make something new for it."
     menu.newPlay = true
+    menu.spots = spots // (a row's cell in its gap, clicked, is that row's: gapSpot)
     const gap = spots[0] ? { after: spots[0].after } : null
     menu.unlook = () => this.markMode(gap, "new")
     const rows = spots.length ? [this.menuGroup("Animate", spots.map(spot => {
@@ -1780,8 +1860,59 @@ export default class extends Controller {
       })
       return b
     }))] : []
-    menu.restore = () => { menu.unlook(); this.drawGhost(null, true); menu.say(menu.settled()) }
+    // …or something new, made just for it: written in with the play that brings it in (Write for text and math, Create
+    // for the rest), and that play's clip opened to edit once the scene has baked with it
+    let making = false
+    const bringIn = group => (group === "Text & math" ? "Write" : "Create")
+    const newLines = (group, [, base, code]) => {
+      const name = this.uniqueName(base)
+      return { name, text: `${name} = ${code}\nself.play(${bringIn(group)}(${name}))` }
+    }
+    const makeNew = (group, thing) => {
+      if (!at || !this.editor || menu.making) return
+      menu.making = true
+      const { name, text } = newLines(group, thing)
+      this.endPreview(false) // the edit itself runs the scene
+      const line = this.editor.insertStatement(text, at.line, at.where)
+      this.closeInsertMenu()
+      if (!line) return
+      sound("soft", s => s.arrive()) // a new thing in the scene, and a play for it
+      this.newClip = this.editNewClip = { lane: name, line: line + 1 }
+      clearTimeout(this.newClipTimer)
+      this.newClipTimer = setTimeout(() => { this.newClip = this.editNewClip = null }, 15000)
+      this.timelineDirty = true
+      this.unpeek(false)
+      this.editor.placeCursor(line + 1)
+    }
+    const newPrompt = () => `Something new for the new play ${word} line ${first?.line ?? at?.line}: what should it be?`
+    const showNew = () => {
+      making = true
+      const head = el("div", "tl__menu-items tl__args")
+      head.append(sw)
+      const groups = INSERTABLE.filter(([group]) => group !== "Groups & values").map(([group, items]) => this.menuGroup(group, items.map(thing => {
+        const b = this.menuButton(thing[0], thing[2])
+        this.menuOption(menu, b, () => {
+          const { name } = newLines(group, thing)
+          menu.say(`Makes ${thing[3]}, called ${name}, and ${bringIn(group) === "Write" ? "writes it on" : "draws it on"} in a new play ${word} line ${first?.line ?? at?.line}.`)
+          // (the preview plays the new play, so it's seen being drawn or written on)
+          const plan = at && this.editor.planStatement(newLines(group, thing).text, at.line, at.where)
+          if (plan) this.previewChange(plan, { line: plan.line + 1 })
+        }, () => makeNew(group, thing))
+        return b
+      })))
+      this.menuStage(menu, [head, ...groups])
+      menu.say(newPrompt())
+      // Its chip's x goes back to what can be animated
+      this.menuChip(menu, 0, "Something new", newButton, () => { making = false; this.endPreview(); show() })
+      // (the button clicked has gone with the old choices: focus stays in the bar, for its Escape and arrow keys)
+      if (!menu.contains(document.activeElement) || document.activeElement === newButton) menu.focus({ preventScroll: true })
+    }
+    const newButton = this.menuButton("Something new…", "Make something new, brought in by this play")
+    newButton.addEventListener("click", () => { sound("whisper", s => s.tick(phrase())); showNew() })
+    if (at) rows.push(this.menuGroup(spots.length ? "Or make" : "Make", [newButton]))
+    menu.restore = () => { menu.unlook(); this.drawGhost(null, true); if (making) this.endPreview(); menu.say(making ? newPrompt() : menu.settled()) }
     const sw = this.playWaitSwitch("play", k => {
+      making = false
       kind = k
       menu.confirm.hidden = k !== "wait" || !at
       if (k === "play") this.endPreview()
@@ -1789,6 +1920,7 @@ export default class extends Controller {
       show()
     })
     const show = () => {
+      menu.trail.replaceChildren() // (a "Something new" chip: gone with its list)
       const head = el("div", "tl__menu-items tl__args")
       head.append(sw)
       if (kind === "wait") {
@@ -1822,7 +1954,9 @@ export default class extends Controller {
     this.menuAnchor = anchorEl
     menu.unlook()
     if (gap) this.glideTo(Math.max(0, gap.after.at - 1))
-    this.menuOutside = ev => { if (!menu.contains(ev.target) && ev.target !== anchorEl && !ev.target.closest?.(".tl__rulerbox")) this.closeInsertMenu() }
+    // (a press on the lanes is pickSpot's, read with the gap still open: a row's cell in it picks that row for the new
+    // play, one past it what's drawn there, anything else closes the bar)
+    this.menuOutside = ev => { if (!menu.contains(ev.target) && ev.target !== anchorEl && !ev.target.closest?.(".tl__rulerbox") && !(ev.target.closest?.(".tl__lanes") && !ev.target.closest(".clip"))) this.closeInsertMenu() }
     document.addEventListener("pointerdown", this.menuOutside, true)
   }
 
@@ -1852,7 +1986,7 @@ export default class extends Controller {
     const name = this.uniqueName(base)
     const line = this.editor.insertStatement(`${name} = ${code}`, anchor.line, anchor.where)
     if (!line) return
-    sound("notable", s => s.arrive()) // a new thing in the scene: a little pop
+    sound("soft", s => s.arrive()) // a new thing in the scene: a little pop
     // Its row, where you clicked, until the next bake draws the timeline again; the rows under it moved down a line
     for (const n of this.nameEls) if (n.line >= line && n.el.dataset.editorNameParam !== name) n.line++
     // (A preview of this very line may have drawn its row already: that row is the one)
@@ -1887,13 +2021,52 @@ export default class extends Controller {
   spotAt(row, clientX) {
     const lane = this.laneData?.[row]
     if (!lane || lane.unnamed || !this.store || !this.editor) return null
-    const f = ((clientX - this.timelineTarget.getBoundingClientRect().left) / this.pps) * this.store.fps
+    let f = ((clientX - this.timelineTarget.getBoundingClientRect().left) / this.pps) * this.store.fps
+    // The new play's gap open: a cell in it is that row in the new play; past it, everything's drawn a second later
+    const gap = this.gapOf()
+    if (gap && f >= gap.at) {
+      if (f < gap.at + gap.len) return this.gapSpot(row, lane)
+      f -= gap.len
+    }
     const secs = this.store.sections
     let i = secs.findIndex(s => f >= s.start && f < s.end)
     if (i < 0) i = f < 0 ? 0 : secs.length - 1
     const spot = this.spotFor(row, lane, i)
+    if (spot) spot.at = Math.max(0, Math.min(this.store.length - 1, Math.floor(f))) // the moment pressed (less the gap)
     if (spot && secs.length && f >= secs.at(-1).end) spot.past = true // after the end: what's added comes after it all
     return spot
+  }
+
+  // The new play's gap, while it's on the timeline (a new-play bar open, or a spot picked for a new play): from its
+  // moment on, the clips are drawn a second later to make room for it (drawMark), so a place on the lanes there means
+  // its own time less that second. Null when there's none (or the preview's timeline is showing, which has no gap).
+  gapOf() {
+    const m = this.mark
+    return m?.mode === "new" && m.spot?.after && this.store && !this.previewing ? { at: m.spot.after.at, len: this.store.fps } : null
+  }
+
+  // Whether a press at clientX is in the gap
+  inGap(clientX) {
+    const gap = this.gapOf()
+    if (!gap) return false
+    const f = ((clientX - this.timelineTarget.getBoundingClientRect().left) / this.pps) * this.store.fps
+    return f >= gap.at && f < gap.at + gap.len
+  }
+
+  // A row's cell in the gap: that row animated in the new play. The new-play bar's own spots (with where the play goes,
+  // before or after its statement); a spot picked for a new play, the same place for this row. Null if it can't be.
+  gapSpot(row, lane) {
+    if (this.insertMenu?.newPlay) {
+      const own = this.insertMenu.spots?.find(s => s.name === lane.name)
+      return own ? { ...own, row, mode: "new", inGap: true, at: own.after.at } : null
+    }
+    const m = this.mark.spot
+    const s = m.section != null && this.spotFor(row, lane, m.section)
+    if (!s?.after) return null
+    // Where the play goes is the picked spot's; whether this row's thing is on screen then is its own
+    if (m.section < 0) return { ...s, mode: "new", inGap: true, at: s.after.at }
+    const after = { ...m.after, onScreen: m.after.shown ? m.after.shown.includes(lane.name) : s.after.onScreen }
+    return { ...s, after, mode: "new", inGap: true, at: after.at }
   }
 
   // Whether a row's name can be written on a line: in construct(), once the line making it is above; in a helper
@@ -1951,10 +2124,31 @@ export default class extends Controller {
       this.clearPick()
       return true
     }
-    if (!row || target.closest(".clip")) return this.clearPick()
+    // The new-play bar leaves its presses on the lanes to here (its gap still open): one that picks nothing closes it,
+    // but a row's cell in its gap that can't be animated there only says no
+    const bar = this.insertMenu?.newPlay ? this.insertMenu : null
+    const none = () => {
+      // A cell that can't be picked, pressed: a soft no, and why (at once, not after the hover's second)
+      const block = row && !target.closest(".clip") && this.blockedCell([...this.lanesTarget.children].indexOf(row), clientX)
+      if (block) {
+        this.blockKey = `${block.row}:${block.from}:${block.why}` // (the hover's: it doesn't say it again)
+        this.showBlockedWhy(block, { x: clientX, y: row.getBoundingClientRect().bottom - 6 })
+        this.blockTipPressed = true // (stays through the pointer leaving: a tap's leaves at once)
+        sound("soft", s => s.note(-5, panAt(clientX)), { key: "nope", gap: 400 })
+      }
+      if (bar && block && this.inGap(clientX)) {
+        // The bar stays, its moment with it: the press moved the playhead (scrub), back to just before the gap
+        const g = this.gapOf()
+        if (g) this.glideTo(Math.max(0, g.at - 1))
+        return
+      }
+      if (bar) this.closeInsertMenu()
+      return this.clearPick()
+    }
+    if (!row || target.closest(".clip")) return none()
     const spot = this.spotFrom(target, row, clientX)
-    if (!spot) return this.clearPick()
-    spot.at = this.frameAtX(clientX) // the moment clicked: joining, the playhead stays there
+    if (!spot) return none()
+    spot.at ??= this.frameAtX(clientX) // the moment clicked (spotAt's, less the gap): joining, the playhead stays there
     const same = this.picked && this.addMenu && this.picked.row === spot.row && this.picked.section === spot.section && this.picked.mode === spot.mode
     if (same) return // the spot already being added to
     this.picked = spot
@@ -1968,14 +2162,18 @@ export default class extends Controller {
     sound("whisper", s => s.tick(lane ? this.laneStep(lane) : phrase(), panAt(clientX)))
   }
 
-  // The spot a press on a lane means: joining the play in that cell (or, where it can't be joined, a new play after
-  // it). A new play anywhere is the plays bar's: a + either side of a picked play (openNewPlayMenu).
+  // The spot a press on a lane means: joining the play in that cell, a new play in the gap of one being made, or one
+  // after it all past the end. A cell that can't be joined (its thing already in that play, a wait, a play written so
+  // it can't take more) is no spot: blockedCell says why. A new play anywhere else is the plays bar's: a + either side
+  // of a picked play (openNewPlayMenu).
   spotFrom(target, row, clientX) {
     const r = [...this.lanesTarget.children].indexOf(row)
     const spot = this.spotAt(r, clientX)
     if (!spot) return null
+    if (spot.inGap) return spot // (the new play's: mode "new")
     // A wait's cell: nothing to join, and a new play is the plays bar's (a picked play's +), not a click here
     if (!spot.past && spot.section >= 0 && !this.store.sections[spot.section]?.clips.length) return null
+    if (!spot.past && spot.section >= 0 && !spot.join) return null // (its play can't be joined: blockedCell)
     spot.mode = spot.join && !(spot.past && spot.after) ? "join" : "new" // past the end: a new play there
     return spot
   }
@@ -1999,7 +2197,7 @@ export default class extends Controller {
 
   // The clip of what the add menu is previewing (its preview's own clip, as the scene runs with it)
   isPendingClip(target) {
-    const c = target?.closest?.(".clip"), p = this.picked
+    const c = target?.closest?.(".clip"), p = this.addMenu ? this.picked : null // (only the add menu's preview)
     if (!c || !p || !this.store?.preview || !this.previewPlan) return false
     const clip = this.clipEls?.find(x => x.el === c)
     return !!clip && clip.lane === p.name && clip.line === (p.mode === "join" ? p.join.line : this.previewPlan.line)
@@ -2052,12 +2250,14 @@ export default class extends Controller {
     const row = spot && this.lanesTarget.children[spot.row]
     if (!row || !this.store) return
     const [from, to] = spot.mode === "join" ? [spot.join.start, spot.join.end] : [spot.after.at, spot.after.at + this.store.fps]
+    const gap = this.gapOf()
     // A play in a loop: its other turns get a ghost too, as what's added plays in every one of them
     for (const [a, b] of spot.mode === "join" ? spot.join.blocks : []) {
       if (a === from) continue
       const echo = el("div", `tl__ghost ${kind} tl__ghost--echo`)
       echo.style.left = `${this.px(a)}px`
       echo.style.width = `${Math.max(3, this.px(b - a) - 2)}px` // as wide as the play, like its clips (sizeClip)
+      if (gap && a >= gap.at) echo.classList.add("tl__ghost--later")
       row.append(echo)
     }
     const g = el("div", `tl__ghost ${kind}${spot.mode === "new" ? " tl__ghost--new" : ""}`)
@@ -2065,24 +2265,114 @@ export default class extends Controller {
     if (!hover && this.pickedLabel) { g.textContent = this.pickedLabel; g.classList.add("tl__ghost--named") }
     g.style.left = `${this.px(from)}px`
     g.style.width = `${Math.max(3, this.px(to - from) - 2)}px` // as wide as the play, like its clips (sizeClip)
+    // Past the new play's gap: a second later, as the clips there are (not the gap's own new play)
+    if (gap && from >= gap.at && !(spot.mode === "new" && spot.after.at === gap.at)) g.classList.add("tl__ghost--later")
     row.append(g)
   }
 
   // The mouse over a lane's empty space shows the spot a click would pick
   hoverSpot(e) {
-    if (e.pointerType !== "mouse" || this.scrubbing || this.retiming || e.buttons) return this.drawGhost(null, true)
+    const off = () => { this.drawGhost(null, true); this.drawBlocked(null) }
+    if (e.pointerType !== "mouse" || this.scrubbing || this.retiming || e.buttons) return off()
     const row = e.target.closest(".tl__lane")
-    if (this.addMenu && this.store?.preview) return this.drawGhost(null, true) // (the preview's timeline: pickSpot)
+    if (this.addMenu && this.store?.preview) return off() // (the preview's timeline: pickSpot)
     // On a +, the + is the hint: no ghost
-    if (!row || e.target.closest(".clip, .tl__ghost--picked")) return this.drawGhost(null, true)
+    if (!row || e.target.closest(".clip, .tl__ghost--picked")) return off()
     const spot = this.spotFrom(e.target, row, e.clientX)
     const p = this.picked
     const same = spot && p && p.row === spot.row && p.section === spot.section && p.mode === spot.mode
     this.drawGhost(same ? null : spot, true)
+    // A cell that can't be picked: a little darker (pressed, it says why: pickSpot)
+    const block = spot ? null : this.blockedCell([...this.lanesTarget.children].indexOf(row), e.clientX)
+    this.drawBlocked(block)
   }
 
   unhoverSpot() {
     this.drawGhost(null, true)
+    this.drawBlocked(null)
+  }
+
+  // Why the cell of row r under clientX can't be picked, and where it is ({ row, from, to, later, why }); null if it
+  // can (or there's no cell there: before the first play, past the last). As spotAt reads it, the gap and all.
+  blockedCell(r, clientX) {
+    const lane = this.laneData?.[r], st = this.store
+    if (!lane || !st || !this.editor || !st.sections.length) return null
+    const name = lane.name
+    let f = ((clientX - this.timelineTarget.getBoundingClientRect().left) / this.pps) * st.fps
+    const gap = this.gapOf()
+    const unnamed = () => `You can't add an animation for ${name} here: it has no name of its own in the code. Give it one (${name} = …) to animate it.`
+    if (gap && f >= gap.at && f < gap.at + gap.len) {
+      if (!lane.unnamed && this.gapSpot(r, lane)) return null
+      const after = this.mark.spot.after
+      const why = lane.unnamed ? unnamed()
+        : lane.line && after?.line && lane.line > after.line ? `You can't add an animation for ${name} to this new play: ${name} isn't added to the scene until line ${lane.line}, after where this play goes (line ${after.line}).`
+        : `You can't add an animation for ${name} to this new play.`
+      return { row: r, from: gap.at, to: gap.at + gap.len, later: false, why }
+    }
+    const later = !!gap && f >= gap.at
+    if (later) f -= gap.len
+    const i = st.sections.findIndex(x => f >= x.start && f < x.end)
+    if (i < 0) return null
+    const s = st.sections[i]
+    const cell = why => ({ row: r, from: s.start, to: s.end, later, why })
+    if (lane.unnamed) return cell(unnamed())
+    if (!this.nameUsableAt(lane, s.line)) {
+      return cell(lane.line && lane.line > s.line
+        ? `You can't add an animation for ${name} here: ${name} isn't added to the scene until line ${lane.line}, after this play (line ${s.line}).`
+        : `You can't add an animation for ${name} here: ${name} isn't named in the method this play is in (line ${s.line}).`)
+    }
+    if (!s.clips.length) return cell(`You can't add an animation here: this is a wait (line ${s.line}), not a play. For a new play, use the + beside a play in the plays bar.`)
+    const spot = this.spotFor(r, lane, i)
+    if (spot?.join) return null
+    const why = spot?.why ?? "this play can't take more"
+    if (/already animates/.test(why)) return cell(`You can't add another animation for ${name} here: ${why}. Click its clip to change it.`)
+    return cell(`You can't add an animation for ${name} here: ${why}.`)
+  }
+
+  // The blocked cell under the pointer, a shade darker (null: none). Moving to another cell takes away the tip a press
+  // on this one showed.
+  drawBlocked(block) {
+    const key = block && `${block.row}:${block.from}:${block.why}`
+    const same = key === this.blockKey
+    // (the same cell: only where the pointer is; unless the lanes were drawn anew meanwhile, taking its shade)
+    if (same && (!key || this.lanesTarget.querySelector(".tl__no"))) return
+    this.lanesTarget.querySelectorAll(".tl__no").forEach(b => b.remove())
+    if (!same) {
+      this.blockKey = key
+      // (a tip a press showed stays till the mouse is in another cell, or its while is up; not for the pointer leaving)
+      if (block || !this.blockTipPressed) this.hideBlockedWhy()
+      if (block) this.blockTipPressed = false
+    }
+    const row = block && this.lanesTarget.children[block.row]
+    if (!row || !this.store) return
+    const b = el("div", `tl__no${block.later ? " tl__no--later" : ""}`)
+    b.style.left = `${this.px(block.from)}px`
+    b.style.width = `${Math.max(3, this.px(block.to - block.from) - 2)}px`
+    row.append(b)
+  }
+
+  // The reason, in a tip by the pointer (and read out: it's a live region)
+  showBlockedWhy(block, { x, y }) {
+    let tip = this.blockTip
+    if (!tip?.isConnected) {
+      tip = this.blockTip = el("div", "tl__why")
+      tip.setAttribute("role", "status")
+      document.body.append(tip)
+    }
+    tip.textContent = block.why
+    tip.style.left = tip.style.top = "0px" // (measured where it has all its room: not squeezed by where it was last)
+    tip.hidden = false
+    // (it goes with the pointer leaving the cell; shown by a tap, with no pointer to leave, after a while)
+    clearTimeout(this.blockTipTimer)
+    this.blockTipTimer = setTimeout(() => this.hideBlockedWhy(), 5000)
+    const w = tip.offsetWidth, h = tip.offsetHeight
+    tip.style.left = `${Math.max(8, x + 14 + w > innerWidth - 8 ? x - 14 - w : x + 14)}px`
+    tip.style.top = `${Math.max(8, y + 18 + h > innerHeight - 8 ? y - 12 - h : y + 18)}px`
+  }
+
+  hideBlockedWhy() {
+    this.blockTipPressed = false
+    if (this.blockTip) this.blockTip.hidden = true
   }
 
   // The choices for the picked spot (a play joined, or a new one at a border's +), one after another: what to do,
@@ -2162,7 +2452,7 @@ export default class extends Controller {
       if (menu.choosing) return
       menu.choosing = true
       const root = this.laneStep(n) // (a chord rooted on its lane's note: each lane's sounds its own)
-      sound("notable", s => s.chime([root, root + 2, root + 4], .06)) // an animation chosen, about to be written in
+      sound("soft", s => s.place([root, root + 2])) // an animation chosen, about to be written in: a soft step up
       for (const c of menu.querySelectorAll(".tl__choice")) if (!c.contains(b)) this.choiceTo(c, null)
       const items = b?.closest(".tl__choice")
       if (items) this.choiceTo(items, b, "on")
@@ -2443,7 +2733,7 @@ export default class extends Controller {
     }))
     this.menuDelete(menu, "Delete", "Take this animation out of the code (Delete key)", () => {
       // Taken out: three bells falling (a whole thing, four)
-      if (this.deleteAnimation(line, index)) { sound("notable", s => s.chime([4, 2, 0], .07)); this.closeEditMenu(); this.offerUndo(`Took out ${fn ?? clip.lane + ".animate"}`) }
+      if (this.deleteAnimation(line, index)) { sound("soft", s => s.drop([4, 2])); this.closeEditMenu(); this.offerUndo(`Took out ${fn ?? clip.lane + ".animate"}`) }
     })
     this.editMenu = menu
     this.editing = { lane: clip.lane, line, index, section: clip.section }
@@ -2657,11 +2947,11 @@ export default class extends Controller {
     if (addLine != null) {
       menu.addLine = addLine
       this.menuDelete(menu, "Delete", `Take ${name} out of the self.add() on line ${addLine} (Delete key)`, () => {
-        if (this.dropFromAdd(cur.name, addLine)) { sound("notable", s => s.chime([4, 2, 0], .07)); this.closeMakeMenu(); this.offerUndo(`Took ${cur.name} out of self.add()`) }
+        if (this.dropFromAdd(cur.name, addLine)) { sound("soft", s => s.drop([4, 2])); this.closeMakeMenu(); this.offerUndo(`Took ${cur.name} out of self.add()`) }
       })
     } else {
       this.menuDelete(menu, `Delete ${name}`, `Take ${name} out of the scene: where it's made and every animation of it (Delete key)`, () => {
-        if (this.deleteObject(cur.name, cur.line, menu)) { sound("notable", s => s.chime([7, 4, 2, 0], .07)); this.closeMakeMenu(); this.offerUndo(`Took out ${cur.name}`) }
+        if (this.deleteObject(cur.name, cur.line, menu)) { sound("soft", s => s.drop([5, 3, 1])); this.closeMakeMenu(); this.offerUndo(`Took out ${cur.name}`) }
       })
     }
     if (!names.length) this.menuStage(menu, [])
@@ -2785,7 +3075,7 @@ export default class extends Controller {
         return
       }
       editor.change(this.dropStatement(first, last))
-      sound("notable", s => s.chime([4, 2, 0], .07)); 
+      sound("soft", s => s.drop([4, 2])); 
       this.closeMakeMenu()
       this.offerUndo(`Took out line ${line}`)
     })
@@ -2833,6 +3123,7 @@ export default class extends Controller {
   }
 
   closeMakeMenu(instant = false) {
+    this.stopCascade()
     if (!this.makeMenu) return
     document.removeEventListener("pointerdown", this.makeMenuOutside, true)
     const menu = this.makeMenu
@@ -3307,12 +3598,14 @@ export default class extends Controller {
     const shown = Math.min(b.width, 160)
     if (b.left < view.left || b.left + shown > view.left + body.clientWidth) {
       const left = body.scrollLeft + (b.left - view.left) - 80
-      body.scrollTo({ left: Math.max(0, left), behavior: still() ? "auto" : "smooth" })
+      if (!this.playing) this.headHeld = this.frame // (the app's own move, kept: glideTimeline)
+      this.glideTimeline(Math.max(0, left), body.scrollTop)
     }
   }
 
   drawMark() {
     this.waitsTarget.querySelectorAll(".tl__band").forEach(b => b.remove())
+    this.playsTarget.querySelectorAll(".tl__playblock--new").forEach(b => b.remove())
     for (const c of this.clipEls ?? []) c.el.classList.remove("clip--in-play", "clip--later")
     for (const w of this.waitEls ?? []) w.el.classList.remove("tl__wait--later")
     for (const x of [...(this.playEls ?? []), ...(this.dividerEls ?? [])]) x.el.classList.remove("tl__later")
@@ -3337,6 +3630,11 @@ export default class extends Controller {
     } else if (mode === "new" && spot.after) {
       const at = spot.after.at, shift = `${this.px(this.store.fps)}px`
       band(at, at + this.store.fps, "new", true)
+      const slot = el("div", "tl__playblock tl__playblock--new", "new play")
+      slot.style.left = `${this.px(at)}px`
+      slot.style.width = `${this.px(this.store.fps)}px`
+      slot.setAttribute("aria-hidden", "true")
+      this.playsTarget.append(slot)
       this.lanesTarget.style.setProperty("--later", shift)
       this.waitsTarget.style.setProperty("--later", shift)
       for (const c of this.clipEls) if (c.start >= at) c.el.classList.add("clip--later")
@@ -3856,7 +4154,7 @@ export default class extends Controller {
   }
 
   // The wheel over the lanes: scrolled here rather than by the browser, which scrolls them a frame before any script
-  // can answer, so a playhead being pushed (pushHead) would ride off with them for that frame, apart from its piece in
+  // can answer, so a playhead being pushed (pushBy) would ride off with them for that frame, apart from its piece in
   // the ruler. Here, the scroll, the push and both pieces of the playhead all land in the same frame.
   bodyWheel(e) {
     this.userScrolledRows()
@@ -3874,8 +4172,37 @@ export default class extends Controller {
     if (dx) body.scrollLeft += dx
     if (dy) body.scrollTop += dy
     this.timelineScrolled()
-    const head = `${this.px(this.frame)}px`
-    this.playheadTarget.style.left = this.rulerHeadTarget.style.left = head
+    this.placeHead()
+  }
+
+  // Where the playhead's drawn, in frames: not only whole ones, so it moves as smoothly as the view does. Playing, as
+  // far as the clock's got through the frame on screen; gliding, where the glide is; pushed by a scroll, where the
+  // push put it (pushAt). Otherwise the frame itself.
+  headAt() {
+    const f = this.frame, store = this.store
+    if (!store) return f
+    if (this.playing && this.playClock) {
+      const at = this.playClock.frame + ((performance.now() - this.playClock.t) / 1000) * store.fps
+      return Math.max(f, Math.min(f + 0.999, at))
+    }
+    if (this.glide) return Math.max(0, Math.min(store.length - 1, this.glide.x))
+    const p = this.pushAt
+    if (p && p.frame === f && p.pps === this.pps) return Math.max(f - 1, Math.min(f + 1, p.pos * store.fps / this.pps))
+    return f
+  }
+
+  // The playhead, and the fill of the clip and the play it's in, both drawn from the same place (headAt), each frame
+  // it moves, so they stay together
+  placeHead() {
+    if (!this.hasPlayheadTarget) return
+    const at = this.headAt()
+    if (at === this.headDrawnAt) return
+    this.headDrawnAt = at
+    this.playheadTarget.style.left = this.rulerHeadTarget.style.left = `${this.px(at)}px`
+    for (const list of [this.clipEls, this.playEls]) for (const item of list ?? []) {
+      if (this.frame < item.start || this.frame >= item.end) continue
+      item.el.style.setProperty("--pass", Math.max(0, Math.min(1, (at - item.start) / Math.max(1, item.end - item.start))).toFixed(4))
+    }
   }
 
   // The names column, scrolled by something other than the timeline (the browser bringing a focused name into view, find
@@ -4213,14 +4540,15 @@ export default class extends Controller {
 
   // The loading line: one silly remark after another, picked at random (never the same twice running), each going up
   // and out as the next comes up in its place
-  muse() {
+  // (first: put straight in, the page's own being empty till then)
+  muse(first = false) {
     const line = this.element.querySelector(".app-shroud__status")
     if (!line || !this.shrouded()) return clearInterval(this.musing)
     let next
     do next = MUSINGS[Math.floor(Math.random() * MUSINGS.length)]
     while (next === line.textContent && MUSINGS.length > 1)
     // (not still(): the shroud's own line is seen, moving or not)
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { line.textContent = next; return }
+    if (first || matchMedia("(prefers-reduced-motion: reduce)").matches) { line.textContent = next; return }
     line.animate([{ opacity: 1, transform: "none", filter: "none" }, { opacity: 0, transform: "translateY(-6px)", filter: "blur(3px)" }], { duration: 180, easing: "ease-in" }).onfinish = () => {
       line.textContent = next
       line.animate([{ opacity: 0, transform: "translateY(6px)", filter: "blur(3px)" }, { opacity: 1, transform: "none", filter: "none" }], { duration: 260, easing: "cubic-bezier(.2, .8, .3, 1)" })
@@ -4243,6 +4571,7 @@ export default class extends Controller {
     clearTimeout(this.shroudTimer)
     clearInterval(this.musing)
     this.shroudTimer = setTimeout(() => this.liftShroud(), 30000)
+    this.muse(true)
     this.musing = setInterval(() => this.muse(), 1700)
   }
 
@@ -4377,6 +4706,7 @@ export default class extends Controller {
   }
 
   endLoop() {
+    if (this.loopViewHeld) this.loopLetGo = true // (releaseLoopView: the view springs back to it, a third in)
     this.loopAtPress = false
     this.deselect()
     this.loopRange = null
@@ -4519,6 +4849,7 @@ export default class extends Controller {
     const from = { left: body.scrollLeft, top: body.scrollTop }
     this.laneTween = null
     this.pageSlide = null
+    this.viewSpring = null
     if (still()) {
       this.scrollTimelineTo(left); body.scrollTop = top; done?.(); return
     }
@@ -4621,53 +4952,144 @@ export default class extends Controller {
     this.laneNamesTarget.scrollTop = body.scrollTop
     this.rulerBoxTarget.scrollLeft = body.scrollLeft
     if (body.scrollLeft + body.clientWidth > (this.trackWidth ?? 0) - 40) this.sizeTrack()
-    // Scrolled by you (not by keepHead's own slide, which it set itself): the slide stops, and a playhead the view
-    // has come up to is pushed along, its buffer from the edge kept (pushHead). Playing or not, it stays so.
+    // Scrolled by you (not by the view's own moves, which set ownScrollLeft): any slide or spring of the view stops,
+    // and the playhead's pushed along by how far the view went (pushBy). Not while you drag it (it stays under your
+    // pointer), and not while it goes round a loop (the view's yours till the loop ends: keepHead, releaseLoopView).
     const prev = this.headLeft
+    if (Math.abs(body.scrollLeft - (this.ownScrollLeft ?? NaN)) < 1) { this.headLeft = body.scrollLeft; return }
+    // (up or down only: nothing to push or stop. Less than a pixel sideways is kept against `prev` till it adds up)
+    if (prev != null && Math.abs(body.scrollLeft - prev) < 1) return
+    // Brought along by focus going to something in the timeline (Tab, the arrow keys): the app's, not yours. The view
+    // stays where it brought it, paused, till the playhead moves.
+    if (performance.now() - (this.focusedAt ?? -Infinity) < 80) {
+      this.ownScrolled()
+      if (!this.playing) this.headHeld = this.frame
+      return
+    }
     this.headLeft = body.scrollLeft
-    if (Math.abs(body.scrollLeft - (this.ownScrollLeft ?? NaN)) < 1) return
-    if (prev != null && Math.abs(body.scrollLeft - prev) < 1) return // up or down only: nothing to push or stop
     this.ownScrollLeft = null
     this.pageSlide = null
+    this.viewSpring = null
     this.scrolledAt = performance.now()
-    this.pushHead(prev == null ? null : this.px(this.frame) - prev)
+    if (this.scrubbing) { if (this.scrubX != null) this.scrubTo(this.scrubX); return }
+    if (this.playing && this.loop) { this.loopViewHeld = true; this.loopViewFor = this.loop.join(); return }
+    if (prev == null) this.holdHead()
+    else this.pushBy(prev, body.scrollLeft)
   }
 
-  // The room the playhead keeps from the sides of the timeline's view. left: pushed by the left edge, and where it
-  // comes to after a page; also how near the right edge it gets, playing, before the view pages on. right: pushed by
-  // the right edge (scrolling back), much more, so that playing on from there it has a good way to go before the
-  // view pages. Wider for a faster playhead (zoomed in), none of it more than a share of the view.
-  headBuffers() {
-    const view = this.tlBodyTarget.clientWidth
-    const left = Math.min(view / 6, Math.max(16, this.pps * 0.12))
-    const right = Math.min(view / 3, Math.max(180, view * 0.25, left * 6))
-    // play: playing, how near the right edge it gets before the view pages on, and where it lands from the left after:
-    // twice the push's room (the page's slide, timed by it, twice as long and so as much gentler)
-    const play = Math.min(view / 3, left * 2)
-    return { left, right, play }
+  // Focus going into the timeline: the browser may scroll it to bring what's focused into view (timelineScrolled)
+  timelineFocused() {
+    this.focusedAt = performance.now()
   }
 
-  // The playhead never leaves the timeline's view. The view moved past it (you scrolling, or playing carrying it
-  // along while you do), it's pushed along as if by a wall its buffer in from the edge, at the moment there. Where it
-  // was already nearer the edge than that (was: where it was on screen before), it's held there instead of jumping
-  // out to the buffer. Playing or paused, it stays so.
-  pushHead(was = null) {
+  // A scroll of the view from `from` to `to` (scrollLeft) pushes the playhead along the same way, by a share of it that
+  // depends on how far the playhead is from the edge it's heading toward (only that edge: pushShare), and, paused, on
+  // where it was when this scroll began (pushGesture: anew after a pause, or turning back). Taken a few px at
+  // a time, so a jump (a click along the scrollbar) comes out as the same scroll done smoothly would. What's less than
+  // a frame is kept for the next scroll (pushAt), so a slow scroll still moves it. A glide on its way (a click on the
+  // timeline) is pushed as where it's going, and goes on there.
+  pushBy(from, to) {
+    const body = this.tlBodyTarget, store = this.store
+    if (!store || !body.clientWidth || to === from) return
+    const view = body.clientWidth, fpp = store.fps / this.pps, end = this.px(Math.max(0, store.length - 1))
+    const glide = this.glide, at = glide ? glide.target : this.frame
+    const kept = this.pushAt
+    const start = kept && kept.frame === at && kept.pps === this.pps ? kept.pos : this.px(at)
+    let pos = start
+    const steps = Math.ceil(Math.abs(to - from) / 4), step = (to - from) / steps
+    // (scrolling on, the view goes right and everything in it left: it's heading for the left edge)
+    const toEdge = x => (step > 0 ? x : view - x) / view
+    const now = performance.now(), dir = Math.sign(step), g = this.pushGesture
+    if (!g || g.dir !== dir || now - g.at > PUSH_GESTURE_MS) this.pushGesture = { dir, from: toEdge(pos - from) }
+    this.pushGesture.at = now
+    const d0 = this.pushGesture.from
+    let left = from
+    for (let i = 0; i < steps; i++) {
+      pos += this.pushShare(toEdge(pos - left), d0) * step
+      left += step
+    }
+    // never past the edge it's heading for (it can start nearer than that: it stays where it is on screen)
+    const lo = to + (to > 0 ? HEAD_EDGE : 0), hi = to + view - HEAD_EDGE
+    if (step > 0) pos = Math.max(pos, lo)
+    else pos = Math.min(pos, hi)
+    pos = Math.max(0, Math.min(end, pos))
+    if (Math.abs(pos - start) < 1e-6) return // (not pushed: playing, in the middle; nothing to touch)
+    // (to a whole frame, but at an edge toward the inside, so it isn't left just past it)
+    let f = Math.round(pos * fpp)
+    if (step > 0 && this.px(f) < lo) f = Math.ceil(lo * fpp)
+    else if (step < 0 && this.px(f) > hi) f = Math.floor(hi * fpp)
+    f = Math.max(0, Math.min(store.length - 1, f))
+    this.pushAt = { pos, frame: f, pps: this.pps }
+    if (glide) { glide.target = f; glide.near = Math.max(1, Math.abs(f - glide.x) / 100); return }
+    const before = this.frame
+    this.setFrame(f)
+    // (playing: on from there, the time it's been going kept)
+    if (this.playing && this.frame !== before) this.playClock = { t: this.playClock.t, frame: this.playClock.frame + (this.frame - before) }
+  }
+
+  // What share of a scroll the playhead's pushed by, d its distance from the edge it's heading toward (a share of the
+  // view), d0 that distance when the scroll began. Paused: none at first, wherever it was, rising evenly to all of it
+  // 5% from that edge; so it comes in toward that 5% more and more slowly, never quite reaching it. Nearer than 5%
+  // (it began there), more than all of it, so it's carried back out to that line. Playing: none till it's within a quarter of the view of the edge, then slow at
+  // first and quick near it, all of it again at 5%.
+  pushShare(d, d0) {
+    // (nearer the edge than that: more than all of it, so it's carried back out to the 5% line, twice the scroll's
+    // speed at the very edge, easing to just the scroll's as it gets there)
+    if (d <= PUSH_FULL) return 1 + Math.max(0, (PUSH_FULL - d) / PUSH_FULL)
+    if (this.playing) {
+      if (d >= PUSH_PLAYING) return 0
+      return ((PUSH_PLAYING - d) / (PUSH_PLAYING - PUSH_FULL)) ** 2
+    }
+    if (d0 <= PUSH_FULL) return 1
+    return Math.max(0, Math.min(1, (d0 - d) / (d0 - PUSH_FULL)))
+  }
+
+  // The playhead kept inside the view (playing carrying it toward an edge you're scrolling to, or a first scroll):
+  // brought in to just inside it
+  holdHead() {
     const body = this.tlBodyTarget, store = this.store
     if (!store || !body.clientWidth) return
     const view = body.clientWidth, at = body.scrollLeft
-    const { left: bl, right: br } = this.headBuffers()
-    const near = was ?? this.px(this.frame) - at
-    // (at the track's very start, the start itself is the edge)
-    const lo = at > 0 ? Math.max(HEAD_EDGE, Math.min(bl, near)) : 0
-    const hi = Math.min(view - HEAD_EDGE, Math.max(view - br, near))
+    const lo = at > 0 ? HEAD_EDGE : 0, hi = view - HEAD_EDGE
     const x = this.px(this.glide?.target ?? this.frame) - at
     if (x >= lo && x <= hi) return
     const perPx = store.fps / this.pps
     const f = x < lo ? Math.ceil((at + lo) * perPx) : Math.floor((at + hi) * perPx)
     this.glide = null
     this.playAfterGlide = false
+    const before = this.frame
     this.setFrame(f)
-    if (this.playing) this.playClock = { t: performance.now(), frame: this.frame } // playing on from here
+    if (this.playing && this.frame !== before) this.playClock = { t: this.playClock.t, frame: this.playClock.frame + (this.frame - before) }
+  }
+
+  // Dragging the playhead pushes the view the way it's going, as scrolling pushes the playhead turned around: always
+  // a little (a tenth of the drag), rising evenly to all of it 15% from the edge it's heading for. It stays under your
+  // pointer. (What's less than a pixel is kept for the next move, dragScroll.)
+  dragPush(clientX, dx) {
+    const body = this.tlBodyTarget
+    const view = body.clientWidth, max = body.scrollWidth - view
+    if (!view || !dx || max <= 0) return
+    const x = clientX - body.getBoundingClientRect().left
+    const d = (dx > 0 ? view - x : x) / view
+    const k = d <= DRAG_FULL ? 1 : Math.max(PUSH_MIN, 1 - (1 - PUSH_MIN) * (d - DRAG_FULL) / (1 - DRAG_FULL))
+    const was = this.dragScroll != null && Math.abs(this.dragScroll - body.scrollLeft) < 1 ? this.dragScroll : body.scrollLeft
+    let to = Math.max(0, Math.min(max, was + k * dx))
+    // (going on, not past where the scene's end comes under the pointer: the playhead can't go further than that)
+    if (dx > 0 && this.store) to = Math.min(to, Math.max(body.scrollLeft, this.px(this.store.length - 1) - x))
+    this.dragScroll = to
+    if (Math.abs(to - body.scrollLeft) < 0.01) return
+    this.pageSlide = null
+    this.viewSpring = null
+    this.scrollTimelineTo(to)
+    this.timelineScrolled() // (the names, the folding and the track's length: its own scroll, so no push)
+  }
+
+  // Playing, how near the right edge of the view the playhead gets before the view pages on, and where it lands from
+  // the left after. Wider for a faster playhead (zoomed in), never more than a third of the view.
+  headBuffers() {
+    const view = this.tlBodyTarget.clientWidth
+    const play = Math.min(view / 3, 2 * Math.min(view / 6, Math.max(16, this.pps * 0.12)))
+    return { play }
   }
 
   // The timeline's own scrollbars (they stand in for the system's): each thumb as long as the share of the timeline
@@ -4749,29 +5171,47 @@ export default class extends Controller {
     requestAnimationFrame(() => requestAnimationFrame(() => this.element.classList.remove("app--head-jump")))
   }
 
+  // The view moved from here by setting its scrollLeft (a zoom, a resize, a new scene): kept, as scrollTimelineTo
+  // does, so the scroll event it makes isn't taken for yours (and doesn't push the playhead)
+  ownScrolled() {
+    const body = this.tlBodyTarget
+    this.ownScrollLeft = body.scrollLeft
+    this.headLeft = body.scrollLeft
+    this.rulerBoxTarget.scrollLeft = body.scrollLeft
+  }
+
   // The view set from here (keepHead, a recipe's reveal): kept, so the scroll it makes isn't taken for yours
   scrollTimelineTo(left) {
     const body = this.tlBodyTarget
     body.scrollLeft = Math.max(0, Math.min(left, body.scrollWidth - body.clientWidth))
     this.ownScrollLeft = body.scrollLeft
+    this.headLeft = body.scrollLeft
     this.rulerBoxTarget.scrollLeft = body.scrollLeft
   }
 
   // Each frame: the playhead kept in the view by moving the view. Playing, as the playhead comes to within the left
-  // buffer of the right edge (headBuffers: the same room as on the left), the view slides on a whole view's width,
+  // buffer of the right edge (headBuffers), the view slides on a whole view's width,
   // easing in and out, timed so the playhead, still moving, ends that same room from the left edge: the slide takes as
   // long as the playhead takes to go twice that. (Eased so, it
-  // never comes nearer either edge than a few px on the way.) While you're scrolling, no slide: playing, it's pushed
-  // as the view goes (pushHead). Otherwise (a jump, a glide, a loop going round, playing from out of view): it's
+  // never comes nearer either edge than a few px on the way.) While you're scrolling, no slide: it's pushed as the
+  // view goes (pushBy), and playing, kept inside it (holdHead). Otherwise (a jump, a glide, a loop going round, playing from out of view): it's
   // brought to a little way in from the left, sliding there briefly.
   keepHead(now) {
     const body = this.tlBodyTarget, store = this.store
     if (!store || !body.clientWidth) return
     const view = body.clientWidth
+    // Scrolled away while it went round a loop: the view stays yours while it does (no push, no following), and once
+    // it stops, the view springs back to it (releaseLoopView)
+    const looping = this.playing && !!this.loop
+    if (this.loopViewHeld && (!looping || this.loop.join() !== this.loopViewFor)) this.releaseLoopView()
+    if (this.loopViewHeld) { this.pageSlide = null; this.headJumped = false; this.headX = this.px(this.frame) - body.scrollLeft; return }
     // (the view taken elsewhere on purpose: glideTimeline, pipHover; or left where a pip's press put it, till the
     // playhead moves)
     if (this.headHeld != null && (this.playing || this.headHeld !== this.frame)) this.headHeld = null
-    if (this.tlGlide || this.pipFrom || this.headHeld != null) { this.pageSlide = null; this.headX = this.px(this.frame) - body.scrollLeft; return }
+    if (this.tlGlide || this.pipFrom || this.headHeld != null) { this.pageSlide = null; this.viewSpring = null; this.headX = this.px(this.frame) - body.scrollLeft; return }
+    if (this.viewSpring) return this.stepViewSpring(now)
+    // (the playhead held under your pointer: the view's moved by the drag, dragPush, not slid from here)
+    if (this.scrubbing) { this.pageSlide = null; this.headX = this.px(this.frame) - body.scrollLeft; return }
     const slide = this.pageSlide
     if (slide) {
       const u = slide.ms > 0 ? Math.min(1, (now - slide.t) / slide.ms) : 1
@@ -4780,11 +5220,12 @@ export default class extends Controller {
       if (u >= 1) this.pageSlide = null
       return
     }
-    const x = this.px(this.frame), left = body.scrollLeft
+    // (paused, gliding somewhere: where it's going, so the view doesn't chase it on the way)
+    const x = this.px(this.playing ? this.frame : this.glide?.target ?? this.frame), left = body.scrollLeft
     const jumped = this.headJumped // (round a loop, this frame: headJump)
     this.headJumped = false
     if (now - (this.scrolledAt ?? -Infinity) < 400) {
-      if (this.playing) this.pushHead(this.headX)
+      if (this.playing) this.holdHead()
       this.headX = this.px(this.frame) - body.scrollLeft
       return
     }
@@ -4800,6 +5241,51 @@ export default class extends Controller {
       if (Math.abs(to - left) < 1) return
       this.pageSlide = { from: left, to, t: now, ms: jumped || still() ? 0 : 220 }
     }
+  }
+
+  // A loop gone round with the view scrolled away from it, and now stopped. Let go to play straight on (endLoop): the
+  // view springs to put the playhead a third of the way in from the left. Stopped any other way (paused, picked
+  // elsewhere) with the playhead out of view: to whichever third of the view is nearer it (a third in from the side
+  // it's off).
+  releaseLoopView() {
+    const letGo = this.loopLetGo || this.loopAtPress // (pressed ↻: the press itself already lets the loop go)
+    this.loopViewHeld = false
+    this.loopLetGo = false
+    const body = this.tlBodyTarget
+    const x = this.px(this.glide?.target ?? this.frame) - body.scrollLeft
+    if (letGo) this.springView(1 / 3)
+    else if (x < 0) this.springView(1 / 3)
+    else if (x > body.clientWidth) this.springView(2 / 3)
+  }
+
+  // The view springs to put the playhead `at` (a share of the view) from its left, following it if it's playing.
+  // Your own scroll, a glide of the view or a drag stops it.
+  springView(at) {
+    const body = this.tlBodyTarget
+    this.pageSlide = null
+    const target = this.springTarget(at)
+    if (still()) { this.viewSpring = null; return this.scrollTimelineTo(target) }
+    this.viewSpring = { at, err: body.scrollLeft - target, v: 0, t: performance.now() }
+  }
+
+  springTarget(at) {
+    const body = this.tlBodyTarget
+    return Math.max(0, Math.min(body.scrollWidth - body.clientWidth, this.px(this.glide?.target ?? this.frame) - body.clientWidth * at))
+  }
+
+  // (a spring on how far the view is from where it's going, so it follows a playing playhead and settles on it)
+  stepViewSpring(now) {
+    const sp = this.viewSpring, body = this.tlBodyTarget
+    const dt = Math.min(0.05, Math.max(0, (now - sp.t) / 1000))
+    sp.t = now
+    const k = 140, c = 2 * Math.sqrt(k) * 0.85 // (a touch under critical: it arrives with a little life, barely past)
+    sp.v += (-k * sp.err - c * sp.v) * dt
+    sp.err += sp.v * dt
+    const target = this.springTarget(sp.at)
+    const done = Math.abs(sp.err) < 0.5 && Math.abs(sp.v) < 8
+    this.scrollTimelineTo(done ? target : target + sp.err)
+    if (done) this.viewSpring = null
+    this.headX = this.px(this.frame) - body.scrollLeft
   }
 
   // A video's first whole bake sets what the slider's left end means (the whole video in view), keeping where the
@@ -4837,6 +5323,7 @@ export default class extends Controller {
     this.renderTimeline()
     body.scrollLeft = Math.max(0, at * this.pps - anchor)
     this.sizeTrack()
+    this.ownScrolled()
     this.draw()
   }
 
@@ -4870,8 +5357,10 @@ export default class extends Controller {
       top = rowTop(r) - Math.max(0, (room - r.offsetHeight) / 3) // a little way down, not jammed at the top
       top = Math.max(0, Math.min(top, body.scrollHeight - body.clientHeight))
     }
-    const calm = instant || still()
-    body.scrollTo({ left, top, behavior: calm ? "auto" : "smooth" })
+    // (the app's own move: not a scroll of yours that pushes the playhead; paused, the view stays there till it moves)
+    if (!this.playing) this.headHeld = this.frame
+    if (instant) { this.viewSpring = null; this.pageSlide = null; this.scrollTimelineTo(left); body.scrollTop = top }
+    else this.glideTimeline(left, top)
   }
 
   // Mid-drag, the clips move with the pointer straight away instead of waiting for a bake (each step of the drag
@@ -5312,6 +5801,7 @@ export default class extends Controller {
             if (!fitted && this.zoomFitFor !== "local") {
               this.zoomTarget.value = key === "local" ? ZOOM_DEFAULT : this.savedZoom(key)
               this.tlBodyTarget.scrollLeft = 0
+              this.ownScrolled()
             }
             this.zoomFitFor = key
             this.fitZoom()
@@ -6013,6 +6503,9 @@ export default class extends Controller {
 
   replaceCode(code, { play = true } = {}) {
     if (!this.editor) return
+    this.loopViewHeld = this.loopLetGo = false // (the last scene's view, scrolled away from its loop: gone with it)
+    this.viewSpring = null
+    this.pushAt = this.pushGesture = null
     this.errorHeard = false // (an error heard in the code that's going: its bar clearing isn't a fix)
     this.sceneName = null
     this.playedScene = null // another file: its own last class, until one is chosen
@@ -6064,7 +6557,7 @@ export default class extends Controller {
     this.userToggle()
   }
 
-  // Played or paused by a person (the button, Space, ⌘/Ctrl+Enter): two bells rising for go, a wooden tock for stop.
+  // Played or paused by a person (the button, Space, ⌘/Ctrl+Enter): a soft upward flick for go, a wooden tock for stop.
   // Not in setPlaying, which stops at the end, for a scrub, an edit… by itself. The first play of a scene has the
   // aura's flourish instead (auraOut). Letting go of a loop (`loose`) runs on up a little further.
   userToggle(loose = false) {
@@ -6074,7 +6567,7 @@ export default class extends Controller {
     if (this.auraRang) return
     // (from where the playhead is: low at the start, higher toward the end)
     const at = this.timeStep(this.frame)
-    sound("whisper", s => this.playing ? s.chime(loose ? [at, at + 2, at + 3] : [at, at + 2], .05) : s.press(), { key: "play", gap: 120 })
+    sound("whisper", s => this.playing ? s.flick(loose ? [at, at + 2, at + 3] : [at, at + 2]) : s.press(), { key: "play", gap: 120 })
   }
 
   // Musical, as the onboarding is (editor/sounds.js): each lane its own note, down the lanes up the scale; a moment of
@@ -6172,7 +6665,7 @@ export default class extends Controller {
   showPlayhead() {
     const body = this.tlBodyTarget
     const x = this.px(this.frame), view = body.clientWidth
-    if (x < body.scrollLeft + 16 || x > body.scrollLeft + view - 16) body.scrollLeft = Math.max(0, x - view / 2)
+    if (x < body.scrollLeft + 16 || x > body.scrollLeft + view - 16) { body.scrollLeft = Math.max(0, x - view / 2); this.ownScrolled() }
   }
 
   // Timeline scrubbing
@@ -6232,7 +6725,10 @@ export default class extends Controller {
   // Pressing on the track moves the playhead there (and drags it). The track captures the pointer, so a click on a
   // clip lands on the track rather than the clip: a press that doesn't travel is that click, and picks the clip's line.
   scrub(e) {
+    if (this.scrubbing) return // (a second finger while one's held)
     const track = this.timelineTarget
+    this.viewSpring = null // (the view stays put under a press)
+    this.pageSlide = null
     const line = Number(e.target.closest("[data-editor-line-param]")?.dataset.editorLineParam) || null
     const x0 = e.clientX, y0 = e.clientY
     // Stacked, a finger dragging over the track scrolls the lanes (up and down, or sideways), so only a tap moves the
@@ -6254,6 +6750,8 @@ export default class extends Controller {
     }
     this.setPlaying(false)
     this.scrubbing = true
+    this.scrubX = e.clientX // (a scroll while it's held: the playhead stays under it, timelineScrolled)
+    let lastX = e.clientX
     try { track.setPointerCapture(e.pointerId) } catch { /* not a live pointer */ }
     this.scrubTo(e.clientX, true)
     // The ruler pressed: a tiny pluck where the playhead went (a lane, a clip or a play says so by what it opens)
@@ -6263,11 +6761,15 @@ export default class extends Controller {
     const held = e.target.closest(".clip") ? this.clipEls?.find(c => c.el === e.target.closest(".clip") && !c.add) : null
     let moving = false, dropAt = null
     const move = ev => {
+      if (ev.pointerId !== e.pointerId) return
       if (!dragged && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return // a click's jitter: the glide goes on
+      // (a press on a lane's empty space left the new-play bar open for pickSpot: a drag isn't a pick, it closes it)
+      if (!dragged && this.insertMenu?.newPlay) this.closeInsertMenu()
       dragged = true
       if (held && (moving || Math.abs(ev.clientX - x0) > 8)) {
         if (!moving) sound("whisper", s => s.press()) // (lifted)
         moving = true
+        this.scrubX = null // (a clip carried, not the playhead)
         this.glide = null
         held.el.classList.add("clip--moving")
         held.el.style.transform = `translateX(${ev.clientX - x0}px)`
@@ -6284,13 +6786,21 @@ export default class extends Controller {
         }
         return
       }
+      // The playhead dragged: it pushes the view the way it's going (dragPush), and stays under the pointer
+      const dx = ev.clientX - lastX
+      lastX = ev.clientX
+      this.scrubX = ev.clientX
+      if (dx && !held) this.dragPush(ev.clientX, dx) // (a clip pressed only lifts, past 8px: never a playhead drag)
       this.scrubTo(ev.clientX)
     }
     const up = ev => {
+      if (ev.pointerId !== e.pointerId) return
       track.removeEventListener("pointermove", move)
       track.removeEventListener("pointerup", up)
       track.removeEventListener("pointercancel", up)
       this.scrubbing = false
+      this.scrubX = null
+      this.dragScroll = null
       if (moving) {
         held.el.classList.remove("clip--moving")
         held.el.style.transform = ""

@@ -30,9 +30,9 @@ The aim is a calm, cozy-game feel. Most things whisper, and a few consequential 
 
 | Interaction | Sound (level) | Why |
 |---|---|---|
-| Play (button, Space, ⌘/Ctrl+Enter) | two bells rising, `chime([0,2])` (whisper) | The most-used control, so it's the quietest. Go rises. |
+| Play (button, Space, ⌘/Ctrl+Enter) | a soft upward flick, two quick dry plucks, `flick([0,2])` (whisper) | The most-used control, so it's the quietest. Go rises. (It was two bells, `chime([0,2])`, which rang too long and too loud for something pressed so often.) |
 | Pause (same) | wooden tock, `press()` (whisper) | Stop is a soft knock, a clear pair with play. |
-| Letting go of a loop (play while ↻ shows) | three bells, `chime([2,4,5])` (whisper) | The play rise, run a little further: "carry on". |
+| Letting go of a loop (play while ↻ shows) | three plucks, `flick([2,4,5])` (whisper) | The play flick, run a little further: "carry on". |
 | A scene's first play (the aura's burst) | four bells, `chime([0,2,3,5])` (notable) | Was already there. Now it goes through sounds.js, so sound-off silences it. |
 | Pressing the ruler | tiny pluck, `tick(0)` (whisper) | Says where the playhead went. |
 | ←/→ step a frame | `footstep` (whisper; throttled; quiet at the ends) | A barely-there jog-wheel detent. |
@@ -58,13 +58,13 @@ The aim is a calm, cozy-game feel. Most things whisper, and a few consequential 
 | Adding a wait | one long low `bell(2)` (notable) | A breath held. |
 | Clicking an empty lane cell | `plink(0)` (whisper) | The faintest "something could go here". |
 | Cancelling a pending add (press while previewing, Escape) | `press()` (whisper) | Dismissal. |
-| Choosing an animation | `chime([2,4,7])` (notable) | It's written into your code: a commit. |
-| Adding a thing (Circle, Text…) | `arrive()` (notable) | A new thing in the scene. |
+| Choosing an animation | `place([root, root+2])` (soft): two quick dry plucks stepping up from its lane's note | It's written into your code. (It was a three-bell chord at notable, which was too much for something done so often.) |
+| Adding a thing (Circle, Text…) | `arrive()` (soft) | A new thing in the scene. (Was notable: too much for something done so often.) |
 | Done / Enter on a bar | `chime([4,2])` (whisper) | Two bells settling: closed, kept. |
 | Escape on a bar | `press()` (whisper) | Dismissal. |
 | × on an edit bar's animation chip | `tick(0)` (whisper) | Taking back a choice. |
-| Delete an animation, a play line, or a thing from `self.add()` | `chime([4,2,0])` (notable) | Three bells falling: taken out. |
-| Delete a whole thing | `chime([7,4,2,0])` (notable) | Four bells: a bigger removal. |
+| Delete an animation, a play line, or a thing from `self.add()` | `drop([4,2])` (soft): two quick dry plucks falling | Taken out. (It was three ringing bells, `chime([4,2,0])` at notable, which was too much.) |
+| Delete a whole thing | `drop([5,3,1])` (soft): three plucks falling | A bigger removal, still quiet. (It was four bells, `chime([7,4,2,0])`.) |
 | A delete refused (used elsewhere, the only line in a block) | low pluck, `note(-5)` (soft; throttled) | A gentle "no", never a buzzer. |
 | Undo on the "Took out…" note | `chime([0,2,4])` (soft) | Put back: bells rising. The code editor's own undo note is suppressed then. |
 | Undo / redo (⌘Z, ⌘⇧Z) | `note(1)` left / `note(3)` right (whisper; throttled) | Back is low and to the left; forward is high and to the right. |
@@ -165,7 +165,7 @@ A review of these changes found nine problems, all fixed:
 
 The onboarding's sounds are musical: a sound's pitch says which thing it is or where it is, choices higher for later ones, and π's walk rings a rising bell at each place it reaches. All are in C major pentatonic, so any of them played together are in tune. The editor's sounds were mostly fixed pitches, so they now follow the same rules (helpers in `editor/sounds.js`; `laneStep`, `playStep`, `timeStep`, `voice` and `pipVoice` in `editor_controller.js`):
 
-- **Each lane has its own note**, rising down the lanes (wrapping after 8). Picking a clip or a lane's name, a pip for it, or an empty spot in that lane plucks the lane's note. Choosing an animation rings a chord built on it, and renaming plays the "meeting someone" jingle in its key.
+- **Each lane has its own note**, rising down the lanes (wrapping after 8). Picking a clip or a lane's name, a pip for it, or an empty spot in that lane plucks the lane's note. Choosing an animation steps up from it, and renaming plays the "meeting someone" jingle in its key.
 - **Each play has its own note**, climbing in order. Picking a play's block or its pip, adding a new play there, and dragging a clip over it all use its note.
 - **The video's timeline is a scale.** Play and pause chime from where the playhead is, low at the start and high at the end. Pressing the ruler plucks the note for that moment. Home and End are the bottom and top notes.
 - **Stepping with the arrows** is footsteps that move from the left speaker to the right as the video goes on. Stepping into the next play rings a soft bell at that play's note, as π's walk does.
@@ -201,6 +201,10 @@ These follow your answers to the three questions.
 - The Mute button's accessible name now matches what it shows ("Unmute music" once muted).
 - The player's play button brings muted music back in one press, even with all sound off.
 - If the browser blocks storage, changing one channel no longer resets the others to full volume.
+
+## A group answers when picked
+
+Picking a group (its tab, or a clip inside it) makes each clip in it answer in turn, in the order they start: a soft pluck walking up the scale (`sfx.strum`, at whisper level, panned to where the clip sits) and a brief brightening with a ring easing out from its edge (`.clip--answer`). This works for every group type: LaggedStart, AnimationGroup, Succession and LaggedStartMap, nested ones too. The cascade follows the group's own stagger, compressed to about two-thirds of a second, with at least a short gap between neighbours. That way an AnimationGroup, whose members all start together, still comes as a quick run. Only the first 12 members sound. With reduced motion there's no glow, only the notes. Why: you hear and see what the group holds before you edit it, and how staggered it is.
 
 ## Questions (answered)
 

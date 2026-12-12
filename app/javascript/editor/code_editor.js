@@ -2108,6 +2108,7 @@ export function createEditor(parent, doc, hooks) {
       while (end > stmt.from && /\s/.test(state.sliceDoc(end - 1, end))) end--
       const last = doc.lineAt(end)
       const at = where === "before" ? first.from : last.to
+      text = text.replace(/\n/g, "\n" + indent) // (several lines: each at the statement's indent)
       const insert = where === "before" ? indent + text + "\n" : "\n" + indent + text
       const newLine = where === "before" ? first.number : last.number + 1
       return { from: at, insert, line: newLine }

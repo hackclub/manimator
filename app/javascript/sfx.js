@@ -193,6 +193,28 @@ export const sfx = {
     pluck(audio.ctx.currentTime + .005, scale(step), { gain: .08, decay: .4, wet: .3, pan })
   },
 
+  // Play pressed: a soft upward flick, a quick short pluck a step or two apart (quieter and drier than a chime's bells,
+  // and gone almost at once: it's pressed again and again).
+  flick(steps, gap = .045) {
+    if (!ready()) return
+    const t = audio.ctx.currentTime + .005
+    steps.forEach((s, i) => pluck(t + i * gap, scale(s + 3), { gain: .045 - i * .008, decay: .3, wet: .2, pan: -.1 + i * .1 }))
+  },
+
+  // Something put in: two quick dry plucks stepping up, a little lower than the play flick's.
+  place(steps, gap = .055) {
+    if (!ready()) return
+    const t = audio.ctx.currentTime + .005
+    steps.forEach((s, i) => pluck(t + i * gap, scale(s + 2), { gain: .05 - i * .008, decay: .35, wet: .25, pan: -.1 + i * .1 }))
+  },
+
+  // Something taken out: soft plucks stepping down, quick and dry, like the play flick turned over.
+  drop(steps, gap = .06) {
+    if (!ready()) return
+    const t = audio.ctx.currentTime + .005
+    steps.forEach((s, i) => pluck(t + i * gap, scale(s + 2), { gain: .05 - i * .008, decay: .35, wet: .25, pan: .1 - i * .1 }))
+  },
+
   // A few bells in a row, a little apart.
   chime(steps, gap = .09) {
     if (!ready()) return

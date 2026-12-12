@@ -89,9 +89,9 @@
             <h2 class="ship__title" id="sound-title">Sound</h2>
             <button type="button" class="sound__all" role="switch" aria-checked="true" aria-label="All sound" data-sound-options-target="all" data-action="sound-options#toggleAll">On</button>
           </div>
-          <% [["ui", "Interface", "Clicks, picks and chimes as you work"], ["music", "Music", "A quiet piano under it all"], ["video", "Your video", "Sounds your scene plays. None can yet: self.add_sound() is still to come"]].each do |channel, name, about| %>
+          <% [["ui", "Interface"], ["music", "Music"], ["video", "Your video"]].each do |channel, name| %>
             <div class="sound__row" data-sound-options-target="row" data-channel="<%= channel %>">
-              <label class="sound__name" for="sound-<%= channel %>"><%= name %><span class="sound__about"><%= about %></span></label>
+              <label class="sound__name" for="sound-<%= channel %>"><%= name %></label>
               <input type="range" class="sound__volume" id="sound-<%= channel %>" min="0" max="100" step="1" value="100"
                      data-sound-options-target="volume" data-sound-options-channel-param="<%= channel %>" data-action="input->sound-options#volume">
               <button type="button" class="sound__mute" aria-label="Mute <%= name.downcase %>" data-sound-options-target="mute" data-sound-options-channel-param="<%= channel %>" data-action="sound-options#mute">Mute</button>
@@ -206,7 +206,7 @@
         </div>
       </div>
       <div class="tl__names" data-editor-target="laneNames" data-action="pointermove->editor#peekTimeline pointerleave->editor#unpeekSoon wheel->editor#namesWheel:!passive pointerdown->editor#namesDown scroll->editor#namesScrolled"></div>
-      <div class="tl__body" data-editor-target="tlBody" data-action="scroll->editor#timelineScrolled wheel->editor#bodyWheel:!passive">
+      <div class="tl__body" data-editor-target="tlBody" data-action="scroll->editor#timelineScrolled wheel->editor#bodyWheel:!passive focusin->editor#timelineFocused">
         <div class="tl__track" data-editor-target="timeline" data-action="pointerdown->editor#scrub">
           <div class="tl__waits" data-editor-target="waits"></div>
           <div class="tl__lanes" data-editor-target="lanes" data-action="pointermove->editor#peekTimeline pointerleave->editor#unpeekSoon pointermove->editor#hoverSpot pointerleave->editor#unhoverSpot"></div>
