@@ -15,7 +15,7 @@ Note: this environment blocks cdn.jsdelivr.net, so Pyodide 314.0.7 was served to
 - **F7** (`ca6f221`): a rename's reason text ("…isn't a name Python allows") stayed put when the window was resized and could end up off-screen.
 
 ## Bugs not fixed (repro steps and likely causes in the log)
-- **U1**: Escape or Done on a clip's bar drops keyboard focus to `<body>`. It should go back to the clip, play or name that opened the bar.
+- **U1**: Escape or Done on a clip's bar drops keyboard focus to `<body>`. Kept as it is, by the owner's decision (question 2).
 - **U2**: a cancelled provisional "Create" clip stays drawn for about 3 s, until the re-bake lands.
 - **U3**: Space within a frame of End plays from the view's left edge, not from 0 (`pushHead` within 400 ms of a scroll).
 - **U4**: just after a rename, the lane can show its old name for a second or two (a held-back redraw from the bake before the rename).
