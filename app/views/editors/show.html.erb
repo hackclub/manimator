@@ -78,6 +78,31 @@
     <% end %>
     </div>
     <div class="app__group app__group--right">
+    <%# Sound: its options (UI, music and the video, each a volume and a mute) and the editor's quiet music (sound_options_controller) %>
+    <div class="app__sound-box" data-controller="sound-options" data-sound-options-bed-value="<%= audio_path "bed.mp3" %>">
+      <button type="button" class="app__sound" title="Sound" aria-label="Sound" data-sound-options-target="button" data-action="sound-options#open">
+        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 8h3l4-3.5v11L6 12H3z" fill="currentColor"/><path class="app__sound-wave" d="M13 7.2a4 4 0 0 1 0 5.6M15.3 5a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path class="app__sound-x" d="M13.5 7.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </button>
+      <dialog class="ship sound" aria-labelledby="sound-title" data-sound-options-target="dialog" data-action="pointerdown->sound-options#pressed click->sound-options#closeOutside close->sound-options#closed">
+        <div class="ship__form">
+          <div class="sound__head">
+            <h2 class="ship__title" id="sound-title">Sound</h2>
+            <button type="button" class="sound__all" role="switch" aria-checked="true" aria-label="All sound" data-sound-options-target="all" data-action="sound-options#toggleAll">On</button>
+          </div>
+          <% [["ui", "Interface", "Clicks, picks and chimes as you work"], ["music", "Music", "A quiet piano under it all"], ["video", "Your video", "Sounds your scene plays. None can yet: self.add_sound() is still to come"]].each do |channel, name, about| %>
+            <div class="sound__row" data-sound-options-target="row" data-channel="<%= channel %>">
+              <label class="sound__name" for="sound-<%= channel %>"><%= name %><span class="sound__about"><%= about %></span></label>
+              <input type="range" class="sound__volume" id="sound-<%= channel %>" min="0" max="100" step="1" value="100"
+                     data-sound-options-target="volume" data-sound-options-channel-param="<%= channel %>" data-action="input->sound-options#volume">
+              <button type="button" class="sound__mute" aria-label="Mute <%= name.downcase %>" data-sound-options-target="mute" data-sound-options-channel-param="<%= channel %>" data-action="sound-options#mute">Mute</button>
+            </div>
+          <% end %>
+          <div class="ship__actions">
+            <button type="button" class="ship__cancel" data-action="sound-options#close">Done</button>
+          </div>
+        </div>
+      </dialog>
+    </div>
     <%# Today's goal, as a turn of the circle around π, and what closing it gets you (goal_controller) %>
     <%= render "goal" %>
     <%# Your real streak and time, filled in by each heartbeat (heartbeat_controller) %>

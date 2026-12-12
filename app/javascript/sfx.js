@@ -146,15 +146,15 @@ export const sfx = {
   },
 
   // A card catching the light: a high glassy plink, climbing for each card after the first.
-  plink(n = 0) {
+  plink(n = 0, pan = [-.3, 0, .3][n % 3]) {
     if (!ready()) return
-    bell(audio.ctx.currentTime + .005, scale(12 + n * 2), { gain: .045, decay: .9, wet: .9, pan: [-.3, 0, .3][n % 3] })
+    bell(audio.ctx.currentTime + .005, scale(12 + n * 2), { gain: .045, decay: .9, wet: .9, pan })
   },
 
-  // A choice made: a short pluck, higher for later options.
-  tick(step) {
+  // A choice made: a short pluck, higher for later options (and from where it is, left to right, if `pan` says).
+  tick(step, pan = 0) {
     if (!ready()) return
-    pluck(audio.ctx.currentTime + .005, scale(step + 3), { gain: .06, decay: .35, wet: .25 })
+    pluck(audio.ctx.currentTime + .005, scale(step + 3), { gain: .06, decay: .35, wet: .25, pan })
   },
 
   // Text writing itself on for `dur` seconds: soft bells climbing under a breath of air.
@@ -215,9 +215,9 @@ export const sfx = {
   },
 
   // π's footsteps along the path in How it works, low and alternating.
-  footstep(alt) {
+  footstep(alt, pan = 0) {
     if (!ready()) return
-    pluck(audio.ctx.currentTime + .002, scale(alt ? 2 : 0) - 24, { gain: .03, decay: .08, wet: .15 })
+    pluck(audio.ctx.currentTime + .002, scale(alt ? 2 : 0) - 24, { gain: .03, decay: .08, wet: .15, pan })
   },
 
   // Photos dropping onto the table: soft paper thuds.

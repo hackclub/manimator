@@ -6,6 +6,7 @@ import { tags as t } from "@lezer/highlight"
 import { EditorState, Prec, RangeSet, StateEffect, StateField } from "@codemirror/state"
 import { BlockType, Decoration, GutterMarker, gutterLineClass, gutterWidgetClass, keymap, ViewPlugin, WidgetType } from "@codemirror/view"
 import { PART, partsOf } from "editor/parts"
+import { detent, historyStep, play as sound } from "editor/sounds"
 import { indentWithTab, redo, undo } from "@codemirror/commands"
 
 // The landing page's look: raised panel, Computer Modern Typewriter, 3Blue1Brown colors.
@@ -683,6 +684,7 @@ function numberScrubber(onScrub, isLocked) {
         to = from + next.length
         this.num = { from, to, color: { ...c, index: k } }
         this.place()
+        detent(k) // (each colour a step along the scale)
         onScrub()
       }
       const move = ev => {
@@ -697,6 +699,7 @@ function numberScrubber(onScrub, isLocked) {
           const r = this.dom.getBoundingClientRect()
           set(at + (ev.clientX < r.left + r.width / 2 ? -1 : 1))
         }
+        if (moved && ev.type === "pointerup") sound("whisper", s => s.release())
         this.dragging = false
         releaseWidth(view)
         this.dom.classList.remove("cm-scrub--on")
@@ -733,6 +736,7 @@ function numberScrubber(onScrub, isLocked) {
         to = from + next.length
         this.num = { from, to }
         this.place()
+        detent((value - start) / step) // (each step a faint pluck, walking with the value)
         onScrub()
       }
       const move = ev => {
@@ -747,6 +751,7 @@ function numberScrubber(onScrub, isLocked) {
           const r = this.dom.getBoundingClientRect()
           set(start + (ev.clientX < r.left + r.width / 2 ? -step : step))
         }
+        if (moved && ev.type === "pointerup") sound("whisper", s => s.release())
         this.dragging = false
         releaseWidth(view)
         this.dom.classList.remove("cm-scrub--on")
@@ -932,6 +937,15 @@ export function createEditor(parent, doc, hooks) {
         numberScrubber(hooks.onScrub, () => locked),
         EditorView.updateListener.of((u) => {
           if (u.docChanged) hooks.onChange(u.state.doc.toString())
+          // Undo and redo (⌘Z, ⌘⇧Z, the timeline's keys): a plucked note, lower going back and higher going forward. The
+          // Undo button on a "Took out…" note has its own three bells, and the same key keeps this one quiet then.
+          const step = u.transactions.find(tr => tr.isUserEvent("undo") || tr.isUserEvent("redo"))
+          if (step) {
+            const back = step.isUserEvent("undo")
+            // (back and forth through the history walks down and up the scale, a step each)
+            const at = historyStep(back)
+            sound("whisper", s => s.note(at, back ? -.2 : .2), { key: "history", gap: 70 })
+          }
           if (u.selectionSet || u.docChanged) {
             hooks.onCursorLine(u.state.doc.lineAt(u.state.selection.main.head).number)
           }
@@ -1335,6 +1349,8 @@ export function createEditor(parent, doc, hooks) {
     try { n = doc.lineAt(view.posAtDOM(g)).number } catch { return }
     const strip = f0.shut.find(([a, b]) => n >= a && n <= b)
     if (!strip) return
+    // Opened: a harp running up, a little longer for more lines
+    sound("whisper", s => s.reveal(Math.min(.6, .3 + (strip[1] - strip[0]) * .03)))
     const [a, b] = strip, sd = view.scrollDOM, box = sd.getBoundingClientRect(), r = g.getBoundingClientRect()
     const outside = l => l != null && l >= 1 && l <= doc.lines && (l < a || l > b) ? l : null
     const by = outside(view.hasFocus ? doc.lineAt(view.state.selection.main.head).number : null) ?? outside(marks.playing)
