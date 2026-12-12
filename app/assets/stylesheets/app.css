@@ -55,7 +55,7 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 
 /* Top bar */
 .app__bar { height: var(--bar); flex: none; display: flex; align-items: center; gap: 16px; padding: 0 20px; border-bottom: 1px solid var(--line); }
-.app__bar { justify-content: space-between; }
+.app__bar { justify-content: space-between; position: relative; }
 .app__group { display: flex; align-items: center; gap: inherit; min-width: 0; }
 .app__group--left { flex: 0 1 auto; }
 .app__group--right { flex: none; }
@@ -79,13 +79,14 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 /* Layout */
 .app__main {
   position: relative; flex: 1; min-height: 0; display: grid;
-  grid-template-columns: var(--rail) var(--left) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) var(--tl);
+  grid-template-columns: var(--rail) var(--left) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) calc(var(--tl) + var(--ins-grow, 0px));
 }
 /* Writing: once you type in the code it gets most of the screen, and the timeline shrinks (editor_controller sets
    .app--writing). Focus leaving the code hands the room back. Arriving at a line from the canvas or the timeline
    only scrolls the code, never resizes it. */
 @media (min-width: 961px) {
   .app__main { transition: grid-template-columns .3s ease, grid-template-rows .3s ease; }
+  @media (prefers-reduced-motion: reduce) { .app__main { transition: none; } }
   .app--writing { --left: clamp(520px, 58vw, 960px); --tl: 150px; }
 }
 /* Resize handles: thin strips on the borders between the panes (editor_controller resizeDown). A drag sets --left or
@@ -94,9 +95,9 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .app__split::after { content: ""; position: absolute; background: var(--blue); opacity: 0; transition: opacity .12s; }
 .app__split:hover::after, .app__split--on::after, .app__split:focus-visible::after { opacity: 1; }
 .app__split:focus-visible { outline: none; }
-.app__split--left { top: 0; bottom: var(--tl); left: calc(var(--rail) + var(--left) - 4px); width: 8px; cursor: col-resize; }
+.app__split--left { top: 0; bottom: calc(var(--tl) + var(--ins-grow, 0px)); left: calc(var(--rail) + var(--left) - 4px); width: 8px; cursor: col-resize; }
 .app__split--left::after { top: 0; bottom: 0; left: 3px; width: 2px; }
-.app__split--tl { left: var(--rail); right: 0; top: calc(100% - var(--tl) - 4px); height: 8px; cursor: row-resize; }
+.app__split--tl { left: var(--rail); right: 0; top: calc(100% - var(--tl) - var(--ins-grow, 0px) - 4px); height: 8px; cursor: row-resize; }
 .app__split--tl::after { left: 0; right: 0; top: 3px; height: 2px; }
 .app__main--resizing { transition: none !important; }
 .app__main--resizing * { user-select: none; }
@@ -127,6 +128,8 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
   color: var(--ink-faint); font: 11px/1 var(--mono); cursor: ew-resize; user-select: none; touch-action: none;
 }
 .cm-scrub[hidden] { display: none; }
+/* Under a colour name: the grip is the colour (code_editor colorAt) */
+.cm-scrub--color .cm-scrub__grip { height: 8px; background: var(--swatch); opacity: 1; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); border-radius: 3px; }
 .cm-scrub:hover, .cm-scrub--on { border-color: var(--blue); color: var(--blue); }
 .cm-scrub__grip { flex: 1; height: 4px; margin: 0 3px; border-radius: 2px; background: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 4px); opacity: .7; }
 .app__error pre { margin: 0; font: 13px/1.5 var(--mono); color: #f2b0aa; white-space: pre-wrap; }
@@ -224,6 +227,9 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   background: var(--blue); color: var(--bg) !important; font-size: 14px !important; cursor: pointer; transition: background .15s;
 }
 .tl__play:hover { background: #8bd8ea; }
+.tl__play.tl__play--loop { font-size: 17px !important; font-weight: 700; }
+.app__controls .tl__play.tl__play--loop { font-size: 13px !important; }
+.app__stage--float > .app__controls .tl__play.tl__play--loop { font-size: 15px !important; } /* going round a loop (showLoop): the circular arrow */
 .tl__time { font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tl__transport { display: flex; align-items: center; gap: 14px; flex: none; }
 /* The timeline's zoom: a hairline track and a small knob */
@@ -255,6 +261,27 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
    scrollbars run only beside and under the lanes */
 .tl__corner { position: relative; display: flex; align-items: flex-start; min-width: 0; padding: 5px 8px 0 12px; background: var(--bg-footer); border-right: 1px solid var(--line); }
 .tl__corner > .tl__zoom { width: 100%; min-width: 0; flex: 1; } /* the zoom, level with the ruler */
+/* Beside it, folding rows with nothing in view: a small button with an edge. On (the default): blue, its chevrons
+   meeting (rows closed up). Off: grey, its chevrons parting (every row open). Pointed at, it shows what a click would
+   make it, dashed and paler (.tl__fold--preview, editor_controller foldEnter); clicked, it's that, solid, and doesn't
+   show the other again until the pointer leaves and comes back. */
+.app .tl__fold {
+  flex: none; display: grid; place-items: center; width: 24px; height: 18px; margin: -2px 0 0 8px; padding: 0;
+  border: 1px solid var(--line-hover); border-radius: 5px; background: var(--bg-raised); color: var(--ink-faint); cursor: pointer;
+  transition: color .15s, border-color .15s, background-color .15s, opacity .15s;
+}
+.app .tl__fold:hover { background: rgba(255, 255, 255, .05); }
+.app .tl__fold:active { transform: translateY(.5px); }
+.app .tl__fold[aria-pressed="true"] { color: var(--blue); border-color: color-mix(in srgb, var(--blue) 45%, transparent); background: color-mix(in srgb, var(--blue) 8%, var(--bg-raised)); }
+.app .tl__fold:focus-visible { outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 40%, transparent); }
+.tl__fold path { transform-box: fill-box; transform-origin: center; transition: transform .2s cubic-bezier(.2, .7, .3, 1); }
+/* Parted: each chevron turned to point away from the middle. Shown while off, or while on and previewing off. */
+.tl__fold[aria-pressed="false"]:not(.tl__fold--preview) path,
+.tl__fold[aria-pressed="true"].tl__fold--preview path { transform: rotate(180deg); }
+/* The preview: what a click makes it, in that state's colour, dashed and paler */
+.app .tl__fold.tl__fold--preview { border-style: dashed; opacity: .8; }
+.app .tl__fold[aria-pressed="true"].tl__fold--preview { color: var(--ink-faint); border-color: var(--line-hover); background: var(--bg-raised); }
+.app .tl__fold[aria-pressed="false"].tl__fold--preview { color: var(--blue); border-color: color-mix(in srgb, var(--blue) 45%, transparent); background: color-mix(in srgb, var(--blue) 8%, var(--bg-raised)); }
 .tl__rulerbox { position: relative; overflow: hidden; cursor: pointer; touch-action: none; user-select: none; }
 .tl__strip { position: relative; height: 42px; }
 /* The plays bar: a slim block per play() (and wait()), its length in it, its right edge the handle that changes it.
@@ -308,16 +335,60 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   content: ""; position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); transform-origin: 50% 100%;
   border: 4px solid transparent; border-bottom: 0; border-top: 6px solid var(--ink-ghost); transition: border-top-color .12s, transform .12s;
 }
-.tl__pip:hover::before, .tl__pip:focus-visible::before, .tl__pip--on::before { border-top-color: var(--blue); transform: translateX(-50%) scale(1.3); }
+/* Perked up (either side of the playhead's play: perkPips; pointed at; its bar open): a round blue pip with a + pops
+   out of the arrow, which stays under it as its point, overshooting a little as it comes and shrinking back into the
+   arrow as it goes. Pointed at (or open): lit brighter, with a glow. */
+.tl__pip::after {
+  content: "+"; position: absolute; left: 50%; bottom: 6px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--blue); color: var(--bg); font: 700 12px/14px var(--mono); text-align: center;
+  box-shadow: 0 0 0 0 rgba(88, 196, 221, 0); opacity: 0; transform: translateX(-50%) scale(.2); transform-origin: 50% 100%;
+  transition: transform .14s ease-in, opacity .12s ease-in, background .12s, box-shadow .2s;
+}
+.tl__pip--near::after, .tl__pip:hover::after, .tl__pip:focus-visible::after, .tl__pip--on::after {
+  opacity: 1; transform: translateX(-50%) scale(1);
+  transition: transform .32s cubic-bezier(.34, 1.7, .5, 1), opacity .1s ease-out, background .12s, box-shadow .2s;
+}
+.tl__pip--near::before, .tl__pip:hover::before, .tl__pip:focus-visible::before, .tl__pip--on::before {
+  border-top-color: var(--blue); border-left-width: 5px; border-right-width: 5px; transform: translateX(-50%);
+  transition: border-top-color .12s, border-width .2s cubic-bezier(.34, 1.7, .5, 1), transform .12s;
+}
+.tl__pip:hover::before, .tl__pip:focus-visible::before, .tl__pip--on::before { border-top-color: #8bd8ea; }
+.tl__pip:hover::after, .tl__pip:focus-visible::after, .tl__pip--on::after {
+  background: #8bd8ea; box-shadow: 0 0 0 3px rgba(88, 196, 221, .25), 0 0 10px rgba(88, 196, 221, .55); transform: translateX(-50%) scale(1.15);
+}
+.tl__pip:active::after { transform: translateX(-50%) scale(.95); transition-duration: .06s; }
 .tl__pip:focus-visible { outline: none; }
-.tl__pip--start { margin-left: -3px; } /* at 0s: not cut off by the ruler's left edge */
+.tl__pip--start { margin-left: 2px; } /* at 0s: not cut off by the ruler's left edge */
 .tl__body { min-width: 0; min-height: 0; overflow: auto; display: grid; grid-template-columns: max-content; align-items: start; padding: 0 20px 16px 0; }
+/* No system scrollbars (they come and go): the timeline's own, always there (.tl__scroll). Into the bottom one's strip,
+   the lanes and their names fade out to nothing. */
+.tl__body { scrollbar-width: none; }
+.tl__body::-webkit-scrollbar { display: none; }
+.tl__frame { position: relative; --bar: 10px; }
+.tl__body, .tl__names {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--bar) - 6px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--bar) - 6px), transparent 100%);
+}
+.tl__scroll { position: absolute; z-index: 4; touch-action: none; }
+.tl__scroll--y { left: 0; top: 42px; bottom: var(--bar); width: var(--bar); } /* the far left, beside the names */
+.tl__scroll--x { left: var(--names); right: 0; bottom: 0; height: var(--bar); transition: left .15s ease; } /* under the lanes */
+.tl__thumb {
+  position: absolute; border-radius: 3px; background: #34373c; cursor: grab; /* solid: nothing behind it shows through */
+  transition: background-color .15s;
+}
+.tl__scroll--y .tl__thumb { left: 2px; right: 2px; top: 0; height: 0; }
+.tl__scroll--x .tl__thumb { top: 2px; bottom: 2px; left: 0; width: 0; }
+.tl__scroll:hover .tl__thumb { background: #4a4e55; }
+.tl__scroll--dragging .tl__thumb { background: #5c6068; cursor: grabbing; }
+.tl__scroll--full .tl__thumb { background: #222428; cursor: default; } /* nothing to scroll: still there, quiet */
 /* The labels sit beside the scrolling track, not in it, so its scrollbar spans only the track. They follow its
    vertical scroll (editor_controller timelineScrolled); contain: size lets the track alone set the height. */
 .tl__names {
   position: relative; min-width: 0; box-sizing: border-box; contain: size; overflow: hidden; display: flex; flex-direction: column; gap: 4px;
-  padding: 12px 10px 40px 20px; font-size: 13px; background: var(--bg-footer); min-height: 0;
-  border-right: 1px solid var(--line); /* the labels are one area, the track another */
+  padding: 12px 11px 40px 20px; font-size: 13px; min-height: 0;
+  /* The line between the labels and the track (one area, then another): drawn in the background, not as a border, so
+     a folded rows' band (.tl__name--fold-strip) can run over it. The 11px right is the 10px and the line's 1px. */
+  background: linear-gradient(var(--line), var(--line)) right / 1px 100% no-repeat, var(--bg-footer);
 }
 .tl__name {
   flex: none;
@@ -367,6 +438,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   background: var(--panel); box-shadow: 0 12px 32px rgba(0, 0, 0, .5); font-family: var(--mono);
 }
 .tl__menu-head { padding: 8px 6px 4px; font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-faint); }
+.tl__menu-name { font: inherit; letter-spacing: 0; text-transform: none; color: var(--ink); } /* a name in a heading, as the code writes it */
 .tl__menu-items { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
 .tl__menu-item {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; padding: 5px 6px; border: 0; border-radius: 6px;
@@ -392,6 +464,26 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__switch-opt[aria-checked="true"] { color: var(--ink); cursor: default; }
 .tl__switch-opt:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) { .tl__switch-thumb { transition: none; } }
+/* The add menu's choices, each group one switch (editor_controller choiceTo): a pill thumb sliding to the one picked.
+   Muted where it starts (default), bright once picked (on) */
+.tl__menu-items.tl__choice { position: relative; isolation: isolate; }
+.tl__choice-thumb {
+  position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: -1; border-radius: 6px; pointer-events: none; opacity: 0;
+  transition: left .28s cubic-bezier(.3, .8, .3, 1), top .28s cubic-bezier(.3, .8, .3, 1), width .28s cubic-bezier(.3, .8, .3, 1),
+    height .28s cubic-bezier(.3, .8, .3, 1), opacity .2s, background-color .25s, box-shadow .25s;
+}
+.tl__choice--set > .tl__choice-thumb { opacity: 1; }
+.tl__choice--default > .tl__choice-thumb {
+  background: color-mix(in srgb, var(--blue) 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 32%, transparent);
+}
+.tl__choice--on > .tl__choice-thumb {
+  background: color-mix(in srgb, var(--blue) 24%, var(--panel)); box-shadow: inset 0 0 0 1px var(--blue), 0 0 14px color-mix(in srgb, var(--blue) 35%, transparent);
+}
+.tl__choice .tl__menu-item { position: relative; background: none; transition: color .2s, background-color .15s; }
+.tl__choice .tl__menu-item:hover, .tl__choice .tl__menu-item:focus-visible { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.tl__choice--default .tl__menu-item[aria-pressed="true"] { color: color-mix(in srgb, var(--blue) 55%, var(--ink-muted)) !important; }
+.tl__choice--on .tl__menu-item[aria-pressed="true"] { color: var(--ink) !important; background: none; }
+@media (prefers-reduced-motion: reduce) { .tl__choice-thumb { transition: opacity .2s; } }
 /* The add menu for a lane's picked spot (a play joined, or a new one at a border's +): what to do (openAddMenu) */
 .tl__menu-title { min-height: 2.7em; padding: 6px 6px 2px; font-size: 12.5px; line-height: 1.35; color: var(--ink); }
 .tl__menu-note { padding: 6px 6px 0; font-size: 11px; color: var(--ink-faint); }
@@ -434,15 +526,44 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__menu--dock .tl__menu-item { flex: none; padding: 4px 8px; }
 @keyframes tl-dock-in { from { max-height: 0; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .tl__menu--dock { animation: none; } }
-/* The wide bar: as wide as the timeline, sitting on its top edge and over the bottom of the code and the preview,
-   which keep their size (nothing moves under it). It grows up from the timeline, its top edge lit so it's seen. */
-.app__timeline > .tl__menu--dock {
-  position: absolute; left: 0; right: 0; bottom: 100%; z-index: 20; max-height: min(45vh, 360px);
-  padding: 0 20px 10px; animation: none; /* eased in and out by editor_controller (smoothHeight) */
-  background: var(--panel); border-top: 1px solid color-mix(in srgb, var(--blue) 55%, var(--line-hover));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--blue) 20%, transparent), 0 -10px 28px rgb(0 0 0 / .35);
+/* The inspector (wide): one bar on the timeline's top, always there and never changing size. Each menu docks into it
+   (editor_controller dockMenu) as one row: what's chosen and the choices or values on the left, scrolling sideways
+   when there are many, the words and buttons on the right; clipped to the bar. Swapping one for another, the rows
+   slide (up, down or sideways, by where their things are in the timeline) and fade; one alone just fades. */
+.tl__inspector {
+  position: relative; flex: none; height: 38px; overflow: hidden; contain: strict;
+  background: var(--panel); border-top: 1px solid var(--line-hover); border-bottom: 1px solid var(--line);
+  transition: background-color .25s, height .3s ease; /* (height: as .app__main's rows, editor_controller sizeInspector) */
 }
-.app__timeline > .tl__menu--dock .tl__menu-title { margin: 0 -20px; padding: 8px 20px; }
+@media (prefers-reduced-motion: reduce) { .tl__inspector { transition: background-color .25s; } }
+/* Nothing in it: a little darker, with a tip (editor_controller showTip) */
+.tl__inspector.tl__inspector--empty { background: color-mix(in srgb, var(--panel) 55%, var(--bg)); }
+.tl__inspector-hint {
+  position: absolute; inset: 0; display: flex; align-items: center; padding: 0 20px; font-size: 12px; color: var(--ink-faint);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; opacity: 0; transition: opacity .2s;
+}
+.tl__inspector-hint::before { content: "Tip"; flex: none; margin-right: 10px; padding: 1px 6px; border-radius: 4px; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--blue); background: color-mix(in srgb, var(--blue) 12%, transparent); }
+.tl__inspector--empty .tl__inspector-hint { opacity: 1; transition-delay: .1s; }
+/* (as tall as what's in it: more than fits on one line wraps onto more, and the bar grows to them, taking half from
+   the panes above and half from the lanes below: editor_controller sizeInspector) */
+.tl__inspector > .tl__menu--dock {
+  position: absolute; inset: 0 0 auto 0; min-height: 38px; max-height: none; box-sizing: border-box; display: flex; align-items: center;
+  gap: 6px 12px; padding: 5px 20px; overflow: hidden auto; scrollbar-width: none; background: none; border: 0; box-shadow: none; animation: none;
+}
+.tl__inspector > .tl__menu--dock .tl__menu-title {
+  order: 2; flex: none; position: static; min-height: 0; margin: 0; padding: 0; border: 0; background: none; gap: 0;
+}
+.tl__inspector > .tl__menu--dock .tl__menu-words {
+  max-width: 44ch; margin-right: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tl__inspector > .tl__menu--dock .tl__menu-body {
+  order: 1; flex: 1; min-width: 0; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 0; overflow: visible;
+}
+.tl__inspector > .tl__menu--dock .tl__menu-body::-webkit-scrollbar { display: none; }
+.tl__inspector > .tl__menu--dock .tl__menu-stage { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; align-items: center; row-gap: 6px; }
+.tl__inspector > .tl__menu--dock .tl__menu-items { flex-wrap: wrap; row-gap: 4px; }
+.tl__inspector > .tl__menu--dock .tl__menu-group { flex: 0 1 auto; flex-wrap: wrap; }
+.tl__inspector > .tl__menu--dock .tl__menu-head, .tl__inspector > .tl__menu--dock .tl__menu-note { white-space: nowrap; }
 /* A clip being dragged to another play, and the play it would join */
 .clip.clip--moving { z-index: 5; opacity: .85; cursor: grabbing; box-shadow: 0 4px 14px rgb(0 0 0 / .45); transition: none; }
 /* …or, dropped on a wait or past the end, a new play just after it: a bright bar at its right edge */
@@ -452,14 +573,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__name.tl__name--unnamed { font-style: italic !important; } /* made in an animation, no variable of its own */
 /* An edit bar (a clip's, or a thing's), wide: one row. What it is and its values on the left, Delete and Done on the
    right; the sentence about it is the chip's tooltip, shown only when it warns (a delete that would break a line) */
-.app__timeline > .tl__menu--edit { display: flex; align-items: center; gap: 12px; padding: 8px 20px; }
-.app__timeline > .tl__menu--edit .tl__menu-title {
-  order: 2; flex: none; position: static; margin: 0; padding: 0; border: 0; background: none; gap: 0;
-}
-.app__timeline > .tl__menu--edit .tl__menu-words { display: none; }
-.app__timeline > .tl__menu--edit.tl__menu--warn .tl__menu-words { display: block; max-width: 44ch; margin-right: 12px; color: var(--red); }
-.app__timeline > .tl__menu--edit .tl__menu-body { order: 1; flex: 1; min-width: 0; align-items: center; padding: 0; }
-.app__timeline > .tl__menu--edit .tl__menu-stage { align-items: center; }
+.tl__inspector > .tl__menu--edit .tl__menu-words { display: none; }
+.tl__inspector > .tl__menu--edit.tl__menu--warn .tl__menu-words { display: block; color: var(--red); }
 /* The steps: what's chosen (each in a box with an x), then the next step's choices, which fade out and in */
 .tl__menu-body { display: flex; align-items: flex-start; gap: 6px 12px; padding: 8px 0 2px; }
 .tl__menu-trail { flex: none; display: flex; align-items: center; gap: 6px; }
@@ -531,6 +646,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__ghost--echo { opacity: .55; } /* another turn of the same play, in a loop */
 .tl__ghost--hover { opacity: .45; }
 .tl__ghost--picked { box-shadow: 0 0 0 1px color-mix(in srgb, var(--blue) 30%, transparent); }
+/* …with what it would add on it (the add menu's switch): muted, as its clip will look once added */
+.tl__ghost--named { display: flex; align-items: center; padding: 0 8px; overflow: hidden; white-space: nowrap; font-size: 12px; color: color-mix(in srgb, var(--blue) 70%, var(--ink-muted)); }
 .tl__name.tl__name-input--bad { border-radius: 4px 4px 0 0; box-shadow: inset 0 -1px 0 var(--red); }
 .tl__name-why { position: fixed; z-index: 50; max-width: 260px; padding: 4px 8px; border-radius: 4px; background: var(--bg); border: 1px solid var(--red);
   color: var(--ink); font-size: 12px; line-height: 1.35; pointer-events: none; }
@@ -539,10 +656,10 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* A play's groups: a dashed bracket round each one's clips, its name on a tab at its top right (the tab opens it) */
 .tl__groups { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 .tl__group {
-  position: absolute; box-sizing: border-box; border: 1px dashed color-mix(in srgb, var(--ink) 35%, transparent); border-radius: 8px;
+  position: absolute; box-sizing: border-box; border: 1px dashed color-mix(in srgb, var(--ink) 35%, transparent); border-radius: 6px; /* = a clip's: on its edge */
   transition: border-color .15s, background-color .15s;
 }
-.tl__group--d1 { border-radius: 7px; border-color: color-mix(in srgb, var(--ink) 25%, transparent); }
+.tl__group--d1 { border-radius: 6px; border-color: color-mix(in srgb, var(--ink) 25%, transparent); }
 .tl__group--d2 { border-radius: 6px; border-color: color-mix(in srgb, var(--ink) 18%, transparent); }
 .app .tl__group-tab {
   position: absolute; top: -7px; right: 8px; height: 13px; padding: 0 5px; border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent);
@@ -571,6 +688,48 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__tick { position: absolute; top: 0; height: 24px; padding-left: 5px; border-left: 1px solid var(--line-strong); font-size: 11px; line-height: 16px; color: var(--ink-ghost); }
 .tl__lanes { display: flex; flex-direction: column; gap: 4px; padding-top: 12px; } /* = the names' (a + above the first) */
 .tl__lane { position: relative; height: 26px; border-radius: 6px; background: rgba(255, 255, 255, .015); }
+/* Picked (by its name, editor_controller pickedLane): the whole row a shade brighter, its clips lit as a play's are */
+.tl__lane--picked { background: rgba(255, 255, 255, .06); }
+/* A play picked: a band behind its whole column, every row (editor_controller drawColumnPick) */
+.tl__colpick {
+  position: absolute; top: 0; bottom: 0; pointer-events: none; opacity: 0; transition: opacity .25s ease;
+  background: color-mix(in srgb, var(--blue) 7%, rgba(255, 255, 255, .035)); border-radius: 6px;
+}
+.tl__colpick--on { opacity: 1; }
+/* Playing from the preview, a row with nothing in view folds away (editor_controller foldLanes), its name with it; the
+   -4px takes back the gap above it, so the rows close up. FOLD_LANES_MS there is this .24s. */
+.tl__lane, .tl__names > .tl__name {
+  transition: height .24s cubic-bezier(.2, .7, .3, 1), margin-top .24s cubic-bezier(.2, .7, .3, 1), margin-bottom .24s cubic-bezier(.2, .7, .3, 1), opacity .16s,
+    background-color .25s ease, box-shadow .25s ease, padding .25s cubic-bezier(.2, .7, .3, 1);
+}
+/* A row's name pressed: it becomes a box to press again to rename it (editor_controller nameClick) */
+.tl__names > .tl__name--picked {
+  padding: 0 8px; margin-right: 6px; border-radius: 6px; cursor: text; color: #fff !important;
+  background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--line-hover);
+}
+.tl__names > .tl__name--picked:hover { box-shadow: inset 0 0 0 1px var(--ink-faint); background: rgba(255, 255, 255, .1); }
+.tl__lane.tl__lane--folded, .tl__names > .tl__name.tl__name--folded {
+  height: 0 !important; margin-top: -4px; opacity: 0; overflow: hidden; pointer-events: none;
+}
+/* Where a run of rows folded away: a dark strip across both columns, like the code's "⋯ N lines" (.cm-peek-gap) but
+   quieter, the name's side saying how many rows (data-folded). Opaque and above the waits' hatching, which it covers.
+   What was in the row fades out of it. */
+.tl__lane.tl__lane--fold-strip, .tl__names > .tl__name.tl__name--fold-strip {
+  height: 14px !important; overflow: hidden; border-radius: 0; cursor: default;
+  background: var(--bg-footer); /* the tone of the gaps between rows */
+  box-shadow: inset 0 1px var(--line), inset 0 -1px var(--line); /* a line above and below, the columns' lines' colour, right across */
+}
+/* One band: it takes in the 4px gaps either side of it (no lighter line between it and the rows around), and on the
+   names' side runs the column's whole width, through its padding and over the line at its edge (.tl__names: 11px right, 20px left) */
+.tl__lane.tl__lane--fold-strip, .tl__names > .tl__name.tl__name--fold-strip { margin-top: -4px; margin-bottom: -4px; height: 12px !important; }
+.tl__names > .tl__name.tl__name--fold-strip { margin-left: -20px; margin-right: -11px; padding-left: 20px; }
+.tl__lane.tl__lane--fold-strip { z-index: 1; }
+.tl__lane--fold-strip > * { opacity: 0; transition: opacity .12s; }
+.tl__names > .tl__name.tl__name--fold-strip { font-size: 0 !important; -webkit-mask-image: none; mask-image: none; }
+.tl__name--fold-strip::after {
+  content: "⋯ " attr(data-folded); font: 9.5px/1 var(--mono); color: var(--ink-ghost); letter-spacing: .2px;
+  animation: peek-gap-in 180ms ease-out;
+}
 .tl__redraw { position: absolute; right: 0; top: 50%; display: flex; align-items: center; gap: 8px; padding-left: 8px; pointer-events: none; transform: translateY(-50%); }
 .tl__redraw-label { flex: none; font-size: 11px; color: var(--ink-ghost); }
 .tl__redraw-line { flex: 1; border-top: 2px dotted var(--line-hover); }
@@ -591,6 +750,9 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .clip--on { background: color-mix(in srgb, var(--c) 30%, var(--bg-raised)); }
 .clip:hover { border-color: var(--c); }
 /* The cursor's line in the code */
+/* What a pip by a line number is for (pipHover): lit like the cursor's, a little brighter */
+.clip--peek { border-color: var(--c); background: color-mix(in srgb, var(--c) 34%, var(--bg-raised)); box-shadow: 0 0 0 1px var(--c), 0 0 14px color-mix(in srgb, var(--c) 45%, transparent); }
+.tl__names > .tl__name.tl__name--peek { color: var(--ink); background: rgba(255, 255, 255, .06); }
 .clip--cursor { border-color: var(--c); box-shadow: 0 0 0 1px var(--c), 0 0 12px color-mix(in srgb, var(--c) 35%, transparent); }
 .clip--blue { --c: var(--blue); }
 .clip--teal { --c: var(--teal); }
@@ -601,6 +763,50 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .clip__props { opacity: .6; } /* what's set on it (and a text's words, where it comes in): clipProps */
 .clip--tiny { min-width: 3px; padding: 0; }
 .clip--tiny .clip__label { display: none; }
+
+/* The playhead passing over a clip or a play: a progress bar. While it's over one (--on), a fill in the clip's own
+   colour grows from its left to where the playhead's got (--pass, set as it plays, eased between frames), a sheen
+   running along it and a bright edge at its front. Carried off the end (--done): the fill flashes full and fades,
+   and the whole thing bumps, as a level filling up does. (editor_controller passOver) */
+.clip::before, .tl__playblock::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; transform-origin: left;
+  transform: scaleX(var(--pass, 0)); opacity: 0; transition: transform 60ms linear, opacity .2s;
+  background:
+    linear-gradient(100deg, transparent 0 35%, color-mix(in srgb, white 22%, transparent) 50%, transparent 65%) 0 0 / 220% 100%,
+    linear-gradient(90deg, color-mix(in srgb, var(--c) 18%, transparent), color-mix(in srgb, var(--c) 55%, transparent));
+}
+.tl__playblock { --c: var(--ink); }
+.clip::after, .tl__playblock::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--pass, 0) * 100% - 1px); width: 2px; z-index: 0; pointer-events: none;
+  opacity: 0; transition: left 60ms linear, opacity .2s;
+  background: color-mix(in srgb, var(--c) 40%, white); box-shadow: 0 0 8px 1px var(--c);
+}
+.clip > .clip__label, .clip > .clip__props, .tl__playblock > .tl__playblock-dur { position: relative; z-index: 1; }
+.clip--on::before, .tl__playblock--on::before { opacity: 1; }
+/* The sheen runs only while it plays: paused, the fill sits still */
+.app--playing .clip--on::before, .app--playing .tl__playblock--on::before { animation: pass-sheen 1.1s linear infinite; }
+.clip--on::after, .tl__playblock--on::after { opacity: 1; }
+.clip--on:not(.clip--cursor):not(.clip--in-play) { box-shadow: 0 0 14px -4px color-mix(in srgb, var(--c) 70%, transparent); }
+/* The playhead going round a loop (headJump): the fills go back at once, not swept back */
+.app--head-jump .clip::before, .app--head-jump .tl__playblock::before, .app--head-jump .clip::after, .app--head-jump .tl__playblock::after { transition: none; }
+@keyframes pass-sheen { from { background-position: 110% 0, 0 0; } to { background-position: -110% 0, 0 0; } }
+/* Played through (--past): the fill stays, full, still (no sheen, no front edge) */
+.clip--past::before, .tl__playblock--past::before { transform: scaleX(1); opacity: 1; animation: none; }
+.clip--done::before, .tl__playblock--done::before { transform: scaleX(1); animation: pass-done-fill .6s ease-out; transition: none; }
+.clip--done, .tl__playblock--done { animation: pass-done-bump .45s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes pass-done-fill {
+  0% { opacity: 1; filter: brightness(1.9) saturate(1.3); }
+  100% { opacity: 1; filter: none; } /* (settling into the kept fill: .clip--past) */
+}
+@keyframes pass-done-bump {
+  0% { scale: 1; box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 80%, transparent); }
+  35% { scale: 1.06 1.14; box-shadow: 0 0 18px 2px color-mix(in srgb, var(--c) 55%, transparent); }
+  100% { scale: 1; box-shadow: 0 0 0 0 transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clip--on::before, .tl__playblock--on::before { animation: none; }
+  .clip--done, .tl__playblock--done, .clip--done::before, .tl__playblock--done::before { animation: none; }
+}
 
 /* Home: covers the editor until you open it */
 .home {
@@ -692,15 +898,52 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 @keyframes peek-grow-line { from { height: 0; opacity: 0; } to { height: var(--peek-h); opacity: 1; } }
 @keyframes peek-shrink { to { height: 0; opacity: 0; } }
 @keyframes peek-grow { from { height: 0; opacity: 0; } }
+/* The code folded to the playhead's play (code_editor rowFoldSpans keep): two lines of context either side of what's
+   kept, fading out towards the strips. down: the strip's below; up: it's above. 1: next to it (fainter). */
+.app .cm-line.cm-row-fade { transition: opacity .18s; }
+.app .cm-line.cm-row-fade--down2 { -webkit-mask-image: linear-gradient(to bottom, #000, rgb(0 0 0 / .5)); mask-image: linear-gradient(to bottom, #000, rgb(0 0 0 / .5)); }
+.app .cm-line.cm-row-fade--down1 { -webkit-mask-image: linear-gradient(to bottom, rgb(0 0 0 / .5), rgb(0 0 0 / .08)); mask-image: linear-gradient(to bottom, rgb(0 0 0 / .5), rgb(0 0 0 / .08)); }
+.app .cm-line.cm-row-fade--up1 { -webkit-mask-image: linear-gradient(to bottom, rgb(0 0 0 / .08), rgb(0 0 0 / .5)); mask-image: linear-gradient(to bottom, rgb(0 0 0 / .08), rgb(0 0 0 / .5)); }
+.app .cm-line.cm-row-fade--up2 { -webkit-mask-image: linear-gradient(to bottom, rgb(0 0 0 / .5), #000); mask-image: linear-gradient(to bottom, rgb(0 0 0 / .5), #000); }
+.app .cm-gutterElement.cm-row-fade--down1, .app .cm-gutterElement.cm-row-fade--up1 { opacity: .25; }
+.app .cm-gutterElement.cm-row-fade--down2, .app .cm-gutterElement.cm-row-fade--up2 { opacity: .65; }
 /* Where they were: a strip, like a code review's hidden lines */
+/* One bar across the line numbers and the code: reaching left over the numbers' column (--gutter-w, code_editor),
+   above it, so the two halves can't drift apart as scrolling redraws them. Its count where the numbers are, its ⋯ at
+   the right. Fading in only when just folded (--in). */
 .app .cm-peek-gap {
-  display: flex; align-items: center; gap: 8px; height: 22px; padding-left: 6px; box-sizing: border-box;
-  background: color-mix(in srgb, var(--blue) 7%, transparent); color: var(--ink-faint); font: 12px var(--mono);
+  position: relative; z-index: 201; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  height: 22px; margin-left: calc(-1 * var(--gutter-w, 0px)); padding: 0 14px 0 12px; box-sizing: border-box; overflow: hidden;
+  background: color-mix(in srgb, var(--blue) 7%, var(--bg-raised)); color: var(--ink-faint); font: 12px var(--mono);
   border-top: 1px dashed var(--line-hover); border-bottom: 1px dashed var(--line-hover);
-  animation: peek-gap-in 180ms ease-out;
+  transition: background-color .18s, color .18s;
 }
-.app .cm-peek-gap__dots { color: var(--blue); letter-spacing: 1px; }
+.app .cm-peek-gap--in { animation: peek-gap-in 180ms ease-out; }
+.app .cm-peek-gap__label { display: inline-flex; align-items: baseline; white-space: pre; min-width: 0; transition: opacity .2s ease, transform .26s cubic-bezier(.3, 0, .2, 1); }
+.app .cm-peek-gap__dots { color: var(--blue); letter-spacing: 1px; flex: none; }
+/* A row's strip with the pointer at rest on it (code_editor): "Reveal" opens up before the count, the count moving
+   along to make room. Pressed (--leaving): the words slide back off the other way, fading, as the strip opens. */
+.app .cm-peek-gap__verb {
+  display: inline-block; max-width: 0; overflow: hidden; opacity: 0; transform: translateX(-8px);
+  transition: max-width .24s cubic-bezier(.2, .7, .3, 1), opacity .2s ease, transform .24s cubic-bezier(.2, .7, .3, 1);
+}
+.app .cm-row-gap { cursor: pointer; } /* (a press opens it, resting on it or not) */
+.app .cm-row-gap--hot { background: color-mix(in srgb, var(--blue) 13%, var(--bg-raised)); color: var(--ink-muted); }
+.app .cm-row-gap--hot .cm-peek-gap__verb { max-width: 7ch; opacity: 1; transform: none; color: var(--blue); }
+.app .cm-row-gap--leaving .cm-peek-gap__label { opacity: 0; transform: translateX(-24px); }
+.app .cm-row-gap--leaving { cursor: default; }
+@media (prefers-reduced-motion: reduce) { .app .cm-peek-gap__label, .app .cm-peek-gap__verb { transition: none; } }
+/* Its place in the numbers' column: under the bar, so nothing of its own to show (code_editor gapGutter) */
+.app .cm-gutterElement.cm-gap-gutter { box-sizing: border-box; }
+/* A line partly scrolled out of a strip (code_editor reveal): only as tall as it's come out, the rest still behind
+   the strip. down: coming out of the strip below it, its top first; up: out of the one above, its bottom first. */
+.app .cm-line.cm-row-reveal, .app .cm-gutterElement.cm-row-reveal { overflow: hidden; box-sizing: border-box; }
+.app .cm-gutterElement.cm-row-reveal--up { display: flex; flex-direction: column; justify-content: flex-end; }
+.app .cm-line.cm-row-reveal--up::before { content: ""; display: block; margin-top: var(--reveal-off, 0); } /* (its top cut off instead) */
 @keyframes peek-gap-in { from { opacity: 0; } }
+/* What's left of a strip as its last line comes out (code_editor RowStubWidget): shrinking with no fade in */
+.app .cm-peek-gap.cm-row-stub { animation: none; }
+.app .cm-gutterElement.cm-gap-gutter--stub { overflow: hidden; }
 .app .cm-line-error { background: rgba(252, 98, 85, .12); box-shadow: inset 2px 0 0 var(--red); }
 
 /* Narrower screens: a smaller code column, then everything stacked */
@@ -714,7 +957,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
      the page by. Home is a page of its own, and scrolls. */
   .app { --tl: auto; }
   .app[data-view="home"] { position: static; min-height: 100vh; }
-  .app__bar { position: sticky; top: 0; z-index: 10; background: var(--bg); gap: 10px; padding: 0 14px; }
+  .app__bar { position: sticky; top: 0; z-index: 45; background: var(--bg); gap: 10px; padding: 0 14px; }
   /* A narrow bar: no time-on-this-video, and the title and Ship a size down so the rest has room */
   .app .app__video-time { display: none; }
   .app .app__brand { font-size: 21px; }
@@ -749,6 +992,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   .app--error-open .app__stage { max-height: calc((100% - 34px) / 6); } /* 34px: the tabs */
   /* A timeline menu docked: it comes up from the bottom, a quarter of the screen, and the code, timeline and preview
      close up to a quarter each */
+  .tl__inspector { display: none; } /* stacked, each menu is a pane of its own (below) */
   .app__main > .tl__menu--dock {
     order: 3; flex: 1 1 0; min-height: 0; max-height: none; padding: 0 10px calc(10px + env(safe-area-inset-bottom));
     overflow: auto; animation-name: tl-dock-up;
@@ -841,3 +1085,254 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__undo-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 @keyframes tl-undo-in { from { opacity: 0; transform: translate(-50%, 6px); } }
 @media (prefers-reduced-motion: reduce) { .tl__undo { animation: none; } }
+
+/* ---------------------------------------------------------------------------
+   Opening (editor_controller reveal): the shroud over the editor until its first bake is in and drawn, its colours
+   drifting like an aurora. Under it, nothing moves (rows folding, code folding, clips growing in: all at once). Then
+   the mark gathers itself and bursts in a flash of light, and the shroud opens like an iris from the middle, a
+   turning rainbow rim on the hole's edge, the aurora flaring as it goes, the bar and panes rising into place.
+   --------------------------------------------------------------------------- */
+.app--loading .app__bar *, .app--loading .app__main *, .app--loading .app__bar, .app--loading .app__main {
+  transition: none !important; animation: none !important;
+}
+@property --iris { syntax: "<length>"; inherits: true; initial-value: 0px; }
+.app-intro { position: absolute; inset: 0; z-index: 200; overflow: hidden; }
+.app-shroud {
+  position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; overflow: hidden;
+  background: #090a0d;
+  -webkit-mask: radial-gradient(circle at 50% 50%, transparent var(--iris), #000 calc(var(--iris) * 1.12 + .5px));
+  mask: radial-gradient(circle at 50% 50%, transparent var(--iris), #000 calc(var(--iris) * 1.12 + .5px));
+}
+/* A vignette over the aurora, so the edges stay deep */
+.app-shroud::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(75% 70% at 50% 50%, transparent 40%, rgba(5, 6, 8, .85) 100%); }
+.app-shroud__aurora { position: absolute; inset: -25%; filter: blur(70px) saturate(1.4); opacity: .5; }
+.app-shroud__aurora span {
+  position: absolute; width: 60vmax; height: 60vmax; border-radius: 50%; mix-blend-mode: screen;
+  animation: aurora-drift 10s ease-in-out infinite alternate;
+}
+.app-shroud__aurora span:nth-child(1) { left: 8%; top: 6%; background: radial-gradient(closest-side, var(--blue), transparent); }
+.app-shroud__aurora span:nth-child(2) { right: 4%; top: 22%; background: radial-gradient(closest-side, var(--teal), transparent); animation-duration: 12s; animation-delay: -4s; }
+.app-shroud__aurora span:nth-child(3) { left: 26%; bottom: 0; background: radial-gradient(closest-side, var(--purple), transparent); animation-duration: 14s; animation-delay: -7s; }
+.app-shroud__aurora span:nth-child(4) { right: 22%; bottom: 10%; width: 40vmax; height: 40vmax; background: radial-gradient(closest-side, #D147BD, transparent); opacity: .7; animation-duration: 11s; animation-delay: -2s; }
+.app-shroud__aurora span:nth-child(5) { left: 40%; top: 30%; width: 34vmax; height: 34vmax; background: radial-gradient(closest-side, var(--yellow), transparent); opacity: .35; animation-duration: 9s; animation-delay: -5s; }
+@keyframes aurora-drift {
+  0% { transform: translate(0, 0) scale(1) rotate(0deg); }
+  50% { transform: translate(9vmax, -7vmax) scale(1.2) rotate(40deg); }
+  100% { transform: translate(-7vmax, 6vmax) scale(.9) rotate(-30deg); }
+}
+.app-shroud__mark { position: relative; z-index: 1; display: grid; place-items: center; width: 220px; height: 220px; }
+.app-shroud__ring {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 50%, var(--blue) 72%, var(--teal) 86%, #fff 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--blue) 80%, transparent));
+  animation: shroud-spin 1.1s linear infinite, ring-in 1300ms cubic-bezier(.2, .9, .3, 1) both;
+}
+/* (swinging in, the two rings opposite ways: rotate and scale, apart from the spin's transform) */
+@keyframes ring-in { from { opacity: 0; rotate: -160deg; scale: 1.25; } }
+@keyframes ring-in-2 { from { opacity: 0; rotate: 180deg; scale: .7; } }
+.app-shroud__ring--2 {
+  inset: 14px; background: conic-gradient(from 180deg, transparent 0 60%, var(--purple) 80%, #D147BD 92%, #fff 100%);
+  filter: drop-shadow(0 0 8px color-mix(in srgb, #D147BD 70%, transparent));
+  animation: shroud-spin 1.7s linear infinite reverse, ring-in-2 1300ms cubic-bezier(.2, .9, .3, 1) both;
+}
+.app-shroud__name {
+  position: relative; font: italic 28px var(--serif); letter-spacing: .01em;
+  background: linear-gradient(100deg, var(--ink) 0 35%, #fff 44%, var(--teal) 50%, var(--blue) 54%, var(--ink) 64% 100%) 0 0 / 300% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 12px rgba(88, 196, 221, .25));
+  animation: name-shimmer 2.6s ease-in-out infinite;
+}
+@keyframes name-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.app-shroud__status { position: relative; z-index: 1; margin: 0; font: 12px var(--mono); color: var(--ink-faint); letter-spacing: .04em; }
+@keyframes shroud-spin { to { transform: rotate(1turn); } }
+
+/* Its entrance, from the page's plain dark, everything at once but at its own pace: the name and the status
+   quickest, the rings swinging in a little slower, the colours slowest, easing up from the middle */
+.app-shroud__aurora { animation: aurora-in 2200ms cubic-bezier(.25, .1, .25, 1) both; }
+@keyframes aurora-in {
+  0% { opacity: 0; transform: scale(.6); filter: blur(100px) saturate(1.4); }
+  100% { opacity: .5; transform: none; filter: blur(70px) saturate(1.4); }
+}
+.app-shroud__name { animation: name-in 650ms cubic-bezier(.2, .8, .3, 1) both, name-shimmer 2.6s ease-in-out 650ms infinite; }
+@keyframes name-in {
+  0% { opacity: 0; letter-spacing: .4em; filter: blur(8px); }
+  100% { opacity: 1; letter-spacing: .01em; filter: drop-shadow(0 0 12px rgba(88, 196, 221, .25)); }
+}
+.app-shroud__status { animation: status-in 650ms cubic-bezier(.2, .8, .3, 1) both; }
+@keyframes status-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .app-shroud__aurora, .app-shroud__name, .app-shroud__status, .app-shroud__ring { animation: none !important; }
+}
+
+/* Opening. 0–260ms: the mark draws in (anticipation), then bursts outward in light; 220ms on: the iris opens, its rim
+   a turning ring of rainbow light; the aurora flares as the hole sweeps through it */
+.app-intro--open { pointer-events: none; animation: intro-iris 1050ms cubic-bezier(.7, 0, .15, 1) 230ms both; }
+@keyframes intro-iris { from { --iris: 0px; } to { --iris: 150vmax; } }
+.app-intro--open .app-shroud__mark { animation: mark-burst 460ms cubic-bezier(.5, 0, .3, 1) forwards; }
+.app-intro--open .app-shroud__status { animation: mark-burst 300ms ease-in forwards; }
+@keyframes mark-burst {
+  0% { transform: scale(1); opacity: 1; filter: none; }
+  40% { transform: scale(.86); opacity: 1; filter: brightness(1.6); }
+  100% { transform: scale(1.9); opacity: 0; filter: blur(10px) brightness(2.5); }
+}
+.app-intro--open .app-shroud__aurora { animation: aurora-flare 1200ms ease-out forwards; }
+@keyframes aurora-flare { 0% { opacity: .5; } 30% { opacity: 1; transform: scale(1.1); filter: blur(60px) saturate(2) brightness(1.4); } 100% { opacity: .8; transform: scale(1.35); } }
+.app-intro__flash, .app-intro__rim { position: absolute; left: 50%; top: 50%; pointer-events: none; opacity: 0; mix-blend-mode: screen; }
+.app-intro__flash {
+  width: 60vmax; height: 60vmax; translate: -50% -50%; border-radius: 50%;
+  background: radial-gradient(closest-side, #fff 0, rgba(200, 245, 255, .85) 12%, rgba(88, 196, 221, .45) 32%, rgba(154, 114, 172, .2) 55%, transparent 75%);
+}
+.app-intro--open .app-intro__flash { animation: intro-flash 900ms cubic-bezier(.2, .7, .3, 1) 160ms both; }
+@keyframes intro-flash { 0% { opacity: 0; scale: .1; } 18% { opacity: 1; scale: .6; } 100% { opacity: 0; scale: 3.2; } }
+.app-intro__rim {
+  width: calc(var(--iris) * 2.16 + 60px); height: calc(var(--iris) * 2.16 + 60px); translate: -50% -50%; border-radius: 50%;
+  background: conic-gradient(from 0deg, var(--blue), var(--teal), var(--yellow), #ff8f5c, #D147BD, var(--purple), var(--blue));
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 70px), #000 calc(100% - 34px), transparent 100%);
+  mask: radial-gradient(closest-side, transparent calc(100% - 70px), #000 calc(100% - 34px), transparent 100%);
+  filter: blur(10px) saturate(1.5) brightness(1.3);
+}
+.app-intro--open .app-intro__rim { animation: intro-rim 1050ms linear 230ms both; }
+@keyframes intro-rim { 0% { opacity: 0; rotate: 0deg; } 12% { opacity: 1; } 70% { opacity: .9; } 100% { opacity: 0; rotate: 260deg; } }
+.app--revealing .app__bar, .app--revealing .app__rail, .app--revealing .app__main > :not(.app__rail) {
+  animation: pane-rise 820ms cubic-bezier(.2, .9, .25, 1.12) both;
+}
+.app--revealing .app__bar { animation-delay: 300ms; }
+.app--revealing .app__rail { animation-delay: 360ms; }
+.app--revealing .app__main > :nth-child(2) { animation-delay: 420ms; }
+.app--revealing .app__main > :nth-child(3) { animation-delay: 490ms; }
+.app--revealing .app__main > :nth-child(4) { animation-delay: 560ms; }
+.app--revealing .app__main > :nth-child(5) { animation-delay: 630ms; }
+@keyframes pane-rise {
+  from { opacity: 0; transform: translateY(22px) scale(.975); filter: blur(8px) saturate(2.2) brightness(1.5); }
+  60% { filter: blur(0) saturate(1.3) brightness(1.1); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
+/* The play button's magic aura, until the video's first played straight through (editor_controller startAura):
+   wisps of colour that swirl and change shape round it, a soft breathing glow, and stars twinkling off it. Over the
+   page, centred on the button (--x, --y; its width --s), its middle left clear so the button shows through. */
+.play-aura {
+  position: fixed; left: var(--x); top: var(--y); width: 0; height: 0; z-index: 150; pointer-events: none; --s: 26px;
+  /* Lit from the button's very rim, falling off exponentially (about e^(-d / .15s)): nothing between, nothing far */
+  --fade: radial-gradient(circle, transparent calc(var(--s) * .5 - .5px), #000 calc(var(--s) * .5), rgba(0, 0, 0, .51) calc(var(--s) * .6),
+    rgba(0, 0, 0, .26) calc(var(--s) * .7), rgba(0, 0, 0, .135) calc(var(--s) * .8), rgba(0, 0, 0, .05) calc(var(--s) * .95), transparent calc(var(--s) * 1.15));
+  --fade-far: radial-gradient(circle, transparent calc(var(--s) * .5 - .5px), rgba(0, 0, 0, .7) calc(var(--s) * .5), rgba(0, 0, 0, .36) calc(var(--s) * .68),
+    rgba(0, 0, 0, .18) calc(var(--s) * .86), rgba(0, 0, 0, .07) calc(var(--s) * 1.1), transparent calc(var(--s) * 1.45));
+}
+.play-aura > span { position: absolute; left: 0; top: 0; translate: -50% -50%; mix-blend-mode: screen; }
+.play-aura__core, .play-aura__wisp { -webkit-mask: var(--fade); mask: var(--fade); }
+.play-aura__core {
+  width: calc(var(--s) * 2.4); height: calc(var(--s) * 2.4); border-radius: 50%; background: #6fd3ea; opacity: .55;
+  animation: aura-breathe 2.4s ease-in-out infinite, aura-in 700ms cubic-bezier(.3, 1.5, .5, 1) both;
+}
+/* (blurred before they're masked, so the light runs right up to the rim, with no gap) */
+.play-aura__wisp {
+  width: calc(var(--s) * 2.4); height: calc(var(--s) * 2.4); border-radius: 50%; opacity: .85;
+  background: conic-gradient(from 0deg, #58C4DD, #5CD0B3, #F4D345, #ff8f5c, #D147BD, #9A72AC, #58C4DD);
+  filter: blur(calc(var(--s) * .12)) saturate(1.3);
+  animation: aura-spin 4.5s linear infinite, aura-in 800ms cubic-bezier(.3, 1.5, .5, 1) both;
+}
+.play-aura__wisp--2 {
+  opacity: .6;
+  background: conic-gradient(from 120deg, #9A72AC, transparent 22%, #58C4DD 40%, transparent 55%, #fff 66%, transparent 76%, #9A72AC);
+  border-radius: 43% 57% 52% 48% / 55% 45% 58% 42%;
+  animation: aura-spin 6.5s linear infinite reverse, aura-morph 3.6s ease-in-out -1.4s infinite alternate, aura-in 900ms cubic-bezier(.3, 1.5, .5, 1) 80ms both;
+}
+.play-aura__wisp--3 {
+  width: calc(var(--s) * 3); height: calc(var(--s) * 3); opacity: .4; -webkit-mask: var(--fade-far); mask: var(--fade-far);
+  background: conic-gradient(from 240deg, transparent, #58C4DD 15%, transparent 35%, #D147BD 55%, transparent 75%);
+  filter: blur(calc(var(--s) * .2));
+  border-radius: 48% 52% 62% 38% / 62% 38% 50% 50%;
+  animation: aura-spin 9s linear infinite, aura-morph 4.4s ease-in-out -2.2s infinite alternate, aura-in 1000ms ease-out 160ms both;
+}
+/* Flames: tongues of light licking up off the button's top, flickering and swaying, their base at its rim (masked
+   there, so no gap and none over the button). The mask on the span stays put; the light (::before) moves. */
+.play-aura__flame {
+  width: calc(var(--s) * 2.3); height: calc(var(--s) * 3.6); translate: -50% -80% !important;
+  -webkit-mask: radial-gradient(circle at 50% 80%, transparent calc(var(--s) * .5 - .5px), #000 calc(var(--s) * .5));
+  mask: radial-gradient(circle at 50% 80%, transparent calc(var(--s) * .5 - .5px), #000 calc(var(--s) * .5));
+  animation: aura-in 900ms ease-out both;
+}
+.play-aura__flame::before {
+  content: ""; position: absolute; inset: 0; transform-origin: 50% 80%;
+  background: radial-gradient(ellipse 36% 44% at 50% 62%, #fff 0, var(--f1) 14%,
+    color-mix(in srgb, var(--f1) 70%, transparent) 28%, color-mix(in srgb, var(--f2) 38%, transparent) 50%,
+    color-mix(in srgb, var(--f2) 14%, transparent) 75%, transparent 100%);
+  filter: blur(calc(var(--s) * .09)) saturate(1.3);
+  animation: flame-flicker 0.9s ease-in-out infinite alternate, flame-sway 2.2s ease-in-out infinite;
+}
+.play-aura__flame { --f1: #6fd3ea; --f2: #5CD0B3; }
+.play-aura__flame--2 { --f1: #c38be0; --f2: #D147BD; width: calc(var(--s) * 1.8); opacity: .8; }
+.play-aura__flame--2::before { animation-duration: .7s, 1.7s; animation-delay: -.3s, -.9s; }
+.play-aura__flame--3 { --f1: #fff3b0; --f2: #F4D345; width: calc(var(--s) * 1.3); opacity: .7; }
+.play-aura__flame--3::before { animation-duration: .55s, 1.3s; animation-delay: -.2s, -.4s; }
+@keyframes flame-flicker {
+  0% { scale: 1 .88; }
+  30% { scale: .94 1.08; }
+  65% { scale: 1.05 .96; }
+  100% { scale: .96 1.18; }
+}
+@keyframes flame-sway { 0%, 100% { rotate: -5deg; } 50% { rotate: 6deg; } }
+/* Sparks and embers rising off it (auraStar) */
+.play-aura__ember {
+  width: var(--d); height: var(--d); border-radius: 50%; mix-blend-mode: screen !important; translate: none !important;
+  background: radial-gradient(circle, #fff 0 20%, var(--c) 45%, transparent 72%);
+}
+.play-aura__star {
+  width: var(--d); height: var(--d); mix-blend-mode: normal !important; translate: none !important;
+  background: radial-gradient(circle, #fff 0 18%, var(--c) 45%, transparent 75%);
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+}
+@keyframes aura-spin { to { rotate: 1turn; } }
+/* (the shape only: grown or shrunk, the rim the light starts at would move off the button's) */
+@keyframes aura-morph {
+  0% { border-radius: 43% 57% 52% 48% / 55% 45% 58% 42%; }
+  50% { border-radius: 60% 40% 38% 62% / 40% 62% 38% 60%; }
+  100% { border-radius: 48% 52% 62% 38% / 62% 38% 50% 50%; }
+}
+@keyframes aura-breathe { 50% { opacity: .3; } }
+@keyframes aura-in { from { opacity: 0; } }
+/* Its end (auraOut): the wisps flare out and fade, a ring of rainbow light rushes outward, stars burst every way */
+.play-aura--out .play-aura__core, .play-aura--out .play-aura__wisp { animation: aura-flare-out 650ms cubic-bezier(.2, .8, .3, 1) forwards; }
+.play-aura--out .play-aura__flame { transform-origin: 50% 80%; animation: flame-out 480ms cubic-bezier(.2, .8, .3, 1) forwards; }
+@keyframes flame-out { 30% { opacity: 1; scale: 1.1 1.7; filter: brightness(2); } 100% { opacity: 0; scale: .6 2.4; } }
+@keyframes aura-flare-out { 0% { scale: 1; opacity: 1; filter: blur(calc(var(--s) * .14)) brightness(1); } 25% { scale: 1.5; opacity: 1; filter: blur(calc(var(--s) * .1)) brightness(2.2); } 100% { scale: 3; opacity: 0; filter: blur(calc(var(--s) * .5)) brightness(1); } }
+.play-aura__wave {
+  width: calc(var(--s) * 1.2); height: calc(var(--s) * 1.2); border-radius: 50%;
+  background: conic-gradient(from 0deg, #58C4DD, #5CD0B3, #F4D345, #D147BD, #9A72AC, #58C4DD);
+  -webkit-mask: radial-gradient(closest-side, transparent 80%, #000 90%, transparent 100%);
+  mask: radial-gradient(closest-side, transparent 80%, #000 90%, transparent 100%);
+  filter: blur(1px) brightness(1.3);
+  animation: aura-wave 700ms cubic-bezier(.1, .7, .3, 1) forwards;
+}
+@keyframes aura-wave { from { scale: .8; opacity: 1; rotate: 0deg; } to { scale: 5.5; opacity: 0; rotate: 120deg; } }
+.tl__play--burst { animation: play-burst 620ms cubic-bezier(.3, 1.8, .5, 1); }
+@keyframes play-burst { 0% { transform: scale(1); } 25% { transform: scale(.85); } 55% { transform: scale(1.22); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .play-aura > span, .play-aura__flame::before { animation: none !important; } }
+
+/* ---------------------------------------------------------------------------
+   The panes' edges (editor_controller watchPanes): a faint light round a pane pointed at, a little colour round the
+   one holding the focus (the code's cursor, the timeline's pick, a docs control). Drawn over the pane's edge, letting
+   clicks through. The code's focus fades out slowly once it's left (pane--fading), and comes straight back.
+   --------------------------------------------------------------------------- */
+.app__pane--code, .app__pane--docs { position: relative; }
+.app:not([data-view="home"]) :is(.app__pane--code, .app__pane--docs, .app__stage, .app__timeline)::after {
+  content: ""; position: absolute; inset: 0; z-index: 40; pointer-events: none; border-radius: 2px; opacity: 0;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1), inset 0 0 18px rgba(255, 255, 255, .025);
+  transition: opacity .25s ease, box-shadow .25s ease;
+}
+.app:not([data-view="home"]) :is(.app__pane--code, .app__pane--docs, .app__stage, .app__timeline):hover::after { opacity: 1; }
+.app:not([data-view="home"]) :is(.app__pane--code.pane--focus, .app__pane--docs:focus-within, .app__timeline.pane--focus)::after {
+  opacity: 1;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 38%, transparent), inset 0 0 22px color-mix(in srgb, var(--blue) 9%, transparent);
+  transition: opacity .15s ease, box-shadow .2s ease;
+}
+.app:not([data-view="home"]) :is(.app__pane--code.pane--focus:hover, .app__pane--docs:focus-within:hover, .app__timeline.pane--focus:hover)::after {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 50%, transparent), inset 0 0 26px color-mix(in srgb, var(--blue) 12%, transparent);
+}
+/* (the bar, and the save-failed choice hanging from it, above the panes' edges) */
+.app:not([data-view="home"]) .app__bar { z-index: 45; } /* (positioned: .app__bar, sticky when narrow) */
+.app:not([data-view="home"]) .app__pane--code.pane--fading::after { opacity: 0; transition: opacity 3s cubic-bezier(.4, 0, .8, .6); }
+@media (prefers-reduced-motion: reduce) { .app :is(.app__pane--code, .app__pane--docs, .app__stage, .app__timeline)::after { transition: none !important; } }

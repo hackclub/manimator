@@ -13,11 +13,17 @@
     only these open, and a ?view= for one of them opens home. The panes stay in the page for when they're back. %>
 <% shown_views = %w[home code docs] %>
 <% view_now = params[:view].presence_in(shown_views) || "home" %>
-<div class="app" data-controller="shell editor heartbeat" data-heartbeat-url-value="<%= heartbeat_path %>" data-view="<%= view_now %>"
+<div class="app<%= " app--loading" unless view_now == "home" %>" data-controller="shell editor heartbeat" data-heartbeat-url-value="<%= heartbeat_path %>" data-view="<%= view_now %>"
      data-editor-worker-value="<%= asset_path "workers/python_worker.js" %>" data-editor-manim-value="<%= asset_path "manim.py" %>" data-editor-tex-value="<%= asset_path "tex_paths.js" %>"
      data-editor-scenes-url-value="<%= scenes_path %>" data-editor-scene-value="<%= @scene&.to_json || "{}" %>"
      data-editor-scenes-value="<%= @scenes.map { |s| { id: s.id, name: s.name, edited_at: s.edited_at.iso8601, example: s.resettable? } }.to_json %>"
      data-action="keydown@window->editor#key shell:changed->editor#viewChanged editor:switched->heartbeat#ask shell:changed->heartbeat#ask docs-live:insert->editor#addRecipe">
+  <%# Over the editor until its first bake is in and drawn (editor_controller reveal): nothing underneath moves meanwhile %>
+  <% unless view_now == "home" %>
+    <%= render "shroud" %>
+  <% end %>
+  <%# The same again for each scene opened after (editor_controller shroud) %>
+  <template data-editor-target="shroud"><%= render "shroud" %></template>
   <dialog class="ship" data-editor-target="shipDialog">
     <form class="ship__form" method="dialog" data-action="submit->editor#ship:prevent">
       <h2 class="ship__title">Ship your video</h2>
@@ -148,11 +154,23 @@
     </section>
 
     <section class="app__timeline">
+      <%# The inspector: one bar, always there, its size fixed, where what's picked in the timeline shows its choices and
+          values (each menu docks into it: editor_controller dockMenu). Nothing picked: a hint. %>
+      <div class="tl__inspector tl__inspector--empty" data-editor-target="inspector">
+        <span class="tl__inspector-hint">Click a clip, a play or a row to see and change it here</span>
+      </div>
       <%# Two rows: the ruler (always in sight), then the lanes, which scroll; the ruler follows them sideways %>
       <div class="tl__frame" data-editor-target="tlFrame">
       <%# The zoom, level with the ruler above the lane names %>
       <div class="tl__corner" data-editor-target="corner">
         <input type="range" class="tl__zoom" min="0" max="100" step="any" aria-label="Timeline zoom" title="Timeline zoom" data-editor-target="zoom" data-action="input->editor#zoom">
+        <%# Folding rows with nothing in view (on unless turned off). Its chevrons meet while it's on (rows folded) and
+            part while it's off; pointed at, it shows what a click would make it (app.css .tl__fold--preview) %>
+        <button type="button" class="tl__fold" aria-label="Fold rows with nothing in view" aria-pressed="true" data-editor-target="fold" data-action="editor#toggleFold pointerenter->editor#foldEnter pointerleave->editor#foldLeave">
+          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+            <path class="tl__fold-top" d="M3 1.5 6 4.5 9 1.5"/><path class="tl__fold-bottom" d="M3 10.5 6 7.5 9 10.5"/>
+          </svg>
+        </button>
       </div>
       <div class="tl__rulerbox" data-editor-target="rulerBox" data-action="pointerdown->editor#scrub wheel->editor#rulerWheel:!passive">
         <div class="tl__strip" data-editor-target="strip">
@@ -163,13 +181,17 @@
         </div>
       </div>
       <div class="tl__names" data-editor-target="laneNames" data-action="pointermove->editor#peekTimeline pointerleave->editor#unpeekSoon wheel->editor#namesWheel:!passive pointerdown->editor#namesDown scroll->editor#namesScrolled"></div>
-      <div class="tl__body" data-editor-target="tlBody" data-action="scroll->editor#timelineScrolled">
+      <div class="tl__body" data-editor-target="tlBody" data-action="scroll->editor#timelineScrolled wheel->editor#bodyWheel:!passive">
         <div class="tl__track" data-editor-target="timeline" data-action="pointerdown->editor#scrub">
           <div class="tl__waits" data-editor-target="waits"></div>
           <div class="tl__lanes" data-editor-target="lanes" data-action="pointermove->editor#peekTimeline pointerleave->editor#unpeekSoon pointermove->editor#hoverSpot pointerleave->editor#unhoverSpot"></div>
           <div class="tl__head" data-editor-target="playhead"></div>
         </div>
       </div>
+      <%# The timeline's own scrollbars, always there (not the system's, which come and go): up and down at the far left,
+          beside the names; along at the bottom, under the lanes, where the timeline fades out (app.css) %>
+      <div class="tl__scroll tl__scroll--y" data-editor-target="vbar" data-axis="y" data-action="pointerdown->editor#barDown" aria-hidden="true"><div class="tl__thumb"></div></div>
+      <div class="tl__scroll tl__scroll--x" data-editor-target="hbar" data-axis="x" data-action="pointerdown->editor#barDown" aria-hidden="true"><div class="tl__thumb"></div></div>
       </div>
     </section>
 

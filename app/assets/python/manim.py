@@ -469,7 +469,7 @@ def _leaves(anim, t0, t1, groups=None, inside=None, depth=0):
     there of the innermost group it's in (None: in none)."""
     if isinstance(anim, AnimationGroup) and anim.animations and anim.max_end > 0:
         here = inside
-        if groups is not None:
+        if groups is not None and not getattr(anim, "_unwritten", False):
             here = len(groups)
             groups.append({"fn": getattr(anim, "_made_by", type(anim).__name__), "t0": t0, "t1": t1, "depth": depth,
                            "parent": inside, "lag_ratio": anim.group_lag})
@@ -602,6 +602,11 @@ class Mobject:
 
     def __len__(self):
         return len(self.submobjects)
+
+    def __bool__(self):
+        # As in manim, where a thing's length counts itself (if it's drawn) and its parts: `if circle:` is true, and
+        # only an empty group is false. (Here the length counts only the parts, which made every shape false.)
+        return bool(self.submobjects) or not isinstance(self, VGroup)
 
     def copy(self):
         new = _copy.deepcopy(self)
@@ -2691,6 +2696,17 @@ class ApplyMethod(Transform):
 
 
 class _FadeBase(Transform):
+    def __new__(cls, *mobjects, **kwargs):
+        # FadeOut(a, b, …) fades them all together, as manim's does (FadeOut(*self.mobjects) to clear the screen).
+        # Each gets a fade of its own, in an AnimationGroup the code doesn't write (so no group in the timeline, and a
+        # clip in each one's row), and each is taken off the scene when done; run_time is the whole fade's.
+        if len(mobjects) > 1:
+            run_time = kwargs.pop("run_time", None)
+            group = AnimationGroup(*(cls(m, **kwargs) for m in mobjects), run_time=run_time)
+            group._unwritten = True
+            return group
+        return super().__new__(cls)
+
     def __init__(self, mobject, shift=None, scale=1.0, target_position=None, **kwargs):
         self.shift_vec = _vec(shift) if shift is not None else np.zeros(3)
         self.scale_factor = scale
@@ -2727,6 +2743,12 @@ class FadeOut(_FadeBase):
 
     def create_target(self):
         return self.faded()
+
+    def clean_up(self, scene):
+        # Off the scene, and back as it was (as manim's FadeOut does): a later self.add(c) or FadeIn(c) shows it, not
+        # an invisible copy shifted wherever the fade took it
+        super().clean_up(scene)
+        self.interpolate_mobject(0)
 
     def label(self):
         return "FadeOut"

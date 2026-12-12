@@ -4,7 +4,7 @@ import { completeFromList } from "@codemirror/autocomplete"
 import { codeFolding, ensureSyntaxTree, LanguageSupport, syntaxTree, foldEffect, foldService, HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language"
 import { tags as t } from "@lezer/highlight"
 import { EditorState, Prec, RangeSet, StateEffect, StateField } from "@codemirror/state"
-import { Decoration, GutterMarker, gutterLineClass, keymap, ViewPlugin, WidgetType } from "@codemirror/view"
+import { BlockType, Decoration, GutterMarker, gutterLineClass, gutterWidgetClass, keymap, ViewPlugin, WidgetType } from "@codemirror/view"
 import { PART, partsOf } from "editor/parts"
 import { indentWithTab, redo, undo } from "@codemirror/commands"
 
@@ -13,11 +13,42 @@ const theme = EditorView.theme({
   "&": { height: "100%", color: "var(--ink)", backgroundColor: "var(--bg-raised)" },
   ".cm-scroller": { fontFamily: "var(--mono)", fontSize: "15px", lineHeight: "1.55" },
   ".cm-content": { caretColor: "var(--yellow)", padding: "14px 0" },
+  // (folded, little code may be left below a line: room for nearly a screen under the last, so a line near the end
+  // can still be followed up near the top (bringNear), and a strip at the very end can come three lines up off the
+  // bottom; --view-h: the scroller's height, kept by createEditor)
+  "&.cm-folds-on .cm-content": { paddingBottom: "max(calc(14px + 4.65em), calc(var(--view-h, 0px) - 3.1em))" },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--yellow)", borderLeftWidth: "2px" },
   "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection": { backgroundColor: "rgba(88, 196, 221, .22)" },
-  ".cm-gutters": { backgroundColor: "var(--bg-raised)", color: "var(--ink-faint)", border: "none", paddingLeft: "6px" },
+  // A shade darker than the code: the line numbers a column of their own
+  ".cm-gutters": { backgroundColor: "color-mix(in srgb, var(--bg-raised) 72%, #000)", color: "var(--ink-faint)", border: "none", paddingLeft: "0" },
+  ".cm-gutter:first-child .cm-gutterElement": { paddingLeft: "6px" }, // (on the elements, so a strip's runs to the edge)
   ".cm-activeLine": { backgroundColor: "rgba(255, 255, 255, .025)" },
   ".cm-activeLineGutter": { backgroundColor: "transparent", color: "var(--ink)" },
+  // A pip just right of the number of each line with something in the timeline (timelineLinesField): room is kept for
+  // it on every line, so the numbers don't shift as pips come and go. Brighter on the cursor's line.
+  ".cm-lineNumbers .cm-gutterElement": { position: "relative", paddingRight: "13px" },
+  ".cm-lineNumbers .cm-gutterElement.cm-tl-line::after": {
+    content: '""', position: "absolute", right: "4px", top: "calc(0.775em - 2.5px)", width: "5px", height: "5px",
+    borderRadius: "50%", backgroundColor: "color-mix(in srgb, var(--blue) 55%, transparent)", transition: "background-color .15s",
+  },
+  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line::after": { backgroundColor: "var(--blue)" },
+  // Coloured as what it's for in the timeline is (its clip's colour; a wait's grey; where a row's thing is made, white).
+  // Pointed at: bigger, full colour, a ring, a pointer (it picks that thing in the timeline: hooks.onPipClick).
+  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--blue::after": { backgroundColor: "color-mix(in srgb, var(--blue) 60%, transparent)" },
+  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--teal::after": { backgroundColor: "color-mix(in srgb, var(--teal) 60%, transparent)" },
+  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--purple::after": { backgroundColor: "color-mix(in srgb, var(--purple) 60%, transparent)" },
+  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--yellow::after": { backgroundColor: "color-mix(in srgb, var(--yellow) 60%, transparent)" },
+  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--muted::after": { backgroundColor: "color-mix(in srgb, var(--ink-muted) 60%, transparent)" },
+  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--ink::after": { backgroundColor: "color-mix(in srgb, var(--ink) 55%, transparent)" },
+  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--blue::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--blue.cm-tl-line--hot::after": { backgroundColor: "var(--blue)" },
+  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--teal::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--teal.cm-tl-line--hot::after": { backgroundColor: "var(--teal)" },
+  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--purple::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--purple.cm-tl-line--hot::after": { backgroundColor: "var(--purple)" },
+  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--yellow::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--yellow.cm-tl-line--hot::after": { backgroundColor: "var(--yellow)" },
+  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--muted::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--muted.cm-tl-line--hot::after": { backgroundColor: "var(--ink-muted)" },
+  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--ink::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--ink.cm-tl-line--hot::after": { backgroundColor: "var(--ink)" },
+  ".cm-lineNumbers .cm-gutterElement.cm-tl-line::after ": { transition: "background-color .15s, transform .15s, box-shadow .15s" },
+  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--hot": { cursor: "pointer" },
+  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--hot::after": { transform: "scale(1.6)", boxShadow: "0 0 0 2px rgba(255, 255, 255, .12)" },
   ".cm-matchingBracket, &.cm-focused .cm-matchingBracket": { backgroundColor: "rgba(244, 211, 69, .16)", outline: "none" },
   ".cm-foldPlaceholder": { backgroundColor: "var(--line)", border: "none", color: "var(--ink-muted)" },
   // A part's heading (editor/parts.js) as the story's code pane draws it: a row you open, its size beside it.
@@ -92,17 +123,39 @@ const marksField = StateField.define({
 // the way back the lines nearest grow back in ("grow"). null: nothing folded. An edit unfolds it all at once.
 const setFold = StateEffect.define()
 const FOLD_MS = 180 // app.css's cm-peek-shrink and cm-peek-grow animations take this long
+// A strip, one bar across the line numbers and the code (app.css .cm-peek-gap): its count at the left, where the
+// numbers are ("Reveal" slid in before it when the pointer rests on a row's, createEditor), its ⋯ at the right.
+// Fading in only when it's just been folded, not each time scrolling draws it again (stripsBornAt)
+let stripsBornAt = 0
+const linesWord = n => `${n} ${n === 1 ? "line" : "lines"}`
+function stripDOM(cls, words, reveal = false) {
+  const e = document.createElement("div")
+  e.className = `cm-peek-gap ${cls}`.trim()
+  if (performance.now() - stripsBornAt < 300) e.classList.add("cm-peek-gap--in")
+  const label = document.createElement("span")
+  label.className = "cm-peek-gap__label"
+  if (reveal) {
+    const verb = document.createElement("span")
+    verb.className = "cm-peek-gap__verb"
+    verb.textContent = "Reveal "
+    label.append(verb)
+  }
+  const count = document.createElement("span")
+  count.className = "cm-peek-gap__count"
+  count.textContent = words
+  label.append(count)
+  const dots = document.createElement("span")
+  dots.className = "cm-peek-gap__dots"
+  dots.textContent = "⋯"
+  e.append(label, dots)
+  return e
+}
 class FoldGapWidget extends WidgetType {
   constructor(count) { super(); this.count = count }
   eq(o) { return o.count === this.count }
   toDOM() {
-    const e = document.createElement("div")
-    e.className = "cm-peek-gap"
+    const e = stripDOM("", linesWord(this.count))
     e.setAttribute("aria-label", `${this.count} lines folded away for now`)
-    const dots = document.createElement("span")
-    dots.className = "cm-peek-gap__dots"
-    dots.textContent = "⋯"
-    e.append(dots, `${this.count} lines`)
     return e
   }
   get estimatedHeight() { return 22 }
@@ -134,10 +187,265 @@ const foldField = StateField.define({
   create: () => NO_FOLD,
   update(value, tr) {
     if (tr.docChanged) value = NO_FOLD
-    for (const e of tr.effects) if (e.is(setFold)) value = foldDecos(tr.state.doc, e.value)
+    for (const e of tr.effects) if (e.is(setFold)) {
+      if (e.value?.mode === "gap") stripsBornAt = performance.now()
+      value = foldDecos(tr.state.doc, e.value)
+    }
     return value
   },
   provide: f => [EditorView.decorations.from(f, v => v.deco), gutterLineClass.from(f, v => v.gutter)],
+})
+
+// The lines with something in the timeline (a play or wait, a clip, a row's thing made there): a pip by each one's
+// number. Kept in place through edits until the next run says again.
+const setTimelineLines = StateEffect.define()
+const TL_LINE = new GutterClass("cm-tl-line")
+const timelineLinesField = StateField.define({
+  create: () => RangeSet.empty,
+  update(value, tr) {
+    value = value.map(tr.changes)
+    for (const e of tr.effects) if (e.is(setTimelineLines)) value = e.value
+    return value
+  },
+  provide: f => gutterLineClass.from(f),
+})
+
+// The timeline's rows folded to what's in view (its fold toggle on): the code's lines that are only about rows folded
+// away fold too, each whole statement (a play over several lines, all of it), as "⋯ N lines" strips like a peek's.
+// Statements side by side fold as one, the blank lines and comments between them with them. The cursor's statement
+// never folds. Kept as the lines' places, moved along by edits, until the timeline says again.
+const setRowFolds = StateEffect.define()
+// h: a strip being opened (clicked: createEditor openStrip), as tall as it's got left, its words gone
+class RowGapWidget extends WidgetType {
+  constructor(count, h = null) { super(); this.count = count; this.h = h }
+  eq(o) { return o.count === this.count && o.h === this.h }
+  toDOM() { return this.dress(stripDOM("cm-row-gap", linesWord(this.count), true)) }
+  // The same strip with another count (lines scrolled out of it) or opening: changed as it is, so it doesn't fade in
+  // again and what's moving in it (the words going) carries on
+  updateDOM(dom) {
+    const count = dom.classList.contains("cm-row-gap") && dom.querySelector(".cm-peek-gap__count")
+    if (!count) return false
+    count.textContent = linesWord(this.count)
+    this.dress(dom)
+    return true
+  }
+  dress(e) {
+    e.setAttribute("aria-label", `${linesWord(this.count)} about timeline rows folded away`)
+    e.classList.toggle("cm-row-gap--leaving", this.h != null)
+    e.style.height = this.h == null ? "" : `${this.h}px`
+    e.style.opacity = this.h == null ? "" : String(Math.min(1, this.h / STRIP_H))
+    return e
+  }
+  get estimatedHeight() { return this.h ?? STRIP_H }
+  ignoreEvent() { return true } // (pressed: it opens, createEditor; not a place for the cursor)
+}
+// What's left of a strip while its last line comes out (rowFoldDraw): shrinking as the line grows, so the code
+// around them moves smoothly instead of the whole strip going at once
+const STRIP_H = 22 // (app.css .cm-peek-gap)
+const stubHeight = p => STRIP_H * Math.max(0, 1 - p[1] / (p[3] ?? p[1]))
+class RowStubWidget extends WidgetType {
+  constructor(h, leaving = false) { super(); this.h = h; this.leaving = leaving }
+  eq(o) { return o.h === this.h && o.leaving === this.leaving }
+  toDOM() {
+    const e = stripDOM("cm-row-stub", "1 line")
+    e.classList.remove("cm-peek-gap--in")
+    e.setAttribute("aria-hidden", "true")
+    return this.size(e)
+  }
+  size(e) {
+    e.style.height = `${this.h}px`
+    e.style.opacity = String(Math.min(1, this.h / STRIP_H))
+    e.classList.toggle("cm-row-gap--leaving", this.leaving) // (a strip opening: its words already gone)
+    return e
+  }
+  updateDOM(dom) { if (!dom.classList.contains("cm-row-stub")) return false; this.size(dom); return true }
+  get estimatedHeight() { return this.h }
+  ignoreEvent() { return false }
+}
+// The strips' height in all (rows folded, lines scrolled out of them so far): what scrolling into one changes, the
+// lines aside, for the code to be kept still across
+function stripsHeight(spans, opened, partial) {
+  let t = 0
+  for (const [a, b] of spans) {
+    let left = false
+    for (let n = a; n <= b && !left; n++) left = !opened.has(n) && n !== partial?.[0]
+    if (left) t += STRIP_H
+    else if (partial && partial[0] >= a && partial[0] <= b) t += stubHeight(partial)
+  }
+  return t
+}
+// A strip's place in the line numbers' column: the strip carried on across it (app.css .cm-gap-gutter)
+const GAP_GUTTER = new GutterClass("cm-gap-gutter")
+const STUB_GUTTER = new GutterClass("cm-gap-gutter cm-gap-gutter--stub")
+const gapGutter = gutterWidgetClass.of((view, widget) => (widget instanceof RowGapWidget || widget instanceof FoldGapWidget ? GAP_GUTTER : widget instanceof RowStubWidget ? STUB_GUTTER : null))
+// Lines scrolled out of the strips (the wheel over the code: revealRows): opened, all of each, and partly, a line
+// coming out ([line, height, "down" | "up"]: the strip below it, or above it)
+const revealRows = StateEffect.define()
+function openUp(spans, opened, partial) {
+  if (!opened.size && !partial) return spans
+  const out = []
+  for (const [a, b] of spans) {
+    let start = null
+    for (let n = a; n <= b + 1; n++) {
+      const shut = n <= b && !opened.has(n) && n !== partial?.[0]
+      if (shut && start == null) start = n
+      if (!shut && start != null) { out.push([start, n - 1]); start = null }
+    }
+  }
+  out.own = spans.own
+  return out
+}
+// The innermost function definition around a place in the code (a method of the scene), and what it is
+// (tree: the one ensureSyntaxTree parsed whole, so a helper far down is in it)
+function fnNodeAt(tree, at) {
+  for (let n = tree.resolveInner(at, 1); n; n = n.parent) if (n.name === "FunctionDefinition") return n
+  return null
+}
+function fnInfo(state, fn) {
+  const doc = state.doc, name = fn.getChild("VariableName")
+  let end = fn.to
+  while (end > fn.from && /\s/.test(state.sliceDoc(end - 1, end))) end--
+  return { name: name ? state.sliceDoc(name.from, name.to) : "", from: doc.lineAt(fn.from).number, to: doc.lineAt(end).number }
+}
+// The statement a line starts: its first and last line numbers
+function statementLines(state, n) {
+  const line = state.doc.line(n)
+  const at = line.from + (line.text.length - line.text.trimStart().length)
+  let node = syntaxTree(state).resolveInner(at, 1)
+  while (node.parent && !["Body", "Script"].includes(node.parent.name)) node = node.parent
+  if (!node.parent) return [n, n]
+  return [state.doc.lineAt(node.from).number, state.doc.lineAt(Math.max(node.from, node.to - 1)).number]
+}
+// keep: the other way about (the preview playing): every line folds but the statements given. The runs of lines
+// folded, [first, last], in order.
+// A run at the very top or bottom of the code, nothing but blank lines past it, isn't folded: a strip there would
+// part nothing from nothing, so its lines just stay
+function notAtEnds(doc, spans) {
+  const blank = n => !doc.line(n).text.trim()
+  const edge = ([a, b]) => {
+    let top = true, bottom = true
+    for (let n = 1; n < a && top; n++) top = blank(n)
+    for (let n = b + 1; n <= doc.lines && bottom; n++) bottom = blank(n)
+    return top || bottom
+  }
+  const out = spans.filter(s => !edge(s))
+  out.own = spans.own
+  return out
+}
+function rowFoldSpans(state, starts, keep = false) {
+  const doc = state.doc
+  if (!starts.length && !keep) return []
+  const cursor = doc.lineAt(state.selection.main.head).number
+  let spans
+  if (keep) {
+    // Each statement kept, with two lines more above and below it for context (faded: fade)
+    const kept = starts.map(p => statementLines(state, doc.lineAt(p).number)).sort((x, y) => x[0] - y[0])
+    const own = new Set(kept.flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => a + i)))
+    spans = []
+    let next = 1
+    for (const [a, b] of kept) { if (a - 2 > next) spans.push([next, a - 3]); next = Math.max(next, b + 3) }
+    if (next <= doc.lines) spans.push([next, doc.lines])
+    spans.own = own // (rowFoldDraw: the context lines fade, these don't)
+    return notAtEnds(doc, spans)
+  } else {
+    spans = starts.map(p => statementLines(state, doc.lineAt(p).number))
+      .filter(([a, b]) => cursor < a || cursor > b)
+      .sort((x, y) => x[0] - y[0])
+  }
+  const quiet = n => { const t = doc.line(n).text.trim(); return !t || t.startsWith("#") }
+  const merged = []
+  for (const [a, b] of spans) {
+    const last = merged[merged.length - 1]
+    let between = true
+    if (last) for (let n = last[1] + 1; n < a && between; n++) between = quiet(n) && n !== cursor
+    if (last && a <= last[1] + 1) last[1] = Math.max(last[1], b)
+    else if (last && between) last[1] = Math.max(last[1], b)
+    else merged.push([a, b])
+  }
+  return notAtEnds(doc, merged)
+}
+// The folds drawn: a strip over each run. Mid-change (anim: { shrink, grow }, [line, height] each), the lines going
+// shrink away where they are and the lines coming back grow in, as a peek's do (app.css), the strips over the rest.
+const ROW_SHRINK = new GutterClass("cm-peek-shrink"), ROW_GROW = new GutterClass("cm-peek-grow")
+function rowFoldDraw(doc, spans, anim = null, partial = null, stub = 0, opening = null) {
+  const moving = new Map()
+  for (const [n, h] of anim?.shrink ?? []) moving.set(n, ["cm-peek-shrink", h])
+  for (const [n, h] of anim?.grow ?? []) moving.set(n, ["cm-peek-grow", h])
+  const runs = []
+  for (const [a, b] of spans) {
+    let start = null
+    for (let n = a; n <= b + 1; n++) {
+      const still = n <= b && !moving.has(n)
+      if (still && start == null) start = n
+      if (!still && start != null) { runs.push([start, n - 1]); start = null }
+    }
+  }
+  const inOpening = (a, b) => opening && a >= opening.from && b <= opening.to
+  const deco = runs.map(([a, b]) => Decoration.replace({ widget: new RowGapWidget(b - a + 1, inOpening(a, b) ? opening.h : null), block: true }).range(doc.line(a).from, doc.line(b).to))
+  const gutter = []
+  // The context lines either side of what's kept, fading towards the strips (app.css .cm-row-fade)
+  if (spans.own) {
+    const shut = new Set(spans.flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => a + i)))
+    const faded = new Map()
+    const fade = (n, cls) => { if (n >= 1 && n <= doc.lines && !spans.own.has(n) && !shut.has(n) && !faded.has(n)) faded.set(n, cls) }
+    for (const [a, b] of spans) { fade(a - 1, "cm-row-fade cm-row-fade--down1"); fade(b + 1, "cm-row-fade cm-row-fade--up1") }
+    for (const [a, b] of spans) { fade(a - 2, "cm-row-fade cm-row-fade--down2"); fade(b + 2, "cm-row-fade cm-row-fade--up2") }
+    for (const [n, cls] of faded) {
+      if (moving.has(n)) continue
+      const from = doc.line(n).from
+      deco.push(Decoration.line({ class: cls }).range(from))
+      gutter.push(new GutterClass(cls).range(from))
+    }
+  }
+  // A line partly scrolled out of a strip: just as tall as it's come out so far, the rest of it still behind the strip
+  if (partial && partial[0] <= doc.lines && !moving.has(partial[0])) {
+    const [n, h, dir, full = h] = partial, from = doc.line(n).from, cls = `cm-row-reveal cm-row-reveal--${dir}`
+    deco.push(Decoration.line({ class: cls, attributes: { style: `height: ${h}px${dir === "up" ? `; --reveal-off: ${Math.min(0, h - full)}px` : ""}` } }).range(from))
+    gutter.push(new GutterClass(cls).range(from))
+    // (the strip's last line: what's left of the strip, on the side it's coming out of)
+    if (stub > 0.5) deco.push(Decoration.widget({ widget: new RowStubWidget(stub, !!inOpening(n, n)), block: true, side: dir === "down" ? 1 : -1 }).range(dir === "down" ? doc.line(n).to : from))
+  }
+  for (const [n, [cls, h]] of moving) {
+    if (n < 1 || n > doc.lines) continue
+    const from = doc.line(n).from
+    deco.push(Decoration.line({ class: cls, attributes: { style: `--peek-h: ${h}px` } }).range(from))
+    gutter.push((cls === "cm-peek-shrink" ? ROW_SHRINK : ROW_GROW).range(from))
+  }
+  return { deco: Decoration.set(deco, true), gutter: RangeSet.of(gutter, true) }
+}
+// spans: the runs folded, before any lines were scrolled out of them; shut: after (what's drawn as strips)
+const rowFoldField = StateField.define({
+  // (opening: a strip clicked open, { from, to, h, tag }: createEditor openStrip)
+  create: () => ({ starts: [], keep: false, spans: [], shut: [], opened: new Set(), partial: null, opening: null, deco: Decoration.none, gutter: RangeSet.empty }),
+  update(value, tr) {
+    let { starts, keep, opened, partial, opening } = value
+    let again = false, anim = null
+    if (tr.docChanged) { starts = starts.map(p => tr.changes.mapPos(p)); opened = new Set(); partial = null; opening = null; again = true }
+    for (const e of tr.effects) {
+      if (e.is(setRowFolds)) {
+        ({ starts, keep } = e.value)
+        anim = e.value.anim ?? null
+        if (!e.value.anim && !e.value.same) { opened = new Set(); partial = null; opening = null; stripsBornAt = performance.now() } // (new folds: what was scrolled out goes back)
+        again = true
+      }
+      if (e.is(revealRows)) { ({ opened, partial } = e.value); opening = e.value.opening ?? null; again = true }
+    }
+    if (!keep && tr.selection && tr.startState.doc.lineAt(tr.startState.selection.main.head).number !== tr.state.doc.lineAt(tr.state.selection.main.head).number) again = true
+    if (!again) return value
+    const spans = rowFoldSpans(tr.state, starts, keep)
+    if (partial && !spans.some(([a, b]) => partial[0] >= a && partial[0] <= b)) partial = null // (no longer folded)
+    const shut = openUp(spans, opened, partial)
+    // (the line coming out the last of its strip: what's left of the strip drawn beside it, shrinking)
+    const home = partial && spans.find(([a, b]) => partial[0] >= a && partial[0] <= b)
+    // (or, a strip being opened, what it's got left)
+    const opens = opening && partial && partial[0] >= opening.from && partial[0] <= opening.to
+    const stub = home && !shut.some(([a, b]) => a <= home[1] && b >= home[0]) ? (opens ? opening.h : stubHeight(partial)) : 0
+    return { starts, keep, spans, shut, opened, partial, opening, ...rowFoldDraw(tr.state.doc, shut, tr.docChanged ? null : anim, partial, stub, opening) }
+  },
+  // (folded: room under the last line for three more, so a strip at the very end can still come three lines up off
+  // the bottom before scrolling into it reveals lines, as one with code below it does)
+  provide: f => [EditorView.decorations.from(f, v => v.deco), gutterLineClass.from(f, v => v.gutter),
+    EditorView.editorAttributes.from(f, v => (v.spans.length ? { class: "cm-folds-on" } : {}))],
 })
 
 // An edit being considered (a timeline menu's choice, pointed at): shown as ghost text where it would go, the code
@@ -231,6 +539,36 @@ function releaseWidth(view) {
   glideLeft(view, max, () => { if (!g.held) c.style.minWidth = "" })
 }
 
+// manim's colour names, as the shim has them (manim.py), in rainbow order then the greys: a colour name in the code
+// scrubs along these (a shade's, _A to _E, along the colours that have that shade)
+const COLOR_HEX = {
+  RED: "#FC6255", ORANGE: "#FF862F", GOLD: "#F0AC5F", YELLOW: "#FFFF00", GREEN: "#83C167", TEAL: "#5CD0B3", BLUE: "#58C4DD",
+  DARK_BLUE: "#236B8E", PURPLE: "#9A72AC", PINK: "#D147BD", LIGHT_PINK: "#DC75CD", MAROON: "#C55F73", LIGHT_BROWN: "#CD853F",
+  DARK_BROWN: "#8B4513", WHITE: "#FFFFFF", LIGHT_GREY: "#BBBBBB", GREY: "#888888", DARK_GREY: "#444444", BLACK: "#000000",
+}
+const COLOR_RING = Object.keys(COLOR_HEX)
+const SHADES = {
+  RED: ["#F7A1A3", "#FF8080", "#FC6255", "#E65A4C", "#CF5044"], GOLD: ["#F7C797", "#F9B775", "#F0AC5F", "#E1A158", "#C78D46"],
+  YELLOW: ["#FFF1B6", "#FFEA94", "#FFFF00", "#F4D345", "#E8C11C"], GREEN: ["#C9E2AE", "#A6CF8C", "#83C167", "#77B05D", "#699C52"],
+  TEAL: ["#ACEAD7", "#76DDC0", "#5CD0B3", "#55C1A7", "#49A88F"], BLUE: ["#C7E9F1", "#9CDCEB", "#58C4DD", "#29ABCA", "#236B8E"],
+  PURPLE: ["#CAA3E8", "#B189C6", "#9A72AC", "#715582", "#644172"], MAROON: ["#ECABC1", "#EC92AB", "#C55F73", "#A24D61", "#94424F"],
+}
+for (const [b, hexes] of Object.entries(SHADES)) hexes.forEach((h, i) => { COLOR_HEX[`${b}_${"ABCDE"[i]}`] = h })
+// The colour name at a place: { from, to, text, ring (the names it scrubs along), index, gray (written GRAY) }
+function colorAt(view, pos) {
+  const line = view.state.doc.lineAt(pos)
+  for (const m of line.text.matchAll(/(?<![\w.])[A-Z][A-Z_]*(?!\w)/g)) {
+    const from = line.from + m.index, to = from + m[0].length
+    if (pos < from || pos > to) continue
+    const gray = m[0].includes("GRAY"), name = m[0].replace(/GRAY/g, "GREY")
+    if (!COLOR_HEX[name]) return null
+    const shade = name.match(/^([A-Z]+)_([A-E])$/)
+    const ring = shade ? Object.keys(SHADES).map(b => `${b}_${shade[2]}`) : COLOR_RING
+    const index = ring.indexOf(name)
+    return index < 0 ? null : { from, to, text: m[0], color: true, ring, index, gray }
+  }
+  return null
+}
 function numberAt(view, pos) {
   const line = view.state.doc.lineAt(pos)
   for (const m of line.text.matchAll(NUMBER)) {
@@ -296,16 +634,20 @@ function numberScrubber(onScrub, isLocked) {
       const view = this.view
       const pos = view.posAtCoords({ x, y })
       if (pos == null) return null
-      const num = numberAt(view, pos)
+      const num = numberAt(view, pos) ?? colorAt(view, pos)
       if (!num) return null
       const a = view.coordsAtPos(num.from, 1), b = view.coordsAtPos(num.to, -1)
       if (!a || !b || x < a.left - 2 || x > b.right + 2 || y < a.top - 2 || y > a.bottom + 2) return null
-      return { from: num.from, to: num.to }
+      return num.color ? { from: num.from, to: num.to, color: num } : { from: num.from, to: num.to }
     }
 
     // Right under the number, at least wide enough to grab
     place() {
       if (!this.num) return
+      // A colour's handle shows the colour (app.css .cm-scrub--color)
+      const c = this.num.color
+      this.dom.classList.toggle("cm-scrub--color", !!c)
+      if (c) this.dom.style.setProperty("--swatch", COLOR_HEX[c.ring[c.index]])
       const a = this.view.coordsAtPos(this.num.from, 1), b = this.view.coordsAtPos(this.num.to, -1)
       if (!a || !b) return this.hide()
       const box = this.view.dom.getBoundingClientRect()
@@ -326,11 +668,57 @@ function numberScrubber(onScrub, isLocked) {
       this.dom.hidden = true
     }
 
+    // A colour name: dragged sideways, it steps along the colours (COLOR_RING, or a shade's), a step every 14px; a click
+    // on a side steps once
+    dragColor(e) {
+      const view = this.view, c = this.num.color, x0 = e.clientX, from = this.num.from
+      let to = this.num.to, moved = false, at = c.index
+      const set = i => {
+        const k = ((i % c.ring.length) + c.ring.length) % c.ring.length
+        const next = c.gray ? c.ring[k].replace(/GREY/g, "GRAY") : c.ring[k]
+        at = k
+        if (next === view.state.sliceDoc(from, to)) return
+        holdWidth(view)
+        view.dispatch({ changes: { from, to, insert: next } })
+        to = from + next.length
+        this.num = { from, to, color: { ...c, index: k } }
+        this.place()
+        onScrub()
+      }
+      const move = ev => {
+        moved ||= Math.abs(ev.clientX - x0) > 2
+        if (moved) set(c.index + Math.round((ev.clientX - x0) / 14))
+      }
+      const up = ev => {
+        this.dom.removeEventListener("pointermove", move)
+        this.dom.removeEventListener("pointerup", up)
+        this.dom.removeEventListener("pointercancel", up)
+        if (!moved && ev.type === "pointerup") {
+          const r = this.dom.getBoundingClientRect()
+          set(at + (ev.clientX < r.left + r.width / 2 ? -1 : 1))
+        }
+        this.dragging = false
+        releaseWidth(view)
+        this.dom.classList.remove("cm-scrub--on")
+        document.body.classList.remove("scrubbing")
+        const over = document.elementFromPoint(ev.clientX, ev.clientY)
+        if (!this.dom.contains(over) && !this.numberUnder(ev.clientX, ev.clientY)) this.hideSoon()
+      }
+      try { this.dom.setPointerCapture(e.pointerId) } catch { /* not a live pointer */ }
+      this.dragging = true
+      this.dom.classList.add("cm-scrub--on")
+      document.body.classList.add("scrubbing")
+      this.dom.addEventListener("pointermove", move)
+      this.dom.addEventListener("pointerup", up)
+      this.dom.addEventListener("pointercancel", up)
+    }
+
     drag(e) {
       if (!this.num || isLocked() || e.button !== 0) return
       e.preventDefault()
       e.stopPropagation()
       const view = this.view
+      if (this.num.color) return this.dragColor(e)
       const text = view.state.sliceDoc(this.num.from, this.num.to)
       const decimals = text.includes(".") ? text.split(".")[1].length : 0
       const step = decimals ? 10 ** -decimals : 1
@@ -515,6 +903,10 @@ const GLIDE_MS = 200
 export function createEditor(parent, doc, hooks) {
   // A shipped video's code stays as it shipped: no typing, no scrubbing a number, no dragging a clip
   let locked = false
+  let timelineLines = { key: null, doc: null } // the pips last set, and on which text
+  const pipMarkers = {} // their gutter classes, one for each colour
+  let rowFolds = { key: null, doc: null } // the rows' folds last set, and on which text
+  const rowAnim = { raf: 0, timer: 0 } // their change easing in
   const extensions = [
         basicSetup,
         keymap.of([indentWithTab]),
@@ -530,6 +922,9 @@ export function createEditor(parent, doc, hooks) {
         syntaxHighlighting(highlight),
         marksField,
         foldField,
+        timelineLinesField,
+        rowFoldField,
+        gapGutter,
         previewField,
         partFolding,
         wrapIndented,
@@ -544,13 +939,355 @@ export function createEditor(parent, doc, hooks) {
   ]
   const view = new EditorView({ parent, state: EditorState.create({ doc, extensions }) })
 
+  // The wheel over the code's open lines, with strips about: instead of scrolling past a strip, it brings the lines
+  // folded in it out, one after another, as far as it's turned, the strip holding still and counting down, till it's
+  // empty and the code either side of it meets. Down: the strip below the lines under the pointer; up: the one above.
+  // Over a strip, or over the line numbers, it scrolls as ever. A big turn (a mouse wheel's notch) eases out over a
+  // few frames; a trackpad's is followed as it goes.
+  // Following what plays (bringNear) is one motion that keeps going while it plays, never stopping dead and starting
+  // again. Between plays the code drifts slowly the way the next play's line is (ride.ahead), paced to get there as
+  // that play starts, the line playing never going out of view. A line brought up near the top (followTo) springs
+  // there from that drift, speeding up the way it's already going, aimed at where the line is each frame (so folds
+  // changing on the way don't throw it off), and drifts on from there. Paused, it eases to a stop (coast). Your own
+  // scroll, or a click, stops it.
+  const ride = { raf: 0, n: null, seek: false, vel: 0, pos: null, last: 0, ahead: null, deadline: 0, until: 0, coast: false }
+  const GLIDE_EDGE = 4, DRIFT_MAX = 24, RIDE_ACC = 2600 // (px from the view's edge the playing line drifts to at most; px a second; px a second, a second)
+  const nearTop = n => (n == null || n < 1 || n > view.state.doc.lines ? 0 : lineTop(n)) - view.scrollDOM.getBoundingClientRect().top - view.defaultLineHeight * 1.5
+  const driftWant = t => {
+    // (kept in view: the play's own line, not the lines further up where what it plays on was made)
+    const doc = view.state.doc, n = ride.from ?? ride.n, a = ride.ahead
+    if (ride.coast || n == null || a == null || n > doc.lines || a > doc.lines) return 0
+    const box = view.scrollDOM.getBoundingClientRect()
+    const top = lineTop(n) - box.top, bottom = top + view.lineBlockAt(doc.line(n).from).height
+    const dir = Math.sign(lineTop(a) - lineTop(n))
+    const room = dir > 0 ? top - GLIDE_EDGE : dir < 0 ? box.height - GLIDE_EDGE - bottom : 0
+    if (room <= 0) return 0
+    // (as far as there's room in the time left; slowing, never stopping short, as the room runs out)
+    return dir * Math.min(DRIFT_MAX, room / Math.max(0.4, (ride.deadline - t) / 1000), room * 3)
+  }
+  const glideStop = () => { cancelAnimationFrame(ride.raf); ride.raf = 0; ride.vel = 0; ride.seek = false; rowAnim.follow = null }
+  const glideStep = t => {
+    ride.raf = 0
+    const sd = view.scrollDOM, dt = Math.min(0.05, Math.max(0, (t - ride.last) / 1000))
+    ride.last = t
+    // (its own place, to the fraction of a pixel, so a slow drift isn't rounded away; taken afresh if moved under it)
+    if (ride.pos == null || Math.abs(sd.scrollTop - ride.pos) > 3) ride.pos = sd.scrollTop
+    const vd = driftWant(t), max = sd.scrollHeight - sd.clientHeight
+    if (ride.seek) {
+      // (a spring to the line, its rest the drift: from the way it's going, critically damped)
+      // (speeding up no faster than RIDE_ACC, so it builds out of the drift instead of lurching off; slowing as it must)
+      const d = nearTop(ride.n), w = 7
+      let acc = w * w * d + 2 * w * (vd - ride.vel)
+      if (Math.sign(acc) === Math.sign(ride.vel) || Math.abs(ride.vel) < 1) acc = Math.sign(acc) * Math.min(Math.abs(acc), RIDE_ACC)
+      ride.vel += acc * dt
+      const stuck = (d > 0 && ride.pos >= max) || (d < 0 && ride.pos <= 0)
+      if (t > ride.until && !stuck) { ride.pos += d; ride.vel = vd }
+      if ((Math.abs(d) < 3 && Math.abs(ride.vel - vd) < 30) || stuck || t > ride.until) { ride.seek = false; rowAnim.follow = null }
+    } else ride.vel += (vd - ride.vel) * Math.min(1, dt * 3)
+    ride.pos = Math.max(0, Math.min(max, ride.pos + ride.vel * dt))
+    sd.scrollTop = ride.pos
+    if (!ride.seek && !vd && Math.abs(ride.vel) < 0.5) { glideStop(); return }
+    ride.raf = requestAnimationFrame(glideStep)
+  }
+  const glideOn = () => { if (!ride.raf) { ride.last = performance.now(); ride.pos = null; ride.raf = requestAnimationFrame(glideStep) } }
+  const followTo = n => {
+    ride.n = n
+    if (reduced()) { glideStop(); view.scrollDOM.scrollTop += nearTop(n); return }
+    ride.seek = true
+    // (time enough for the longest way at the speed-up allowed; past it, it finishes the way at once)
+    ride.until = performance.now() + Math.max(1500, 2000 * Math.sqrt(Math.abs(nearTop(n)) / RIDE_ACC) + 800)
+    rowAnim.follow = ride // (folds settling leave the code to it meanwhile: hold)
+    glideOn()
+  }
+  new ResizeObserver(() => view.dom.style.setProperty("--view-h", `${view.scrollDOM.clientHeight}px`)).observe(view.scrollDOM)
+  // (--gutter-w: how far a strip reaches left over the line numbers, to the code's edge: app.css .cm-peek-gap)
+  const gutters = view.dom.querySelector(".cm-gutters")
+  if (gutters) new ResizeObserver(() => {
+    view.dom.style.setProperty("--gutter-w", `${Math.max(0, view.contentDOM.getBoundingClientRect().left - gutters.getBoundingClientRect().left)}px`)
+  }).observe(gutters)
+  const stopFollow = glideStop
+  view.scrollDOM.addEventListener("wheel", stopFollow, { passive: true })
+  view.scrollDOM.addEventListener("pointerdown", stopFollow)
+  // A pip by a line number: pointed at, it lights what it's for in the timeline (hooks.onPipHover, then onPipLeave);
+  // pressed, it picks that (hooks.onPipClick), the cursor staying where it is. Its spot: the right of the number, where
+  // the pip is drawn (the room kept for it).
+  const pipAt = e => {
+    const g = e.target?.closest?.(".cm-lineNumbers .cm-gutterElement.cm-tl-line")
+    if (!g) return null
+    const r = g.getBoundingClientRect()
+    if (e.clientX < r.right - 15) return null
+    const block = view.lineBlockAtHeight(r.top + Math.min(r.height / 2, 11) - view.documentTop)
+    return { g, line: view.state.doc.lineAt(block.from).number }
+  }
+  let pipHot = null
+  const pipOff = () => {
+    if (!pipHot) return
+    pipHot.g.classList.remove("cm-tl-line--hot")
+    pipHot = null
+    hooks.onPipLeave?.()
+  }
+  // (CodeMirror redraws its gutter as it likes, taking the class off or the element away: put back on the line's)
+  const relight = () => {
+    if (!pipHot || (pipHot.g.isConnected && pipHot.g.classList.contains("cm-tl-line--hot"))) return
+    const doc = view.state.doc
+    if (pipHot.line > doc.lines) return pipOff()
+    const top = view.lineBlockAt(doc.line(pipHot.line).from).top + view.documentTop
+    const g = [...view.dom.querySelectorAll(".cm-lineNumbers .cm-gutterElement.cm-tl-line")].find(x => Math.abs(x.getBoundingClientRect().top - top) < 2)
+    if (!g) return pipOff()
+    pipHot.g = g
+    g.classList.add("cm-tl-line--hot")
+  }
+  new MutationObserver(relight).observe(view.dom.querySelector(".cm-gutters") ?? view.dom, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] })
+  view.dom.addEventListener("mousemove", e => {
+    const p = pipAt(e)
+    if (p && pipHot && p.line === pipHot.line) { if (p.g !== pipHot.g || !p.g.classList.contains("cm-tl-line--hot")) { pipHot.g = p.g; p.g.classList.add("cm-tl-line--hot") } return }
+    pipOff()
+    if (!p) return
+    pipHot = p
+    p.g.classList.add("cm-tl-line--hot")
+    hooks.onPipHover?.(p.line)
+  })
+  view.dom.addEventListener("mouseleave", pipOff)
+  view.dom.addEventListener("mousedown", e => {
+    const p = e.button === 0 && pipAt(e)
+    if (!p) return
+    e.preventDefault()
+    e.stopPropagation()
+    hooks.onPipClick?.(p.line)
+  }, true)
+  // A plain click into the code (not a drag selecting, nor a strip, a pip or a modifier's): where it put the cursor,
+  // for the timeline to pick that line's thing (editor_controller codeClicked)
+  let press = null
+  view.contentDOM.addEventListener("mousedown", e => {
+    press = e.button === 0 && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.closest?.(".cm-peek-gap") ? { x: e.clientX, y: e.clientY } : null
+  })
+  view.contentDOM.addEventListener("mouseup", e => {
+    const p = press
+    press = null
+    if (!p || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 4) return
+    // (a frame on: CodeMirror's placed the cursor by then)
+    requestAnimationFrame(() => {
+      const sel = view.state.selection.main
+      if (sel.empty) hooks.onCodeClick?.(view.state.doc.lineAt(sel.head).number, sel.head)
+    })
+  })
+  // A row's strip, the pointer come to rest on it (not passing over, nor scrolling): "Reveal" slides in before its
+  // count, and a press opens it (openStrip)
+  const bar = { el: null, timer: 0, wheelAt: 0, x: 0, y: 0 }
+  const barOff = () => {
+    clearTimeout(bar.timer)
+    bar.el?.classList.remove("cm-row-gap--hot")
+    bar.el = null
+  }
+  const barAt = (x, y) => document.elementFromPoint(x, y)?.closest?.(".cm-row-gap:not(.cm-row-gap--leaving)")
+  const barRest = g => {
+    if (bar.el && bar.el !== g) barOff()
+    if (!g || g.classList.contains("cm-row-gap--hot")) return
+    bar.el = g
+    clearTimeout(bar.timer)
+    bar.timer = setTimeout(() => {
+      if (bar.el === g && g.isConnected && barAt(bar.x, bar.y) === g) g.classList.add("cm-row-gap--hot")
+    }, 140)
+  }
+  // (scrolling: off till it stops, then whatever's under the pointer, if it's still)
+  const barCalm = e => {
+    barOff()
+    bar.x = e.clientX; bar.y = e.clientY
+    clearTimeout(bar.calm)
+    bar.calm = setTimeout(() => barRest(barAt(bar.x, bar.y)), 220)
+  }
+  view.dom.addEventListener("pointermove", e => {
+    if (e.pointerType !== "mouse") return
+    bar.x = e.clientX; bar.y = e.clientY
+    const g = e.target.closest?.(".cm-row-gap:not(.cm-row-gap--leaving)")
+    if (!g) return barOff()
+    if (bar.el === g && g.classList.contains("cm-row-gap--hot")) return
+    barRest(g)
+  })
+  view.dom.addEventListener("pointerleave", () => { clearTimeout(bar.calm); barOff() })
+  view.dom.addEventListener("mousedown", e => {
+    const g = e.button === 0 && e.target.closest?.(".cm-row-gap:not(.cm-row-gap--leaving)")
+    if (!g) return
+    e.preventDefault()
+    e.stopPropagation()
+    clearTimeout(bar.timer)
+    bar.el = null
+    g.classList.add("cm-row-gap--hot") // (a press before it came to rest: the words go from "Reveal …" all the same)
+    openStrip(g)
+  }, true)
+  const wheel = { pending: 0, raf: 0, x: 0, y: 0 }
+  // The lines scrolling has brought out of strips, in order, each with the way it came ({ line, dir }): scrolling back
+  // the other way in the same block of code puts them back in, the last out first
+  const run = { lines: [] }
+  const allShut = () => view.state.field(rowFoldField).shut
+  const lineUnder = (x, y) => {
+    const pos = view.posAtCoords({ x, y }, false)
+    return pos == null ? null : view.state.doc.lineAt(pos).number
+  }
+  const stripEl = ([a, b]) => {
+    for (const g of view.dom.querySelectorAll(".cm-row-gap")) {
+      try { const n = view.state.doc.lineAt(view.posAtDOM(g)).number; if (n >= a && n <= b) return g } catch { /* not drawn */ }
+    }
+    return null
+  }
+  const fullHeight = (n, guess) => {
+    const el = view.contentDOM.querySelector(".cm-line.cm-row-reveal")
+    if (!el) return guess
+    try { if (view.state.doc.lineAt(view.posAtDOM(el)).number !== n) return guess } catch { return guess }
+    // (its height cut short: what it would be, its padding and the offset an "up" line's shown by left out)
+    const off = el.classList.contains("cm-row-reveal--up") ? parseFloat(el.style.getPropertyValue("--reveal-off")) || 0 : 0
+    return Math.max(view.defaultLineHeight, el.scrollHeight - off)
+  }
+  const reveal = dy => {
+    finishOpen() // (a strip opening: open at once, the scroll's from there)
+    const doc = view.state.doc, shut = allShut(), sd = view.scrollDOM
+    const n = lineUnder(wheel.x, wheel.y)
+    if (n == null || shut.some(([a, b]) => n >= a && n <= b)) { sd.scrollTop += dy; return }
+    const box = sd.getBoundingClientRect(), lh = view.defaultLineHeight
+    const { spans, opened, partial } = view.state.field(rowFoldField)
+    const down = dy > 0
+    // (How much the strips' height changes going to these. A line coming out downwards pushes the code above it up as
+    // far as it grows, which is the scroll, the strip shrinking under it drawing the code below up after it; one
+    // coming out upwards the other way about, the scroll taking up the strip's shrinking so the code below keeps pace)
+    const change = (o, p) => stripsHeight(spans, o, p) - stripsHeight(spans, opened, partial)
+    // (The block of code the pointer's in: lines with no strip between them and it)
+    // (a strip's last line part way out, what's left of the strip beside it still parts the code either side)
+    const home = partial && spans.find(([a, b]) => partial[0] >= a && partial[0] <= b)
+    const wall = home && !shut.some(([a, b]) => a <= home[1] && b >= home[0]) ? partial[0] + (partial[2] === "down" ? 0.5 : -0.5) : null
+    const sameBlock = l => !shut.some(([a, b]) => b >= Math.min(l, n) && a <= Math.max(l, n)) && (wall == null || wall < Math.min(l, n) || wall > Math.max(l, n))
+    // A line part way out in another block: out the rest of the way first (so it doesn't snap back in), the code
+    // holding still, and taken back as this scroll's
+    if (partial && !sameBlock(partial[0])) {
+      const o = new Set(opened).add(partial[0]), d = change(o, null)
+      view.dispatch({ effects: revealRows.of({ opened: o, partial: null }) })
+      run.lines.push({ line: partial[0], dir: partial[2] })
+      // (the code under the pointer held still: below the line, it moves by the line's growth and the strip's going)
+      if (n > partial[0]) sd.scrollTop += (partial[3] ?? lh) - partial[1] + d
+      return reveal(dy)
+    }
+    // Turned back with a line part way out (in this block): it goes back in first, the strip holding still
+    if (partial && (partial[2] === "down") !== down && sameBlock(partial[0])) {
+      const take = Math.min(Math.abs(dy), partial[1]), h = partial[1] - take
+      const p = h > 0 ? [partial[0], h, partial[2], partial[3]] : null, d = change(opened, p)
+      view.dispatch({ effects: revealRows.of({ opened, partial: p }) })
+      sd.scrollTop += partial[2] === "down" ? -take : d
+      const rest = Math.abs(dy) - take
+      if (rest > 0) reveal(down ? rest : -rest)
+      return
+    }
+    // Turned back: the lines brought out go back in, the last first, the strip holding still as they go (lines the
+    // folds have since let go of, or opened afresh, aren't this scroll's to take back)
+    run.lines = run.lines.filter(r => opened.has(r.line))
+    // (and only one still on screen, or nearly: not one scrolled far away, which would eat the scroll unseen)
+    const near = l => { const b = view.lineBlockAt(doc.line(l).from), t = sd.scrollTop; return b.bottom > t - lh * 2 && b.top < t + sd.clientHeight + lh * 2 }
+    const k = run.lines.findLastIndex(r => (r.dir === "down") !== down && sameBlock(r.line) && near(r.line))
+    if (k >= 0) {
+      const { line: back, dir: was } = run.lines.splice(k, 1)[0], nextOpened = new Set(opened)
+      nextOpened.delete(back)
+      const full = Math.max(lh, view.lineBlockAt(doc.line(back).from).height)
+      const take = Math.min(Math.abs(dy), full), h = full - take
+      const p = h > 0 ? [back, h, was, full] : null, d = change(nextOpened, p)
+      view.dispatch({ effects: revealRows.of({ opened: nextOpened, partial: p }) })
+      sd.scrollTop += was === "down" ? -take : d
+      const rest = Math.abs(dy) - take
+      if (rest > 0) reveal(down ? rest : -rest)
+      return
+    }
+    // The strips with the line coming out of one still counted in it
+    const runs = openUp(spans, opened, null)
+    // (the pointer on the line coming out, or on what's left of its strip: that strip still, not the next)
+    const pr = partial && partial[0] === n && partial[2] === (down ? "down" : "up") && runs.find(([a, b]) => n >= a && n <= b)
+    const at = pr ? (down ? pr[0] - 1 : pr[1] + 1) : n
+    const strip = down ? runs.find(([a]) => a > at) : runs.findLast(([, b]) => b < at)
+    const el = strip && stripEl(strip)
+    // (its last line part way out: no strip drawn any more, but it's still coming out of it)
+    const inPartial = strip && partial && partial[2] === (down ? "down" : "up") && partial[0] >= strip[0] && partial[0] <= strip[1]
+    if (!el && !inPartial) { sd.scrollTop += dy; return }
+    // Scrolled as ever till the strip, and three lines of the code past it, are in view (as far as it'll scroll),
+    // the rest of the turn into it. A strip at the very end (or start) has no code past it: it comes to the bottom
+    // (top) edge and stays there as its lines come out.
+    const edge = down ? strip[1] >= doc.lines : strip[0] <= 1
+    const r = el?.getBoundingClientRect()
+    // (Three lines as they're drawn, a wrapped one as tall as it is: their far edge. Fewer before another strip:
+    // that strip too, so the block past is all in view, to be scrolled over next instead)
+    const far = () => {
+      if (edge) return down ? r.bottom : r.top
+      let m = down ? strip[1] : strip[0], k = 0, walled = false
+      while (k < 3) {
+        const next = m + (down ? 1 : -1)
+        if (next < 1 || next > doc.lines) break
+        if (runs.some(([a, b]) => next >= a && next <= b)) { walled = true; break }
+        m = next; k++
+      }
+      if (!k) return down ? r.bottom : r.top
+      const b = view.lineBlockAt(doc.line(m).from)
+      return down ? b.bottom + view.documentTop + (walled ? STRIP_H : 0) : b.top + view.documentTop - (walled ? STRIP_H : 0)
+    }
+    const room = down ? sd.scrollHeight - sd.clientHeight - sd.scrollTop : sd.scrollTop
+    const free = el ? Math.min(Math.max(0, room), Math.max(0, down ? far() - box.bottom : box.top - far())) : 0
+    let left = Math.abs(dy)
+    const plain = Math.min(left, free)
+    if (plain) { sd.scrollTop += down ? plain : -plain; left -= plain }
+    if (!left) return
+    const dir = down ? "down" : "up"
+    let line = down ? strip[0] : strip[1]
+    const same = partial && partial[0] === line && partial[2] === dir
+    let h = same ? partial[1] : 0
+    // A line's whole height (wrapped, it's more than one): measured on the line part way out, else a line's
+    let full = same ? fullHeight(line, partial[3] ?? lh) : lh
+    const nextOpened = new Set(opened)
+    let into = 0, rest = left
+    while (rest > 0) {
+      const take = Math.min(rest, full - h)
+      h += take; rest -= take; into += take
+      if (h < full) break
+      nextOpened.add(line); run.lines.push({ line, dir }); h = 0; full = lh
+      line += down ? 1 : -1
+      if (line < strip[0] || line > strip[1]) break // all out: the strip's gone, the code either side met
+    }
+    const inStrip = line >= strip[0] && line <= strip[1]
+    const p = inStrip && h > 0 ? [line, h, dir, full] : null, d = change(nextOpened, p)
+    view.dispatch({ effects: revealRows.of({ opened: nextOpened, partial: p }) })
+    // Down: the lines coming out push the strip down, so the code goes up as far (the strip holding still). Up: they
+    // push the code under them down, which is the scroll. What's left once the strip's gone scrolls as ever.
+    // (A strip at the very end short of the bottom edge rides down to it first, the lines coming out pushing it; at
+    // the very start, below the top edge, it rides up to it)
+    const gap = edge && r ? (down ? box.bottom - r.bottom : r.top - box.top) : 0
+    if (down) sd.scrollTop += Math.max(0, into - Math.max(0, gap))
+    else sd.scrollTop += d + (gap > 0 ? Math.min(into, gap) : 0)
+    if (rest > 0) sd.scrollTop += down ? rest : -rest
+  }
+  const drain = () => {
+    wheel.raf = 0
+    const p = wheel.pending
+    const step = Math.abs(p) <= 24 ? p : p * 0.3
+    wheel.pending -= step
+    if (Math.abs(wheel.pending) < 0.5) wheel.pending = 0
+    reveal(step)
+    if (wheel.pending) wheel.raf = requestAnimationFrame(drain)
+  }
+  view.scrollDOM.addEventListener("wheel", e => {
+    barCalm(e)
+    finishOpen() // (a strip opening: open at once, the wheel's from there)
+    const rf = view.state.field(rowFoldField)
+    if ((!rf.shut.length && !rf.partial && !run.lines.length) || e.ctrlKey || e.target.closest?.(".cm-gutters") || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
+    const n = lineUnder(e.clientX, e.clientY)
+    if (n == null || allShut().some(([a, b]) => n >= a && n <= b)) return // over a strip: as ever
+    e.preventDefault()
+    const dy = e.deltaY * (e.deltaMode === 1 ? view.defaultLineHeight : e.deltaMode === 2 ? view.scrollDOM.clientHeight : 1)
+    if (Math.sign(dy) !== Math.sign(wheel.pending)) wheel.pending = 0
+    wheel.pending += dy
+    wheel.x = e.clientX; wheel.y = e.clientY
+    if (!wheel.raf) wheel.raf = requestAnimationFrame(drain)
+  }, { passive: false })
+
   let marks = { playing: null, hover: null, error: null, value: null }
   let glide = null // a scrollTo in progress
   // A peek's fold ({ anchor, target, from, to }: the line kept still, the line peeked at, the lines folded away), and
   // its animation ({ raf }) while one runs
   let fold = null, foldAnim = null
   const nowDoc = () => view.state.doc
-  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches
+  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches || !!view.dom.closest(".app--loading") // (under the loading shroud: nothing seen moving)
   // A line's top on screen: where it's drawn, or where CodeMirror's heights put it if it isn't (yet)
   const lineTop = n => {
     const from = nowDoc().line(n).from
@@ -568,6 +1305,84 @@ export function createEditor(parent, doc, hooks) {
     const now = y == null ? null : lineTop(n)
     if (now != null && Math.abs(now - y) > 0.5) view.scrollDOM.scrollTop += now - y
   }
+  // A row's strip pressed: all its lines come out over a moment, as if scrolled out of it very fast, the strip
+  // shrinking away as they do and its words sliding off left. The code on one side holds still and they grow out
+  // the other way: the side the cursor's on (the code in use), or else the playing line's, or else they grow into
+  // the bigger part of the pane (a strip in its top half opens downwards). One at the very end opens upwards
+  // only if there's code below to hold: never, so downwards.
+  let opening = null
+  const finishOpen = () => {
+    const o = opening
+    if (!o) return
+    opening = null
+    cancelAnimationFrame(o.raf)
+    const f = view.state.field(rowFoldField)
+    if (f.opening?.tag !== o.tag) return // (the folds changed under it: theirs now)
+    const opened = new Set(f.opened)
+    for (let k = o.a; k <= o.b; k++) opened.add(k)
+    if (f.partial) opened.add(f.partial[0])
+    view.dispatch({ effects: revealRows.of({ opened, partial: null }) })
+    if (o.anchor) keepAt(o.anchor, o.y)
+  }
+  const openStrip = g => {
+    finishOpen()
+    // (the wheel's last turn still easing out: done with, or it'd take the opening over half way)
+    cancelAnimationFrame(wheel.raf)
+    wheel.raf = 0
+    wheel.pending = 0
+    const doc = view.state.doc, f0 = view.state.field(rowFoldField)
+    let n
+    try { n = doc.lineAt(view.posAtDOM(g)).number } catch { return }
+    const strip = f0.shut.find(([a, b]) => n >= a && n <= b)
+    if (!strip) return
+    const [a, b] = strip, sd = view.scrollDOM, box = sd.getBoundingClientRect(), r = g.getBoundingClientRect()
+    const outside = l => l != null && l >= 1 && l <= doc.lines && (l < a || l > b) ? l : null
+    const by = outside(view.hasFocus ? doc.lineAt(view.state.selection.main.head).number : null) ?? outside(marks.playing)
+    let down = by != null ? by < a : (r.top + r.bottom) / 2 < box.top + box.height / 2
+    if (b >= doc.lines) down = true
+    const anchor = down ? (a > 1 ? a - 1 : null) : b + 1
+    const y = anchor ? lineTop(anchor) : null
+    const opened = new Set(f0.opened)
+    if (f0.partial) opened.add(f0.partial[0]) // (a line part way out elsewhere: out the rest of the way first)
+    const all = () => { for (let k = a; k <= b; k++) opened.add(k) }
+    if (reduced()) {
+      all()
+      view.dispatch({ effects: revealRows.of({ opened, partial: null }) })
+      if (anchor) keepAt(anchor, y)
+      return
+    }
+    const lh = view.defaultLineHeight
+    // How far they come out in the time: as far as the pane has room for on that side (the rest past its edge,
+    // unseen, at once at the end); the time from that, a big strip a little longer
+    const room = Math.max(lh, down ? box.bottom - r.top : r.bottom - box.top)
+    const dist = Math.min((b - a + 1) * lh, room + lh)
+    const ms = Math.min(520, Math.max(260, 200 + dist * 0.4))
+    const order = Array.from({ length: b - a + 1 }, (_, i) => (down ? a + i : b - i))
+    const hs = new Map()
+    const o = opening = { a, b, anchor, y, tag: {}, raf: 0 }
+    const t0 = performance.now()
+    const frame = () => {
+      if (opening !== o) return
+      const f = view.state.field(rowFoldField)
+      if (o.started && f.opening?.tag !== o.tag) { opening = null; return } // (the folds changed under it)
+      const p = Math.min(1, (performance.now() - t0) / ms)
+      const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2
+      const want = dist * e
+      if (p >= 1 || want >= room + lh) return finishOpen()
+      const now = new Set(opened)
+      let acc = 0, i = 0
+      while (i < order.length && acc + (hs.get(order[i]) ?? lh) <= want) { acc += hs.get(order[i]) ?? lh; now.add(order[i]); i++ }
+      const k = order[i], full = hs.get(k) ?? lh
+      const partial = k != null && want - acc > 0.5 ? [k, want - acc, down ? "down" : "up", full] : null
+      view.dispatch({ effects: revealRows.of({ opened: now, partial, opening: { from: a, to: b, h: STRIP_H * (1 - e), tag: o.tag } }) })
+      if (partial && !hs.has(k)) hs.set(k, fullHeight(k, lh)) // (wrapped: taller than a line; known from now)
+      o.started = true
+      if (anchor) keepAt(anchor, y)
+      o.raf = requestAnimationFrame(frame)
+    }
+    frame()
+  }
+
   const stopFoldAnim = () => {
     if (foldAnim) { cancelAnimationFrame(foldAnim.raf); clearTimeout(foldAnim.timer) }
     foldAnim = null
@@ -590,6 +1405,136 @@ export function createEditor(parent, doc, hooks) {
   }
   return {
     view,
+    // Line numbers (1-based) with something in the timeline: a pip by each
+    // (each a number, or [line, kind]: the colour its pip is, blue teal purple yellow muted or ink)
+    setTimelineLines(lines) {
+      const doc = view.state.doc
+      const kinds = new Map()
+      for (const x of lines) { const [n, k] = Array.isArray(x) ? x : [x, null]; if (n >= 1 && n <= doc.lines && !kinds.get(n)) kinds.set(n, k) }
+      const at = [...kinds.keys()].sort((a, b) => a - b)
+      const key = at.map(n => `${n}${kinds.get(n) ?? ""}`).join(",")
+      if (key === timelineLines.key && doc === timelineLines.doc) return // (an edit since moves them: sent again)
+      timelineLines = { key, doc }
+      const marker = k => (k ? (pipMarkers[k] ??= new GutterClass(`cm-tl-line cm-tl-line--${k}`)) : TL_LINE)
+      view.dispatch({ effects: setTimelineLines.of(RangeSet.of(at.map(n => marker(kinds.get(n)).range(doc.line(n).from)))) })
+    },
+    // The pip a pointer event is on (its line), or null: hooks.onPipHover/onPipClick
+    pipAt(e) { return pipAt(e)?.line ?? null },
+    // Line numbers (1-based) of statements only about timeline rows folded away: folded in the code too ([]: none).
+    // keep: instead, the only statements left open (the preview playing), all else folded. As the folds change, the
+    // code moves as little as it can: of the lines on screen that stay open, the one nearest the middle stays where
+    // it is. follow: a line then brought into view, smoothly, if it isn't (the play playing).
+    setRowFolds(lines, { keep = false, follow = null } = {}) {
+      finishOpen() // (a strip opening: open first, so what changes now is measured from there)
+      const doc = view.state.doc
+      const at = [...new Set(lines)].filter(n => n >= 1 && n <= doc.lines).sort((a, b) => a - b)
+      const key = `${keep}|${at.join(",")}`
+      if (key === rowFolds.key && doc === rowFolds.doc) return
+      rowFolds = { key, doc }
+      clearTimeout(rowAnim.timer)
+      cancelAnimationFrame(rowAnim.raf)
+      // Where each line on screen is now
+      const box = view.scrollDOM.getBoundingClientRect()
+      const before = new Map()
+      for (const b of view.viewportLineBlocks) {
+        if (b.type !== BlockType.Text) continue
+        const c = view.coordsAtPos(b.from, 1)
+        if (c && c.bottom > box.top && c.top < box.bottom) before.set(doc.lineAt(b.from).number, c.top)
+      }
+      const starts = at.map(n => doc.line(n).from)
+      // What changes: lines on screen now that fold (each shrinks from its height), and lines folded now that open
+      // (those in a strip on screen, a paneful from it, grow to a line's height). The rest just change.
+      const was = new Set(view.state.field(rowFoldField).shut.flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => a + i)))
+      const spans = rowFoldSpans(view.state, starts, keep)
+      const will = new Set(spans.flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => a + i)))
+      const shrink = [], grow = []
+      if (!reduced()) {
+        for (const n of before.keys()) if (will.has(n) && !was.has(n)) shrink.push([n, view.lineBlockAt(doc.line(n).from).height])
+        const lh = view.defaultLineHeight, room = Math.ceil(box.height / lh) + 4
+        for (const g of view.dom.querySelectorAll(".cm-row-gap")) {
+          const r = g.getBoundingClientRect()
+          if (r.bottom < box.top || r.top > box.bottom) continue
+          const first = doc.lineAt(view.posAtDOM(g)).number
+          for (let n = first, k = 0; was.has(n) && k < room; n++) if (!will.has(n)) { grow.push([n, lh]); k++ }
+        }
+      }
+      // The one to keep still: on screen before and open after, nearest the middle; held there each frame as the
+      // lines around it shrink and grow
+      const mid = box.top + box.height / 2
+      let anchor = null, near = Infinity
+      for (const [n, y] of before) if (!will.has(n) && Math.abs(y - mid) < near) { near = Math.abs(y - mid); anchor = [n, y] }
+      // (not while a line's being brought up: followTo; after, held where that left it, not snapped back to before)
+      let followed = false
+      const hold = () => {
+        if (!anchor) return
+        if (rowAnim.follow) { followed = true; return }
+        if (followed) { followed = false; anchor = [anchor[0], lineTop(anchor[0])] }
+        keepAt(...anchor)
+      }
+      const settle = () => {
+        if (follow && follow <= view.state.doc.lines && !inView(follow, 24)) {
+          const r = view.scrollDOM.getBoundingClientRect()
+          const top = view.scrollDOM.scrollTop + (lineTop(follow) - r.top) - r.height / 3
+          view.scrollDOM.scrollTo({ top: Math.max(0, top), behavior: reduced() ? "auto" : "smooth" })
+        }
+      }
+      if (!shrink.length && !grow.length) {
+        view.dispatch({ effects: setRowFolds.of({ starts, keep }) })
+        hold()
+        return settle()
+      }
+      view.dispatch({ effects: setRowFolds.of({ starts, keep, anim: { shrink, grow } }) })
+      hold()
+      const end = performance.now() + FOLD_MS + 20
+      const frame = () => { hold(); if (performance.now() < end) rowAnim.raf = requestAnimationFrame(frame) }
+      rowAnim.raf = requestAnimationFrame(frame)
+      rowAnim.timer = setTimeout(() => {
+        cancelAnimationFrame(rowAnim.raf)
+        if (view.state.doc !== doc) return
+        view.dispatch({ effects: setRowFolds.of({ starts, keep }) })
+        hold()
+        if (typeof view.measure === "function") view.measure()
+        hold()
+        settle()
+      }, FOLD_MS + 20) // (on a timer: a tab not drawing still gets there)
+    },
+    // Lines (1-based) of what's playing. The one followed: the highest of them from the top of the view down (else,
+    // all of them above it, the highest of all). Left where it is while it's in view and well above the bottom; once
+    // it's off, or its bottom edge is getting near the bottom (a head start, three lines out), the code scrolls it up
+    // near the top, so what plays after it comes up below it with no scrolling. Checked once the folds now changing
+    // have settled.
+    // Stops following (bringNear): one waiting to check, and one gliding there. (The code's in use: the controller's
+    // codeIn.)
+    stopFollowing() {
+      clearTimeout(rowAnim.near)
+      stopFollow()
+    },
+    // Not playing: the drift eases to a stop
+    // (a line being brought up too: no longer aimed at, it eases out as it's going, folds changing now held still)
+    coast() { ride.coast = true; ride.ahead = null; if (ride.seek) { ride.seek = false; rowAnim.follow = null } },
+    // ahead: the next play's line and how long till it starts, drifted towards meanwhile, and this play's own line
+    // ({ line, ms, from })
+    bringNear(lines, ahead = null) {
+      clearTimeout(rowAnim.near)
+      if (!lines.some(n => n >= 1 && n <= view.state.doc.lines)) return
+      ride.coast = false
+      ride.ahead = ahead?.line ?? null
+      ride.from = ahead?.from ?? null
+      ride.deadline = performance.now() + (ahead?.ms ?? 0)
+      rowAnim.near = setTimeout(() => {
+        const doc = view.state.doc
+        const at = [...new Set(lines.filter(n => n >= 1 && n <= doc.lines))].sort((a, b) => a - b)
+        if (!at.length) return
+        const box = view.scrollDOM.getBoundingClientRect(), lh = view.defaultLineHeight
+        const top = n => lineTop(n) - box.top
+        const n = at.find(k => top(k) >= -1) ?? at[0]
+        const y = top(n), bottom = y + view.lineBlockAt(doc.line(n).from).height
+        ride.n = n
+        // in view, well above the bottom: drifts on (a line still being brought up no longer aimed at: eases into it)
+        if (y >= -1 && bottom <= box.height - lh * 3) { if (ride.seek) { ride.seek = false; rowAnim.follow = null } if (!reduced()) glideOn(); return }
+        followTo(n)
+      }, FOLD_MS + 40)
+    },
     get code() {
       return view.state.doc.toString()
     },
@@ -838,29 +1783,23 @@ export function createEditor(parent, doc, hooks) {
     // The self.play(...) a line belongs to, if another animation can join it: a play in construct(), straight in it or
     // inside a loop or other block there (then an animation joined to it plays in every turn). Not one in a helper
     // function, where construct()'s names aren't there to use. { why } if it can't be joined.
+    // A play in a helper method construct() calls counts too ({ helper: functionAt's }): what's joined to it there
+    // has to be a name the helper has (the timeline checks: namedIn).
     playAt(line) {
       const state = view.state, doc = state.doc
-      if (!(line >= 1 && line <= doc.lines)) return { why: "it isn't in construct()" }
-      const tree = ensureSyntaxTree(state, doc.length, 500)
-      let body = null
-      tree?.iterate({
-        enter: node => {
-          if (body) return false
-          if (node.name !== "FunctionDefinition") return
-          const name = node.node.getChild("VariableName")
-          if (name && state.sliceDoc(name.from, name.to) === "construct") body = node.node.getChild("Body")
-        },
-      })
-      if (!body) return { why: "there's no construct()" }
+      if (!(line >= 1 && line <= doc.lines)) return { why: "it isn't in a function" }
+      const tree = ensureSyntaxTree(state, doc.length, 500) ?? syntaxTree(state)
       const l = doc.line(line)
       const at = l.from + l.text.length - l.text.trimStart().length
-      if (at < body.from || at > body.to) return { why: "that play is in a helper, not in construct()" }
-      // The innermost statement the line starts, inside any loop or block; not one in a function defined in construct()
+      const fn = fnNodeAt(tree, at)
+      const body = fn?.getChild("Body")
+      if (!body) return { why: "that play isn't in a function" }
+      // The innermost statement the line starts, inside any loop or block
       let stmt = null, inLoop = false
-      // (Nodes are new objects at every step up, so construct()'s body is known by where it is, not by identity)
+      // (Nodes are new objects at every step up, so the function's body is known by where it is, not by identity)
       for (let n = tree.resolveInner(at, 1); n && !(n.from === body.from && n.to === body.to); n = n.parent) {
         if (!stmt && n.name === "ExpressionStatement") stmt = n
-        if (n.name === "FunctionDefinition" || n.name === "LambdaExpression") return { why: "that play is in a helper, not in construct()" }
+        if (n.name === "LambdaExpression") return { why: "that play is in a lambda" }
         if (stmt && (n.name === "ForStatement" || n.name === "WhileStatement")) inLoop = true
       }
       if (!stmt) return { why: "that line isn't a self.play(...)" }
@@ -877,7 +1816,53 @@ export function createEditor(parent, doc, hooks) {
         after = c.to
         any = true
       }
-      return { from: stmt.from, line: doc.lineAt(stmt.from).number, insertAt: after, any, inLoop }
+      const where = fnInfo(state, fn)
+      return { from: stmt.from, line: doc.lineAt(stmt.from).number, insertAt: after, any, inLoop, helper: where.name === "construct" ? null : where }
+    },
+    // The function (a method: construct() or a helper) a line is in: { name, from, to } (its first and last lines), or null
+    functionAt(line) {
+      const state = view.state, doc = state.doc
+      if (!(line >= 1 && line <= doc.lines)) return null
+      const tree = ensureSyntaxTree(state, doc.length, 500) ?? syntaxTree(state)
+      const l = doc.line(line)
+      const fn = fnNodeAt(tree, l.from + l.text.length - l.text.trimStart().length)
+      return fn ? fnInfo(state, fn) : null
+    },
+    // Whether a function (functionAt's) gives a name a value before a line: an assignment (one of several, too), a
+    // for loop's, a with's, or a parameter
+    namedIn(fn, name, before) {
+      const state = view.state, doc = state.doc
+      const tree = ensureSyntaxTree(state, doc.length, 500) ?? syntaxTree(state)
+      const head = doc.line(fn.from)
+      const root = fnNodeAt(tree, head.from + head.text.length - head.text.trimStart().length)
+      if (!root) return false
+      const end = before > doc.lines ? doc.length : doc.line(Math.max(1, before)).from
+      // Given a value there: an assignment's target (in a tuple or list too), a for's, after an "as" (with, except),
+      // or one of the function's own parameters (not a default's value)
+      const target = n => {
+        let c = n
+        while (["TupleExpression", "ParenthesizedExpression", "ArrayExpression"].includes(c.parent?.name)) c = c.parent
+        const p = c.parent
+        if (!p) return false
+        if (c.prevSibling?.name === "as") return true
+        const before = stop => { for (let x = c.nextSibling; x; x = x.nextSibling) if (stop.includes(x.name)) return true; return false }
+        if (p.name === "AssignStatement") return before(["AssignOp", "TypeDef"])
+        if (p.name === "ForStatement") return before(["in"])
+        if (p.name === "ParamList" && p.parent?.from === root.from) return c.prevSibling?.name !== "AssignOp"
+        return false
+      }
+      let found = false
+      tree.iterate({
+        from: root.from, to: Math.min(root.to, end),
+        enter: node => {
+          if (found || node.from >= end) return false
+          const inner = node.from >= root.from && node.to <= root.to && (node.from > root.from || node.to < root.to)
+          // (a def, class or lambda inside it has names of its own, not the helper's)
+          if (inner && ["FunctionDefinition", "ClassDefinition", "LambdaExpression"].includes(node.name)) return false
+          if (inner && node.name === "VariableName" && state.sliceDoc(node.from, node.to) === name && target(node.node)) found = true
+        },
+      })
+      return found
     },
     // The animations in the self.play(...) on a line, each with its arguments and where they are in the code, so the
     // timeline's editor can change one argument without touching the rest: { anims, play } (play: the play's own
@@ -989,13 +1974,20 @@ export function createEditor(parent, doc, hooks) {
       view.dispatch({ changes, userEvent: "input" })
     },
     // The first and last lines of the construct() statement a line is part of (a loop's whole block, say), or null for
-    // a line outside construct() (in a helper it calls)
-    statementLines(line) {
+    // a line outside construct() (in a helper it calls). helpers: a helper's statements count too, the helper's own.
+    // The statement a line is in, the innermost (a play in a for loop: the play, not the loop): first and last lines
+    innerStatementLines(line) {
+      return line >= 1 && line <= view.state.doc.lines ? statementLines(view.state, line) : null
+    },
+    statementLines(line, { helpers = false } = {}) {
       const state = view.state, doc = state.doc
       if (!(line >= 1 && line <= doc.lines)) return null
       const tree = ensureSyntaxTree(state, doc.length, 500)
       let body = null
-      tree?.iterate({
+      const l = doc.line(line)
+      const at = l.from + l.text.length - l.text.trimStart().length
+      if (helpers) body = fnNodeAt(tree ?? syntaxTree(state), at)?.getChild("Body") ?? null
+      else tree?.iterate({
         enter: node => {
           if (body) return false
           if (node.name !== "FunctionDefinition") return
@@ -1004,8 +1996,6 @@ export function createEditor(parent, doc, hooks) {
         },
       })
       if (!body) return null
-      const l = doc.line(line)
-      const at = l.from + l.text.length - l.text.trimStart().length
       for (let c = body.firstChild; c; c = c.nextSibling) {
         if (c.name === ":" || c.from > at || c.to < at) continue
         let end = c.to
@@ -1064,7 +2054,12 @@ export function createEditor(parent, doc, hooks) {
       const state = view.state, doc = state.doc
       const tree = ensureSyntaxTree(state, doc.length, 500)
       let body = null
-      tree?.iterate({
+      // (A line in a helper method: its statements, and its end, not construct()'s)
+      if (tree && line >= 1 && line <= doc.lines) {
+        const l = doc.line(line)
+        body = fnNodeAt(tree, l.from + l.text.length - l.text.trimStart().length)?.getChild("Body") ?? null
+      }
+      if (!body) tree?.iterate({
         enter: node => {
           if (body) return false
           if (node.name !== "FunctionDefinition") return
