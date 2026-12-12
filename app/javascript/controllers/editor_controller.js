@@ -622,6 +622,7 @@ export default class extends Controller {
       if (this.insertMenu) this.closeInsertMenu()
       if (this.addMenu) this.closeAddMenu()
       if (this.editMenu) this.closeEditMenu()
+      if (this.makeMenu) this.closeMakeMenu() // (a row's or a play's: left open, it'd be unseen, Delete still reaching it)
     }
     this.placeOut()
     this.stackedQuery.addEventListener("change", this.placeOut)
