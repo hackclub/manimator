@@ -608,7 +608,8 @@ export default class extends Controller {
       if (!this.store || this.retiming || this.scrubbing) return
       const body = this.tlBodyTarget, at = body.scrollLeft < 1 ? 0 : (body.scrollLeft + w / 2) / this.pps
       this.fitZoom()
-      if (!this.timelineDirty) return
+      // (not under a name being typed, which widens the names and so lands here: tick draws it once it's done)
+      if (!this.timelineDirty || this.renaming) return
       this.renderTimeline()
       body.scrollLeft = at ? Math.max(0, at * this.pps - w / 2) : 0
       this.sizeTrack()
@@ -3600,6 +3601,7 @@ export default class extends Controller {
       const to = input.value.trim()
       this.renaming = null
       why.remove()
+      const typing = document.activeElement === input
       input.replaceWith(button)
       this.clearGaps()
       button.classList.remove("tl__name--open")
@@ -3610,6 +3612,8 @@ export default class extends Controller {
         button.dataset.editorNameParam = to
         this.makeMenu?.renamed?.(to)
       }
+      // Ended with Enter or Esc, focus goes back to the row's bar (Esc closes it, the arrows walk it), not off to the page
+      if (typing) (this.makeMenu ?? button).focus({ preventScroll: true })
       if (keep) this.makeMenu?.afterRename?.()
     }
     // Why the name won't do, said under the field (not only in its tooltip): Enter does nothing until it's fixed
