@@ -103,7 +103,21 @@ What happened: playback started while the pointer still held the playhead, so ea
 and the drag pulled it back.
 Fix: Space does nothing while `this.scrubbing`, so it waits for the scrub to end.
 
+### F7. A rename's reason was left behind when the window changed size (`ca6f221`)
+Steps: open a lane's rename field, type `9` (the reason shows under the field), resize the window.
+What happened: the reason stayed where it was; at 1200×700 it was 200 px below the field, off the bottom of the window.
+Cause: it's `position: fixed` and was placed only on each `input` event.
+Fix: it's placed again on window `resize` while the rename is open, and the listener goes when it ends.
+
 ## 3. Bugs not fixed
+
+### U4. Just after a rename, the lane can show its old name for a second or two
+Steps: rename a lane with Enter (it worked for the 2nd of two quick renames in about half the runs).
+What happens: the name button shows the new name, then the old name again, then the new one once the bake lands.
+Expected: the new name throughout.
+Likely cause: a redraw held back while the field was open (`tick`'s `!this.renaming`) runs as soon as it closes,
+from `laneData` of the bake before the rename. One fix would be to skip that redraw when the code has changed
+since the bake (`store.code !== editor.code`), as `openNewClip` checks.
 
 ### U1. Escape or Done on a clip's bar drops keyboard focus to `<body>`
 Steps: Tab to a clip, Enter (its bar opens with focus in it), then Escape or Done.
