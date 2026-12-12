@@ -48,7 +48,11 @@ export default class extends Controller {
 
   toggle() {
     this.unwake()
-    if (this.playerValue && audio.on && !audio.playing) return this.start()
+    // The music muted (or right down) in the editor's Sound options: pressing play brings it back too (and with sound
+    // on, only that: not all sound off)
+    const playing = audio.on && audio.audible
+    if (this.playerValue && !playing && audio.gainOf("music") === 0) audio.setLevel("music", { muted: false, volume: audio.levels.music.volume || 1 })
+    if (this.playerValue && audio.on && !playing) return this.start()
     audio.setOn(!audio.on)
     if (audio.on) this.start()
   }
@@ -63,7 +67,7 @@ export default class extends Controller {
   render() {
     if (!this.hasToggleTarget) return
     if (this.playerValue) {
-      const playing = audio.playing
+      const playing = audio.audible
       if (this.element.dataset.playing !== String(playing)) this.dispatch("change", { detail: { playing } })
       this.element.dataset.playing = playing
       this.toggleTarget.setAttribute("aria-pressed", String(playing))

@@ -2,6 +2,8 @@
 // and writing manim's way of writing those values (PI / 2, 2 * RIGHT + UP, YELLOW), and a small control for each kind.
 // Values are kept as the code that's written (null: not written, manim's own default).
 
+import { detent, play as sound } from "editor/sounds"
+
 const VECTORS = {
   ORIGIN: [0, 0], UP: [0, 1], DOWN: [0, -1], LEFT: [-1, 0], RIGHT: [1, 0], UL: [-1, 1], UR: [1, 1], DL: [-1, -1], DR: [1, -1], OUT: [0, 0], IN: [0, 0],
 }
@@ -332,6 +334,7 @@ export function scrubValue(name, code, start, { set, done }) {
     n.s.setAttribute("aria-valuetext", n.s.textContent)
     n.s.setAttribute("aria-valuenow", String(value))
     wrap.classList.remove("tl__arg-val--unset")
+    detent(value / n.step) // (each step a faint pluck, walking with the value)
     set(write(values), live)
   }
   for (const n of nums) {
@@ -353,6 +356,7 @@ export function scrubValue(name, code, start, { set, done }) {
         n.s.removeEventListener("pointerup", up)
         n.s.removeEventListener("pointercancel", up)
         document.documentElement.classList.remove("scrubbing-value")
+        if (moved && ev.type === "pointerup") sound("whisper", s => s.release()) // let go: the press's own pluck
         if (moved) done()
         else if (ev.type === "pointerup") type(n)
       }
@@ -376,19 +380,20 @@ export function scrubValue(name, code, start, { set, done }) {
     if (one) {
       const input = Object.assign(el("input", "tl__arg-input"), { type: "text", value: num(values[one.i]) })
       input.size = Math.max(3, input.value.length + 1)
-      let finished = false
+      let finished = false, entered = false
       const finish = keep => {
         if (finished) return
         finished = true
         const t = Number(input.value.trim())
         if (keep && input.value.trim() !== "" && Number.isFinite(t) && t !== values[one.i]) {
           values[one.i] = Math.min(one.max, Math.max(one.min, t))
+          if (entered) sound("whisper", s => s.tick(3)) // typed in (by Enter: a blur onto Done says Done's)
           set(write(values), false)
         } else done()
       }
       input.addEventListener("keydown", e => {
         e.stopPropagation()
-        if (e.key === "Enter") { e.preventDefault(); finish(true) }
+        if (e.key === "Enter") { e.preventDefault(); entered = true; finish(true) }
         else if (e.key === "Escape") { e.preventDefault(); finish(false) }
       })
       input.addEventListener("input", () => { input.size = Math.max(3, input.value.length + 1) })
@@ -409,23 +414,24 @@ export function scrubValue(name, code, start, { set, done }) {
     const shown = str ? str.text : isColor && code in COLORS ? code.toLowerCase() : code ?? ""
     const input = Object.assign(el("input", "tl__arg-input"), { type: "text", value: shown, spellcheck: !!str, placeholder: str ? "" : start ?? "default" })
     input.size = Math.max(4, shown.length + 1)
-    let finished = false, sent = shown // words go in as they're typed: what the code has now
+    let finished = false, entered = false, sent = shown // words go in as they're typed: what the code has now
     const finish = keep => {
       if (finished) return
       finished = true
       if (str) { // words: kept as typed (spaces too), quoted back; Escape puts back what was there
         const want = keep ? input.value : shown
+        if (keep && entered && want !== shown) sound("whisper", s => s.tick(3))
         if (want !== shown || sent !== shown) set(stringCode(want, str), false)
         else done()
         return
       }
       const typed = input.value.trim(), t = isColor && typed ? asColor(typed) : typed
-      if (keep && t !== (code ?? "")) set(t || null, false)
+      if (keep && t !== (code ?? "")) { if (entered) sound("whisper", s => s.tick(3)); set(t || null, false) }
       else done()
     }
     input.addEventListener("keydown", e => {
       e.stopPropagation() // the menu's keys (Enter adds, arrows move) aren't this field's
-      if (e.key === "Enter") { e.preventDefault(); finish(true) }
+      if (e.key === "Enter") { e.preventDefault(); entered = true; finish(true) }
       else if (e.key === "Escape") { e.preventDefault(); finish(false) }
     })
     input.addEventListener("input", () => {

@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { play as sound } from "editor/sounds"
 
 const VIEW_KEY = "manimator:view"
 // Buddy, board and examples are hidden for now (show.html.erb): one left open last time opens home instead
@@ -22,7 +23,12 @@ export default class extends Controller {
     this.dateTargets.forEach(el => el.textContent = `${day} · ${date}`)
   }
 
-  show({ params: { view } }) {
+  show({ params: { view }, currentTarget }) {
+    // Another view from the rail: a whisper of a pluck, its own note for each (the cards and buttons that switch view
+    // as well say so their own way)
+    if (view && view !== this.element.dataset.view && currentTarget?.classList?.contains("app__rail-item")) {
+      sound("whisper", s => s.tick(VIEWS.indexOf(view)), { key: "rail" })
+    }
     if (view) this.set(view)
   }
 

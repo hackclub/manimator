@@ -2,6 +2,7 @@ import { Controller } from "@hotwired/stimulus"
 import { capture } from "analytics"
 import { Mascot } from "mascot"
 import { Renderer } from "editor/renderer"
+import { play as sound } from "editor/sounds"
 
 // Today's goal, and what meeting it gets you. It's all driven by heartbeat:tick (heartbeat_controller), which says
 // how long you've worked today, the goal, your streak and your time in all.
@@ -64,6 +65,7 @@ export default class extends Controller {
   disconnect() {
     this.mascot?.stop()
     clearTimeout(this.inking)
+    clearTimeout(this.stamping); clearTimeout(this.rising); clearTimeout(this.meeting)
     clearTimeout(this.starting)
     clearInterval(this.clock)
     SIGNS.forEach(sign => window.removeEventListener(sign, this.noteActivity, { capture: true }))
@@ -144,7 +146,13 @@ export default class extends Controller {
     this.showPicture(this.picture || this.frameValue)
     // Just made: it opens in pencil and the colour comes in. Made a while ago: it's in colour already.
     this.postcardTarget.classList.toggle("goal__postcard--made", made && !firstMade)
-    if (firstMade) this.inking = setTimeout(() => this.postcardTarget.classList.add("goal__postcard--made"), 900)
+    if (firstMade) this.inking = setTimeout(() => {
+      this.postcardTarget.classList.add("goal__postcard--made")
+      // The pencil turning to colour: a harp running up, then the stamp coming down (if the card's still open)
+      if (this.shadeTarget.hidden) return
+      sound("soft", s => s.reveal(.9))
+      this.stamping = setTimeout(() => { if (!this.shadeTarget.hidden) sound("soft", s => s.thuds(1)) }, 700)
+    }, 900)
     // Day one earns the sticker (Sticker): we post it once we know who they are and where they live
     this.stickerTarget.hidden = hour || !tick.first_day
     this.stickerLineTarget.textContent = this.needsAddressValue ? "A π sticker is yours. Add your address at auth.hackclub.com, sign in here again, and we’ll post it."
@@ -163,6 +171,15 @@ export default class extends Controller {
     this.mascot.say(hour ? "One hour in. That’s a postcard!" : this.cheer(tick), "hooray")
     this.mascot.dance()
     this.dialTarget.classList.add("goal__dial--pop")
+    // The day's goal closed: the biggest sound the editor makes, a rush of air and a full chord, then a bell for each
+    // day of the streak climbing after it (to a week's worth); the sticker, on day one, its own little jingle. An hour
+    // in (the postcard), bells in a run.
+    if (hour) sound("notable", s => s.chime([0, 2, 4, 7], .11))
+    else {
+      sound("big", s => s.burst(1))
+      if (tick.streak > 1) this.rising = setTimeout(() => { if (!this.shadeTarget.hidden) sound("big", s => s.rise(Math.min(tick.streak, 7))) }, 450)
+      if (tick.first_day) this.meeting = setTimeout(() => { if (!this.shadeTarget.hidden) sound("soft", s => s.meet(84)) }, 650)
+    }
     capture(hour ? "editor_postcard_made" : "editor_goal_met", { first_day: tick.first_day, streak: tick.streak, asked_next: !!asking })
   }
 
@@ -171,8 +188,11 @@ export default class extends Controller {
     return streak > 1 ? `${streak}-day streak ✓ Today’s turn is closed.` : "Today ✓ A new streak starts here."
   }
 
-  close() {
+  close(event) {
     if (this.shadeTarget.hidden) return
+    // (Keep going is a button that sounds itself: application.js)
+    if (!event?.currentTarget?.classList?.contains("goal__on")) sound("whisper", s => s.bell(0, { gain: .04, decay: 1 }))
+    clearTimeout(this.stamping); clearTimeout(this.rising); clearTimeout(this.meeting)
     this.shadeTarget.hidden = true
     this.dialTarget.classList.remove("goal__dial--pop")
     this.mascot?.stop()
@@ -244,10 +264,12 @@ export default class extends Controller {
 
   async book(button, date) {
     const buttons = [...this.timesTarget.children]
+    sound("whisper", s => s.tick(buttons.indexOf(button)))
     buttons.forEach(b => { b.disabled = true })
     try {
       await this.send(this.pledgeUrlValue, { pledge: { next_session_at: date.toISOString() } })
       this.questionTarget.textContent = `${button.textContent} it is. π will message you then.`
+      sound("soft", s => s.chime([2, 4, 7], .08)) // a date: three bells
       this.timesTarget.hidden = true
       capture("editor_next_session_booked", { days_out: Math.round((date - Date.now()) / 86_400_000) })
     } catch {
