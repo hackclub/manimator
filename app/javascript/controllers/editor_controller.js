@@ -608,7 +608,8 @@ export default class extends Controller {
       if (!this.store || this.retiming || this.scrubbing) return
       const body = this.tlBodyTarget, at = body.scrollLeft < 1 ? 0 : (body.scrollLeft + w / 2) / this.pps
       this.fitZoom()
-      if (!this.timelineDirty) return
+      // (not under a name being typed, which widens the names and so lands here: tick draws it once it's done)
+      if (!this.timelineDirty || this.renaming) return
       this.renderTimeline()
       body.scrollLeft = at ? Math.max(0, at * this.pps - w / 2) : 0
       this.sizeTrack()
@@ -621,6 +622,7 @@ export default class extends Controller {
       if (this.insertMenu) this.closeInsertMenu()
       if (this.addMenu) this.closeAddMenu()
       if (this.editMenu) this.closeEditMenu()
+      if (this.makeMenu) this.closeMakeMenu() // (a row's or a play's: left open, it'd be unseen, Delete still reaching it)
     }
     this.placeOut()
     this.stackedQuery.addEventListener("change", this.placeOut)
@@ -1913,7 +1915,8 @@ export default class extends Controller {
   // Returns true when it took the press itself: the clip being added, clicked again (its preview's clip, or the spot)
   pickSpot(target, clientX) {
     const row = target?.closest?.(".tl__lane")
-    if (this.addMenu?.takeFallback && (this.isPendingClip(target) || this.onPickedGhost(row, clientX)) && this.addMenu.takeFallback()) return true
+    // (only once its preview's on show: a quick second click, a double-click, doesn't add what was never seen)
+    if (this.addMenu?.takeFallback && this.store?.preview && (this.isPendingClip(target) || this.onPickedGhost(row, clientX)) && this.addMenu.takeFallback()) return true
     // Anywhere else while its preview's on show: the timeline is the preview's (its lines and moments shifted by
     // what's being added), so the press only cancels it; the scene runs as it is again, ready for the next
     if (this.addMenu && this.store?.preview) { this.clearPick(); return true }
@@ -2152,7 +2155,7 @@ export default class extends Controller {
       this.drawGhost()
       menu.current()
     }
-    this.dockMenu(menu, () => this.closeAddMenu())
+    this.dockMenu(menu, () => this.clearPick()) // Esc lets go of the spot too, as a press elsewhere does (and the tip says)
     this.markMode(spot, spot.mode)
     this.keepLaneInView(n)
     // A press anywhere else closes it, but not one on the lanes: that picks the spot (and the menu follows it) or a clip
@@ -3600,6 +3603,8 @@ export default class extends Controller {
       const to = input.value.trim()
       this.renaming = null
       why.remove()
+      window.removeEventListener("resize", placeWhy)
+      const typing = document.activeElement === input
       input.replaceWith(button)
       this.clearGaps()
       button.classList.remove("tl__name--open")
@@ -3610,6 +3615,8 @@ export default class extends Controller {
         button.dataset.editorNameParam = to
         this.makeMenu?.renamed?.(to)
       }
+      // Ended with Enter or Esc, focus goes back to the row's bar (Esc closes it, the arrows walk it), not off to the page
+      if (typing) (this.makeMenu ?? button).focus({ preventScroll: true })
       if (keep) this.makeMenu?.afterRename?.()
     }
     // Why the name won't do, said under the field (not only in its tooltip): Enter does nothing until it's fixed
@@ -3617,6 +3624,13 @@ export default class extends Controller {
     why.id = `rename-why-${line}`
     why.setAttribute("role", "status")
     input.setAttribute("aria-describedby", why.id)
+    // (fixed to the page: placed again as the window changes, which moves the field)
+    const placeWhy = () => {
+      if (!why.isConnected) return
+      const r = input.getBoundingClientRect()
+      Object.assign(why.style, { left: `${r.left}px`, top: `${r.bottom + 2}px` })
+    }
+    window.addEventListener("resize", placeWhy)
     input.addEventListener("input", () => {
       const reason = problem(input.value.trim())
       input.classList.toggle("tl__name-input--bad", !!reason)
@@ -3626,8 +3640,7 @@ export default class extends Controller {
       why.textContent = reason ? `${reason}. Esc keeps ${name}.` : ""
       if (!reason) return why.remove()
       if (!why.isConnected) document.body.append(why)
-      const r = input.getBoundingClientRect()
-      Object.assign(why.style, { left: `${r.left}px`, top: `${r.bottom + 2}px` })
+      placeWhy()
     })
     input.addEventListener("keydown", ev => {
       if (ev.key === "Enter") {
@@ -4850,6 +4863,7 @@ export default class extends Controller {
   // Drag a play's right edge (in the plays bar): rewrites run_time= (or wait()) on that line and re-bakes live
   retime(e) {
     e.stopPropagation()
+    if (e.button > 0) return // (the main button's, as the panes' borders are: a right-drag isn't a retime)
     e.preventDefault()
     const sec = this.store?.sections[e.params.section]
     if (!sec || !this.editor) return
@@ -5542,6 +5556,7 @@ export default class extends Controller {
       return
     }
     const scene = await response.json()
+    button.disabled = false // (this scene's own button stays, not drawn again as the cards are: ready for next time)
     try { localStorage.removeItem(THUMB_KEY + id) } catch {} // its picture was of the old code
     this.scenes = this.scenes.map(s => (s.id === id ? { ...s, name: scene.name, edited_at: scene.edited_at } : s))
     if (id === this.scene.id) {
@@ -5976,6 +5991,7 @@ export default class extends Controller {
     }
     if (e.code === "Space") {
       e.preventDefault()
+      if (this.scrubbing) return // (the playhead's held by the pointer: playing would pull it from under it)
       if (this.loopShown) this.endLoop()
       else this.setPlaying(!this.playing)
     } else if (e.code === "ArrowRight" || e.code === "ArrowLeft") {
