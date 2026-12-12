@@ -47,7 +47,7 @@ Lanes
 Code editor
 - [x] A click in a line selects its clip and keeps the cursor and focus there; in a play with two animations, a click on each picks that one; a click on a comment picks nothing
 - [x] Gutter pips: a clip's line opens its clip, a wait's opens the play, a "made here" line (`title = Text(...)`) opens the row's bar
-- [x] Folded-code strips: a click opens one; 5 fast clicks open them one after another with no errors
+- [x] Folded-code strips: wheeling towards a strip draws its lines out one at a time, and wheeling away scrolls; a click opens one; 5 fast clicks open them one after another with no errors
 - [x] Deleting plays one by one down to an empty scene (`c = Circle()` only): End, Space and the ruler stay at frame 0; Ctrl+Z ×2 and Ctrl+Shift+Z from the timeline undo and redo
 - [x] Code errors: a syntax error, a runtime error after a play, `self.wait(0)`, an empty `construct()`; each shows its message and clears on the next good bake. `while True: pass` shows "Still running … A loop that never ends?" with Stop after 5 s
 
@@ -122,7 +122,7 @@ Likely cause: a redraw held back while the field was open (`tick`'s `!this.renam
 from `laneData` of the bake before the rename. One fix would be to skip that redraw when the code has changed
 since the bake (`store.code !== editor.code`), as `openNewClip` checks.
 
-### U1. Escape or Done on a clip's bar drops keyboard focus to `<body>`
+### U1. Escape or Done on a clip's bar drops keyboard focus to `<body>` (kept as it is: owner's decision, question 2)
 Steps: Tab to a clip, Enter (its bar opens with focus in it), then Escape or Done.
 What happens: focus goes to `<body>`. A keyboard user has to Tab from the top of the page again to get back to the timeline.
 Expected: focus goes back to the clip, or play handle, or lane name, that opened the bar.
@@ -154,11 +154,6 @@ back inside the view and overrides the `setFrame(0)` from `setPlaying`. With a p
 - **Tab into the code can't Tab out.** `indentWithTab` makes Tab indent, so tabbing through the page goes into the
   code and stays there, typing indents (33 Tabs edited the scene). Esc then Tab does leave the editor (CodeMirror's
   standard escape), but nothing in the UI says so. Suggestion: add it to the rotating tips, or to the editor's `aria-description`.
-- **Escape on the add bar leaves the spot picked.** The first Escape closes the bar but leaves the spot picked, and
-  a second Escape lets go of it. The tip on screen says "Esc lets go of what's picked", so one Escape for both would match it.
-- **A double-click on an empty cell adds a Create clip straight away.** The second click commits before the preview
-  has even baked, so a quick double-click adds an animation the person never saw. Suggestion: ignore a commit click
-  within about 300 ms of the pick, or until the preview has shown.
 - **Dragging the playhead past the left edge doesn't scroll the timeline**, so it stops at the edge of the view.
   Suggestion: scroll the timeline when a scrub reaches its edge.
 - **Zoom direction:** the slider zooms *in* to the left (0 = 2 s in view, 100 = 50 s). Most timeline zoom
@@ -173,12 +168,14 @@ back inside the view and overrides the `setFrame(0)` from `setPlaying`. With a p
 
 ## 5. Blocking questions for the owner
 
-1. **Escape on the add bar:** should one Escape close the bar *and* let go of the picked spot (as the tip says), or
-   is keeping the spot (and its ghost) after the first Escape intended? (a) one Escape for both, (b) keep two steps.
-2. **Focus after a bar closes:** when a clip's or row's bar closes from the keyboard (Escape, Done, Delete), should
-   focus go back to (a) the clip/name that opened it, (b) the code, or (c) stay as now (`<body>`)?
-3. **Wheeling lines out of a folded strip:** with the pointer on the code just above a strip, wheeling *down* scrolls
-   the code (nothing comes out), and wheeling *up* then draws lines out of that strip (5 → 3 → 2). Is that the
-   intended direction? (a) yes, (b) wheeling down should draw lines out of the strip below.
-4. **Commit by double-click:** is a fast second click on a provisional clip meant to commit it, even before its
-   preview has baked? (a) yes, keep it, (b) wait until the preview has shown.
+Answered by the owner after the run:
+
+1. **Escape on the add bar:** (a) one Escape closes the bar and lets go of the picked spot. Done in `308a928`.
+2. **Focus after a bar closes from the keyboard:** (c) leave it as it is. U1 stays as it is, by decision.
+3. **Wheeling lines out of a folded strip:** no question after all. Measured again from a fresh page each time:
+   scrolling *towards* a strip draws lines out of it, and scrolling away from it scrolls the code. With the pointer
+   above a strip, deltaY > 0 (natural scrolling: two fingers up) takes 5 lines down to 2; with the pointer below one,
+   deltaY < 0 (two fingers down) does the same. The first test was wrong: its strip sat at the bottom edge of the
+   pane and the code had already been scrolled.
+4. **Commit by double-click:** (b) the click that adds the clip counts only once its preview is on show; before
+   that it's a click on the spot already picked. Done in `308a928`.
