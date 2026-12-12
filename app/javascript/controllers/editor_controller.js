@@ -5983,6 +5983,7 @@ export default class extends Controller {
     }
     if (e.code === "Space") {
       e.preventDefault()
+      if (this.scrubbing) return // (the playhead's held by the pointer: playing would pull it from under it)
       if (this.loopShown) this.endLoop()
       else this.setPlaying(!this.playing)
     } else if (e.code === "ArrowRight" || e.code === "ArrowLeft") {
