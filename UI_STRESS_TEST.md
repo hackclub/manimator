@@ -48,12 +48,15 @@ Code editor
 - [x] A click in a line selects its clip and keeps the cursor and focus there; in a play with two animations, a click on each picks that one; a click on a comment picks nothing
 - [x] Gutter pips: a clip's line opens its clip, a wait's opens the play, a "made here" line (`title = Text(...)`) opens the row's bar
 - [x] Folded-code strips: a click opens one; 5 fast clicks open them one after another with no errors
+- [x] Deleting plays one by one down to an empty scene (`c = Circle()` only): End, Space and the ruler stay at frame 0; Ctrl+Z ×2 and Ctrl+Shift+Z from the timeline undo and redo
 - [x] Code errors: a syntax error, a runtime error after a play, `self.wait(0)`, an empty `construct()`; each shows its message and clears on the next good bake. `while True: pass` shows "Still running … A loop that never ends?" with Stop after 5 s
 
 Scenes and views
 - [x] Home view: Space does nothing; a "start a new scene" double-click makes one Scene2 (not two), not saved until edited; the first edit saves it (`?scene=2`)
 - [x] Opening a scene from home: the shroud comes back, then lifts; no autoplay; the play button's aura is on
 - [x] Docs view and back to code
+- [x] Docs recipe added twice (`addRecipe`): names already taken get numbers (`dot2`, `dot3`, `label2`) but strings (`Text("dot")`) don't; an open clip bar closes as the code view comes back
+- [x] Export dialog: opens, Escape closes it, focus goes back to the Export button
 - [x] Switching scenes while renaming (the rename is kept) and while playing (it stops; no autoplay in the new one); Space under the shroud does nothing
 - [x] Reset this Example: the first click arms it ("Reset? Click again"); the second resets the code (and works again after fix F4)
 
