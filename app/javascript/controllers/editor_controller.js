@@ -5547,6 +5547,7 @@ export default class extends Controller {
       return
     }
     const scene = await response.json()
+    button.disabled = false // (this scene's own button stays, not drawn again as the cards are: ready for next time)
     try { localStorage.removeItem(THUMB_KEY + id) } catch {} // its picture was of the old code
     this.scenes = this.scenes.map(s => (s.id === id ? { ...s, name: scene.name, edited_at: scene.edited_at } : s))
     if (id === this.scene.id) {
