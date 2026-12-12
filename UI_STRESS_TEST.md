@@ -31,9 +31,16 @@ Clips, plays and the inspector
 - [x] Empty cell → a provisional "Create" clip and an entrance picker; a second click on it commits (`self.play(Write(caption), Create(title))`); a click elsewhere cancels with the code unchanged
 - [x] The ruler's + pips: a click opens "A new play before line N"; a second click closes it; Escape closes it; 5 fast clicks leave it open with the code unchanged
 - [x] Delete key with a clip's bar open takes the animation out, and focus goes to the Undo toast
+- [x] The inspector wraps onto two rows and grows (`--ins-grow`) as a long value is typed; Escape while typing words puts the old text back; the bar keeps its height through window resizes (1000×700, 970, 1440, 1000×400)
+- [x] Clicking clips and lane names while playing, and while a bake is running (6 clicks during a re-bake): one bar, no errors
+- [x] 7 fast clicks and a double-click on play; 8 different clips clicked fast end with one bar open
+- [x] Timeline loop vs preview play: a clip's bar loops its play (↻ on the button); Space or ↻ lets go and plays straight on; the preview's play button plays the whole video; a ruler press then Space loops the play under the playhead
+- [x] Arrow keys: a name → its first clip, ←/→ along a row, ↑/↓ to the nearest clip in the next row, ← off the first clip back to the name; stops at the last clip and the last row
 
 Lanes
 - [x] A press on a lane name picks the row (`tl__name--picked` + `tl__lane--picked`); a second press opens the rename field with the name selected (mouse and touch)
+- [x] Rename checks: `self`, `Scene`, `construct`, `np`, `DOWN`, `subtitle` ("already used"), `print` (Python's), `math` (manim's), `True`, `lambda`, `x y` refused; `_` accepted; trailing spaces trimmed
+- [x] A 73-character variable name: cut off with a fade in the names column, the whole name in its tooltip, the rename field widening the column
 - [x] Invalid names are refused with a reason under the field (`9bad`, `class`); Enter does nothing while invalid; Escape keeps the old name; an 80-character name can be typed
 - [x] Rename + Enter renames it everywhere (9 places); a second rename straight after works (after fix F1)
 
@@ -47,9 +54,13 @@ Scenes and views
 - [x] Home view: Space does nothing; a "start a new scene" double-click makes one Scene2 (not two), not saved until edited; the first edit saves it (`?scene=2`)
 - [x] Opening a scene from home: the shroud comes back, then lifts; no autoplay; the play button's aura is on
 - [x] Docs view and back to code
+- [x] Switching scenes while renaming (the rename is kept) and while playing (it stops; no autoplay in the new one); Space under the shroud does nothing
+- [x] Reset this Example: the first click arms it ("Reset? Click again"); the second resets the code (and works again after fix F4)
 
 Stacked layout, touch, reduced motion (Pixel 7, 412 px wide)
 - [x] Stacked layout, no horizontal page scroll; a tap on a clip opens its bar docked at the bottom; tapping a lane name twice renames
+- [x] Swiping sideways on the track scrolls the timeline (the playhead pushed along to stay in view); a swipe on the ruler scrubs
+- [x] Crossing 960 px with a clip's, row's or play's bar open closes it (after fix F5)
 
 ## 2. Bugs fixed
 
@@ -71,6 +82,26 @@ rename ended by a click elsewhere (a blur) leaves focus where that click put it.
 Steps: right-press a handle in the plays bar and drag.
 What happened: `run_time=2` was written into the code.
 Fix: `retime` takes only the main button, as the panes' splitters do.
+
+### F4. "Reset this Example" stayed disabled after one reset (`a8f0a17`)
+Steps: edit an example scene, go home, Reset this Example (click twice). Edit again and try to reset again.
+What happened: the button was greyed out until the page was reloaded.
+Cause: `resetScene` disables the button while it works and only turned it back on when the reset failed. The scene
+cards' buttons are drawn again (`renderOthers`), but the current scene's button is static in the view.
+Fix: it's turned back on once the reset has come back.
+
+### F5. A row's or play's bar stayed open, unseen, across a switch to the stacked layout, and Backspace still deleted (`e8998fe`)
+Steps (wide window): click a play in the plays bar (its bar opens). Make the window narrower than 960 px. Press Backspace.
+What happened: the bar stayed open inside the wide layout's inspector, which the stacked layout hides, so it couldn't
+be seen. Backspace still clicked its hidden Delete, so the play was taken out of the code with nothing on screen.
+Cause: `placeOut` (run when the layout switches) closed the insert, add and edit bars but not `makeMenu`.
+Fix: it closes the make bar too, as its comment says ("Switching layouts, an open menu closes").
+
+### F6. Space during a scrub started playing under the pointer (`b348835`)
+Steps: press and drag on the ruler, and press Space before letting go.
+What happened: playback started while the pointer still held the playhead, so each frame the playback moved it on
+and the drag pulled it back.
+Fix: Space does nothing while `this.scrubbing`, so it waits for the scrub to end.
 
 ## 3. Bugs not fixed
 
@@ -98,6 +129,11 @@ back inside the view and overrides the `setFrame(0)` from `setPlaying`. With a p
 
 ## 4. Design issues
 
+- **"café isn't a name Python allows"** is wrong: Python allows Unicode names. Refusing them may be a good choice for
+  beginners, but the message could say "use letters a–z, digits and _" instead.
+- **Escape during a scrub or a run_time drag** doesn't cancel it. Suggestion: Escape puts the playhead (or the
+  run_time) back where it was when the press began.
+
 - **Tab into the code can't Tab out.** `indentWithTab` makes Tab indent, so tabbing through the page goes into the
   code and stays there, typing indents (33 Tabs edited the scene). Esc then Tab does leave the editor (CodeMirror's
   standard escape), but nothing in the UI says so. Suggestion: add it to the rotating tips, or to the editor's `aria-description`.
@@ -106,8 +142,6 @@ back inside the view and overrides the `setFrame(0)` from `setPlaying`. With a p
 - **A double-click on an empty cell adds a Create clip straight away.** The second click commits before the preview
   has even baked, so a quick double-click adds an animation the person never saw. Suggestion: ignore a commit click
   within about 300 ms of the pick, or until the preview has shown.
-- **Escape mid-drag on a run_time handle doesn't undo the drag.** It carries on and the new value stays; Ctrl+Z
-  takes it back. Suggestion: Escape restores the run_time from before the drag.
 - **Dragging the playhead past the left edge doesn't scroll the timeline**, so it stops at the edge of the view.
   Suggestion: scroll the timeline when a scrub reaches its edge.
 - **Zoom direction:** the slider zooms *in* to the left (0 = 2 s in view, 100 = 50 s). Most timeline zoom
@@ -126,5 +160,8 @@ back inside the view and overrides the `setFrame(0)` from `setPlaying`. With a p
    is keeping the spot (and its ghost) after the first Escape intended? (a) one Escape for both, (b) keep two steps.
 2. **Focus after a bar closes:** when a clip's or row's bar closes from the keyboard (Escape, Done, Delete), should
    focus go back to (a) the clip/name that opened it, (b) the code, or (c) stay as now (`<body>`)?
-3. **Commit by double-click:** is a fast second click on a provisional clip meant to commit it, even before its
+3. **Wheeling lines out of a folded strip:** with the pointer on the code just above a strip, wheeling *down* scrolls
+   the code (nothing comes out), and wheeling *up* then draws lines out of that strip (5 → 3 → 2). Is that the
+   intended direction? (a) yes, (b) wheeling down should draw lines out of the strip below.
+4. **Commit by double-click:** is a fast second click on a provisional clip meant to commit it, even before its
    preview has baked? (a) yes, keep it, (b) wait until the preview has shown.
