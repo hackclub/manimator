@@ -3602,6 +3602,7 @@ export default class extends Controller {
       const to = input.value.trim()
       this.renaming = null
       why.remove()
+      window.removeEventListener("resize", placeWhy)
       const typing = document.activeElement === input
       input.replaceWith(button)
       this.clearGaps()
@@ -3622,6 +3623,13 @@ export default class extends Controller {
     why.id = `rename-why-${line}`
     why.setAttribute("role", "status")
     input.setAttribute("aria-describedby", why.id)
+    // (fixed to the page: placed again as the window changes, which moves the field)
+    const placeWhy = () => {
+      if (!why.isConnected) return
+      const r = input.getBoundingClientRect()
+      Object.assign(why.style, { left: `${r.left}px`, top: `${r.bottom + 2}px` })
+    }
+    window.addEventListener("resize", placeWhy)
     input.addEventListener("input", () => {
       const reason = problem(input.value.trim())
       input.classList.toggle("tl__name-input--bad", !!reason)
@@ -3631,8 +3639,7 @@ export default class extends Controller {
       why.textContent = reason ? `${reason}. Esc keeps ${name}.` : ""
       if (!reason) return why.remove()
       if (!why.isConnected) document.body.append(why)
-      const r = input.getBoundingClientRect()
-      Object.assign(why.style, { left: `${r.left}px`, top: `${r.bottom + 2}px` })
+      placeWhy()
     })
     input.addEventListener("keydown", ev => {
       if (ev.key === "Enter") {
