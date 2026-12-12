@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_190000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_200000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -175,6 +175,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_190000) do
     t.datetime "approved_at"
     t.bigint "idea_id"
     t.string "whatif"
+    t.string "example"
     t.index ["idea_id"], name: "index_scenes_on_idea_id"
     t.index ["user_id", "edited_at"], name: "index_scenes_on_user_id_and_edited_at"
     t.index ["user_id"], name: "index_scenes_on_user_id"

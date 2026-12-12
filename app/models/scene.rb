@@ -23,12 +23,19 @@ class Scene < ApplicationRecord
   FRAME_PREFIX = "data:image/jpeg;base64,"
   MAX_FRAME = 400.kilobytes
 
+  # Everyone has a copy of this one among their scenes, a regular scene of their own (User#add_feature_demo).
+  FEATURE_DEMO = Rails.root.join("db/scenes/feature_demo.py").read.freeze
+
+  # The examples a scene can be a copy of (its example), each by its key: a copy can be reset to it (#reset!).
+  EXAMPLES = { "feature_demo" => FEATURE_DEMO }.freeze
+
   validates :code, length: { maximum: MAX_CODE }
   validates :ship_note, length: { maximum: MAX_NOTE }
   validate :stays_as_shipped, if: -> { shipped_at_was.present? }
   validate :has_owner
   validate :frame_is_a_small_jpeg, if: :frame_changed?
   validate :whatif_is_the_ideas, if: :whatif?
+  validates :example, inclusion: { in: EXAMPLES.keys }, allow_nil: true
 
   before_validation { self.edited_at ||= Time.current }
   before_save :name_from_code, if: :code_changed?
@@ -40,13 +47,23 @@ class Scene < ApplicationRecord
 
   class NotShippable < StandardError; end
 
-  # Everyone has a copy of this one among their scenes, a regular scene of their own (User#add_feature_demo).
-  FEATURE_DEMO = Rails.root.join("db/scenes/feature_demo.py").read.freeze
-
   # What the editor needs to switch to it.
   def as_json(*)
     { id:, name:, code:, cursor_line:, edited_at: edited_at.iso8601(6), seconds:, status:, min_ship_seconds: MIN_SHIP_SECONDS,
-      ship_note:, plan: idea&.plan(whatif) }
+      ship_note:, plan: idea&.plan(whatif), example: resettable? }
+  end
+
+  # A copy of an example that's still being made: it can go back to the example's code.
+  def resettable? = example.present? && !shipped?
+
+  # Back to the example's code, as an edit (so a tab with the old code open is told, not written over); the cursor to
+  # the top. Raises ActiveRecord::RecordInvalid if it can't (not an example, or shipped).
+  def reset!
+    unless resettable?
+      errors.add(:base, "isn't an example that can be reset")
+      raise ActiveRecord::RecordInvalid, self
+    end
+    update!(code: EXAMPLES.fetch(example), cursor_line: nil, edited_at: Time.current)
   end
 
   # All the time worked on it: the seconds its heartbeats added, or what it had when it shipped.

@@ -29,6 +29,14 @@ class ScenesController < ApplicationController
     scene.save ? render(json: scene.as_json.except(:code)) : render(json: scene.errors, status: :unprocessable_content)
   end
 
+  # A copy of an example, back to the example's code (Scene#reset!): what the editor needs to show it again
+  def reset
+    scene = current_user.scenes.find(params[:id])
+    return render(json: { error: "Only an example can be reset." }, status: :unprocessable_content) unless scene.resettable?
+    scene.reset!
+    render json: scene
+  end
+
   private
     def scene_params
       params.expect(scene: [ :code, :cursor_line, :frame ])

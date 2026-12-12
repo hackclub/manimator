@@ -7,6 +7,7 @@ class UserFeatureDemoTest < ActiveSupport::TestCase
     assert_equal "FeatureDemo", demo.name
     assert_equal Scene::FEATURE_DEMO, demo.code
     assert_equal "making", demo.status
+    assert_equal "feature_demo", demo.example
   end
 
   test "the demo sits under what they make, so the editor opens their own scene" do
