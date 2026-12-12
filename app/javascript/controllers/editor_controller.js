@@ -3,6 +3,7 @@ import { EXAMPLES } from "editor/examples"
 import { FrameStore } from "editor/frames"
 import { highlightLine } from "editor/highlight"
 import { Renderer } from "editor/renderer"
+import { detent, midiOf, panAt, phrase, play as sound, stepAt, wake as wakeSound } from "editor/sounds"
 import { CALL_ARGS, CALL_POSITIONAL, MAKE_ARGS, MAKE_POSITIONAL, METHOD_ARG, TEXT_ARG, callItem, defaultOf, makeDefaultOf, evaluate, kwargChange, labelOf, scrubValue, summary, turnWords, vectorCode } from "editor/args"
 
 // Where the editor kept your code before scenes were saved on the server: read once, to save it as your first scene.
@@ -411,6 +412,11 @@ const MUSINGS = [
 ]
 
 // Motion skipped: asked for by the system, or under the loading shroud (nothing there's seen moving)
+// A button application.js already sounds (its press and release): the action it starts adds none of its own
+function pressable(e) {
+  return !!e?.currentTarget?.closest?.(".btn, .btn-sm, .btn-md, .btn-xs, .pill, .resume__open")
+}
+
 function still() {
   return matchMedia("(prefers-reduced-motion: reduce)").matches || !!document.querySelector(".app--loading")
 }
@@ -512,6 +518,9 @@ export default class extends Controller {
     }
     window.addEventListener("pointerdown", this.notePointer, true)
     window.addEventListener("focusin", this.noteFocus, true)
+    // (the first press or key makes the audio its sounds play through: editor/sounds.js)
+    window.addEventListener("pointerdown", wakeSound, true)
+    window.addEventListener("keydown", wakeSound, true)
     this.loadManimNames()
     // Playback state
     this.renderer = new Renderer(this.stageTarget)
@@ -649,14 +658,14 @@ export default class extends Controller {
         clearTimeout(this.debounce)
         this.debounce = setTimeout(() => this.requestRun(code), 120)
       },
-      onPlayKey: () => this.setPlaying(!this.playing),
+      onPlayKey: () => this.userToggle(),
       onScrub: () => {
         clearTimeout(this.debounce)
         this.requestRun(this.editor.code)
       },
       onPipHover: line => this.pipHover(line),
       onPipLeave: () => this.pipLeave(),
-      onPipClick: line => this.pipClick(line),
+      onPipClick: line => this.pickSound(this.pipVoice(line), () => this.pipClick(line)), // (a pip pressed; a click in the code is quiet)
       onCodeClick: (line, pos) => this.codeClicked(line, pos),
       onCursorLine: line => {
         if (this.cursorLine !== line) {
@@ -727,9 +736,9 @@ export default class extends Controller {
     cancelAnimationFrame(this.keepPickRaf)
     cancelAnimationFrame(this.insSizeRaf)
     this.aura?.remove() // (over the page, not in the editor: it'd stay)
-    this.audio?.close().catch(() => {})
-    this.audio = null
     this.aura = null
+    window.removeEventListener("pointerdown", wakeSound, true)
+    window.removeEventListener("keydown", wakeSound, true)
     window.removeEventListener("pointerdown", this.notePointer, true)
     window.removeEventListener("focusin", this.noteFocus, true)
     cancelAnimationFrame(this.raf)
@@ -1253,7 +1262,7 @@ export default class extends Controller {
             if (e.key !== "Enter" && e.key !== " ") return
             e.preventDefault()
             e.stopPropagation() // Space here opens it, not play
-            this.openEditMenu(entry)
+            if (!e.repeat) this.pickSound(entry.el, () => this.openEditMenu(entry))
           })
         }
       }
@@ -1386,7 +1395,7 @@ export default class extends Controller {
     menu.say(menu.settled())
     menu.confirm.textContent = "Done"
     menu.confirm.hidden = false
-    menu.commit = () => this.closeMakeMenu()
+    menu.commit = () => { sound("whisper", s => s.chime([4, 2], .06)); this.closeMakeMenu() } // (Done: two bells settling)
     if (g0) {
       // Ungroup: what's in it, on its own in the play (or in the group round it), without the group's own values
       if (!g0.map) {
@@ -1401,6 +1410,7 @@ export default class extends Controller {
           if (!last) return
           const inner = editor.view.state.doc.sliceString(g.args.open, last.to).trim().replace(/,\s*$/, "")
           editor.change({ from: g.from, to: g.to, insert: inner })
+          sound("notable", s => s.chime([7, 4, 9], .06))
           this.closeMakeMenu()
           this.offerUndo(`Ungrouped the ${fn}`)
         })
@@ -1508,11 +1518,12 @@ export default class extends Controller {
       px = this.clampSize(size, at(ev))
       main.style.setProperty(`--${size}`, `${px}px`)
     }
-    const up = () => {
+    const up = ev => {
       handle.removeEventListener("pointermove", move)
       handle.classList.remove("app__split--on")
       main.classList.remove("app__main--resizing")
       document.body.style.cursor = ""
+      if (px != null && ev?.type === "pointerup") sound("whisper", s => s.footstep(false)) // (set down: a soft low step)
       if (px != null) {
         const room = size === "left" ? box.width : box.height
         this.paneSizes = { ...this.paneSizes, [size]: Math.round((px / room) * 1000) / 1000 }
@@ -1541,6 +1552,7 @@ export default class extends Controller {
       : parseFloat(getComputedStyle(this.mainTarget).getPropertyValue("--tl")) || box.bottom - (h.top + h.height / 2)
     const px = this.clampSize(size, e.key === "Home" ? 0 : e.key === "End" ? Infinity : now + dir * (e.shiftKey ? 96 : 24))
     this.mainTarget.style.setProperty(`--${size}`, `${px}px`)
+    if (Math.abs(px - now) > .5) sound("whisper", s => s.footstep(e.key === "ArrowLeft" || e.key === "ArrowDown" || e.key === "Home"), { key: "split-key", gap: 120 })
     const room = size === "left" ? box.width : box.height
     this.paneSizes = { ...this.paneSizes, [size]: Math.round((px / room) * 1000) / 1000 }
     this.sizeTrack?.()
@@ -1548,6 +1560,7 @@ export default class extends Controller {
 
   resizeReset({ params: { size } }) {
     const sizes = this.paneSizes
+    if (sizes[size] != null) sound("whisper", s => s.tick(2)) // (back where it started; already there, quiet)
     delete sizes[size]
     this.paneSizes = sizes
     this.mainTarget.style.removeProperty(`--${size}`)
@@ -1660,10 +1673,19 @@ export default class extends Controller {
     e.stopPropagation()
     const pip = e.currentTarget, before = e.params.where === "before", key = `${e.params.section}|${before}`
     // Its bar already open (the pip redrawn since, so not the same element): it closes
-    if (this.insertMenu && this.newPlayKey === key) return this.closeInsertMenu()
+    if (this.insertMenu && this.newPlayKey === key) {
+      sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
+      return this.closeInsertMenu()
+    }
+    const was = this.insertMenu
     this.openNewPlayMenu(e.params.section, pip, before)
     this.stripTarget.querySelectorAll(".tl__pip--on").forEach(p => p.classList.remove("tl__pip--on"))
     if (this.insertMenu) { this.newPlayKey = key; pip.classList.add("tl__pip--on") }
+    // Something new to be made: a glassy plink, at the note of where in the video it goes
+    if (this.insertMenu && this.insertMenu !== was) {
+      const at = this.playStep(e.params.section), pan = panAt(pip.getBoundingClientRect().left)
+      sound("soft", s => s.plink(at % 3, pan))
+    }
   }
 
   // play | wait, as one pill, its thumb sliding to the one picked (←/→ too). pick(kind) when it changes.
@@ -1681,6 +1703,7 @@ export default class extends Controller {
     }
     const go = k => {
       if (k === sw.dataset.on) return
+      sound("whisper", s => s.tick(k === "wait" ? 0 : 2))
       flip(k)
       pick(k)
       sw.querySelector(`.tl__switch-opt[data-kind="${k}"]`)?.focus({ preventScroll: true })
@@ -1745,6 +1768,7 @@ export default class extends Controller {
         this.markMode({ ...spot, mode: "new" }, "new")
         this.drawGhost({ ...spot, mode: "new" }, true)
       }, () => {
+        sound("whisper", s => s.tick(this.laneStep(spot.name)))
         this.closeInsertMenu(true)
         this.picked = { ...spot, mode: "new", at: spot.after.at }
         this.showSpotMoment()
@@ -1787,6 +1811,8 @@ export default class extends Controller {
       const line = this.editor.insertStatement(waitCode(), at.line, at.where)
       this.closeInsertMenu()
       if (line) this.editor.placeCursor(line)
+      // A wait written in: one low, long bell, a breath held
+      if (line) sound("notable", s => s.bell(2, { gain: .08, decay: 2.2 }), { key: "add-wait", gap: 300 })
     }
     show()
     this.insertMenu = menu
@@ -1824,6 +1850,7 @@ export default class extends Controller {
     const name = this.uniqueName(base)
     const line = this.editor.insertStatement(`${name} = ${code}`, anchor.line, anchor.where)
     if (!line) return
+    sound("notable", s => s.arrive()) // a new thing in the scene: a little pop
     // Its row, where you clicked, until the next bake draws the timeline again; the rows under it moved down a line
     for (const n of this.nameEls) if (n.line >= line && n.el.dataset.editorNameParam !== name) n.line++
     // (A preview of this very line may have drawn its row already: that row is the one)
@@ -1916,7 +1943,11 @@ export default class extends Controller {
     if (this.addMenu?.takeFallback && (this.isPendingClip(target) || this.onPickedGhost(row, clientX)) && this.addMenu.takeFallback()) return true
     // Anywhere else while its preview's on show: the timeline is the preview's (its lines and moments shifted by
     // what's being added), so the press only cancels it; the scene runs as it is again, ready for the next
-    if (this.addMenu && this.store?.preview) { this.clearPick(); return true }
+    if (this.addMenu && this.store?.preview) {
+      sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
+      this.clearPick()
+      return true
+    }
     if (!row || target.closest(".clip")) return this.clearPick()
     const spot = this.spotFrom(target, row, clientX)
     if (!spot) return this.clearPick()
@@ -1929,6 +1960,9 @@ export default class extends Controller {
     this.drawGhost()
     this.drawGhost(null, true)
     this.openAddMenu() // straight to what can go there
+    // (a spot to make something in: the faintest glassy plink, at its lane's note, from where it is)
+    const lane = this.laneData?.[spot.row]?.name
+    sound("whisper", s => s.tick(lane ? this.laneStep(lane) : phrase(), panAt(clientX)))
   }
 
   // The spot a press on a lane means: joining the play in that cell (or, where it can't be joined, a new play after
@@ -2124,6 +2158,8 @@ export default class extends Controller {
     const chooseAnimation = (entry, b) => {
       if (menu.choosing) return
       menu.choosing = true
+      const root = this.laneStep(n) // (a chord rooted on its lane's note: each lane's sounds its own)
+      sound("notable", s => s.chime([root, root + 2, root + 4], .06)) // an animation chosen, about to be written in
       for (const c of menu.querySelectorAll(".tl__choice")) if (!c.contains(b)) this.choiceTo(c, null)
       const items = b?.closest(".tl__choice")
       if (items) this.choiceTo(items, b, "on")
@@ -2181,6 +2217,27 @@ export default class extends Controller {
   // Editing an animation already in the code: clicking its clip opens the same bar, its arguments all there to change.
   // Each change goes straight into the code (one undo each) and the scene runs again, the clip's play looping.
   // ---------------------------------------------------------------------------
+
+  // A bar opened by a person's press (a clip, a play's block, a lane's name): a whisper of a pluck at what was pressed's
+  // note (voice: its lane's, its moment's), from where it is. Only when one opened (pressing what's already open is
+  // quiet), and not where bars open by themselves (after a bake, from a click in the code), which is why it wraps the
+  // press and not the bars' own openings. `at`: the element pressed, or its voice already worked out.
+  pickSound(at, open) {
+    const bars = () => [this.editMenu, this.makeMenu, this.insertMenu, this.addMenu]
+    const { step, pan } = at?.step != null ? at : this.voice(at)
+    this.auraRang = false
+    const was = bars(), r = open()
+    if (!this.auraRang && bars().some((b, i) => b && b !== was[i])) sound("whisper", s => s.tick(step, pan), { key: "pick", gap: 150 })
+    return r
+  }
+
+  // A pip in the code's gutter: what it picks, its lane's or its play's note (it's at the left, so a little left)
+  pipVoice(line) {
+    const pick = this.pipPick(line)
+    const step = pick?.clip ? this.laneStep(pick.clip.lane) : pick?.name ? this.laneStep(pick.name.lane.name)
+      : this.playStep(this.store?.sections.findIndex(s => s.line === line))
+    return { step, pan: -.4 }
+  }
 
   editClipAt(target) {
     const el = target?.closest?.(".clip")
@@ -2350,7 +2407,7 @@ export default class extends Controller {
     menu.say(said())
     menu.confirm.textContent = "Done"
     menu.confirm.hidden = false
-    menu.commit = () => this.closeEditMenu()
+    menu.commit = () => { sound("whisper", s => s.chime([4, 2], .06)); this.closeEditMenu() }
     // Its x: back to choosing what animation it is, the one chosen taking this one's place
     // Named as the add menu names it ("Move to", "Scale + Color"), not as code
     const methodLabel = m => CATALOGUE.find(e => e.method === m.name)?.label ?? m.name
@@ -2382,7 +2439,8 @@ export default class extends Controller {
       },
     }))
     this.menuDelete(menu, "Delete", "Take this animation out of the code (Delete key)", () => {
-      if (this.deleteAnimation(line, index)) { this.closeEditMenu(); this.offerUndo(`Took out ${fn ?? clip.lane + ".animate"}`) }
+      // Taken out: three bells falling (a whole thing, four)
+      if (this.deleteAnimation(line, index)) { sound("notable", s => s.chime([4, 2, 0], .07)); this.closeEditMenu(); this.offerUndo(`Took out ${fn ?? clip.lane + ".animate"}`) }
     })
     this.editMenu = menu
     this.editing = { lane: clip.lane, line, index, section: clip.section }
@@ -2591,16 +2649,16 @@ export default class extends Controller {
     menu.say(said())
     menu.confirm.textContent = "Done"
     menu.confirm.hidden = false
-    menu.commit = () => this.closeMakeMenu()
+    menu.commit = () => { sound("whisper", s => s.chime([4, 2], .06)); this.closeMakeMenu() } // (Done: two bells settling)
     this.menuChip(menu, 0, addLine != null ? "add" : fn, null, null)
     if (addLine != null) {
       menu.addLine = addLine
       this.menuDelete(menu, "Delete", `Take ${name} out of the self.add() on line ${addLine} (Delete key)`, () => {
-        if (this.dropFromAdd(cur.name, addLine)) { this.closeMakeMenu(); this.offerUndo(`Took ${cur.name} out of self.add()`) }
+        if (this.dropFromAdd(cur.name, addLine)) { sound("notable", s => s.chime([4, 2, 0], .07)); this.closeMakeMenu(); this.offerUndo(`Took ${cur.name} out of self.add()`) }
       })
     } else {
       this.menuDelete(menu, `Delete ${name}`, `Take ${name} out of the scene: where it's made and every animation of it (Delete key)`, () => {
-        if (this.deleteObject(cur.name, cur.line, menu)) { this.closeMakeMenu(); this.offerUndo(`Took out ${cur.name}`) }
+        if (this.deleteObject(cur.name, cur.line, menu)) { sound("notable", s => s.chime([7, 4, 2, 0], .07)); this.closeMakeMenu(); this.offerUndo(`Took out ${cur.name}`) }
       })
     }
     if (!names.length) this.menuStage(menu, [])
@@ -2707,7 +2765,7 @@ export default class extends Controller {
     menu.say(said())
     menu.confirm.textContent = "Done"
     menu.confirm.hidden = false
-    menu.commit = () => this.closeMakeMenu()
+    menu.commit = () => { sound("whisper", s => s.chime([4, 2], .06)); this.closeMakeMenu() } // (Done: two bells settling)
     this.menuDelete(menu, "Delete", `Take line ${line} out of the code (Delete key)`, () => {
       const rows = statementLines(doc(), line), first = rows[0].number, last = rows.at(-1).number
       // Python needs a line in every block: the only one in its loop (or in construct()) stays
@@ -2720,9 +2778,11 @@ export default class extends Controller {
       if (opens && closes) {
         menu.say(`Line ${line} is the only line in its block (line ${above}), which Python needs. Add another there first.`)
         menu.classList.add("tl__menu--warn")
+        sound("soft", s => s.note(-5), { key: "nope", gap: 400 })
         return
       }
       editor.change(this.dropStatement(first, last))
+      sound("notable", s => s.chime([4, 2, 0], .07)); 
       this.closeMakeMenu()
       this.offerUndo(`Took out line ${line}`)
     })
@@ -2739,6 +2799,7 @@ export default class extends Controller {
           // What's written, as written (a *[… for d in dots] keeps its star)
           const from = its[0].from
           editor.change({ from, to: its.at(-1).to, insert: `${fn}(${doc().sliceString(from, its.at(-1).to)}${extra})` })
+          sound("notable", s => s.chime([0, 2, 4, 7], .05)) // gathered into one: four bells in a run
           const at = editor.animationsAt(line)?.groups?.findIndex(g => g.from === from) ?? -1
           this.closeMakeMenu(true)
           if (at >= 0) this.openGroupMenu(line, at)
@@ -2882,6 +2943,7 @@ export default class extends Controller {
     undo.type = "button"
     undo.title = "Put it back (⌘/Ctrl+Z)"
     undo.addEventListener("click", () => {
+      sound("soft", s => s.chime([0, 2, 4], .06), { key: "history", gap: 200 }) // put back: three bells rising
       this.undoing = true
       this.editor?.undo()
       this.undoing = false
@@ -2903,6 +2965,7 @@ export default class extends Controller {
   cantDelete(menu, name, line) {
     menu?.say(`${name} is also used on line ${line}, which deleting it would break. Change that line first.`)
     menu?.classList.add("tl__menu--warn")
+    sound("soft", s => s.note(-5), { key: "nope", gap: 400 }) // (a low plucked no; Delete held repeats, it doesn't)
     this.editor?.placeCursor(line)
     return false
   }
@@ -3054,7 +3117,7 @@ export default class extends Controller {
       const x = el("button", "tl__menu-chip-x")
       x.type = "button"
       x.title = x.ariaLabel = `Take back ${label}`
-      x.addEventListener("click", e => { e.stopPropagation(); clear() })
+      x.addEventListener("click", e => { e.stopPropagation(); sound("whisper", s => s.tick(0)); clear() })
       chip.append(x)
     }
     menu.trail.append(chip)
@@ -3190,7 +3253,7 @@ export default class extends Controller {
         .filter(x => x.offsetParent)
       const i = items.indexOf(document.activeElement)
       const step = { ArrowDown: 1, ArrowUp: -1, ArrowRight: 1, ArrowLeft: -1 }[e.key]
-      if (e.key === "Escape") { e.preventDefault(); close() }
+      if (e.key === "Escape") { e.preventDefault(); sound("whisper", s => s.press(), { key: "dismiss", gap: 200 }); close() }
       else if (e.key === "Enter" && menu.commit && !e.target.closest("button")) { e.preventDefault(); menu.commit() }
       else if (step) { e.preventDefault(); items[i < 0 ? 0 : Math.min(items.length - 1, Math.max(0, i + step))]?.focus() }
     })
@@ -3534,13 +3597,17 @@ export default class extends Controller {
   // again to rename it; pressed again, renamed
   nameClick(e) {
     const { line, name } = e.params
-    if (this.pickedLane === name) return this.startRename(e.currentTarget, name, line)
+    // (renaming: a pluck a little higher than the pick)
+    const voice = this.voice(e.currentTarget)
+    const rename = () => { sound("whisper", s => s.tick(voice.step + 2, voice.pan)); return this.startRename(e.currentTarget, name, line) }
+    if (this.pickedLane === name) return rename()
     this.pickLine({ params: { line } })
     const before = this.makeMenu
     this.openMakeMenu(name, line)
     // (nothing to pick it by, its bar not opening: renamed at once)
-    if (!this.makeMenu || this.makeMenu === before) return this.startRename(e.currentTarget, name, line)
+    if (!this.makeMenu || this.makeMenu === before) return rename()
     this.makeMenu.byName = true
+    sound("whisper", s => s.tick(voice.step, voice.pan), { key: "pick", gap: 150 })
     this.dirty = true
   }
 
@@ -3609,6 +3676,7 @@ export default class extends Controller {
         button.firstChild.textContent = to // until the next bake redraws the lanes under their new names
         button.dataset.editorNameParam = to
         this.makeMenu?.renamed?.(to)
+        sound("notable", s => s.meet(midiOf(this.laneStep(name) + 2))) // a new name: the jingle for meeting someone, in its lane's key
       }
       if (keep) this.makeMenu?.afterRename?.()
     }
@@ -3633,8 +3701,9 @@ export default class extends Controller {
       if (ev.key === "Enter") {
         ev.preventDefault()
         if (!problem(input.value.trim())) finish(true) // a name that won't do can't be submitted: the field stays
+        else if (!ev.repeat) sound("soft", s => s.note(-5), { key: "nope", gap: 400 })
       }
-      else if (ev.key === "Escape") { ev.preventDefault(); finish(false) }
+      else if (ev.key === "Escape") { ev.preventDefault(); sound("whisper", s => s.press(), { key: "dismiss", gap: 200 }); finish(false) }
     })
     input.addEventListener("blur", () => finish(true))
   }
@@ -4177,6 +4246,9 @@ export default class extends Controller {
     this.auraWait = setTimeout(() => this.startAura(), 950) // (as the panes settle: over the page, it'd show on the shroud)
     this.element.classList.add("app--revealing")
     intro.classList.add("app-intro--open")
+    // Lifting on a scene you opened (not the page's first): a harp running up as it washes away
+    if (this.shroudByUser) sound("soft", s => s.reveal(.9))
+    this.shroudByUser = false
     setTimeout(() => { intro.remove(); this.element.classList.remove("app--revealing") }, 1500)
   }
 
@@ -4266,29 +4338,10 @@ export default class extends Controller {
     this.chime()
   }
 
-  // A soft, bright rising arpeggio (made here, no file): four bell-ish notes, each a sine with a quieter octave above
+  // A soft, bright rising arpeggio, C E G C (editor/sounds.js: quiet when sound's off)
   chime() {
-    try {
-      const ctx = this.audio ??= new (window.AudioContext || window.webkitAudioContext)()
-      if (ctx.state === "suspended") ctx.resume()
-      const t0 = ctx.currentTime + 0.01, out = ctx.createGain()
-      out.gain.value = 0.16
-      out.connect(ctx.destination)
-      ;[523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-        const t = t0 + i * 0.055
-        for (const [mult, vol] of [[1, 1], [2, 0.25]]) {
-          const o = ctx.createOscillator(), g = ctx.createGain()
-          o.type = "sine"
-          o.frequency.value = f * mult
-          g.gain.setValueAtTime(0, t)
-          g.gain.linearRampToValueAtTime(vol * (i === 3 ? 0.9 : 0.6), t + 0.008)
-          g.gain.exponentialRampToValueAtTime(0.0001, t + (i === 3 ? 0.9 : 0.35))
-          o.connect(g).connect(out)
-          o.start(t)
-          o.stop(t + 1)
-        }
-      })
-    } catch { /* no sound: fine */ }
+    this.auraRang = true // (it did ring: a press that brought it on says nothing of its own, userToggle and pickSound)
+    sound("notable", s => s.chime([0, 2, 3, 5], .055))
   }
 
   // Going round a loop in the timeline (the play worked on, or the one the playhead's in): the play button shows a
@@ -4522,6 +4575,7 @@ export default class extends Controller {
     this.foldTarget.classList.remove("tl__fold--preview")
     this.foldHeld = true
     this.folding = !this.folding
+    sound("whisper", s => s.tick(this.folding ? 0 : 2)) // (lower folding up, higher opening out)
     try { localStorage.setItem(FOLD_KEY, this.folding ? "on" : "off") } catch { /* not kept: fine */ }
     this.showFold()
     const body = this.tlBodyTarget
@@ -4881,6 +4935,7 @@ export default class extends Controller {
       if (next === last) return
       last = next
       if (!this.writeRunTime(line, next)) return
+      detent(next * 10)
       this.editor.showValue(line) // a run_time just written in, or one a digit longer: still lit and in view
       clearTimeout(this.debounce)
       this.requestRun(this.editor.code)
@@ -4897,10 +4952,12 @@ export default class extends Controller {
       this.endRetime()
       this.editor.releaseWidth()
       this.valueTimer = setTimeout(() => this.editor?.showValue(null), 700) // the light stays a moment after letting go
+      // Let go of a drag that changed it: the pluck that ends a press
+      if (moved && ev?.type === "pointerup" && last !== Math.round(d0 * 10) / 10) sound("whisper", s => s.release())
       // Clicked, not dragged: its play picked, as a click on the block is
       if (!moved && ev?.type === "pointerup") {
         this.editor.showValue(null)
-        this.openPlayMenu(line)
+        this.pickSound(e.target, () => this.openPlayMenu(line))
       }
     }
     window.addEventListener("pointermove", move)
@@ -4928,7 +4985,7 @@ export default class extends Controller {
     if (e.key === "Enter" || e.key === " ") { // as a click: its play picked
       e.preventDefault()
       e.stopPropagation()
-      return this.openPlayMenu(this.store?.sections[e.params.section]?.line)
+      return e.repeat ? undefined : this.pickSound(e.currentTarget, () => this.openPlayMenu(this.store?.sections[e.params.section]?.line))
     }
     const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]
     if (!step && e.key !== "Home") return
@@ -4939,6 +4996,8 @@ export default class extends Controller {
     const now = this.retimeTo?.section === i ? this.retimeTo.secs : Math.round(((sec.end - sec.start) / this.store.fps) * 10) / 10
     const next = e.key === "Home" ? 0.1 : Math.max(0.1, Math.round((now + step * (e.shiftKey ? 1 : 0.1)) * 10) / 10)
     if (next === now || !this.writeRunTime(sec.line, next)) return
+    if (e.key === "Home") sound("whisper", s => s.tick(0))
+    else detent(next * 10)
     this.retimeTo = { section: i, secs: next } // keys faster than the bakes count from what was last written
     this.retimeFocus = i
     const h = e.currentTarget
@@ -5201,6 +5260,8 @@ export default class extends Controller {
           this.incoming.done = true
           this.store = this.incoming
           this.setFrame(this.frame) // a shorter bake than where the playhead was: it comes back to the new end
+          // The error you heard, fixed: the same two bells, stepping back up
+          if (this.errorHeard && !this.runIsPreview && this.errorTarget.classList.contains("app__error--on")) sound("soft", s => s.chime([-1, 1], .1), { key: "error-resolved", gap: 600 })
           this.clearError()
           // An open bar's values that are read off the bake (where a thing starts) show it now, unless a value in it
           // is being typed or dragged: the bar opened by a stage drag came up before its bake and said "(0, 0)"
@@ -5290,7 +5351,7 @@ export default class extends Controller {
       this.errorTarget.classList.add("app__error--stuck")
       const stop = el("button", "app__error-stop", "Stop")
       stop.type = "button"
-      stop.addEventListener("click", e => { e.stopPropagation(); this.stopRun() })
+      stop.addEventListener("click", e => { e.stopPropagation(); if (this.busy) sound("soft", s => s.press()); this.stopRun() })
       this.errorTarget.querySelector(".app__error-head").append(stop)
       if (this.shrouded()) this.liftShroud() // (its Stop is under the shroud)
     }, STUCK_MS)
@@ -5314,6 +5375,13 @@ export default class extends Controller {
   showErrorWhenQuiet({ message, line, traceback }) {
     clearTimeout(this.errorTimer)
     const show = () => {
+      // An error your edit made, as it shows (not one already showing, nor one on opening a scene): two bells
+      // stepping down, quiet. Heard, so its going away can be heard too (the bake done)
+      const fresh = !this.errorTarget.classList.contains("app__error--on")
+      if (fresh && !this.shrouded() && Date.now() - (this.editedAt ?? 0) < ERROR_QUIET_MS + 8000) {
+        sound("whisper", s => s.chime([1, -1], .12), { key: "error", gap: 1500 })
+        this.errorHeard = true
+      }
       this.showError(message, line, traceback)
       this.dispatch("failed", { detail: { message, line } })
     }
@@ -5367,13 +5435,19 @@ export default class extends Controller {
       use.title = fix.title ?? `Change ${fix.from} to ${fix.to} on line ${line}`
       use.addEventListener("click", e => {
         e.stopPropagation()
+        // Fixed for you: a little pop (a whole new scene, bells writing themselves on)
+        sound("notable", s => fix.at === null ? s.write(.7) : s.arrive())
         this.editor?.view.dispatch({ changes: fix.changes })
         const at = fix.at === null ? /^class\s/m.exec(this.editor?.code ?? "") : null
         this.editor?.placeCursor(at ? this.editor.view.state.doc.lineAt(at.index).number : fix.at ?? line)
       })
       head.append(use)
     }
-    if (line) head.addEventListener("click", e => { if (!e.target.closest(".app__error-caret, .app__error-fix")) this.editor?.placeCursor(line) })
+    if (line) head.addEventListener("click", e => {
+      if (e.target.closest(".app__error-caret, .app__error-fix")) return
+      if (!this.element.classList.contains("app--error-open") || e.target.closest(".app__error-text")) sound("whisper", s => s.tick(1), { key: "error-bar", gap: 200 })
+      this.editor?.placeCursor(line)
+    })
     box.replaceChildren(head, el("pre", null, traceback))
     this.editor?.setMarks({ error: line })
   }
@@ -5390,10 +5464,12 @@ export default class extends Controller {
       if ([...words].some(w => overText(w, e.clientX, e.clientY))) return
     }
     this.element.classList.toggle("app--error-open", !open)
+    sound("whisper", s => s.tick(open ? 0 : 2), { key: "error-bar", gap: 200 }) // (opening up, closing down)
     this.errorTarget.querySelector(".app__error-caret")?.setAttribute("aria-expanded", String(!open))
   }
 
   clearError() {
+    this.errorHeard = false
     this.errorTarget.classList.remove("app__error--on", "app__error--stuck")
     this.element.classList.remove("app--error-open")
     this.editor?.setMarks({ error: null })
@@ -5521,6 +5597,7 @@ export default class extends Controller {
     const button = e.currentTarget, id = Number(e.params.id), label = b => b.dataset.label || "Reset" // its words at rest
     if (!id) return
     if (button.dataset.armed !== "1") {
+      sound("whisper", s => s.press()) // (armed: one more to do it)
       button.dataset.armed = "1"
       button.textContent = "Reset? Click again"
       clearTimeout(button.disarm)
@@ -5539,6 +5616,7 @@ export default class extends Controller {
       button.disabled = false
       button.dataset.armed = ""
       button.textContent = "Couldn’t reset"
+      sound("soft", s => s.chime([3, 1], .12)) // (something didn't go: two bells, falling)
       return
     }
     const scene = await response.json()
@@ -5550,9 +5628,12 @@ export default class extends Controller {
       this.cursorLine = null
       this.laneOrder = this.laneOrderFor = null
       this.opening = true // the code as the server has it now: not an edit to save
+      this.auraRang = false
       try { this.replaceCode(scene.code) } finally { this.opening = false }
     }
     this.renderOthers()
+    // Back as it was made: four bells falling home (unless the open scene's first play just rang out for it)
+    if (!(id === this.scene.id && this.auraRang)) sound("notable", s => s.chime([5, 4, 2, 0], .07))
     const done = id === this.scene.id ? this.resetCurrentTarget : this.othersTarget.querySelector(`[data-editor-id-param="${id}"].scene-card__reset`)
     if (done) {
       done.dataset.armed = ""
@@ -5576,11 +5657,13 @@ export default class extends Controller {
   }
 
   // A blank scene, named apart from your others (Scene2, Scene3, …: its class is its name)
-  async newScene() {
+  async newScene(e) {
     await this.save()
     const taken = new Set([...(this.scenes ?? []).map(s => s.name), this.sceneName].filter(Boolean))
     let k = Math.max(2, (this.scenes?.length ?? 0) + 1)
     while (taken.has(`Scene${k}`)) k++
+    if (!pressable(e)) sound("notable", s => s.arrive()) // a new scene: a little pop (a button sounds itself)
+    this.shroudByUser = true
     this.switchTo({ id: null })
     // Not saved until it's changed: a "New scene" clicked and left alone isn't one more blank scene in your list for
     // good (there's no deleting one). The first edit makes it (save's POST)
@@ -5589,11 +5672,13 @@ export default class extends Controller {
     try { this.replaceCode(BLANK.replace("class MyScene", `class Scene${k}`), { play: false }) } finally { this.opening = false }
   }
 
-  async openScene({ params: { id } }) {
+  async openScene({ params: { id }, currentTarget }) {
     await this.save()
     const response = await fetch(`${this.scenesUrlValue}/${id}`, { headers: { Accept: "application/json" } })
-    if (!response.ok) return this.setSaved("couldn’t open that scene", "red")
+    if (!response.ok) { sound("soft", s => s.chime([3, 1], .12)); return this.setSaved("couldn’t open that scene", "red") }
     const scene = await response.json()
+    if (!pressable({ currentTarget })) sound("soft", s => s.wake()) // another scene: a low bell under a breath of air (a button sounds itself)
+    this.shroudByUser = true
     this.shroud()
     this.switchTo(scene)
     this.cursorLine = scene.cursor_line ?? null
@@ -5628,15 +5713,18 @@ export default class extends Controller {
   }
 
   openExport() {
+    sound("soft", s => s.plink(0))
     if (!this.exporting) this.exportProgressTarget.textContent = ""
     this.exportDialogTarget.showModal()
   }
 
   closeExport() {
+    sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
     this.exportDialogTarget.close() // one already going goes on: the Export button says how it's getting on
   }
 
   changeResolution() {
+    sound("whisper", s => s.tick(this.resolutionTarget.selectedIndex))
     try { localStorage.setItem(RESOLUTION_KEY, this.resolutionTarget.value) } catch { /* not kept: fine */ }
   }
 
@@ -5645,6 +5733,7 @@ export default class extends Controller {
   async exportVideo() {
     if (this.exporting || !this.editor) return
     this.exporting = true
+    sound("notable", s => s.launch()) // off it goes: a sparkle up
     const button = this.exportButtonTarget, go = this.exportGoTarget
     clearTimeout(this.exportedTimer)
     const say = text => { this.exportProgressTarget.textContent = text; button.textContent = text }
@@ -5666,12 +5755,14 @@ export default class extends Controller {
       link.href = URL.createObjectURL(blob)
       link.download = `${name}.mp4`
       link.click()
+      sound("big", s => s.burst(.6)) // made: a rush of air and a chord
       setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
       this.exportProgressTarget.textContent = `Exported ${seconds.toFixed(1)}s as ${name}.mp4`
       button.textContent = `Exported ${seconds.toFixed(1)}s`
       // Said a moment, then it's the button again (else it reads "Exported" for good, edits and all)
       this.exportedTimer = setTimeout(() => { if (!this.exporting) button.textContent = "Export" }, 3000)
     } catch (error) {
+      sound("soft", s => s.chime([3, 1], .12))
       button.textContent = "Export"
       this.exportProgressTarget.textContent = `Export failed: ${error.summary ?? error.message}`
       // An error in the code: on its line, as when it bakes (the line marked, a click goes there), if that code is
@@ -5722,20 +5813,24 @@ export default class extends Controller {
     if (this.shipButtonTarget.disabled) return
     this.shipProgressTarget.textContent = ""
     this.shipGoTarget.disabled = false
+    sound("soft", s => s.plink(1))
     this.shipDialogTarget.showModal()
     this.shipNoteTarget.focus()
   }
 
   closeShip() {
-    if (!this.shipping) this.shipDialogTarget.close()
+    if (this.shipping) return
+    sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
+    this.shipDialogTarget.close()
   }
 
   async ship() {
     if (this.shipping || this.exporting) return
     const scene = this.scene
     const note = this.shipNoteTarget.value.trim()
-    if (!note) return this.shipNoteTarget.focus()
+    if (!note) { sound("whisper", s => s.note(-5), { key: "nope", gap: 400 }); return this.shipNoteTarget.focus() }
     this.shipping = true
+    sound("notable", s => s.launch())
     this.shipGoTarget.disabled = true
     const progress = text => { this.shipProgressTarget.textContent = text }
     try {
@@ -5758,10 +5853,13 @@ export default class extends Controller {
       if (!response.ok) throw new Error(body.error ?? `couldn't ship (${response.status})`)
       Object.assign(scene, { status: body.status, seconds: body.seconds })
       this.shipping = false
+      // Shipped: the biggest moment there is. The pond's landing, and bells climbing after it
+      sound("big", s => { s.land(); s.rise(5) })
       this.shipDialogTarget.close()
       if (scene === this.scene) this.showShip()
       this.dispatch("shipped", { detail: { id: scene.id } })
     } catch (error) {
+      sound("soft", s => s.chime([3, 1], .12))
       progress(error.message)
       this.shipGoTarget.disabled = false
     } finally {
@@ -5774,7 +5872,7 @@ export default class extends Controller {
     const response = await fetch(`/dev/approve/${this.scene.id}`, {
       method: "POST", headers: { "X-CSRF-Token": document.querySelector("meta[name=csrf-token]")?.content },
     })
-    if (response.ok) { this.scene.status = "approved"; this.showShip() }
+    if (response.ok) { this.scene.status = "approved"; this.showShip(); sound("notable", s => s.chime([0, 2, 4, 5, 7], .07)) }
   }
 
   // ---------------------------------------------------------------------------
@@ -5810,6 +5908,7 @@ export default class extends Controller {
       if (response.status === 409) return this.showConflict(scene, await response.json())
       if (!response.ok) throw new Error(`save failed: ${response.status}`)
       const saved = await response.json()
+      if (this.saveFailed && scene === this.scene) sound("whisper", s => s.chime([1, 3], .1)) // saving again: two bells up
       this.saveFailed = false
       this.retryIn = 0
       scene.base = saved.edited_at
@@ -5831,6 +5930,7 @@ export default class extends Controller {
       // browser says it's back online: not only on the next edit, which may never come
       if (scene !== this.scene) return
       this.unsaved = true
+      if (!this.saveFailed && !keepalive) sound("soft", s => s.chime([3, 1], .12)) // (once, as it starts failing: not each retry)
       this.saveFailed = true
       this.retryIn = Math.min(60, (this.retryIn || 2.5) * 2)
       clearTimeout(this.retryTimer)
@@ -5898,6 +5998,7 @@ export default class extends Controller {
 
   replaceCode(code, { play = true } = {}) {
     if (!this.editor) return
+    this.errorHeard = false // (an error heard in the code that's going: its bar clearing isn't a fix)
     this.sceneName = null
     this.playedScene = null // another file: its own last class, until one is chosen
     // Its name from its class at once, not when (if) it first bakes: else the last scene's stays, or "scene"
@@ -5941,22 +6042,69 @@ export default class extends Controller {
     // pointer's press on this button only, used once (a key's click has detail 0)
     const atPress = this.loopAtPress && e?.detail > 0
     this.loopAtPress = false
-    if (atPress || this.loopShown) return this.endLoop()
+    if (atPress || this.loopShown) return this.userToggle(true)
     // A held edit plays over again from the play button
     if (!this.playing && this.editing?.pinned) { this.editing.pinned = false; this.setFrame(this.loopRange?.[0] ?? this.frame) }
     if (!this.playing && this.previewPinned) { this.previewPinned = false; this.setFrame(this.loopRange?.[0] ?? this.frame) }
-    this.setPlaying(!this.playing)
+    this.userToggle()
+  }
+
+  // Played or paused by a person (the button, Space, ⌘/Ctrl+Enter): two bells rising for go, a wooden tock for stop.
+  // Not in setPlaying, which stops at the end, for a scrub, an edit… by itself. The first play of a scene has the
+  // aura's flourish instead (auraOut). Letting go of a loop (`loose`) runs on up a little further.
+  userToggle(loose = false) {
+    this.auraRang = false
+    if (loose) this.endLoop()
+    else this.setPlaying(!this.playing)
+    if (this.auraRang) return
+    // (from where the playhead is: low at the start, higher toward the end)
+    const at = this.timeStep(this.frame)
+    sound("whisper", s => this.playing ? s.chime(loose ? [at, at + 2, at + 3] : [at, at + 2], .05) : s.press(), { key: "play", gap: 120 })
+  }
+
+  // Musical, as the onboarding is (editor/sounds.js): each lane its own note, down the lanes up the scale; a moment of
+  // the video its note by how far along it is; and left to right on screen, the sound a little left to right.
+  laneStep(name) {
+    const i = (this.laneData ?? []).findIndex(l => l.name === name)
+    return i < 0 ? phrase() : i % 8
+  }
+
+  timeStep(frame) {
+    return stepAt(frame / Math.max(1, (this.store?.length ?? 1) - 1))
+  }
+
+  // A play's note: one after another up the scale, as the onboarding's choices are (wrapping after an octave and a half)
+  playStep(i) {
+    return Number.isInteger(i) && i >= 0 ? i % 8 : phrase()
+  }
+
+  // What an element of the timeline sounds like: { step, pan }. A clip or a lane's name, its lane's note; a play's
+  // block, its moment's; anything else, the next note of the phrase.
+  voice(target) {
+    const r = target?.getBoundingClientRect?.(), pan = r ? panAt(r.left + r.width / 2) : 0
+    const clip = target?.closest?.(".clip"), c = clip && this.clipEls?.find(x => x.el === clip)
+    if (c) return { step: this.laneStep(c.lane), pan }
+    const name = target?.closest?.("[data-editor-name-param]")
+    if (name) return { step: this.laneStep(name.dataset.editorNameParam), pan }
+    const block = target?.closest?.(".tl__playblock"), p = block && this.playEls?.find(b => b.el === block)
+    if (p) return { step: this.playStep(p.section), pan }
+    return { step: phrase(), pan }
   }
 
   key(e) {
     if (this.view === "home" || this.shrouded() || e.target.closest(".cm-editor, select, input, textarea")) return
+    // A dialog open (Sound, Export, Ship): its keys are its own, not the timeline's behind it
+    if (document.querySelector("dialog[open]:modal")) return
     // A key a control took for itself (a docs number's arrows) isn't also a step of the video
     if (e.defaultPrevented) return
     // Space on a button reached with Tab presses it (Export, Ship, a row's name…), as it does everywhere, not play. One
     // just clicked keeps focus too: there Space still plays (a key press makes it :focus-visible, so that can't tell).
     const control = e.target.closest?.("button, a[href], summary, [role=button], [role=slider], [role=checkbox]")
     if (e.code === "Space" && control && !control.contains(this.clickFocused)) return
-    if (e.key === "Escape" && this.picked) return this.clearPick()
+    if (e.key === "Escape" && this.picked) {
+      sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
+      return this.clearPick()
+    }
     // Undo and redo work wherever you are, not only in the code: what the timeline does is an edit to it. A bar that's
     // open shows values the undo may take away, so it closes first.
     const mod = e.metaKey || e.ctrlKey
@@ -5971,25 +6119,36 @@ export default class extends Controller {
     // Delete or Backspace takes out what's selected: the animation, or the thing, whose bar is open (one undo puts it back)
     if ((e.key === "Backspace" || e.key === "Delete") && !mod) {
       const del = (this.editMenu ?? this.makeMenu)?.querySelector(".tl__menu-delete")
-      if (del) { e.preventDefault(); del.click() }
+      if (del) { e.preventDefault(); if (!e.repeat) del.click() } // (held, once: not a "no" over and over)
       return
     }
+    // (a key held down plays and pauses over and over: only its first press does)
+    const from = this.frame
     if (e.code === "Space") {
       e.preventDefault()
-      if (this.loopShown) this.endLoop()
-      else this.setPlaying(!this.playing)
+      if (!e.repeat) this.userToggle(!!this.loopShown)
     } else if (e.code === "ArrowRight" || e.code === "ArrowLeft") {
       e.preventDefault()
       this.setPlaying(false)
       const step = (e.shiftKey ? 10 : 1) * (e.code === "ArrowRight" ? 1 : -1)
       this.setFrame(this.frame + step)
       this.showPlayhead()
+      // A step: the softest footfall, unless it was at the end already (held, they come no faster than this); and
+      // stepping into another play, a soft bell at its note, as the onboarding's walk rings at each place it reaches
+      if (this.frame !== from) {
+        const pan = (this.frame / Math.max(1, this.store.length - 1) - .5) * 1.2 // (from the start, left, to the end, right)
+        sound("whisper", s => s.footstep(step > 0, pan), { key: "frame-step", gap: 70 })
+        const lo = Math.min(from, this.frame), hi = Math.max(from, this.frame)
+        const into = this.store?.sections.findIndex(s => s.start > lo && s.start <= hi)
+        if (into >= 0) sound("whisper", s => s.bell(this.playStep(into) + 3, { gain: .05, decay: 1.2, pan }), { key: "frame-bell", gap: 120 })
+      }
     } else if ((e.key === "Home" || e.key === "End") && this.store) {
       e.preventDefault()
       this.setPlaying(false)
       this.glide = null
       this.setFrame(e.key === "Home" ? 0 : this.store.length - 1)
       this.showPlayhead()
+      if (this.frame !== from && !e.repeat) sound("whisper", s => s.tick(e.key === "Home" ? 0 : 7)) // (the bottom of the scale, and the top)
     }
   }
 
@@ -6071,7 +6230,7 @@ export default class extends Controller {
         this.scrubTo(ev.clientX, true)
         if (this.pickSpot(e.target, ev.clientX)) return
         if (line) this.pickLine({ params: { line } })
-        this.editClipAt(e.target)
+        this.pickSound(e.target, () => this.editClipAt(e.target))
       }
       track.addEventListener("pointerup", tap)
       track.addEventListener("pointercancel", tap)
@@ -6081,6 +6240,8 @@ export default class extends Controller {
     this.scrubbing = true
     try { track.setPointerCapture(e.pointerId) } catch { /* not a live pointer */ }
     this.scrubTo(e.clientX, true)
+    // The ruler pressed: a tiny pluck where the playhead went (a lane, a clip or a play says so by what it opens)
+    if (e.target.closest(".tl__rulerbox") && !e.target.closest(".tl__playblock, .tl__pip")) sound("whisper", s => s.tick(this.timeStep(this.frame), panAt(e.clientX)), { key: "ruler", gap: 80 })
     let dragged = false
     // A clip dragged sideways goes to another play: it follows the pointer, the play it would join lit up above
     const held = e.target.closest(".clip") ? this.clipEls?.find(c => c.el === e.target.closest(".clip") && !c.add) : null
@@ -6089,11 +6250,18 @@ export default class extends Controller {
       if (!dragged && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return // a click's jitter: the glide goes on
       dragged = true
       if (held && (moving || Math.abs(ev.clientX - x0) > 8)) {
+        if (!moving) sound("whisper", s => s.press()) // (lifted)
         moving = true
         this.glide = null
         held.el.classList.add("clip--moving")
         held.el.style.transform = `translateX(${ev.clientX - x0}px)`
+        const was = dropAt
         dropAt = this.moveTarget(held, ev.clientX)
+        // Over a new place it could go: a soft footfall
+        if (dropAt && (dropAt.section !== was?.section || !!dropAt.after !== !!was?.after)) {
+          const at = this.playStep(dropAt.section) + (dropAt.after ? 1 : 0)
+          sound("whisper", s => s.tick(at, panAt(ev.clientX)), { key: "clip-drop-target", gap: 60 })
+        }
         for (const b of this.playEls ?? []) {
           b.el.classList.toggle("tl__playblock--drop", b.section === dropAt?.section && !dropAt.after)
           b.el.classList.toggle("tl__playblock--dropafter", b.section === dropAt?.section && !!dropAt.after)
@@ -6111,14 +6279,16 @@ export default class extends Controller {
         held.el.classList.remove("clip--moving")
         held.el.style.transform = ""
         for (const b of this.playEls ?? []) b.el.classList.remove("tl__playblock--drop", "tl__playblock--dropafter")
-        if (ev.type === "pointerup" && dropAt) this.moveAnimation(held, dropAt)
+        // Into another play: it arrives with a pop. Nowhere it can go: a low footfall as it settles back
+        if (ev.type === "pointerup" && dropAt && this.moveAnimation(held, dropAt)) sound("notable", s => s.arrive())
+        else if (ev.type === "pointerup") sound("whisper", s => s.footstep(false, panAt(ev.clientX)))
         return
       }
       // A play's (or wait's) block in the plays bar, clicked: its bar
       const block = ev.type === "pointerup" && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5 && e.target.closest(".tl__playblock")
       if (block) {
         const p = this.playEls?.find(b => b.el === block)
-        if (p) this.openPlayMenu(p.line)
+        if (p) this.pickSound(block, () => this.openPlayMenu(p.line))
         return
       }
       // On the ruler, only the playhead moves: whatever's picked or open stays as it is
@@ -6126,7 +6296,7 @@ export default class extends Controller {
       // a lane's empty space picks a spot to add to; a clip lets it go (the one being added, clicked again, adds it)
       if (click && this.pickSpot(e.target, ev.clientX)) return
       if (click && line) this.pickLine({ params: { line } })
-      if (click) this.editClipAt(e.target)
+      if (click) this.pickSound(e.target, () => this.editClipAt(e.target))
       else if (!document.elementFromPoint(ev.clientX, ev.clientY)?.closest(".tl__lanes, .tl__names, .tl__plays")) this.unpeekSoon()
     }
     track.addEventListener("pointermove", move)

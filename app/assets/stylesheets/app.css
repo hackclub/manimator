@@ -1074,6 +1074,29 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .export__note { margin: -4px 0 0; font-size: 12px; color: var(--ink-faint); }
 .export__go { background: var(--blue); }
 
+/* Sound: the speaker in the bar (a cross for its waves when everything's quiet), and its options, the ship dialog's
+   look: each channel a row of its name, a volume and a mute (sound_options_controller) */
+.app__sound-box { display: flex; align-items: center; }
+.app__sound { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--ink-muted); cursor: pointer; transition: color .2s, background .2s; }
+.app__sound:hover { color: var(--ink); background: rgba(255, 255, 255, .06); }
+.app__sound-x { opacity: 0; transition: opacity .2s; }
+.app__sound-wave { transition: opacity .2s; }
+.app__sound--off .app__sound-x { opacity: 1; }
+.app__sound--off .app__sound-wave { opacity: 0; }
+.sound__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sound__all { min-width: 52px; height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--green); background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green); font: 600 12px var(--mono); cursor: pointer; transition: border-color .2s, background .2s, color .2s; }
+.sound__all[aria-checked="false"] { border-color: var(--line-hover); background: transparent; color: var(--ink-muted); }
+.sound__row { display: grid; grid-template-columns: 1fr 120px auto; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); transition: opacity .2s; }
+.sound__row--off .sound__name, .sound__row--off .sound__volume { opacity: .45; }
+.sound__name { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.sound__about { font-size: 12px; color: var(--ink-faint); line-height: 1.4; }
+.sound__volume { width: 100%; accent-color: var(--blue); cursor: pointer; }
+.sound__volume:disabled { cursor: default; }
+.sound__mute { min-width: 72px; height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line-hover); background: transparent; color: var(--ink); font: 12px var(--mono); cursor: pointer; }
+.sound__row--off .sound__mute:not(:disabled) { border-color: var(--yellow, var(--line-hover)); color: var(--yellow, var(--ink-muted)); }
+.sound__mute:disabled { opacity: .45; cursor: default; }
+@media (max-width: 520px) { .sound__row { grid-template-columns: 1fr auto; } .sound__volume { grid-column: 1 / -1; grid-row: 2; } }
+
 .app__saved--choice { white-space: normal; width: max-content; max-width: min(560px, calc(100vw - 24px)); z-index: 30; padding: 6px 8px; line-height: 1.6; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: 6px; }
 @media (pointer: coarse) { .app__saved-choice { min-height: 32px; padding: 0 10px; margin-top: 4px; } }
 .app__saved-choice { font: inherit; color: var(--ink); background: none; border: 1px solid var(--line-hover); border-radius: 4px; padding: 0 6px; margin-left: 4px; cursor: pointer; }
