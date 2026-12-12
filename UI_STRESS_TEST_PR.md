@@ -20,11 +20,11 @@ Note: this environment blocks cdn.jsdelivr.net, so Pyodide 314.0.7 was served to
 - **U3**: Space within a frame of End plays from the view's left edge, not from 0 (`pushHead` within 400 ms of a scroll).
 - **U4**: just after a rename, the lane can show its old name for a second or two (a held-back redraw from the bake before the rename).
 
-## Blocking questions
-1. Escape on the add bar: should one Escape close it *and* let go of the picked spot, as the on-screen tip says? (a) one Escape for both, (b) keep two steps.
-2. Focus after a bar closes from the keyboard: should it go to (a) the clip or name that opened it, (b) the code, or (c) stay as now?
-3. Wheeling lines out of a folded strip: with the pointer above a strip, wheeling down just scrolls and wheeling up draws lines out of it. Is that the intended direction?
-4. Should a fast second click on a provisional clip commit it before its preview has baked? (a) yes, (b) wait until it has shown.
+## Questions, answered by the owner
+1. One Escape closes the add bar *and* lets go of the picked spot (`308a928`).
+2. Focus after a bar closes from the keyboard: left as it is (U1 kept).
+3. Wheeling lines out of folded strips: it was already right (scrolling towards a strip draws its lines out; my first test was wrong).
+4. A new clip is added by a click only once its preview is on show, so a double-click doesn't add something never seen (`308a928`).
 
 Design notes in the log: Tab can't leave the code (Esc then Tab works, but nothing says so), zoom direction, many Tab stops in the plays bar, Unicode names refused with a wrong message, and more.
 
