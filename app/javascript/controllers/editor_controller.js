@@ -4854,6 +4854,7 @@ export default class extends Controller {
   // Drag a play's right edge (in the plays bar): rewrites run_time= (or wait()) on that line and re-bakes live
   retime(e) {
     e.stopPropagation()
+    if (e.button > 0) return // (the main button's, as the panes' borders are: a right-drag isn't a retime)
     e.preventDefault()
     const sec = this.store?.sections[e.params.section]
     if (!sec || !this.editor) return
