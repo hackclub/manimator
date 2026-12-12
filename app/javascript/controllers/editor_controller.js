@@ -1915,7 +1915,8 @@ export default class extends Controller {
   // Returns true when it took the press itself: the clip being added, clicked again (its preview's clip, or the spot)
   pickSpot(target, clientX) {
     const row = target?.closest?.(".tl__lane")
-    if (this.addMenu?.takeFallback && (this.isPendingClip(target) || this.onPickedGhost(row, clientX)) && this.addMenu.takeFallback()) return true
+    // (only once its preview's on show: a quick second click, a double-click, doesn't add what was never seen)
+    if (this.addMenu?.takeFallback && this.store?.preview && (this.isPendingClip(target) || this.onPickedGhost(row, clientX)) && this.addMenu.takeFallback()) return true
     // Anywhere else while its preview's on show: the timeline is the preview's (its lines and moments shifted by
     // what's being added), so the press only cancels it; the scene runs as it is again, ready for the next
     if (this.addMenu && this.store?.preview) { this.clearPick(); return true }
@@ -2154,7 +2155,7 @@ export default class extends Controller {
       this.drawGhost()
       menu.current()
     }
-    this.dockMenu(menu, () => this.closeAddMenu())
+    this.dockMenu(menu, () => this.clearPick()) // Esc lets go of the spot too, as a press elsewhere does (and the tip says)
     this.markMode(spot, spot.mode)
     this.keepLaneInView(n)
     // A press anywhere else closes it, but not one on the lanes: that picks the spot (and the menu follows it) or a clip
