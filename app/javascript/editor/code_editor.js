@@ -748,7 +748,7 @@ function numberScrubber(onScrub, isLocked) {
     dragColor(e) {
       const view = this.view, c = this.num.color, x0 = e.clientX, from = this.num.from
       let to = this.num.to, moved = false, at = c.index
-      const set = i => {
+      const set = (i, tick = true) => {
         const k = ((i % c.ring.length) + c.ring.length) % c.ring.length
         const next = c.gray ? c.ring[k].replace(/GREY/g, "GRAY") : c.ring[k]
         at = k
@@ -758,12 +758,12 @@ function numberScrubber(onScrub, isLocked) {
         to = from + next.length
         this.num = { from, to, color: { ...c, index: k } }
         this.place()
-        detent(k) // (each colour a step along the scale)
+        if (tick) detent(k) // (a click's one step along the scale; a drag says nothing on the way: picked up, let go)
         onScrub()
       }
       const move = ev => {
-        moved ||= Math.abs(ev.clientX - x0) > 2
-        if (moved) set(c.index + Math.round((ev.clientX - x0) / 14))
+        if (!moved && Math.abs(ev.clientX - x0) > 2) { moved = true; sound("whisper", s => s.grab()) } // (picked up)
+        if (moved) set(c.index + Math.round((ev.clientX - x0) / 14), false)
       }
       const up = ev => {
         this.dom.removeEventListener("pointermove", move)
@@ -802,7 +802,7 @@ function numberScrubber(onScrub, isLocked) {
       const px = decimals ? 3 : 6
       const start = parseFloat(text), x0 = e.clientX, from = this.num.from
       let to = this.num.to, moved = false
-      const set = value => {
+      const set = (value, tick = true) => {
         const next = value.toFixed(decimals)
         if (next === view.state.sliceDoc(from, to)) return
         holdWidth(view)
@@ -810,12 +810,12 @@ function numberScrubber(onScrub, isLocked) {
         to = from + next.length
         this.num = { from, to }
         this.place()
-        detent((value - start) / step) // (each step a faint pluck, walking with the value)
+        if (tick) detent((value - start) / step) // (a click's one step; a drag says nothing on the way: picked up, let go)
         onScrub()
       }
       const move = ev => {
-        moved ||= Math.abs(ev.clientX - x0) > 2
-        if (moved) set(start + Math.round((ev.clientX - x0) / px) * step)
+        if (!moved && Math.abs(ev.clientX - x0) > 2) { moved = true; sound("whisper", s => s.grab()) } // (picked up)
+        if (moved) set(start + Math.round((ev.clientX - x0) / px) * step, false)
       }
       const up = ev => {
         this.dom.removeEventListener("pointermove", move)
@@ -1065,8 +1065,10 @@ export function createEditor(parent, doc, hooks) {
   // there from that drift, speeding up the way it's already going, aimed at where the line is each frame (so folds
   // changing on the way don't throw it off), and drifts on from there. Paused, it eases to a stop (coast). Your own
   // scroll, or a click, stops it.
-  const ride = { raf: 0, n: null, seek: false, vel: 0, pos: null, last: 0, ahead: null, deadline: 0, until: 0, coast: false }
-  const GLIDE_EDGE = 4, DRIFT_MAX = 24, RIDE_ACC = 2600 // (px from the view's edge the playing line drifts to at most; px a second; px a second, a second)
+  const ride = { raf: 0, n: null, seek: false, acc: 2600, vel: 0, pos: null, last: 0, ahead: null, deadline: 0, until: 0, coast: false }
+  // (px from the view's edge the playing line drifts to at most; px a second; px a second, a second, at the least;
+  // seconds a spring to a line takes, about, however far: the speed-up allowed grows with the way to go)
+  const GLIDE_EDGE = 4, DRIFT_MAX = 24, RIDE_ACC = 2600, RIDE_S = 0.35
   const nearTop = n => (n == null || n < 1 || n > view.state.doc.lines ? 0 : lineTop(n)) - view.scrollDOM.getBoundingClientRect().top - view.defaultLineHeight * 1.5
   const driftWant = t => {
     // (kept in view: the play's own line, not the lines further up where what it plays on was made)
@@ -1091,14 +1093,19 @@ export function createEditor(parent, doc, hooks) {
     if (ride.seek) {
       // (a spring to the line, its rest the drift: from the way it's going, critically damped)
       // (speeding up no faster than RIDE_ACC, so it builds out of the drift instead of lurching off; slowing as it must)
-      const d = nearTop(ride.n), w = 7
+      const d = nearTop(ride.n), w = 12
       let acc = w * w * d + 2 * w * (vd - ride.vel)
-      if (Math.sign(acc) === Math.sign(ride.vel) || Math.abs(ride.vel) < 1) acc = Math.sign(acc) * Math.min(Math.abs(acc), RIDE_ACC)
+      if (Math.sign(acc) === Math.sign(ride.vel) || Math.abs(ride.vel) < 1) acc = Math.sign(acc) * Math.min(Math.abs(acc), ride.acc)
       ride.vel += acc * dt
       const stuck = (d > 0 && ride.pos >= max) || (d < 0 && ride.pos <= 0)
       if (t > ride.until && !stuck) { ride.pos += d; ride.vel = vd }
       if ((Math.abs(d) < 3 && Math.abs(ride.vel - vd) < 30) || stuck || t > ride.until) { ride.seek = false; rowAnim.follow = null }
-    } else ride.vel += (vd - ride.vel) * Math.min(1, dt * 3)
+    } else {
+      // (a spring let go of on its way, at speed (paused, or the line found in view): stopping soon, not flung on far
+      // past it at the drift's gentle ease)
+      const fast = Math.abs(ride.vel) > DRIFT_MAX * 4
+      ride.vel += (vd - ride.vel) * Math.min(1, dt * (fast ? 14 : 3))
+    }
     ride.pos = Math.max(0, Math.min(max, ride.pos + ride.vel * dt))
     sd.scrollTop = ride.pos
     if (!ride.seek && !vd && Math.abs(ride.vel) < 0.5) { glideStop(); return }
@@ -1109,8 +1116,11 @@ export function createEditor(parent, doc, hooks) {
     ride.n = n
     if (reduced()) { glideStop(); view.scrollDOM.scrollTop += nearTop(n); return }
     ride.seek = true
-    // (time enough for the longest way at the speed-up allowed; past it, it finishes the way at once)
-    ride.until = performance.now() + Math.max(1500, 2000 * Math.sqrt(Math.abs(nearTop(n)) / RIDE_ACC) + 800)
+    // (speeding up enough to be there in about RIDE_S, near or far: half the way speeding up, half slowing)
+    const way = Math.abs(nearTop(n))
+    ride.acc = Math.max(RIDE_ACC, 4 * way / RIDE_S ** 2)
+    // (time enough, with room to spare; past it, it finishes the way at once)
+    ride.until = performance.now() + 1000
     rowAnim.follow = ride // (folds settling leave the code to it meanwhile: hold)
     glideOn()
   }
@@ -1676,7 +1686,7 @@ export function createEditor(parent, doc, hooks) {
       ride.ahead = ahead?.line ?? null
       ride.from = ahead?.from ?? null
       ride.deadline = performance.now() + (ahead?.ms ?? 0)
-      rowAnim.near = setTimeout(() => {
+      const check = () => {
         const doc = view.state.doc
         const at = [...new Set(lines.filter(n => n >= 1 && n <= doc.lines))].sort((a, b) => a - b)
         if (!at.length) return
@@ -1691,7 +1701,13 @@ export function createEditor(parent, doc, hooks) {
         // in view, well above the bottom: drifts on (a line still being brought up no longer aimed at: eases into it)
         if (y >= -1 && bottom <= box.height - lh * 3) { if (ride.seek) { ride.seek = false; rowAnim.follow = null } if (!reduced()) glideOn(); return }
         followTo(n)
-      }, FOLD_MS + 40)
+      }
+      // (once the folds have settled, where the line is known; but a play's own line a whole view away now is off
+      // screen whatever folds: on its way at once, aimed at where it is each frame, not waiting the folds out)
+      const own = lines[0] >= 1 && lines[0] <= view.state.doc.lines ? lines[0] : null
+      const box = own && view.scrollDOM.getBoundingClientRect(), y = own && lineTop(own) - box.top
+      if (own && (y < -box.height || y > box.height * 2) && !reduced()) check()
+      else rowAnim.near = setTimeout(check, FOLD_MS + 40)
     },
     get code() {
       return view.state.doc.toString()

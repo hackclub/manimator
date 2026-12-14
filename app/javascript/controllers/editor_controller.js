@@ -2887,7 +2887,7 @@ export default class extends Controller {
       }
       const r = this.retiming, same = r?.section === section && r.clip?.id === key.id
       this.retiming = { dragging: true, section, preview: exact, shown: exact, clip: key, was: same ? r.was : was, naturals: same ? r.naturals : null, mix: same ? r.mix : 0, broke }
-      if (first) this.markTimed()
+      if (first) { this.markTimed(); sound("whisper", s => s.grab()) } // (picked up: one sound, and one on letting go; none on the way)
       this.easeRetime()
       const next = Math.round(exact * 10) / 10
       if (next === last && !first) return
@@ -2896,7 +2896,6 @@ export default class extends Controller {
       const wrote = write(next)
       rec?.note("retimeClip-write", { line, secs: next, wrote, broke, text: this.editor.code.split("\n")[line - 1] ?? null })
       if (!wrote) return
-      if (changed) detent(next * 10)
       light()
       this.editMenu?.refreshArgs?.()
       clearTimeout(this.debounce)
@@ -2922,7 +2921,7 @@ export default class extends Controller {
       this.endRetime()
       this.editor.releaseWidth()
       this.valueTimer = setTimeout(() => this.editor?.showRange(null), 700)
-      if (ev?.type === "pointerup" && last !== Math.round(d0 * 10) / 10) sound("whisper", s => s.release())
+      if (ev?.type === "pointerup") sound("whisper", s => s.release())
     }
     window.addEventListener("pointermove", move)
     window.addEventListener("pointerup", up)
@@ -3227,7 +3226,7 @@ export default class extends Controller {
       this.previewRetime()
       // (held on the play's last frame while it's changed, pinEdited: the playhead on its end as it goes)
       const e = this.editing, sec = this.tlSections?.[r.section]
-      if (e?.pinned && e.section === r.section && !this.playing && sec && r.end != null) this.setFrame(Math.max(sec.start, Math.round(r.end) - 1))
+      if (e?.pinned && e.section === r.section && !this.playing && sec && r.end != null) this.setFrame(Math.max(r.drawn?.[0] ?? sec.start, Math.round(r.drawn?.[1] ?? r.end) - 1))
       if (r.shown !== r.preview || (r.mix != null && r.mix < 1)) this.retimeEase = requestAnimationFrame(step)
     }
     this.retimeEase = requestAnimationFrame(step)
@@ -3398,10 +3397,11 @@ export default class extends Controller {
     e.pinned = true
     e.resume = false // changed again: it holds until this change is done with too
     const r = this.retiming
-    const end = r?.section === e.section && r.end != null ? r.end : sec.end // (mid-stretch, where previewRetime has it end)
+    const mid = r?.section === e.section && r.end != null // (mid-stretch, where previewRetime draws it: moved on too by passes before it)
+    const [from, end] = mid ? (r.drawn ?? [sec.start, r.end]) : [sec.start, sec.end]
     if (this.playing) this.setPlaying(false)
     this.glide = null
-    this.setFrame(Math.max(sec.start, Math.round(end) - 1))
+    this.setFrame(Math.max(from, Math.round(end) - 1))
   }
 
   // Done changing a value (a drag let go, or ms after a key): the play loops again from its start, showing the change.
@@ -6273,38 +6273,64 @@ export default class extends Controller {
     if (!sec || !this.store) return
     const fps = this.store.fps
     const m = r.mix ?? 1, settled = (r.shown ?? r.preview) === r.preview && !r.dragging && m >= 1
-    const { at, end: to } = this.retimeLayout(r.section, r.shown ?? r.preview, r.clip, settled)
-    // (part way from where it was drawn, while it mixes in)
-    if (m < 1) for (const [c, [a, b]] of at) at.set(c, [c.start + (a - c.start) * m, c.end + (b - c.end) * m])
-    const end = sec.end + (to - sec.end) * m
+    const secs = r.shown ?? r.preview
+    // Every play on the same line changes with it: a play in a loop is one run_time, written once, each time round
+    // drawn as a play of its own. Only the one dragged stretched (the others moved on, as long as they were) until the
+    // bake landed with all of them stretched, the timeline leaping on by the rest. (One animation's own run_time, a
+    // clip's edge, only its own play.)
+    const lineOf = j => this.playEls?.find(p => p.section === j)?.line ?? this.tlSections[j]?.line
+    const own = !r.clip && !!r.own
+    const its = lineOf(r.section)
+    // (not a wait() with a play on one line, nor two plays: `self.play(a); self.wait(1)` is a section each, its line
+    // the same, and only the one dragged has its time written)
+    const kind = j => !!this.tlSections[j]?.clips?.length
+    const text = this.editor?.code.split("\n")[its - 1] ?? ""
+    const lone = (text.match(/\bself\.(play|wait)\s*\(/g) ?? []).length <= 1
+    const alike = r.clip || !lone ? [r.section] : this.tlSections.map((_, j) => j).filter(j => j === r.section || (lineOf(j) === its && kind(j) === kind(r.section)))
+    const at = new Map(), ends = new Map(), finals = new Map()
+    for (const j of alike) {
+      const s = this.tlSections[j], lay = this.retimeLayout(j, secs, r.clip, settled, own)
+      // (part way from where it was drawn, while it mixes in)
+      for (const [c, [a, b]] of lay.at) at.set(c, m < 1 ? [c.start + (a - c.start) * m, c.end + (b - c.end) * m] : [a, b])
+      ends.set(j, s.end + (lay.end - s.end) * m)
+      finals.set(j, this.retimeLayout(j, r.preview, r.clip, false, own).end) // (what it says: the length it's going to)
+    }
+    const end = ends.get(r.section)
     r.end = end
-    const delta = end - sec.end
-    const shift = f => (f >= sec.end - 0.5 ? f + delta : f)
+    // How far on each frame goes: by every changed play that ends at or before it
+    const moves = alike.map(j => [this.tlSections[j].end, ends.get(j) - this.tlSections[j].end])
+    const delta = moves.reduce((a, [, d]) => a + d, 0)
+    const off = f => moves.reduce((a, [e, d]) => (f >= e - 0.5 ? a + d : a), 0)
+    const shift = f => f + off(f)
+    // (a changed play: from where it now starts, as long as it's now; its clips by as much as it moved)
+    const own0 = j => off(this.tlSections[j].start)
+    const range = j => [this.tlSections[j].start + own0(j), ends.get(j) + own0(j)]
+    r.drawn = range(r.section) // (where it's drawn, for the playhead held on its end: pinEdited)
     const span = (item, se) => {
-      const [start, stop] = se ?? (item.section === r.section ? [sec.start, end] : [shift(item.start), shift(item.end)])
+      const [start, stop] = se ?? (ends.has(item.section) ? range(item.section) : [shift(item.start), shift(item.end)])
       item.el.style.left = `${this.px(start)}px`
       return Math.max(0, stop - start)
     }
     const shown = new Map()
     for (const c of this.clipEls ?? []) {
-      const se = at.get(c) ?? [shift(c.start), shift(c.end)]
+      const lay = at.get(c), o = ends.has(c.section) ? own0(c.section) : 0
+      const se = lay ? [lay[0] + o, lay[1] + o] : [shift(c.start), shift(c.end)]
       shown.set(c, se)
       this.sizeClip(c, span(c, se))
     }
     for (const w of this.waitEls ?? []) w.el.style.width = `${this.px(span(w))}px`
-    const final = this.retimeLayout(r.section, r.preview, r.clip).end // (what it says: the length it's going to)
     for (const b of this.playEls ?? []) {
-      if (b.section === r.section) b.dur.textContent = seconds(Math.round(((final - sec.start) / fps) * 10) / 10)
+      if (finals.has(b.section)) b.dur.textContent = seconds(Math.round(((finals.get(b.section) - this.tlSections[b.section].start) / fps) * 10) / 10)
       this.sizePlay(b, span(b))
     }
-    for (const d of this.dividerEls ?? []) span(d, d.section === r.section ? [end, end] : null)
-    // Groups round what's in them: in this play, from their clips where they are now
-    const groups = sec.groups ?? []
+    for (const d of this.dividerEls ?? []) span(d, ends.has(d.section) ? [range(d.section)[1], range(d.section)[1]] : null)
+    // Groups round what's in them: in a changed play, from their clips where they are now
     for (const g of this.groupEls ?? []) {
       let se = null
-      if (g.section === r.section) {
+      const groups = this.tlSections[g.section]?.groups ?? []
+      if (ends.has(g.section)) {
         const inIt = c => { let k = c.group; while (k != null && k !== g.index) k = groups[k]?.parent; return k === g.index }
-        const its = (this.clipEls ?? []).filter(c => c.section === r.section && inIt(c)).map(c => shown.get(c))
+        const its = (this.clipEls ?? []).filter(c => c.section === g.section && inIt(c)).map(c => shown.get(c))
         if (its.length) se = [Math.min(...its.map(x => x[0])), Math.max(...its.map(x => x[1]))]
       }
       const b = this.tlSections[g.section]?.groups?.[g.index]
@@ -6318,8 +6344,8 @@ export default class extends Controller {
     // scene's end, and the ruler dimmed past it, would leap back there and creep on as it bakes)
     const length = (this.tlLength ?? this.store.length) + delta
     for (const d of this.redrawEls ?? []) {
-      const ends = [...shown].filter(([c]) => c.lane === d.lane).map(([, se]) => se[1])
-      const from = ends.length ? Math.min(...ends) : d.from, to = Math.min(shift(d.to), length)
+      const outs = [...shown].filter(([c]) => c.lane === d.lane).map(([, se]) => se[1])
+      const from = outs.length ? Math.min(...outs) : d.from, to = Math.min(shift(d.to), length)
       d.el.style.left = `${this.px(from)}px`
       d.el.style.width = `${this.px(Math.max(0, to - from))}px`
     }
@@ -6328,7 +6354,7 @@ export default class extends Controller {
     if (line != null) this.tlSections.filter(s => s.line === line).forEach((s, k) => {
       const b = this.colPicks?.[k], n = this.tlSections.indexOf(s)
       if (!b) return
-      const [start, stop] = n === r.section ? [sec.start, end] : [shift(s.start), shift(s.end)]
+      const [start, stop] = ends.has(n) ? range(n) : [shift(s.start), shift(s.end)]
       b.style.left = `${this.px(start)}px`
       b.style.width = `${Math.max(4, this.px(stop - start))}px`
     })
@@ -6373,8 +6399,10 @@ export default class extends Controller {
     const fps = this.store.fps
     // Grabbed again before the last drag's bake has landed: from the length it's shown at, held there (previewRetime),
     // not the one last baked, which it would spring back to
-    const held = this.retiming?.section === e.params.section && !this.retiming.clip && this.retiming.end != null ? this.retiming : null
-    const d0 = ((held ? held.end : sec.end) - sec.start) / fps
+    // (any pass of the same line, as a loop draws it: previewRetime draws them all at the length it's going to)
+    const was = this.retiming, wasLine = was && (this.playEls?.find(p => p.section === was.section)?.line ?? this.tlSections[was.section]?.line)
+    const held = was && !was.clip && was.end != null && (was.section === e.params.section || wasLine === sec.line) ? was : null
+    const d0 = held ? (held.end - this.tlSections[held.section].start) / fps : (sec.end - sec.start) / fps
     const track = this.timelineTarget
     const frameAt = x => ((x - track.getBoundingClientRect().left) / this.pps) * fps
     this.retiming = held
@@ -6397,6 +6425,7 @@ export default class extends Controller {
       const box = body.getBoundingClientRect()
       const x = Math.min(Math.max(ev.clientX, box.left), box.left + body.clientWidth - 1)
       if (!moved && Math.abs(ev.clientX - x0) < 4) return // not a drag yet: let go here, it's a click
+      if (!moved) sound("whisper", s => s.grab()) // (picked up: one sound, and one on letting go; none on the way)
       moved = true
       const exact = Math.max(0.1, d0 + (frameAt(x) - f0) / fps)
       rec?.note("retime-move", { cx: ev.clientX, x, exact, last, gone: !this.retiming, trackLeft: track.getBoundingClientRect().left, pps: this.pps })
@@ -6409,7 +6438,6 @@ export default class extends Controller {
       rec?.note("retime-write", { line, secs: next, wrote, text: this.editor.code.split("\n")[line - 1] ?? null })
       if (!wrote) return
       this.markTimed() // (its run_time's written now: its grip stays)
-      detent(next * 10)
       this.editor.showValue(line) // a run_time just written in, or one a digit longer: still lit and in view
       clearTimeout(this.debounce)
       this.requestRun(this.editor.code)
@@ -6428,8 +6456,8 @@ export default class extends Controller {
       this.endRetime()
       this.editor.releaseWidth()
       this.valueTimer = setTimeout(() => this.editor?.showValue(null), 700) // the light stays a moment after letting go
-      // Let go of a drag that changed it: the pluck that ends a press
-      if (moved && ev?.type === "pointerup" && last !== Math.round(d0 * 10) / 10) sound("whisper", s => s.release())
+      // Let go of a drag: the pluck that ends a press (picked up, the press: one each, none on the way)
+      if (moved && ev?.type === "pointerup") sound("whisper", s => s.release())
       // Clicked, not dragged: its play picked, as a click on the block is
       if (!moved && ev?.type === "pointerup") {
         this.editor.showValue(null)

@@ -93,6 +93,12 @@ export const sfx = {
     sweep(audio.ctx.currentTime + .002, 190, 70, .09, { gain: .14 })
   },
 
+  // Picking something up to drag it (a value, a play's length): the press's tock, an octave lower.
+  grab() {
+    if (!ready()) return
+    sweep(audio.ctx.currentTime + .002, 95, 35, .09, { gain: .14 })
+  },
+
   // The button coming back up: a pluck one note higher each press, walking up two octaves and starting over.
   release() {
     if (!ready()) return

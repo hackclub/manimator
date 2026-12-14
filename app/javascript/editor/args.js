@@ -327,7 +327,7 @@ export function scrubValue(name, code, start, { set, done }) {
     wrap.append(el("span", "tl__arg-code", start == null ? "default" : start.length > 24 ? `${start.slice(0, 23)}…` : start))
   }
 
-  const change = (n, value, live) => {
+  const change = (n, value, live, tick = true) => {
     value = Math.min(n.max, Math.max(n.min, Math.round(value / n.step) * n.step))
     if (value === values[n.i]) return
     values[n.i] = value
@@ -335,7 +335,7 @@ export function scrubValue(name, code, start, { set, done }) {
     n.s.setAttribute("aria-valuetext", n.s.textContent)
     n.s.setAttribute("aria-valuenow", String(value))
     wrap.classList.remove("tl__arg-val--unset")
-    detent(value / n.step) // (each step a faint pluck, walking with the value)
+    if (tick) detent(value / n.step) // (a key's step; a drag says nothing on the way: picked up, let go)
     set(write(values), live)
   }
   for (const n of nums) {
@@ -349,8 +349,9 @@ export function scrubValue(name, code, start, { set, done }) {
       document.documentElement.classList.add("scrubbing-value")
       const move = ev => {
         if (!moved && Math.abs(ev.clientX - x0) < 3) return
+        if (!moved) sound("whisper", s => s.grab()) // (picked up)
         moved = true
-        change(n, from + Math.round((ev.clientX - x0) / n.px) * n.step, true)
+        change(n, from + Math.round((ev.clientX - x0) / n.px) * n.step, true, false)
       }
       const up = ev => {
         n.s.removeEventListener("pointermove", move)
