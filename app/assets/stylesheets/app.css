@@ -138,9 +138,10 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
    whole message and traceback (editor_controller errorClicked) */
 .app__error {
   flex: none; max-height: 44px; overflow: hidden; border-top: 1px solid var(--red); background: rgba(252, 98, 85, .07); cursor: pointer;
-  transition: max-height .25s ease, opacity .25s ease, border-top-width .25s ease;
+  transition: max-height .25s ease, opacity .25s ease, border-top-width .25s ease, visibility .25s;
 }
-.app__error:not(.app__error--on) { max-height: 0; opacity: 0; border-top-width: 0; pointer-events: none; }
+/* Gone: hidden too once it has slid away (visibility), so its buttons leave the Tab order and aren't read out */
+.app__error:not(.app__error--on) { max-height: 0; opacity: 0; border-top-width: 0; pointer-events: none; visibility: hidden; }
 .app__error-head { display: flex; align-items: center; gap: 8px; min-height: 25px; padding: 3px 12px; line-height: 17px; font-size: 12.5px; color: var(--red); }
 .app__error-caret { display: block; flex: none; width: 12px; font: 11px var(--mono); color: var(--red); transition: transform .2s ease; background: none; border: 0; padding: 0; cursor: pointer; }
 button.app__error-text { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
@@ -233,9 +234,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   background: var(--blue); color: var(--bg) !important; font-size: 14px !important; cursor: pointer; transition: background .15s;
 }
 .tl__play:hover { background: #8bd8ea; }
-.tl__play.tl__play--loop { font-size: 17px !important; font-weight: 700; }
-.app__controls .tl__play.tl__play--loop { font-size: 13px !important; }
-.app__stage--float > .app__controls .tl__play.tl__play--loop { font-size: calc(var(--size) * .42) !important; } /* going round a loop (showLoop): the circular arrow */
+/* Its glyph, on its own to turn round while it loops (editor_controller spinPlay) */
+.tl__play-icon { display: inline-block; line-height: 1; }
 .tl__time { font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tl__transport { display: flex; align-items: center; gap: 14px; flex: none; }
 /* The timeline's zoom: a hairline track and a small knob */
@@ -286,6 +286,16 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app .tl__fold:active { transform: translateY(.5px); }
 .app .tl__fold[aria-pressed="true"] { color: var(--blue); border-color: color-mix(in srgb, var(--blue) 45%, transparent); background: color-mix(in srgb, var(--blue) 8%, var(--bg-raised)); }
 .app .tl__fold:focus-visible { outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 40%, transparent); }
+/* On a touch screen, easier for a finger without moving anything: the zoom takes its whole row (24px), its knob a size
+   up; the fold button reaches past its sides, unseen, and to its row's edges (no further: the zoom's just above it,
+   the row names just under it) */
+@media (pointer: coarse) {
+  .tl__corner > .tl__zoom { height: 24px; }
+  .tl__zoom::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -7px; }
+  .tl__zoom::-moz-range-thumb { width: 16px; height: 16px; }
+  .app .tl__fold { position: relative; }
+  .app .tl__fold::before { content: ""; position: absolute; inset: -1px -6px; }
+}
 .tl__fold path { transform-box: fill-box; transform-origin: center; transition: transform .2s cubic-bezier(.2, .7, .3, 1); }
 /* Parted: each chevron turned to point away from the middle. Shown while off, or while on and previewing off. */
 .tl__fold[aria-pressed="false"]:not(.tl__fold--preview) path,
@@ -313,7 +323,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__playblock.tl__playblock--picked { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 18%, transparent); }
 .tl__playblock { cursor: pointer; }
 /* The cursor's line in the code is this play's: lit as its clips are */
-.tl__playblock--cursor { border-color: var(--ink-muted); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 25%, transparent); }
+.tl__playblock--cursor { border-color: var(--ink-muted); --ring: 0 0 0 1px color-mix(in srgb, var(--ink) 25%, transparent); box-shadow: var(--ring); }
 .tl__playblock--cursor .tl__playblock-dur { color: var(--ink); }
 .tl__playblock { transition: transform .25s cubic-bezier(.2, .7, .3, 1), background-color .15s, border-color .15s; }
 .tl__playblock--wait { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .05) 0 4px, transparent 4px 8px); border-style: dashed; }
@@ -378,6 +388,12 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__body { scrollbar-width: none; }
 .tl__body::-webkit-scrollbar { display: none; }
 .tl__frame { position: relative; --bar: 10px; }
+/* Taken out (a Delete): faded out at once, not left till the bake that draws the timeline without it
+   (editor_controller fadeOut). Out of reach as it goes. */
+.tl__frame .tl--gone { opacity: 0 !important; pointer-events: none; transition: opacity .18s ease-out !important; }
+/* (No scroll anchoring: the fold holds its own row as rows open and close (editor_controller foldLanes). The
+   browser's own, nudging the names as the rows above change height, was read as a scroll of yours and let go of it.) */
+.tl__body, .tl__names { overflow-anchor: none; }
 .tl__body, .tl__names {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--bar) - 6px), transparent 100%);
   mask-image: linear-gradient(to bottom, #000 calc(100% - var(--bar) - 6px), transparent 100%);
@@ -539,7 +555,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__menu--dock .tl__menu-item { flex: none; padding: 4px 8px; }
 @keyframes tl-dock-in { from { max-height: 0; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .tl__menu--dock { animation: none; } }
-/* The inspector (wide): one bar on the timeline's top, always there and never changing size. Each menu docks into it
+/* The inspector (wide): one bar on the timeline's top, there while something's open in it (closed to nothing otherwise). Each menu docks into it
    (editor_controller dockMenu) as one row: what's chosen and the choices or values on the left, scrolling sideways
    when there are many, the words and buttons on the right; clipped to the bar. Swapping one for another, the rows
    slide (up, down or sideways, by where their things are in the timeline) and fade; one alone just fades. */
@@ -549,14 +565,9 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   transition: background-color .25s, height .3s ease; /* (height: as .app__main's rows, editor_controller sizeInspector) */
 }
 @media (prefers-reduced-motion: reduce) { .tl__inspector { transition: background-color .25s; } }
-/* Nothing in it: a little darker, with a tip (editor_controller showTip) */
-.tl__inspector.tl__inspector--empty { background: color-mix(in srgb, var(--panel) 55%, var(--bg)); }
-.tl__inspector-hint {
-  position: absolute; inset: 0; display: flex; align-items: center; padding: 0 20px; font-size: 12px; color: var(--ink-faint);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; opacity: 0; transition: opacity .2s;
-}
-.tl__inspector-hint::before { content: "Tip"; flex: none; margin-right: 10px; padding: 1px 6px; border-radius: 4px; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--blue); background: color-mix(in srgb, var(--blue) 12%, transparent); }
-.tl__inspector--empty .tl__inspector-hint { opacity: 1; transition-delay: .1s; }
+/* Nothing in it: no height at all (editor_controller sizeInspector), its top line left between the panes and the
+   timeline. A row coming in, it opens; the last going, it closes (.3s, as its height) */
+.tl__inspector.tl__inspector--empty { height: 0; border-bottom-width: 0; }
 /* (as tall as what's in it: more than fits on one line wraps onto more, and the bar grows to them, taking half from
    the panes above and half from the lanes below: editor_controller sizeInspector) */
 .tl__inspector > .tl__menu--dock {
@@ -645,6 +656,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .scrubbing-value, .scrubbing-value * { cursor: ew-resize !important; }
 .tl__arg-unit { color: inherit; opacity: .7; }
 .tl__arg-code { padding: 1px 2px; }
+.tl__arg-code[tabindex] { border-radius: 3px; outline: none; }
+.tl__arg-code[tabindex]:focus-visible { background: color-mix(in srgb, var(--blue) 18%, transparent); color: var(--ink); }
 .tl__arg-swatch { width: 10px; height: 10px; margin-right: 4px; border-radius: 50%; background: var(--sw); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .3); }
 .tl__arg-input {
   height: 20px; box-sizing: border-box; padding: 0 4px; border: 1px solid var(--blue); border-radius: 4px; background: var(--bg);
@@ -707,7 +720,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 }
 .clip, .tl__wait { transition: transform .25s cubic-bezier(.2, .7, .3, 1); }
 .clip--later, .tl__wait--later, .tl__ghost--later, .tl__no--later { transform: translateX(var(--later, 0)); }
-.clip--in-play { border-color: var(--blue); box-shadow: 0 0 0 1px color-mix(in srgb, var(--blue) 60%, transparent); }
+.clip--in-play { border-color: var(--blue); --ring: 0 0 0 1px color-mix(in srgb, var(--blue) 60%, transparent); box-shadow: var(--ring); }
 @media (prefers-reduced-motion: reduce) { .clip, .tl__wait { transition: none; } }
 .tl__wait {
   position: absolute; top: 0; bottom: 0;
@@ -730,11 +743,10 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   background: color-mix(in srgb, var(--blue) 7%, rgba(255, 255, 255, .035)); border-radius: 6px;
 }
 .tl__colpick--on { opacity: 1; }
-/* Playing from the preview, a row with nothing in view folds away (editor_controller foldLanes), its name with it; the
-   -4px takes back the gap above it, so the rows close up. FOLD_LANES_MS there is this .24s. */
+/* A row with nothing in view folds away (editor_controller foldLanes), its name with it: its height and margins set
+   there each frame, as far folded as its things are past the view's edge, so no transition on them here. */
 .tl__lane, .tl__names > .tl__name {
-  transition: height .24s cubic-bezier(.2, .7, .3, 1), margin-top .24s cubic-bezier(.2, .7, .3, 1), margin-bottom .24s cubic-bezier(.2, .7, .3, 1), opacity .16s,
-    background-color .25s ease, box-shadow .25s ease, padding .25s cubic-bezier(.2, .7, .3, 1);
+  transition: opacity .16s, visibility .16s, background-color .25s ease, box-shadow .25s ease, padding .25s cubic-bezier(.2, .7, .3, 1);
 }
 /* A row's name pressed: it becomes a box to press again to rename it (editor_controller nameClick) */
 .tl__names > .tl__name--picked {
@@ -742,32 +754,49 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--line-hover);
 }
 .tl__names > .tl__name--picked:hover { box-shadow: inset 0 0 0 1px var(--ink-faint); background: rgba(255, 255, 255, .1); }
-.tl__lane.tl__lane--folded, .tl__names > .tl__name.tl__name--folded {
-  height: 0 !important; margin-top: -4px; opacity: 0; overflow: hidden; pointer-events: none;
+/* Part folded (--fold: --o how open, 0 to 1; --s how much it's the strip where a run of folded rows was, 0 to 1;
+   --ot and --st, what's in it and the strip's words, taking turns): what's in it fades as it closes, and as it becomes the strip it takes the strip's look. The strip: a dark band
+   across both columns, like the code's "⋯ N lines" (.cm-peek-gap) but quieter, the name's side saying how many rows
+   (data-folded). Opaque and above the waits' hatching, which it covers. It takes in the 4px gaps either side of it
+   (its margins, set with its height), and on the names' side runs the column's whole width, through its padding and
+   over the line at its edge (.tl__names: 11px right, 20px left). */
+.tl__lane.tl__lane--fold, .tl__names > .tl__name.tl__name--fold {
+  overflow: hidden; transition: none;
+  background: color-mix(in srgb, var(--bg-footer) calc(var(--s) * 100%), transparent);
+  box-shadow: inset 0 1px color-mix(in srgb, var(--line) calc(var(--s) * 100%), transparent),
+    inset 0 -1px color-mix(in srgb, var(--line) calc(var(--s) * 100%), transparent);
 }
-/* Where a run of rows folded away: a dark strip across both columns, like the code's "⋯ N lines" (.cm-peek-gap) but
-   quieter, the name's side saying how many rows (data-folded). Opaque and above the waits' hatching, which it covers.
-   What was in the row fades out of it. */
-.tl__lane.tl__lane--fold-strip, .tl__names > .tl__name.tl__name--fold-strip {
-  height: 14px !important; overflow: hidden; border-radius: 0; cursor: default;
-  background: var(--bg-footer); /* the tone of the gaps between rows */
-  box-shadow: inset 0 1px var(--line), inset 0 -1px var(--line); /* a line above and below, the columns' lines' colour, right across */
+.tl__lane.tl__lane--fold {
+  z-index: 1; border-radius: calc(6px * (1 - var(--s)));
+  background: color-mix(in srgb, var(--bg-footer) calc(var(--s) * 100%), rgba(255, 255, 255, .015));
 }
-/* One band: it takes in the 4px gaps either side of it (no lighter line between it and the rows around), and on the
-   names' side runs the column's whole width, through its padding and over the line at its edge (.tl__names: 11px right, 20px left) */
-.tl__lane.tl__lane--fold-strip, .tl__names > .tl__name.tl__name--fold-strip { margin-top: -4px; margin-bottom: -4px; height: 12px !important; }
-.tl__names > .tl__name.tl__name--fold-strip { margin-left: -20px; margin-right: -11px; padding-left: 20px; }
-.tl__lane.tl__lane--fold-strip { z-index: 1; }
-.tl__lane--fold-strip > * { opacity: 0; transition: opacity .12s; }
-.tl__names > .tl__name.tl__name--fold-strip { font-size: 0 !important; -webkit-mask-image: none; mask-image: none; }
-.tl__name--fold-strip::after {
-  content: "⋯ " attr(data-folded); font: 9.5px/1 var(--mono); color: var(--ink-ghost); letter-spacing: .2px;
-  animation: peek-gap-in 180ms ease-out;
+.tl__lane--fold > * { opacity: var(--ot); transition: none; }
+.tl__names > .tl__name.tl__name--fold {
+  position: relative; color: color-mix(in srgb, var(--ink-muted) calc(var(--ot) * 100%), transparent) !important;
+  margin-left: calc(-20px * var(--s)); margin-right: calc(-11px * var(--s)); padding-left: calc(20px * var(--s));
+  /* (its fade at the right edge goes as it becomes the band, which runs right across) */
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), rgb(0 0 0 / var(--s)));
+  mask-image: linear-gradient(to right, #000 calc(100% - 18px), rgb(0 0 0 / var(--s)));
 }
+.tl__name--fold[data-folded]::after {
+  content: "⋯ " attr(data-folded); position: absolute; top: 50%; left: calc(20px * var(--s)); transform: translateY(-50%);
+  font: 9.5px/1 var(--mono); color: var(--ink-ghost); letter-spacing: .2px; opacity: var(--st); white-space: nowrap;
+}
+/* (Clicked, every row shows: openStrip. Pointed at, the band lifts a little, its words brighter) */
+.tl__lane--fold-strip, .tl__names > .tl__name--fold-strip { cursor: pointer; }
+.tl__lane.tl__lane--fold-strip:hover, .tl__names > .tl__name.tl__name--fold-strip:hover { background: color-mix(in srgb, var(--bg-footer) 70%, var(--line)); }
+.tl__name--fold-strip:hover::after, .tl__name--fold-strip:focus-visible::after { color: var(--ink-faint); }
+/* (Hidden as well, once it's gone: out of the Tab order and not read out, its name and its clips, as it can't be seen) */
+.tl__lane.tl__lane--folded, .tl__names > .tl__name.tl__name--folded { opacity: 0; pointer-events: none; visibility: hidden; }
 .tl__redraw { position: absolute; right: 0; top: 50%; display: flex; align-items: center; gap: 8px; padding-left: 8px; pointer-events: none; transform: translateY(-50%); }
+.tl__redraw { transition: transform .25s cubic-bezier(.2, .7, .3, 1); } /* (not width: a retime drag sets it every frame) */
+/* (a new play's room made before it: moved on with the row's clips, or stretched across the room) */
+.tl__redraw--later { transform: translate(var(--later, 0), -50%); }
+.tl__redraw--through { width: calc(var(--w) + var(--later, 0px)) !important; transition: transform .25s cubic-bezier(.2, .7, .3, 1), width .25s cubic-bezier(.2, .7, .3, 1); }
+@media (prefers-reduced-motion: reduce) { .tl__redraw { transition: none; } }
 .tl__redraw-label { flex: none; font-size: 11px; color: var(--ink-ghost); }
 .tl__redraw-line { flex: 1; border-top: 2px dotted var(--line-hover); }
-.tl__head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--yellow); pointer-events: none; z-index: 2; }
+.tl__head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--yellow); pointer-events: none; z-index: 3; } /* (over the groups' outlines and tabs, .tl__groups) */
 .tl__head--ruler { z-index: 3; }
 .tl__body .tl__head::before { display: none; } /* the knob is on the ruler's piece of the playhead */
 .tl__head::before {
@@ -781,13 +810,16 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   border-radius: 6px; background: color-mix(in srgb, var(--c) 16%, var(--bg-raised)); border: 1px solid color-mix(in srgb, var(--c) 55%, var(--bg-raised));
   color: var(--c); font-size: 12px; white-space: nowrap; overflow: hidden;
 }
-.clip--on { background: color-mix(in srgb, var(--c) 30%, var(--bg-raised)); }
+/* (lit, the part still to play stays as a clip at rest: what the fill has passed stands out against it) */
 .clip:hover { border-color: var(--c); }
 /* The cursor's line in the code */
 /* What a pip by a line number is for (pipHover): lit like the cursor's, a little brighter */
-.clip--peek { border-color: var(--c); background: color-mix(in srgb, var(--c) 34%, var(--bg-raised)); box-shadow: 0 0 0 1px var(--c), 0 0 14px color-mix(in srgb, var(--c) 45%, transparent); }
+.clip--peek { border-color: var(--c); background: color-mix(in srgb, var(--c) 34%, var(--bg-raised)); --ring: 0 0 0 1px var(--c), 0 0 14px color-mix(in srgb, var(--c) 45%, transparent); box-shadow: var(--ring); }
 .tl__names > .tl__name.tl__name--peek { color: var(--ink); background: rgba(255, 255, 255, .06); }
-.clip--cursor { border-color: var(--c); box-shadow: 0 0 0 1px var(--c), 0 0 12px color-mix(in srgb, var(--c) 35%, transparent); }
+/* (Lit: over the row below it, whose band of folded rows (.tl__lane--fold, z-index 1) would otherwise cut off its
+   ring and glow) */
+.clip--cursor, .clip--peek, .clip--in-play, .clip--pending { z-index: 2; }
+.clip--cursor { border-color: var(--c); --ring: 0 0 0 1px var(--c), 0 0 12px color-mix(in srgb, var(--c) 35%, transparent); box-shadow: var(--ring); }
 .clip--blue { --c: var(--blue); }
 .clip--teal { --c: var(--teal); }
 .clip--purple { --c: var(--purple); }
@@ -799,34 +831,35 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .clip--tiny .clip__label { display: none; }
 
 /* The playhead passing over a clip or a play: a progress bar. While it's over one (--on), a fill in the clip's own
-   colour grows from its left to where the playhead's got (--pass, set each frame from where the playhead's drawn: editor_controller placeHead), a sheen
-   running along it and a bright edge at its front. Carried off the end (--done): the fill brightens a little and
-   settles, and the whole thing gives a small bump, as a level filling up does (kept gentle: it happens to every clip). (editor_controller passOver) */
+   colour grows from its left to the playhead (--pass, set each frame from where the playhead's drawn, in pixels:
+   editor_controller placeHead), a bright edge at its front. Carried off the end (--done): the fill brightens a little
+   and settles, and the whole thing gives a small bump, as a level filling up does (kept gentle: it happens to every
+   clip). (editor_controller passOver) The fill is one solid, opaque colour, nothing moving in it (a sheen running
+   along it read as a second fill chasing the first): clips played through, side by side, read as one bar, running on
+   into the filled part of the one playing. */
 .clip::before, .tl__playblock::before {
-  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; transform-origin: left;
-  transform: scaleX(var(--pass, 0)); opacity: 0; transition: opacity .2s;
-  background:
-    linear-gradient(100deg, transparent 0 35%, color-mix(in srgb, white 22%, transparent) 50%, transparent 65%) 0 0 / 220% 100%,
-    linear-gradient(90deg, color-mix(in srgb, var(--c) 18%, transparent), color-mix(in srgb, var(--c) 55%, transparent));
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; box-sizing: border-box;
+  /* Slid in from the left (the clip hides what's past its edge), its bright front its own right edge: fill and front
+     one piece, moved by the compositor a fraction of a pixel at a time. (Not squeezed, scaleX: that stretched what's
+     on it. Not uncovered, clip-path, with a separate front: both repainted each frame and stepped a whole pixel at a
+     time, the front out of step with the fill.) Being one solid colour, slid in looks just as uncovered would. */
+  transform: translateX(calc((var(--pass, 0) - 1) * 100%)); will-change: transform;
+  border-right: 2px solid transparent;
+  opacity: 0; transition: opacity .2s, border-color .2s, box-shadow .2s;
+  background: color-mix(in srgb, var(--c) 40%, var(--bg-raised));
 }
 .tl__playblock { --c: var(--ink); }
-.clip::after, .tl__playblock::after {
-  content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--pass, 0) * 100% - 1px); width: 2px; z-index: 0; pointer-events: none;
-  opacity: 0; transition: opacity .2s;
-  background: color-mix(in srgb, var(--c) 40%, white); box-shadow: 0 0 8px 1px var(--c);
-}
 .clip > .clip__label, .clip > .clip__props, .tl__playblock > .tl__playblock-dur { position: relative; z-index: 1; }
-.clip--on::before, .tl__playblock--on::before { opacity: 1; }
-/* The sheen runs only while it plays: paused, the fill sits still */
-.app--playing .clip--on::before, .app--playing .tl__playblock--on::before { animation: pass-sheen 1.1s linear infinite; }
-.clip--on::after, .tl__playblock--on::after { opacity: 1; }
+.clip--on::before, .tl__playblock--on::before {
+  opacity: 1;
+  border-right-color: color-mix(in srgb, var(--c) 40%, white); box-shadow: 6px 0 10px -4px var(--c);
+}
 .clip--on:not(.clip--cursor):not(.clip--in-play) { box-shadow: 0 0 14px -4px color-mix(in srgb, var(--c) 70%, transparent); }
 /* The playhead going round a loop (headJump): the fills go back at once, not swept back */
-.app--head-jump .clip::before, .app--head-jump .tl__playblock::before, .app--head-jump .clip::after, .app--head-jump .tl__playblock::after { transition: none; }
-@keyframes pass-sheen { from { background-position: 110% 0, 0 0; } to { background-position: -110% 0, 0 0; } }
-/* Played through (--past): the fill stays, full, still (no sheen, no front edge) */
-.clip--past::before, .tl__playblock--past::before { transform: scaleX(1); opacity: 1; animation: none; }
-.clip--done::before, .tl__playblock--done::before { transform: scaleX(1); animation: pass-done-fill .6s ease-out; transition: none; }
+.app--head-jump .clip::before, .app--head-jump .tl__playblock::before { transition: none; }
+/* Played through (--past): the fill stays, full, still (no front edge) */
+.clip--past::before, .tl__playblock--past::before { transform: none; opacity: 1; animation: none; }
+.clip--done::before, .tl__playblock--done::before { transform: none; animation: pass-done-fill .6s ease-out; transition: opacity 0s, border-color .2s, box-shadow .2s; }
 .clip--done, .tl__playblock--done { animation: pass-done-bump .4s cubic-bezier(.3, 1.3, .5, 1); }
 /* A group picked: each clip in it answering in turn (editor_controller#cascadeGroup), a brief brightening and a
    ring easing out from its edge */
@@ -845,16 +878,20 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   animation: none; filter: none;
 }
 .tl__lanes .clip.clip--pending-new { border-style: dashed; }
+/* (no name on it: not an animation in the code yet, only where one would go) */
+.tl__lanes .clip.clip--pending > .clip__label { visibility: hidden; }
 .tl__lanes .clip.clip--pending:hover { border-color: color-mix(in srgb, var(--blue) 85%, transparent); }
 .tl__lanes .clip.clip--pending::before, .tl__lanes .clip.clip--pending::after { display: none; }
 @keyframes pass-done-fill {
   0% { opacity: 1; filter: brightness(1.3) saturate(1.1); }
   100% { opacity: 1; filter: none; } /* (settling into the kept fill: .clip--past) */
 }
+/* (its glow goes over the ring a clip picked or in the open play has (--ring: .clip--cursor and the rest), which it
+   would otherwise take away while it runs) */
 @keyframes pass-done-bump {
-  0% { scale: 1; box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 50%, transparent); }
-  35% { scale: 1.015 1.04; box-shadow: 0 0 8px 0 color-mix(in srgb, var(--c) 30%, transparent); }
-  100% { scale: 1; box-shadow: 0 0 0 0 transparent; }
+  0% { scale: 1; box-shadow: var(--ring, 0 0 0 0 transparent), 0 0 0 0 color-mix(in srgb, var(--c) 50%, transparent); }
+  35% { scale: 1.015 1.04; box-shadow: var(--ring, 0 0 0 0 transparent), 0 0 8px 0 color-mix(in srgb, var(--c) 30%, transparent); }
+  100% { scale: 1; box-shadow: var(--ring, 0 0 0 0 transparent), 0 0 0 0 transparent; }
 }
 @media (prefers-reduced-motion: reduce) {
   .clip--on::before, .tl__playblock--on::before { animation: none; }
@@ -1144,7 +1181,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .sound__name { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
 .sound__volume { width: 100%; accent-color: var(--blue); cursor: pointer; }
 .sound__volume:disabled { cursor: default; }
-.sound__mute { min-width: 72px; height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line-hover); background: transparent; color: var(--ink); font: 12px var(--mono); cursor: pointer; }
+.sound__mute { min-width: 80px; height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line-hover); background: transparent; color: var(--ink); font: 12px var(--mono); cursor: pointer; }
 .sound__row--off .sound__mute:not(:disabled) { border-color: var(--yellow, var(--line-hover)); color: var(--yellow, var(--ink-muted)); }
 .sound__mute:disabled { opacity: .45; cursor: default; }
 @media (max-width: 520px) { .sound__row { grid-template-columns: 1fr auto; } .sound__volume { grid-column: 1 / -1; grid-row: 2; } }

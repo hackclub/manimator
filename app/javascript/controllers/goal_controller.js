@@ -166,6 +166,7 @@ export default class extends Controller {
     if (this.hasNextTarget) this.nextTarget.hidden = !asking
     if (asking) this.offerTimes()
 
+    this.returnTo = document.activeElement // (where focus goes back to, if you go into the card and close it from there)
     this.shadeTarget.hidden = false
     this.mascot ||= new Mascot(this.piTarget, this.bubbleTarget, this.posesValue)
     this.mascot.say(hour ? "One hour in. That’s a postcard!" : this.cheer(tick), "hooray")
@@ -193,7 +194,11 @@ export default class extends Controller {
     // (Keep going is a button that sounds itself: application.js)
     if (!event?.currentTarget?.classList?.contains("goal__on")) sound("whisper", s => s.bell(0, { gain: .04, decay: 1 }))
     clearTimeout(this.stamping); clearTimeout(this.rising); clearTimeout(this.meeting)
+    const inside = this.shadeTarget.contains(document.activeElement), back = this.returnTo
+    this.returnTo = null
     this.shadeTarget.hidden = true
+    // Closed from inside it (×, Keep going, Escape on one of them): back where you were, not lost on the page
+    if (inside && back?.isConnected && back !== document.body) back.focus({ preventScroll: true })
     this.dialTarget.classList.remove("goal__dial--pop")
     this.mascot?.stop()
   }

@@ -339,13 +339,14 @@ function rowFoldSpans(state, starts, keep = false) {
   const cursor = doc.lineAt(state.selection.main.head).number
   let spans
   if (keep) {
-    // Each statement kept, with two lines more above and below it for context (faded: fade)
+    // Each statement kept, with two lines more above and below it for context (faded: fade). A gap of one line
+    // stays open: its strip would be as tall as the line, hiding it and saving nothing.
     const kept = starts.map(p => statementLines(state, doc.lineAt(p).number)).sort((x, y) => x[0] - y[0])
     const own = new Set(kept.flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => a + i)))
     spans = []
     let next = 1
-    for (const [a, b] of kept) { if (a - 2 > next) spans.push([next, a - 3]); next = Math.max(next, b + 3) }
-    if (next <= doc.lines) spans.push([next, doc.lines])
+    for (const [a, b] of kept) { if (a - 3 > next) spans.push([next, a - 3]); next = Math.max(next, b + 3) }
+    if (next < doc.lines) spans.push([next, doc.lines])
     spans.own = own // (rowFoldDraw: the context lines fade, these don't)
     return notAtEnds(doc, spans)
   } else {
@@ -503,7 +504,7 @@ function glideLeft(view, to, done) {
   const from = s.scrollLeft, t0 = performance.now()
   g.to = to
   const step = now => {
-    const t = Math.min(1, (now - t0) / GLIDE_MS)
+    const t = Math.min(1, Math.max(0, (now - t0) / GLIDE_MS))
     s.scrollLeft = from + (to - from) * (1 - (1 - t) ** 3)
     if (t < 1) g.raf = requestAnimationFrame(step)
     else { g.to = null; done?.() }
@@ -805,12 +806,17 @@ const partFolding = [
     return partRanges(state).find(r => r.from === line.to) ?? null
   }),
   codeFolding({
-    preparePlaceholder: (state, range) => state.doc.lineAt(range.to).number - state.doc.lineAt(range.from).number,
-    placeholderDOM: (view, onclick, lines) => {
+    // (a part, "# ── Name", or any other fold: a def's body, a play over several lines)
+    preparePlaceholder: (state, range) => ({
+      lines: state.doc.lineAt(range.to).number - state.doc.lineAt(range.from).number,
+      part: PART.test(state.doc.lineAt(range.from).text),
+    }),
+    placeholderDOM: (view, onclick, { lines, part }) => {
       const el = document.createElement("span")
       el.className = "cm-foldPlaceholder"
       el.textContent = `${lines} lines`
-      el.title = "Open this part"
+      el.title = part ? "Open this part" : "Unfold these lines"
+      el.setAttribute("aria-label", `${lines} lines folded away. ${part ? "Open this part" : "Unfold them"}`)
       el.onclick = onclick
       return el
     },
@@ -936,7 +942,7 @@ export function createEditor(parent, doc, hooks) {
         EditorState.transactionFilter.of(tr => (locked && tr.docChanged ? [] : tr)), // a new file (setDoc) is a new state, not a change
         numberScrubber(hooks.onScrub, () => locked),
         EditorView.updateListener.of((u) => {
-          if (u.docChanged) hooks.onChange(u.state.doc.toString())
+          if (u.docChanged) hooks.onChange(u.state.doc.toString(), u) // (u: where each line went, for the timeline)
           // Undo and redo (⌘Z, ⌘⇧Z, the timeline's keys): a plucked note, lower going back and higher going forward. The
           // Undo button on a "Took out…" note has its own three bells, and the same key keeps this one quiet then.
           const step = u.transactions.find(tr => tr.isUserEvent("undo") || tr.isUserEvent("redo"))
@@ -1637,15 +1643,22 @@ export function createEditor(parent, doc, hooks) {
     // glided the rest of the way in if it still isn't (the anchor was near the pane's edge)
     settleFold(anchor, y, target) {
       keepAt(anchor, y)
+      // (CodeMirror lets its layout be read only in a measure's read, and scrolled only in its write: read in the
+      // write, it throws, and the anchor wasn't held)
       view.requestMeasure({
-        read: () => null,
-        write: () => {
-          keepAt(anchor, y)
-          if (!fold || inView(target, 8)) return
-          const c = view.coordsAtPos(nowDoc().line(target).from, 1)
-          if (!c) return
-          const r = view.scrollDOM.getBoundingClientRect(), m = 24
-          this.scrollTo(view.scrollDOM.scrollTop + (c.top < r.top + m ? c.top - (r.top + m) : c.bottom - (r.bottom - m)))
+        read: () => ({
+          a: lineTop(anchor),
+          c: target <= nowDoc().lines ? view.coordsAtPos(nowDoc().line(target).from, 1) : null,
+          r: view.scrollDOM.getBoundingClientRect(),
+        }),
+        write: ({ a, c, r }) => {
+          const shift = a != null && Math.abs(a - y) > 0.5 ? a - y : 0
+          if (shift) view.scrollDOM.scrollTop += shift
+          if (!fold || !c) return
+          // Where the peeked line is with the anchor back in place: glided the rest of the way in if it isn't in view
+          const top = c.top - shift, bottom = c.bottom - shift, m = 24
+          if (top >= r.top + 8 && bottom <= r.bottom - 8) return
+          this.scrollTo(view.scrollDOM.scrollTop + (top < r.top + m ? top - (r.top + m) : bottom - (r.bottom - m)))
         },
       })
     },
@@ -1699,25 +1712,32 @@ export function createEditor(parent, doc, hooks) {
         s.scrollTop = to
         return
       }
-      const from = s.scrollTop, t0 = performance.now()
+      let from = s.scrollTop, end = to
+      const t0 = performance.now()
       const step = now => {
-        const t = Math.min(1, (now - t0) / GLIDE_MS)
-        s.scrollTop = from + (to - from) * (1 - (1 - t) ** 3)
+        // Scrolled meanwhile by something else (a fold or CodeMirror's measuring holding a line still as the lines
+        // around it change height): the glide goes on from there, by as much, rather than undoing it
+        const moved = s.scrollTop - glide.last
+        if (Math.abs(moved) > 0.5) { from += moved; end += moved; glide.to = end }
+        const t = Math.min(1, Math.max(0, (now - t0) / GLIDE_MS))
+        s.scrollTop = from + (end - from) * (1 - (1 - t) ** 3)
+        glide.last = s.scrollTop
         if (t < 1) glide.raf = requestAnimationFrame(step)
         else glide = null
       }
-      glide = { to, raf: requestAnimationFrame(step) }
+      glide = { to, last: from, raf: requestAnimationFrame(step) }
     },
     // The cursor at the start of a line's code (after its indent), with focus, and the line glided to the middle of
     // the code. Not CodeMirror's scrollIntoView, which also jumps the page itself in one go when the page scrolls (the
     // stacked layout): the page glides too, if the line would be off screen.
-    placeCursor(line) {
+    // still: a line already well in view stays exactly where it is (a clip clicked: the line it lit, where you're looking)
+    placeCursor(line, { still = false } = {}) {
       if (line < 1 || line > view.state.doc.lines) return
       const l = view.state.doc.line(line)
       const at = l.from + l.text.length - l.text.trimStart().length
       view.dispatch({ selection: { anchor: at } })
       view.focus()
-      this.peekLine(line)
+      if (!(still && inView(line, 24))) this.peekLine(line)
       const s = view.scrollDOM
       const block = view.lineBlockAt(l.from)
       const y = view.documentTop + s.scrollTop + block.top - this.scrollTop // the line's top on screen, once glided

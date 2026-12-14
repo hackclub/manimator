@@ -24,9 +24,9 @@
   <% end %>
   <%# The same again for each scene opened after (editor_controller shroud) %>
   <template data-editor-target="shroud"><%= render "shroud" %></template>
-  <dialog class="ship" data-editor-target="shipDialog">
+  <dialog class="ship" aria-labelledby="ship-title" data-editor-target="shipDialog">
     <form class="ship__form" method="dialog" data-action="submit->editor#ship:prevent">
-      <h2 class="ship__title">Ship your video</h2>
+      <h2 class="ship__title" id="ship-title">Ship your video</h2>
       <p class="ship__rule">Shipping exports every scene in your file to one MP4 and sends it for review. After that the video is locked: start your next one for more hours.</p>
       <label class="ship__label" for="ship-note">What's your video about? One line.</label>
       <input class="ship__note" id="ship-note" name="note" maxlength="500" required autocomplete="off" data-editor-target="shipNote">
@@ -39,9 +39,9 @@
   </dialog>
 
   <%# Exporting: the size and frame rate, then the MP4, downloaded (editor_controller exportVideo) %>
-  <dialog class="ship export" data-editor-target="exportDialog">
+  <dialog class="ship export" aria-labelledby="export-title" data-editor-target="exportDialog">
     <form class="ship__form" method="dialog" data-action="submit->editor#exportVideo:prevent">
-      <h2 class="ship__title">Export an MP4</h2>
+      <h2 class="ship__title" id="export-title">Export an MP4</h2>
       <p class="ship__rule" data-editor-target="exportAbout">Every scene in your file, one after another, as one video.</p>
       <div class="export__opts">
         <label class="export__opt"><span class="export__name">Size</span>
@@ -113,8 +113,8 @@
 
   <div class="app__main" data-editor-target="main">
     <%# Drag to resize (wide layout only): code against the preview, and the timeline's height. Double-click resets. %>
-    <div class="app__split app__split--left" data-action="pointerdown->editor#resizeDown dblclick->editor#resizeReset keydown->editor#resizeKey" data-editor-size-param="left" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Resize the code" title="Drag, or arrow keys; double-click or Enter to reset"></div>
-    <div class="app__split app__split--tl" data-action="pointerdown->editor#resizeDown dblclick->editor#resizeReset keydown->editor#resizeKey" data-editor-size-param="tl" tabindex="0" role="separator" aria-orientation="horizontal" aria-label="Resize the timeline" title="Drag, or arrow keys; double-click or Enter to reset"></div>
+    <div class="app__split app__split--left" data-action="pointerdown->editor#resizeDown dblclick->editor#resizeReset keydown->editor#resizeKey focus->editor#dividerFocus" data-editor-size-param="left" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Resize the code" title="Drag, or arrow keys; double-click or Enter to reset"></div>
+    <div class="app__split app__split--tl" data-action="pointerdown->editor#resizeDown dblclick->editor#resizeReset keydown->editor#resizeKey focus->editor#dividerFocus" data-editor-size-param="tl" tabindex="0" role="separator" aria-orientation="horizontal" aria-label="Resize the timeline" title="Drag, or arrow keys; double-click or Enter to reset"></div>
     <nav class="app__rail">
       <%# Each tool is one of π's friends (FriendsHelper), the ones you meet in the story onboarding. %>
       <% shown_views.each do |view| %>
@@ -181,9 +181,7 @@
     <section class="app__timeline">
       <%# The inspector: one bar, always there, its size fixed, where what's picked in the timeline shows its choices and
           values (each menu docks into it: editor_controller dockMenu). Nothing picked: a hint. %>
-      <div class="tl__inspector tl__inspector--empty" data-editor-target="inspector">
-        <span class="tl__inspector-hint">Click a clip, a play or a row to see and change it here</span>
-      </div>
+      <div class="tl__inspector tl__inspector--empty" data-editor-target="inspector"></div>
       <%# Two rows: the ruler (always in sight), then the lanes, which scroll; the ruler follows them sideways %>
       <div class="tl__frame" data-editor-target="tlFrame">
       <%# The zoom, level with the ruler above the lane names %>
@@ -244,7 +242,7 @@
         <div class="home__scenes">
           <div class="home__others" data-editor-target="others"></div>
           <%# A blank scene, as "New scene" up top makes (the examples pane, which replaced your code, is hidden: recipes are in docs) %>
-          <button class="scene-card scene-card--new" data-action="editor#newScene shell#show" data-shell-view-param="code"><span class="scene-card__plus">+</span>start a new scene</button>
+          <button class="scene-card scene-card--new" data-action="editor#newScene shell#show" data-shell-view-param="code"><span class="scene-card__plus" aria-hidden="true">+</span>start a new scene</button>
         </div>
       </div>
 

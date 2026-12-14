@@ -17,6 +17,7 @@ export const COLORS = {
 // What kind of value an argument takes, by its name. Anything else is edited as text.
 const KINDS = {
   run_time: { kind: "duration" },
+  duration: { kind: "duration" }, // self.wait(duration), written without its name: self.wait(2)
   color: { kind: "color" },
   angle: { kind: "angle" },
   path_arc: { kind: "angle" },
@@ -379,6 +380,7 @@ export function scrubValue(name, code, start, { set, done }) {
     const one = n && n.fmt === num ? n : null
     if (one) {
       const input = Object.assign(el("input", "tl__arg-input"), { type: "text", value: num(values[one.i]) })
+      input.setAttribute("aria-label", one.s.getAttribute("aria-label")) // (the number's name: "run_time", "shift x")
       input.size = Math.max(3, input.value.length + 1)
       let finished = false, entered = false
       const finish = keep => {
@@ -413,6 +415,7 @@ export function scrubValue(name, code, start, { set, done }) {
     const isColor = spec.kind === "color"
     const shown = str ? str.text : isColor && code in COLORS ? code.toLowerCase() : code ?? ""
     const input = Object.assign(el("input", "tl__arg-input"), { type: "text", value: shown, spellcheck: !!str, placeholder: str ? "" : start ?? "default" })
+    input.setAttribute("aria-label", name)
     input.size = Math.max(4, shown.length + 1)
     let finished = false, entered = false, sent = shown // words go in as they're typed: what the code has now
     const finish = keep => {
@@ -446,5 +449,19 @@ export function scrubValue(name, code, start, { set, done }) {
     input.select()
   }
   wrap.addEventListener("click", e => { if (!e.target.closest(".tl__arg-num, .tl__arg-input")) type() })
+  // No number to step (words, a name, a call): the value itself takes focus, and Enter or space types it, so the
+  // keyboard can change it as a click can
+  const typed = !nums.length && wrap.querySelector(".tl__arg-code")
+  if (typed) {
+    typed.tabIndex = 0
+    typed.setAttribute("role", "button")
+    typed.setAttribute("aria-label", `${name}: ${str ? str.text : code ?? `default${start == null ? "" : ` (${start})`}`}. Press Enter to type it`)
+    typed.addEventListener("keydown", e => {
+      if (e.key !== "Enter" && e.key !== " ") return
+      e.preventDefault()
+      e.stopPropagation()
+      type()
+    })
+  }
   return wrap
 }
