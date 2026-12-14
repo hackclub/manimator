@@ -83,13 +83,18 @@ export default class extends Controller {
     })
     this.weekTargets.forEach(target => {
       target.querySelectorAll(".home__weekday").forEach(day => day.remove())
-      for (const { day, done } of week) {
+      week.forEach(({ day, done }, i) => {
         const el = document.createElement("div")
         el.className = "home__weekday"
+        // Its dot says whether that day's goal was reached by colour alone: in words too, to a screen reader (by how
+        // long ago, as its letter alone can't tell a Tuesday from a Thursday)
+        const back = week.length - 1 - i
+        el.setAttribute("role", "img")
+        el.setAttribute("aria-label", `${back === 0 ? "Today" : back === 1 ? "Yesterday" : `${back} days ago`}: ${done ? "goal reached" : "goal not reached"}`)
         el.innerHTML = `<span class="home__pip${done ? " home__pip--done" : ""}"></span><span class="mono-xs c-faint"></span>`
         el.lastChild.textContent = day
         target.append(el)
-      }
+      })
     })
   }
 }

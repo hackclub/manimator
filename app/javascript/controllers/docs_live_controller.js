@@ -153,6 +153,8 @@ export default class extends Controller {
       el.addEventListener("pointercancel", up)
     })
     el.addEventListener("keydown", e => {
+      // (Home and End: to its least and most, as a slider's do)
+      if (e.key === "Home" || e.key === "End") { e.preventDefault(); set(clamp(e.key === "Home" ? k.min : k.max), "keys"); return }
       const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]
       if (!by) return
       e.preventDefault()

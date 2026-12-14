@@ -93,6 +93,12 @@ export const sfx = {
     sweep(audio.ctx.currentTime + .002, 190, 70, .09, { gain: .14 })
   },
 
+  // Picking something up to drag it (a value, a play's length): the press's tock, an octave lower.
+  grab() {
+    if (!ready()) return
+    sweep(audio.ctx.currentTime + .002, 95, 35, .09, { gain: .14 })
+  },
+
   // The button coming back up: a pluck one note higher each press, walking up two octaves and starting over.
   release() {
     if (!ready()) return
@@ -336,6 +342,15 @@ export const sfx = {
     const t = audio.ctx.currentTime + .01
     pluck(t, scale(i + 3), { gain: .1, decay: 1.2, wet: .55, pan })
     ;[i - 1, i + 1].forEach((n, k) => { if (n >= 0 && n < 9) pluck(t + .09 + k * .06, scale(n + 3), { gain: .035, decay: .8, wet: .6, pan }) })
+  },
+
+  // Something that held giving way (a play's run_time, broken by one of its animations'): a pop, falling, and a
+  // small dry click after it.
+  pop() {
+    if (!ready()) return
+    const t = audio.ctx.currentTime + .005
+    sweep(t, 760, 240, .09, { gain: .16, type: "triangle" })
+    sweep(t + .07, 1400, 900, .03, { gain: .05 })
   },
 
   // π arriving at its spot on the page: a little pop.

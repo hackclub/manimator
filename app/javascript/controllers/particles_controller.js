@@ -37,7 +37,8 @@ export default class extends Controller {
     document.fonts?.ready.then(() => { this.buildTimer = setTimeout(() => this.build(), 300) })
     document.fonts?.load("italic 200px 'Computer Modern Serif'").then(() => this.build(), () => {})
 
-    const loop = now => { if (this.visible) this.tick(now / 1000); this.raf = requestAnimationFrame(loop) }
+    // (the next frame asked for first: a throw in one tick doesn't stop it for good)
+    const loop = now => { this.raf = requestAnimationFrame(loop); if (this.visible) this.tick(now / 1000) }
     this.raf = requestAnimationFrame(loop)
   }
 
@@ -252,7 +253,8 @@ export default class extends Controller {
       ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(p.x + .01, p.y); ctx.stroke()
     }
     if (this.shock) {
-      const u = t - this.shock.t0
+      // (t0 is a press's time, which can be later than this frame's: never negative, a radius the arc throws at)
+      const u = Math.max(0, t - this.shock.t0)
       if (u > 1.6) this.shock = null
       else {
         ctx.strokeStyle = `rgba(255,248,220,${(1 - u / 1.6) * .9})`; ctx.lineWidth = 6 * (1 - u / 1.6) + 1
@@ -260,7 +262,7 @@ export default class extends Controller {
       }
     }
     this.rings = this.rings.filter(r => {
-      const u = (t - r.t0) / .8
+      const u = Math.max(0, (t - r.t0) / .8)
       if (u >= 1) return false
       // Faint and thin: the canvas's trails echo each ring a few times as it grows.
       ctx.strokeStyle = `rgba(${r.color || "244,211,69"},${(1 - u) * .3})`

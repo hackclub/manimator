@@ -401,4 +401,36 @@ html:has(.story), body:has(.story) { overflow: hidden; overscroll-behavior: none
   .pick__card--selected .pick__card-title { font-size: 19px; }
 }
 @media (max-width: 760px) { .pick__card--grid canvas { display: block; } }
+
+/* Development only (story_controller drawDevBar): a slim row of the chapters along the very bottom, to see where
+   Shift+←/→/S have taken you and to jump to one. Over the timeline's last few pixels, with the dialogue lifted clear of it. */
+.story__dev {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 50; display: flex; align-items: center; gap: 10px; height: 24px;
+  padding: 0 10px; box-sizing: border-box; border-top: 1px dashed var(--line-hover);
+  background: color-mix(in srgb, var(--bg) 90%, transparent); font: 10.5px var(--mono); user-select: none;
+}
+.story[data-dev] .story__dialog { bottom: calc(var(--tl) + 34px); }
+.story__dev-chapters { flex: 1 1 auto; min-width: 0; display: flex; gap: 3px; }
+.story__dev-chapter {
+  flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 0; border: 0;
+  background: none; color: var(--ink-faint); font: inherit; cursor: pointer; text-align: center;
+}
+.story__dev-chapter:disabled { cursor: not-allowed; opacity: .5; }
+.story__dev-fill { display: block; height: 3px; border-radius: 2px; background: var(--line-hover); transition: background-color .2s; }
+.story__dev-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }
+.story__dev-chapter:hover:not(:disabled), .story__dev-chapter:focus-visible { color: var(--ink); }
+.story__dev-chapter--done .story__dev-fill { background: color-mix(in srgb, var(--blue) 55%, transparent); }
+.story__dev-chapter--done { color: var(--ink-muted); }
+.story__dev-chapter--on .story__dev-fill { background: var(--blue); }
+.story__dev-chapter--on { color: var(--ink); }
+/* Where a key's taking you, lit at once, pulsing till the story's there */
+.story__dev-chapter--to .story__dev-fill { background: var(--yellow); animation: story-dev-to .6s ease-in-out infinite alternate; }
+.story__dev[data-going] .story__dev-step { color: var(--yellow); }
+@keyframes story-dev-to { to { opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .story__dev-chapter--to .story__dev-fill { animation: none; } }
+.story__dev-step { flex: 0 1 auto; max-width: 34%; color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) {
+  .story__dev-name { font-size: 9px; }
+  .story__dev-step { display: none; }
+  .story[data-dev] .story__dialog { bottom: calc(var(--tl) + 30px); }
 }

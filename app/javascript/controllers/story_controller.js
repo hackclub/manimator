@@ -2,6 +2,7 @@ import { Controller } from "@hotwired/stimulus"
 import { capture, setPerson } from "analytics"
 import { audio } from "audio"
 import { sfx } from "sfx"
+import { auraOn } from "aura"
 import { Pen } from "onboarding/sketches"
 import { Renderer } from "editor/renderer"
 import { bake } from "docs/engine"
@@ -25,8 +26,27 @@ const VIEW_KEY = "manimator:view"
 const POSTER_KEY = "manimator:poster"
 // The parts of your scene you opened in the story, so the editor opens with the same ones open (editor/parts.js).
 const OPEN_PARTS_KEY = "manimator:open-parts"
+// Set as Δ shows you the Proof tab: the editor's Proof tab wears the same aura till you first open it (editor_controller)
+const PROOF_AURA_KEY = "manimator:proof-aura"
+// Set as the story ends: the editor's play button wears its aura on the scene you made here, the once (editor_controller)
+const AURA_KEY = "manimator:play-aura"
 // Your answers, kept in this tab while you're off signing in with Hack Club, so coming back to /start signs the pledge.
 const SIGNING_KEY = "manimator:signing"
+// Shift+← (in development): where to replay the story to after the reload, and the answers that get it there (jump)
+const JUMP_KEY = "manimator:story-jump"
+const HELD_MS = 600 // (a held Shift+→ or Shift+S: how long each step stays before the next)
+const DEV_EMAIL = "dev@manimator.test" // (what Shift+→ and Shift+S give as your email)
+// The story's chapters, for the development bar (devBar): each a name and the steps (step()) it starts at or holds.
+// A step in none (your email, which comes wherever the email test puts it) is part of the chapter it comes in.
+const CHAPTERS = [
+  ["hello", ["drop", "hello", "resumed"]], ["∫ examples", ["examples"]], ["{ } code", ["code"]], ["√ docs", ["docs"]],
+  ["your idea", ["idea"]], ["∞ your time", ["buddy"]], ["Σ prize", ["prize"]],
+  ["sign", ["sign", "portal", "sign_in", "signed_in", "sign_in_failed", "signed"]], ["Δ proof", ["proof"]], ["editor", ["editor"]],
+]
+const chapterOf = name => CHAPTERS.findIndex(([, steps]) => steps.includes(name))
+// The steps as a run of the story usually takes them, for the bar to say at once where Shift+→ is going (devTarget):
+// a guess past where you've been, since the email can come in two places and signing in takes others
+const STEP_ORDER = ["drop", "hello", "examples", "code", "docs", "idea", "buddy", "prize", "sign", "signed", "proof", "editor"]
 const K_SWEEP = 7.5 // seconds { } takes to sweep k before you get the slider
 const BACK = Symbol("back") // what a question answers when ◂ back is pressed // the story's last frame, shown on the editor's stage until Python draws
 const HOLD_MS = 1300
@@ -120,10 +140,11 @@ const FRIENDS = {
   sig: { name: "Σ", tool: "board", note: 67, color: "#FC6255", feet: .86 },
   int: { name: "∫", tool: "examples", note: 79, color: "#5CD0B3", feet: .97 },
   root: { name: "√", tool: "docs", note: 71, color: "#F4D345", feet: .9 },
+  delta: { name: "Δ", tool: "proof", note: 77, color: "#FF862F", feet: .9 },
 }
-const RAIL = ["pi", "code", "inf", "sig", "int", "root"]
+const RAIL = ["pi", "code", "inf", "sig", "int", "root", "delta"]
 // Where everyone stands once there's a crowd, along the bottom of the stage.
-const SPOT = { pi: -5.3, code: -3.8, sig: -2.3, root: 2.3, inf: 3.8, int: 5.3 }
+const SPOT = { pi: -5.3, code: -3.8, sig: -2.3, delta: 0, root: 2.3, inf: 3.8, int: 5.3 }
 
 // A rough π, traced by Fourier epicycles when ∫ shows off.
 const PI_PATH = [[-1.6, .95], [1.6, .95], [1.6, .55], [.9, .55], [.9, -.8], [1.25, -1.05], [1.1, -1.2], [.55, -.95], [.55, .55],
@@ -135,6 +156,16 @@ const smooth = k => k * k * (3 - 2 * k)
 const ease = (from, to, dt, rate) => lerp(from, to, 1 - Math.exp(-dt * rate))
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[c])
 const wait = ms => new Promise(r => setTimeout(r, ms))
+// An answer as jump keeps it: a question (an object) by its slug or your own idea; ◂ back as itself.
+const remember = a => a === BACK ? { back: true } : a === MORE ? { more: true } : a && typeof a === "object" ? (a.own ? { own: a.own } : { slug: a.slug }) : a
+// Where Shift+← is taking you, once: read and cleared as the reloaded story starts
+function takeJump() {
+  try {
+    const jump = JSON.parse(sessionStorage.getItem(JUMP_KEY) ?? "null")
+    sessionStorage.removeItem(JUMP_KEY)
+    return Number.isInteger(jump?.to) && Array.isArray(jump.said) ? jump : null
+  } catch { return null }
+}
 // "19:00" → "7pm", "15:30" → "3:30pm"
 const clockTime = hhmm => { const [h, m] = hhmm.split(":").map(Number); return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""}${h < 12 ? "am" : "pm"}` }
 const shortDate = d => d.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })
@@ -192,7 +223,7 @@ export default class extends Controller {
   static targets = ["canvas", "front", "bar", "rail", "code", "timeline", "cast", "dialog", "portrait", "name", "text", "choices", "next", "skip", "back", "signIn", "loginHint", "world"]
   static values = { poses: Object, authImages: Object, authBuildUrl: String, prizes: Array, slots: Object, days: Array, sessions: Object,
     pledgeUrl: String, scenesUrl: String, questionsUrl: String, editorUrl: String, visitUrl: String, minShipHours: Number, videoHours: Array,
-    signedIn: Boolean, name: String, whoamiUrl: String, alert: String, progress: Object, emailArm: String }
+    signedIn: Boolean, name: String, whoamiUrl: String, alert: String, progress: Object, emailArm: String, jump: Boolean }
 
   connect() {
     this.clock = 0
@@ -211,6 +242,22 @@ export default class extends Controller {
     this.actors = {}
     this.met = new Set()
     this.answers = {}
+    // Shift+←/→ (development, jump): every answer you've given, in order, and how many there were as each step
+    // began, so a reload can race back through the story to any step with the same answers. turboTo: the step it's
+    // racing to (null when it isn't).
+    this.said = []
+    this.marks = []
+    this.chapters = [] // each step's chapter (CHAPTERS), by its number
+    this.stepNames = [] // and its name
+    this.stepNo = -1
+    const jump = this.jumpValue ? takeJump() : null
+    this.turboTo = jump ? jump.to : null
+    this.replay = jump?.said ?? []
+    this.replayMarks = jump?.marks ?? []
+    // (the steps before the one a Shift+← reload is going back to: the bar shows where it's going from the first frame)
+    this.knownChapters = jump?.chapters ?? []
+    this.knownNames = jump?.names ?? []
+    if (jump) this.skipping = true
     this.sparks = []
     this.pointer = null
     this.ctx = this.canvasTarget.getContext("2d")
@@ -259,7 +306,8 @@ export default class extends Controller {
     // Which email-ask test group you're in (OnboardingVisit::EMAIL_ARMS), on every event from here on.
     if (this.emailArmValue) window.posthog?.register?.({ email_arm: this.emailArmValue })
     const progress = !signing && this.hasProgressValue && this.progressValue?.answers ? this.progressValue : null
-    Promise.race([decoded, wait(800)]).then(() => signing ? this.resume(signing) : progress ? this.resumeVisit(progress) : this.run())
+    this.drawDevBar()
+    Promise.race([decoded, wait(800)]).then(() => jump?.from?.visit ? this.resumeVisit(jump.from.visit) : jump ? this.run() : signing ? this.resume(signing) : progress ? this.resumeVisit(progress) : this.run())
   }
 
   disconnect() {
@@ -439,6 +487,7 @@ export default class extends Controller {
     el.innerHTML = id === "pi" ? `<img alt="" draggable="false">` : this.friend(id)
     this.castTarget.append(el)
     const a = this.actors[id] = { id, el, x: from * (W_UNITS / 2 + 1.5), y, tx: x ?? SPOT[id], ty: y, walk: 0, hop: 0, talk: false, pose: "plain", sx: 1, sy: 1 }
+    if (this.turboTo != null) a.x = a.tx // (racing to a step: already in their place, no walk on)
     if (id === "pi") this.setPose("plain")
     return a
   }
@@ -490,7 +539,7 @@ export default class extends Controller {
 
   // pick(el, done) lays out a question of its own in the choices and calls done with the answer.
   // linger(ms) holds the line that long once it's out and moves on by itself, no click.
-  async say(who, text, { pose, choices, input, hold, slider, pick, until, rush, back, linger } = {}) {
+  async say(who, text, { pose, choices, input, hold, slider, pick, auto, until, rush, back, linger } = {}) {
     if (this.gone) return new Promise(() => {})
     this.speaker = who
     if (!this.show.dialog) this.reveal("dialog")
@@ -505,7 +554,11 @@ export default class extends Controller {
     this.nextTarget.hidden = true
     this.dialogTarget.classList.remove("story__dialog--pop"); void this.dialogTarget.offsetWidth; this.dialogTarget.classList.add("story__dialog--pop")
     const decision = !!(choices || input || hold || slider || pick)
-    if (decision) this.skipping = false
+    if (decision && this.skipping && this.turboTo == null) this.jumpAt = performance.now() // (a held Shift+S: arrived, see held)
+    if (decision && this.filling) { this.filling = false; this.drawDevBar() }
+    if (decision) this.skipping = this.turboTo != null // (racing to a step: it answers for you, below)
+    this.asking = decision // (Shift+S while its line still types: held till it can be answered, fill)
+    this.fillPending = false
     this.skipTarget.hidden = decision
     this.backTarget.hidden = true
     const speaker = this.actors[who]
@@ -523,14 +576,35 @@ export default class extends Controller {
     this.rush = null
     if (!decision && this.skipping) return
     if (decision) {
+      // Racing to a step (jump): answered as you answered it before, or with the first choice. Your email gets a dev one;
+      // signing stays yours: the race stops there.
+      const made = { choices, slider, pick, auto, input, hold }
+      if (this.turboTo != null) {
+        const a = this.autoAnswer(made)
+        if (a !== undefined) return this.answered(a, slider)
+        this.endTurbo()
+      }
       // ◂ back answers the question with BACK, and whoever asked steps back.
       this.choicesAt = performance.now()
       const answer = choices ? this.offer(choices) : input ? this.ask(input) : slider ? this.slide(slider)
         : pick ? new Promise(done => pick(this.choicesTarget, done)) : this.holdToSign(hold)
       this.backTarget.hidden = !back
-      const result = await Promise.race([answer, new Promise(r => { this.goBack = back ? () => r(BACK) : null })])
-      this.goBack = null
+      const race = Promise.race([answer, new Promise(r => { this.goBack = back ? () => r(BACK) : null }),
+        new Promise(r => { this.autoNow = () => { const a = this.autoAnswer(made); if (a === undefined) return false; r(a); return true } }),
+        new Promise(r => { this.fillNow = () => { this.filled = true; r(this.defaultAnswer(made)) } })])
+      if (this.fillPending) { this.fillPending = false; this.fillNow() }
+      const result = await race
+      this.asking = false
+      this.goBack = this.autoNow = this.fillNow = null
       this.backTarget.hidden = true
+      if ((this.turboTo != null || this.filled) && this.choicesTarget.childElementCount) {
+        cancelAnimationFrame(this.holdRaf)
+        this.offPicker?.()
+        this.choicesTarget.replaceChildren()
+        this.choicesTarget.className = "story__choices"
+      }
+      this.filled = false
+      this.said.push(remember(result))
       if (result === BACK) { cancelAnimationFrame(this.holdRaf); this.choicesTarget.replaceChildren() }
       return result
     }
@@ -632,7 +706,21 @@ export default class extends Controller {
   }
 
   key(event) {
+    if (this.jumpValue && event.shiftKey && (event.key === "ArrowRight" || event.key === "ArrowLeft") && !event.target.closest?.("textarea, select, input:not([type=range])")) {
+      event.preventDefault()
+      if (this.held(event, event.key === "ArrowLeft")) return
+      return this.jump(event.key === "ArrowRight" ? 1 : -1)
+    }
+    // Shift+S: answer and move on. In a text box only while it's empty (a capital S there is just a letter), but in
+    // the email box always: no address has one, and the browser may have filled yours in.
+    if (this.jumpValue && event.shiftKey && event.key === "S" && !event.metaKey && !event.ctrlKey && !event.altKey
+      && !event.target.closest?.("textarea, select") && !(event.target.matches?.("input:not([type=range]):not([type=email])") && event.target.value)) {
+      event.preventDefault()
+      if (this.held(event)) return
+      return this.fill()
+    }
     if (event.key === "Escape" && this.goBack) return this.back(event)
+    if (event.target.closest?.(".story__dev")) return // (a chapter button: Enter and Space are its own)
     if (event.key !== " " && event.key !== "Enter") return
     if (event.target.closest?.("input, textarea, select")) return
     // A choice you moved to with the keyboard is yours to press. Anything else that kept focus after a click (the
@@ -663,6 +751,15 @@ export default class extends Controller {
 
   // Each beat is a step, logged so drop-off can be read beat by beat, in PostHog and in our own OnboardingVisit.
   step(name) {
+    this.stepNo++
+    this.marks[this.stepNo] = this.said.length
+    const ch = chapterOf(name)
+    this.chapters[this.stepNo] = ch < 0 ? (this.chapters[this.stepNo - 1] ?? 0) : ch
+    this.stepNames[this.stepNo] = name
+    // There (a step, or a chapter picked on the bar): it plays from here as ever
+    if (this.turboChapter != null ? this.chapters[this.stepNo] >= this.turboChapter : this.turboTo != null && this.stepNo >= this.turboTo) this.endTurbo()
+    this.stepName = name
+    this.drawDevBar()
     this.beat = name
     capture("onboarding_step_viewed", { variant: "story", step: name, seconds: this.seconds })
     this.save()
@@ -735,11 +832,207 @@ export default class extends Controller {
     })
   }
 
-  pause(ms) { return wait(this.skipping ? ms * .15 : ms) }
+  pause(ms) { return wait(this.turboTo != null ? 0 : this.skipping ? ms * .15 : ms) }
+
+  // ── Shift+←/→: step by step through the story (development only: jumpValue) ─────────────────────────────────────
+
+  // → races on to the next step, answering what's asked on the way (jump's autoAnswer); ← goes back a step, by
+  // reloading and racing through the story to it with the answers you gave (a reload: the story can't run backwards).
+  // Pressed again while it races, each counts from where it's going.
+  jump(dir) {
+    if (this.gone || this.restarting) return
+    if (dir < 0 && this.entry?.resume) return // (see backTo)
+    const at = this.turboChapter != null ? this.stepNo : Number.isFinite(this.turboTo) ? this.turboTo : this.stepNo
+    this.turboChapter = null
+    if (dir > 0) {
+      this.turboTo = at + 1
+      this.race()
+      return
+    }
+    // (no further than a step there's something known about: its answers, from this run or the replay)
+    const known = Math.max(this.stepNo, this.replayMarks.length - 1)
+    this.backTo(Math.max(0, Math.min(at - 1, known)))
+  }
+
+  // A Shift+arrow or Shift+S held down: the key repeats every few dozen ms, which would race through the whole story.
+  // Held, it goes a step at a time instead: the next once the last has got there and been on screen HELD_MS. ← never
+  // repeats (each is a reload).
+  held(event, once = false) {
+    const now = performance.now()
+    if (event.repeat && (once || this.turboTo != null || this.skipping || now - (this.jumpAt ?? 0) < HELD_MS)) return true
+    this.jumpAt = now
+    return false
+  }
+
+  // Racing on (turboTo or turboChapter set): the line, the moment and the question in hand all done with at once
+  race() {
+    this.skipping = true
+    this.skipTyping?.()
+    this.rush?.()
+    this.advance?.()
+    if (this.autoNow && !this.autoNow()) this.endTurbo() // a question it can't answer for you (signing)
+    this.drawDevBar()
+  }
+
+  // A chapter picked on the bar: ahead, the story races to its start; here or behind, it goes back to where it started
+  // (the last time it did, if ◂ back has been round it more than once)
+  toChapter(i) {
+    if (this.gone || this.restarting) return
+    const now = this.chapters[this.stepNo] ?? 0
+    if (i > now) {
+      this.turboChapter = i
+      this.turboTo ??= Infinity // (racing: the chapter, not a step, is where it stops)
+      return this.race()
+    }
+    if (!this.chapters.slice(0, this.stepNo + 1).includes(i)) return // (a resumed visit skipped it: nothing to go back to)
+    let k = this.stepNo
+    while (k > 0 && this.chapters[k] > i) k--
+    while (k > 0 && this.chapters[k - 1] === i) k--
+    this.turboChapter = null
+    this.backTo(k)
+  }
+
+  // Back to step `to`: a reload, racing through the story to it with the answers given before it
+  backTo(to) {
+    // (back from Hack Club Auth, the story began by signing your pledge: going back would sign it again)
+    if (this.entry?.resume) return
+    // Still racing to where it's going: the answers and steps it's replaying are the ones to keep, not the few given so far
+    // (only when the replay knows that step: else this run's own answers, all of them if it hasn't got there yet)
+    const racing = this.turboTo != null && this.marks[to] === undefined && this.replayMarks[to] !== undefined
+    const said = racing ? this.replay.slice(0, this.replayMarks[to]) : this.said.slice(0, this.marks[to] ?? this.said.length)
+    const marks = (racing ? this.replayMarks : this.marks).slice(0, to + 1)
+    const chapters = (racing ? this.knownChapters : this.chapters).slice(0, to + 1)
+    const names = (racing ? this.knownNames : this.stepNames).slice(0, to + 1)
+    try { sessionStorage.setItem(JUMP_KEY, JSON.stringify({ to, said, marks, chapters, names, from: this.entry })) } catch { return }
+    this.backing = to // (the bar shows it at once: the reload takes a moment)
+    this.drawDevBar()
+    this.restarting = true
+    location.reload()
+  }
+
+  endTurbo() {
+    this.jumpAt = performance.now() // (arrived: a held key waits HELD_MS from here, see held)
+    this.turboTo = null
+    this.turboChapter = null
+    queueMicrotask(() => this.drawDevBar())
+    this.replay = []
+    this.replayMarks = []
+    this.skipping = false
+  }
+
+  // What a question is answered with while racing: what you answered there before (the reload's replay), else the
+  // first choice, k as it is, the question's own pick (auto), or a dev email. Undefined for what's yours to do: a name,
+  // and signing.
+  autoAnswer({ choices, slider, pick, auto, input, hold }) {
+    if (hold || input) return undefined
+    const had = this.replay[this.said.length]
+    if (had != null) {
+      if (had.back) return BACK
+      if (had.more && choices?.some(c => c.value === MORE)) return MORE
+      if (pick && auto && (had.own || had.slug)) return had.own ? { own: had.own } : (this.proof(had.slug) ?? auto())
+      // (only an answer that fits the question: one that doesn't means the replay's out of step, and it answers anew)
+      if (choices && choices.some(c => (c.value ?? c.label) === had)) return had
+      if (slider && Number.isFinite(had)) return had
+      if (pick && !auto && typeof had === "string" && had.includes("@")) return had
+    }
+    if (choices) return choices[0].value ?? choices[0].label
+    if (slider) return this.scene.k
+    if (pick && auto) return auto()
+    if (pick) return DEV_EMAIL // (the one pick with nothing to pick from: your email)
+    return undefined
+  }
+
+  // Shift+S (development): what's being asked is answered for you, with jump's answer where it has one, else a
+  // stand-in: a dev email, "Dev" for a name, and the hold held. Then the talk races on to the next question.
+  fill() {
+    if (this.gone || this.restarting) return
+    this.filling = true // (the bar says so till the next question's up, say)
+    this.drawDevBar()
+    this.skipping = true
+    this.skipTyping?.()
+    this.rush?.()
+    this.advance?.()
+    if (this.fillNow) this.fillNow()
+    else if (this.asking) this.fillPending = true
+  }
+
+  defaultAnswer(made) {
+    const a = this.autoAnswer(made)
+    if (a !== undefined) return a
+    if (made.hold) return true
+    return "Dev" // (a name)
+  }
+
+  // The development bar along the top (jumpValue): the chapters, the one you're in lit and the ones behind you filled,
+  // each a button that takes you there (toChapter); under them the step you're on and the keys. Racing, it says where to.
+  drawDevBar() {
+    if (!this.jumpValue || this.gone) return
+    if (!this.devBar) {
+      this.devBar = document.createElement("nav")
+      this.devBar.className = "story__dev"
+      this.devBar.setAttribute("aria-label", "Onboarding chapters (development)")
+      this.devBar.title = "Development: click a chapter to go there · ⇧← ⇧→ a step back or on · ⇧S answer for me"
+      this.devBar.innerHTML = `<div class="story__dev-chapters">${CHAPTERS.map(([name], i) =>
+        `<button type="button" class="story__dev-chapter" data-i="${i}"><span class="story__dev-fill"></span><span class="story__dev-name">${esc(name)}</span></button>`).join("")}</div>
+        <span class="story__dev-step"></span>`
+      this.element.toggleAttribute("data-dev", true)
+      this.devBar.addEventListener("click", e => {
+        e.stopPropagation() // (not a click on the story: that moves the dialogue on)
+        const b = e.target.closest("[data-i]")
+        if (b) { b.blur(); audio.unlock(); this.toChapter(Number(b.dataset.i)) }
+      })
+      this.element.append(this.devBar)
+    }
+    // Where you're going, shown as where you are the moment a key's pressed or a chapter clicked; the story catches
+    // up behind it (lit, pulsing, till it has)
+    const t = this.devTarget()
+    const now = t ? t.chapter : this.chapters[this.stepNo] ?? 0
+    const seenTo = t ? Math.max(this.stepNo, t.step ?? -1) : this.stepNo
+    const seenList = [...this.chapters.slice(0, this.stepNo + 1), ...this.knownChapters.slice(0, seenTo + 1)]
+    this.devBar.toggleAttribute("data-going", !!t || !!this.filling)
+    this.devBar.querySelectorAll("[data-i]").forEach((b, i) => {
+      const seen = seenList.includes(i) || (t != null && i <= now) // (a resumed visit skips some)
+      b.classList.toggle("story__dev-chapter--done", i < now && seen)
+      b.classList.toggle("story__dev-chapter--on", i === now)
+      b.classList.toggle("story__dev-chapter--to", !!t && i === now || !!this.filling && i === now)
+      b.disabled = i <= now && (!!this.entry?.resume || !seen)
+    })
+    this.devBar.querySelector(".story__dev-step").textContent = t
+      ? `→ ${t.step != null ? `step ${t.step + 1}: ` : ""}${t.name ?? CHAPTERS[t.chapter][0]}…`
+      : `step ${this.stepNo + 1}: ${this.stepName ?? "…"}${this.filling ? " → answering…" : ""}`
+  }
+
+  // Where a key or a click is taking the story and it hasn't got to yet: the step (if it's one step), its chapter, and
+  // its name where it's known. Null when it's where it's going.
+  devTarget() {
+    if (this.turboChapter != null && this.backing == null) return { chapter: this.turboChapter }
+    const k = this.backing ?? this.turboTo
+    if (k == null || !Number.isFinite(k)) return null
+    const chapter = this.chapters[k] ?? this.knownChapters[k], name = this.stepNames[k] ?? this.knownNames[k]
+    return chapter != null ? { step: k, chapter, name } : { step: k, ...this.guessStep(k) }
+  }
+
+  // Step k, never got to: the usual steps on from the last one before it that's in STEP_ORDER (your email and the
+  // sign-in steps aren't), or from the start
+  guessStep(k) {
+    // (the steps since that one that aren't in it, an email, don't count: they come on top)
+    const last = Math.min(k - 1, Math.max(this.stepNo, this.knownNames.length - 1))
+    let j = last, from = -1
+    for (; j >= 0; j--) if ((from = STEP_ORDER.indexOf(this.stepNames[j] ?? this.knownNames[j])) >= 0) break
+    const name = STEP_ORDER[clamp(j < 0 ? k : from + (k - last), 0, STEP_ORDER.length - 1)]
+    return { chapter: chapterOf(name), name }
+  }
+
+  answered(a, slider) {
+    if (slider) { this.kFrom = undefined; this.setK(a) } // (the sweep, still to come under a race, would undo it)
+    this.said.push(remember(a))
+    return a
+  }
 
   // ── The story ────────────────────────────────────────────────────────────────────────────────────────────────
 
   async run() {
+    this.entry ??= { run: true } // (how the story began: a jump back begins it the same way)
     this.step("drop")
     await this.drop()
     this.step("hello")
@@ -809,6 +1102,8 @@ export default class extends Controller {
       if (await steps[i]() !== BACK) { i++; continue }
       i = Math.max(0, i - 1)
       if (i === 2 && this.answers.when === "weekends") i = 1 // weekends never asked how many days
+      // (∞'s last two questions have no step of their own: back on one from the prize, it's ∞'s chapter again)
+      if (i === 2 || i === 3) { this.chapters[this.stepNo] = chapterOf("buddy"); this.stepName = "buddy"; this.drawDevBar() }
     }
   }
 
@@ -819,8 +1114,30 @@ export default class extends Controller {
     this.reveal("bar")
     this.burst(0, 1, 60)
     sfx.land()
-    await this.say("pi", "We're free, and it's official! Let's go make it move.", { pose: "hooray", linger: 1600 })
+    await this.say("pi", "We're free, and it's official! One more friend before we go.", { pose: "hooray", linger: 1200 })
+    await this.meetProof()
+    await this.say("pi", "See you in the editor.", { pose: "hooray", linger: 1600 })
     await this.handOff()
+  }
+
+  // The last step: Δ, who keeps the proof your video is about, walks on, and its Proof tab in the rail lights up with
+  // the play button's magic aura. The editor's Proof tab keeps it till you first open it (PROOF_AURA_KEY).
+  async meetProof() {
+    this.step("proof")
+    if (!this.actors.delta) this.enter("delta")
+    await this.pause(900)
+    this.meet("delta")
+    const slot = this.railTarget.querySelector('[data-friend="delta"]')
+    this.proofAura?.remove()
+    this.proofAura = slot && auraOn(slot.querySelector(".story__glyph") ?? slot, { behind: true })
+    try { localStorage.setItem(PROOF_AURA_KEY, "1") } catch { /* storage unavailable */ }
+    if (this.answers.slug) {
+      await this.say("delta", "I'm Δ. I keep your proof: your question, and how your video gets from it to the answer, step by step.")
+      await this.say("delta", "In the editor I'm in the rail, under Proof. Open me whenever you're not sure what comes next.")
+    } else {
+      await this.say("delta", "I'm Δ. I keep proofs. Your video's your own idea, so I've no proof for it yet.")
+      await this.say("delta", "In the editor I'm in the rail, under Proof, if you want a question to explain.")
+    }
   }
 
   // Your idea: π's sketch of it plays on the stage from here on.
@@ -911,8 +1228,8 @@ export default class extends Controller {
   }
 
   pickQuestion() {
-    return this.say("pi", "That's Manimator: write a little, and math moves. Now you. Pick a question you'd like to know the answer to, and it's your first scene.",
-      { pose: "happy", pick: (el, done) => this.questionCards(el, done) })
+    return this.say("pi", "That's Manimator. Now it's your turn: pick a question you'd like to know the answer to, and it'll be your first scene.",
+      { pose: "happy", pick: (el, done) => this.questionCards(el, done), auto: () => this.order[0] })
   }
 
   // The next n questions in the deal, each with its card's clip; fewer once every question has been dealt.
@@ -1372,7 +1689,7 @@ export default class extends Controller {
     this.burst(to[0], to[1] + .7, 24)
     this.cheer()
     this.portal.closeAt = this.clock + .5
-    await this.say("pi", "You're back! Your account works for all of Hack Club now. Let's make it move.", { pose: "hooray" })
+    await this.say("pi", "You're back! Your account works for all of Hack Club now.", { pose: "hooray" })
     this.portal = null
   }
 
@@ -1416,6 +1733,7 @@ export default class extends Controller {
   // Back from Hack Club Auth: the story's last moment, set straight back up (everyone met, the editor around the
   // stage, your title on it). Signed in, the pledge signs; if signing in didn't work, π asks you to try again.
   async resume({ answers, k }) {
+    this.entry ??= { resume: true }
     Object.assign(this.answers, answers, { shipBy: new Date(answers.shipBy) })
     this.setK(k ?? this.answers.k ?? 1)
     this.want = { field: 1, epi: 0 }
@@ -1445,6 +1763,7 @@ export default class extends Controller {
   // come, and π asks whether to pick up at the question you left or start over. A question whose earlier answers
   // didn't make it back is asked again from the last one that did.
   async resumeVisit({ at, answers, k, email }) {
+    this.entry ??= { visit: JSON.parse(JSON.stringify(arguments[0])) }
     if (email) this.email = true // we have it: π won't ask again
     Object.assign(this.answers, answers)
     if (answers.shipBy) this.answers.shipBy = new Date(answers.shipBy)
@@ -1519,6 +1838,7 @@ export default class extends Controller {
       if (!this.sceneId) localStorage.setItem(CODE_KEY, this.code)
       localStorage.setItem(VIEW_KEY, "code")
       localStorage.setItem(OPEN_PARTS_KEY, JSON.stringify([...(this.openParts ?? [])]))
+      localStorage.setItem(AURA_KEY, "1")
     } catch { /* storage unavailable */ }
   }
 
@@ -1535,6 +1855,15 @@ export default class extends Controller {
 
   // π falls in from above, hits the field and wakes it with a ripple.
   async drop() {
+    // Racing to a step (Shift+← or a chapter on the dev bar): π's already down, no fall, no thump
+    if (this.turboTo != null) {
+      const pi = this.enter("pi", { x: 0, y: -.8, from: 0 })
+      pi.x = 0; pi.y = -.8
+      this.landAt = this.clock - 60 // (long since: the field awake, its ripple long gone)
+      this.landY = -.8
+      this.setPose("awe")
+      return
+    }
     const pi = this.enter("pi", { x: 0, y: -.8, from: 0 })
     pi.x = 0; pi.y = H_UNITS / 2 + 1.5; pi.falling = true
     this.setPose("surprised")
