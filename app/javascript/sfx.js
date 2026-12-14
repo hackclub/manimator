@@ -338,6 +338,15 @@ export const sfx = {
     ;[i - 1, i + 1].forEach((n, k) => { if (n >= 0 && n < 9) pluck(t + .09 + k * .06, scale(n + 3), { gain: .035, decay: .8, wet: .6, pan }) })
   },
 
+  // Something that held giving way (a play's run_time, broken by one of its animations'): a pop, falling, and a
+  // small dry click after it.
+  pop() {
+    if (!ready()) return
+    const t = audio.ctx.currentTime + .005
+    sweep(t, 760, 240, .09, { gain: .16, type: "triangle" })
+    sweep(t + .07, 1400, 900, .03, { gain: .05 })
+  },
+
   // π arriving at its spot on the page: a little pop.
   arrive() {
     if (!ready()) return

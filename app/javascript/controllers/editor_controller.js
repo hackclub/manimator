@@ -14,6 +14,9 @@ const STORAGE_KEY = "manimator:code"
 const POSTER_KEY = "manimator:poster"
 // The parts of the story's scene you'd opened there (editor/parts.js): the scene arrives folded the same way, once.
 const OPEN_PARTS_KEY = "manimator:open-parts"
+// Left by the story onboarding as it ends (story_controller): the play button's aura, on the first scene you open
+// after it, the once. Taken as the editor opens, so it's never there again, even if that video isn't played.
+const AURA_KEY = "manimator:play-aura"
 const OLD_KEYS = [STORAGE_KEY, "manimator:edited", "manimator:cursor"]
 // Saves wait until typing stops for this long.
 const SAVE_MS = 800
@@ -43,6 +46,10 @@ const TICK_STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300]
 const TICK_GAP_PX = 56
 const FOLD_KEY = "manimator:timeline-fold" // "off": every row shown; else rows with nothing in view fold (foldLanes)
 const FOLD_LANES_MS = 240
+// The code folding to what the timeline shows (foldCode, foldPlaying: "N lines" strips, scrolled out of with the
+// wheel). Off for now: it moved the code about too much. A peek's fold (the code editor's own) isn't this, and stays.
+// true: back on, as it was.
+const CODE_FOLDS = false
 const FOLD_RAMP_PX = 160 // a row folds over this far, its nearest thing going past the view's edge (foldLanes)
 // What a press does something on: a press anywhere else lets go of what's selected in the timeline (deselectOnPress)
 const PRESSABLE = "button, a[href], input, select, textarea, summary, label, [contenteditable=true], [role=button], " +
@@ -705,6 +712,9 @@ export default class extends Controller {
       if (pane.contains(e.relatedTarget)) return
       setTimeout(() => { if (!pane.contains(document.activeElement)) this.element.classList.remove("app--writing") })
     })
+    // The aura only on arriving from the onboarding (AURA_KEY), and only till that video's first played through
+    this.auraDone = load(AURA_KEY, null) == null
+    forget([AURA_KEY])
     const openParts = load(OPEN_PARTS_KEY, null)
     if (openParts != null) {
       forget([OPEN_PARTS_KEY])
@@ -810,7 +820,8 @@ export default class extends Controller {
   }
 
   // Two ways of playing, kept apart. "preview": from the preview pane (its play button, the video) or the code, the
-  // whole video, start to end, ignoring any loop the timeline has. "timeline": working in the timeline or one of its
+  // whole video, start to end, ignoring any loop the timeline has (but a click in the code that picks something in
+  // the timeline loops it, as a click there would: codeClicked). "timeline": working in the timeline or one of its
   // bars, play loops what's being worked on: the edited play (loopRange), else the play the playhead is in. Which it
   // is follows focus, and presses: where the last one went. (The rows folding is the timeline's own: toggleFold.)
   noteMode(target) {
@@ -1287,9 +1298,17 @@ export default class extends Controller {
         if (propsEl) label.append(propsEl)
         clip.title = `line ${c.line}: ${c.label}${props ? ` ${props}` : ""}` // all of it, however much shows
         clip.append(label)
+        // Its own length, by its right edge (retimeClip): shown or not as the code says (markTimed)
+        let handle = null
+        if (!c.add && c.section != null) {
+          handle = el("span", "clip__handle")
+          handle.dataset.action = "pointerdown->editor#retimeClip"
+          handle.title = `Drag to change how long this takes (its own run_time, line ${c.line})`
+          clip.append(handle)
+        }
         row.append(clip)
         if (this.newClip && !c.add && l.name === this.newClip.lane && c.line === this.newClip.line) fresh.push(clip)
-        const entry = { el: clip, start: c.start, end: c.end, section: c.section, line: c.line, label, lane: l.name, name: c.label, add: !!c.add, creates: c === first, parts: props ? props.split(" · ") : [], propsEl, group: c.group ?? null }
+        const entry = { el: clip, start: c.start, end: c.end, section: c.section, line: c.line, label, lane: l.name, name: c.label, add: !!c.add, creates: c === first, parts: props ? props.split(" · ") : [], propsEl, group: c.group ?? null, handle }
         this.clipEls.push(entry)
         // What the add menu is previewing (its preview's own clip): still provisional, as its ghost was (dashed for a
         // new play), only now with what it would add on it
@@ -1319,6 +1338,7 @@ export default class extends Controller {
     this.sizeTrack()
     for (const c of this.clipEls) this.sizeClip(c, c.end - c.start)
     for (const b of this.playEls) this.sizePlay(b, b.end - b.start)
+    this.markTimed()
     this.previewRetime()
     this.laneNamesTarget.scrollTop = this.tlBodyTarget.scrollTop
     if (shown) lanes.forEach((l, k) => { if (!shown.has(l.name)) growIn(this.nameEls[k].el, this.lanesTarget.children[k]) })
@@ -2705,11 +2725,221 @@ export default class extends Controller {
   }
 
   // Which of a play's animations a clip is: the one on its lane that matches its label, else either
-  matchAnimation(anims, clip) {
+  // A clip's own animation in the code as it is now ({ found, index, anim }), or null: an add, or a part of a group
+  // that isn't written out on its own
+  clipAnim(clip) {
+    if (!clip || clip.add) return null
+    const found = this.editor?.animationsAt(clip.line)
+    if (!found) return null
+    let index = this.ownAnimation(found.anims, clip)
+    if (index >= 0 && clip.group != null && !found.anims[index].group) index = -1
+    // A part of a group squeezed to a run_time (its group's, or the play's): drawn at another length than its own,
+    // which is what there'd be to drag. Not offered.
+    if (index >= 0 && found.anims[index].group && this.timedAbove(found)) index = -1
+    return index < 0 ? null : { found, index, anim: found.anims[index] }
+  }
+
+  // Whether a play, or any group in it, has a run_time written
+  timedAbove(found) {
+    const has = list => !!list?.items?.some(i => i.name === "run_time")
+    return has(found.play) || !!found.groups?.some(g => has(g.args))
+  }
+
+  // An animation's own run_time, as written ({ from, to, text }), or null
+  ownTime(a) {
+    return (a?.kind === "call" ? a.args.items : a?.animateArgs?.items ?? []).find(i => i.name === "run_time") ?? null
+  }
+
+  // The change that writes an animation's own run_time (code null: takes it out), or null
+  ownTimeChange(a, code) {
+    if (a?.kind === "call") return kwargChange(a.args, "run_time", code)
+    if (a?.kind !== "animate") return null
+    if (a.animateArgs) return kwargChange(a.animateArgs, "run_time", code)
+    return code == null ? null : { from: a.animateEnd, to: a.animateEnd, insert: `(run_time=${code})` }
+  }
+
+  // Which handles show without being pointed at, from the code as it is now. A play's: when its run_time is written
+  // (a wait's time always is). A clip's: unless its play's run_time is, which sets every animation in it whatever
+  // their own say (so too a group's, for its parts). The rest come out when pointed at (app.css --grip). And which
+  // one is held.
+  markTimed() {
+    const parsed = new Map()
+    const at = line => { if (!parsed.has(line)) parsed.set(line, this.editor?.animationsAt(line) ?? null); return parsed.get(line) }
+    const timed = f => !!f?.play.items.some(i => i.name === "run_time")
+    const r = this.retiming?.dragging ? this.retiming : null
+    for (const b of this.playEls ?? []) {
+      const f = at(b.line)
+      b.el.classList.toggle("tl__playblock--timed", !f || timed(f))
+      b.el.classList.toggle("tl__playblock--retiming", !!r && !r.clip && r.section === b.section)
+    }
+    for (const c of this.clipEls ?? []) {
+      if (!c.handle) continue
+      const f = at(c.line)
+      const a = this.clipAnim(c)?.anim
+      c.handle.hidden = !a
+      const byPlay = !!a && timed(f)
+      c.el.classList.toggle("clip--by-play", byPlay)
+      c.el.classList.toggle("clip--retiming", !!r?.clip && r.section === c.section && r.clip.lane === c.lane && r.clip.line === c.line)
+    }
+  }
+
+  // A play's run_time, broken by one of its animations being given a length of its own (the play's would set them
+  // all to its own, whatever theirs say): a pop, its handle popping away, and the argument taken out of the code,
+  // seen going a character at a time. also: the change that gives the animation its length, made in the same edit
+  // (one undo puts both back), from the code as it is now.
+  breakPlayTime(line, also = null, section = null) {
+    if (!this.editor) return false
+    const play = this.editor.animationsAt(line)?.play
+    const change = play && play.items.some(i => i.name === "run_time") ? kwargChange(play, "run_time", null) : null
+    if (!change) return false
+    if (this.rec?.on) this.rec.note("break", { line, from: change.from, to: change.to })
+    if (!this.editor.erase({ from: change.from, to: change.to }, { also: also ? [also] : [] })) return false
+    sound("notable", s => s.pop(), { key: "break", gap: 200 })
+    this.popHandle(line, section)
+    this.markTimed()
+    return true
+  }
+
+  // The pop of a play's handle as its run_time breaks: it swells and is gone
+  popHandle(line, section = null) {
+    const b = this.playEls?.find(p => p.section === section && p.line === line) ?? this.playEls?.find(p => p.line === line)
+    const h = b?.el.querySelector(".tl__playblock-handle")
+    if (!h || still()) return
+    b.el.classList.add("tl__playblock--popping")
+    // (held gone past the grip's own fade, so it doesn't flash back whole)
+    const off = () => { b.el.classList.remove("tl__playblock--popping"); setTimeout(() => pop.cancel(), 220) }
+    const pop = h.animate([{ transform: "scale(1)", opacity: 1 }, { transform: "scale(3, 1.8)", opacity: 1, offset: .35 }, { transform: "scale(.2)", opacity: 0 }],
+      { duration: 420, easing: "cubic-bezier(.3, 1.5, .5, 1)", fill: "forwards" })
+    pop.finished.then(off, off)
+  }
+
+  // Drag a clip's right edge: its animation's own run_time, written into the code and shown straight away
+  // (retimeLayout, for the one clip), baked as it goes. If its play has a run_time, that would set this one too,
+  // whatever its own says: so the first move breaks the play's (breakPlayTime), this clip keeping the length it's
+  // drawn at, the others in the play going back to their own.
+  retimeClip(e) {
+    e.stopPropagation()
+    if (e.button > 0) return
+    e.preventDefault()
+    const clip = this.clipEls?.find(c => c.el === e.target.closest(".clip"))
+    const its = this.clipAnim(clip)
+    const rec = this.rec?.on ? this.rec : null
+    rec?.note("retimeClip", { lane: clip?.lane ?? null, line: clip?.line ?? null, section: clip?.section ?? null, found: !!its })
+    if (!its || !this.store || clip.section == null || !this.tlSections?.[clip.section]) return
+    const fps = this.store.fps, section = clip.section, line = clip.line, index = its.index
+    const key = this.clipKey(clip)
+    const track = this.timelineTarget, body = this.tlBodyTarget
+    const frameAt = x => ((x - track.getBoundingClientRect().left) / this.pps) * fps
+    // (grabbed again before the last drag's bake has landed: from the length it's shown at)
+    const held = this.retiming?.section === section && this.retiming.clip?.id === key.id && this.retiming.shown != null ? this.retiming : null
+    const d0 = held ? held.shown : (clip.end - clip.start) / fps
+    const own = evaluate(this.ownTime(its.anim)?.text ?? "")
+    const was = held ? held.was : typeof own === "number" && own > 0 ? own : d0
+    const anim = () => this.editor.animationsAt(line)?.anims[index]
+    const light = () => { const it = this.ownTime(anim()); this.editor.showRange(it ? { from: it.from, to: it.to } : null, { peek: false }) }
+    // (the change that writes it, null if it can't be; unchanged, an empty one)
+    const writing = v => {
+      const change = this.ownTimeChange(anim(), Number.isInteger(v) ? String(v) : v.toFixed(1))
+      return change && this.editor.code.slice(change.from, change.to) === change.insert ? { from: change.from, to: change.from, insert: "" } : change
+    }
+    const write = v => {
+      const change = writing(v)
+      if (!change) return false
+      if (change.to > change.from || change.insert) this.editor.change(change)
+      return true
+    }
+    this.unpeek(false)
+    this.editor.placeCursor(line)
+    clearTimeout(this.valueTimer)
+    const f0 = frameAt(e.clientX), x0 = e.clientX, y0 = e.clientY
+    let moved = false, broke = !!held?.broke
+    let last = Math.round(d0 * 10) / 10
+    document.body.classList.add("scrubbing")
+    const move = ev => {
+      const box = body.getBoundingClientRect()
+      const x = Math.min(Math.max(ev.clientX, box.left), box.left + body.clientWidth - 1)
+      // Not a drag yet (let go here, it's a click), or more up and down than sideways (a finger scrolling the rows)
+      if (!moved && (Math.abs(ev.clientX - x0) < 4 || Math.abs(ev.clientX - x0) <= Math.abs(ev.clientY - y0))) return
+      const first = !moved
+      moved = true
+      const exact = Math.max(0.1, d0 + (frameAt(x) - f0) / fps)
+      if (first) {
+        // Its play's run_time, if it has one, goes: this one's own written with it, at the length it's drawn at
+        const f = this.editor.animationsAt(line), own = writing(last)
+        if (f && own && !its.anim.group && f.play.items.some(i => i.name === "run_time")) broke = this.breakPlayTime(line, own, section) || broke
+      }
+      const r = this.retiming, same = r?.section === section && r.clip?.id === key.id
+      this.retiming = { dragging: true, section, preview: exact, shown: exact, clip: key, was: same ? r.was : was, naturals: same ? r.naturals : null, mix: same ? r.mix : 0, broke }
+      if (first) this.markTimed()
+      this.easeRetime()
+      const next = Math.round(exact * 10) / 10
+      if (next === last && !first) return
+      const changed = next !== last
+      last = next
+      const wrote = write(next)
+      rec?.note("retimeClip-write", { line, secs: next, wrote, broke, text: this.editor.code.split("\n")[line - 1] ?? null })
+      if (!wrote) return
+      if (changed) detent(next * 10)
+      light()
+      this.editMenu?.refreshArgs?.()
+      clearTimeout(this.debounce)
+      this.requestRun(this.editor.code)
+    }
+    const up = ev => {
+      window.removeEventListener("pointermove", move)
+      window.removeEventListener("pointerup", up)
+      window.removeEventListener("pointercancel", up)
+      document.body.classList.remove("scrubbing")
+      if (!ev?.target?.closest?.(".tl__lanes")) this.unpeekSoon()
+      if (!moved) {
+        // Clicked, not dragged: as a click on the clip is
+        if (ev?.type === "pointerup") { this.pickLine({ params: { line } }); this.pickSound(clip.el, () => this.openEditMenu(this.clipEls?.find(c => c.lane === clip.lane && c.line === line && c.section === section && c.start === clip.start) ?? clip)) }
+        return
+      }
+      if (this.retiming) {
+        this.retiming.preview = last // (onto the run_time written, from where it was let go)
+        this.easeRetime()
+        this.retiming.dragging = false
+      }
+      this.markTimed()
+      this.endRetime()
+      this.editor.releaseWidth()
+      this.valueTimer = setTimeout(() => this.editor?.showRange(null), 700)
+      if (ev?.type === "pointerup" && last !== Math.round(d0 * 10) / 10) sound("whisper", s => s.release())
+    }
+    window.addEventListener("pointermove", move)
+    window.addEventListener("pointerup", up)
+    window.addEventListener("pointercancel", up)
+  }
+
+  // What tells whether an animation in the code is a clip's: by its name (labelled), by what it's on (on)
+  animTests(clip) {
     const chain = a => a.methods.map(m => m.name).join(".") // a clip of x.animate.shift(…).rotate(…) says "shift.rotate"
     const labelled = a => (a.kind === "call" ? a.fn === clip.name || (clip.name === "Transform" && /Transform/.test(a.fn))
       : a.kind === "animate" && [chain(a), `.animate.${chain(a)}`].includes(clip.name))
     const on = a => a.target === clip.lane
+    return { labelled, on }
+  }
+
+  // The one animation that's surely a clip's own, to write into (its run_time: retimeClip): of several alike on its
+  // lane, the one in its place among the clips alike; by name or lane alone only when there's just the one. -1 when
+  // it can't be told (FadeOut(a, b)'s clip for b).
+  ownAnimation(anims, clip) {
+    const { labelled, on } = this.animTests(clip)
+    const all = f => anims.map((a, i) => (a.kind !== "other" && f(a) ? i : -1)).filter(i => i >= 0)
+    const both = all(a => on(a) && labelled(a))
+    if (both.length) {
+      // (as many clips alike as animations alike, or it's not known whose is whose: FadeOut(a), FadeOut(b, a))
+      const alike = (this.clipEls ?? []).filter(c => c.section === clip.section && c.lane === clip.lane && c.line === clip.line && c.name === clip.name && !c.add).sort((x, y) => x.start - y.start)
+      if (!alike.includes(clip)) return both.length === 1 ? both[0] : -1 // (one drawn over since)
+      return alike.length === both.length ? both[alike.indexOf(clip)] ?? -1 : -1
+    }
+    for (const f of [on, labelled]) { const m = all(f); if (m.length) return m.length === 1 ? m[0] : -1 }
+    return -1
+  }
+
+  matchAnimation(anims, clip) {
+    const { labelled, on } = this.animTests(clip)
     const pick = [a => on(a) && labelled(a), on, labelled].map(f => anims.findIndex(a => a.kind !== "other" && f(a))).find(i => i >= 0)
     return pick ?? -1
   }
@@ -2772,13 +3002,13 @@ export default class extends Controller {
     const set = (name, code, live = false) => {
       const x = now(), y = x?.anims[index]
       if (!y) return
-      let change = null
+      let change = null, playsWas = false
       if (isMake(name)) {
         const it = makeItem(name), list = made()?.args
         if (!list) return
         if (it && !it.name) { if (code == null) return; change = { from: it.from, to: it.to, insert: code } } // positional: kept
         else change = kwargChange(list, name, code)
-      } else if (name === "run_time" && playsTime()) change = kwargChange(x.play, "run_time", code)
+      } else if (name === "run_time" && code == null && (playsWas = playsTime())) change = kwargChange(x.play, "run_time", null) // (its x: the play's, which is what it shows)
       else if (y.kind === "call") {
         // One given in its place is changed there (not given again by name, which Python refuses); taken back to the
         // default, it can only go if nothing comes after it in its place
@@ -2800,12 +3030,21 @@ export default class extends Controller {
       }
       if (!change) return
       const before = get(name)
-      editor.change(change)
+      // A length of its own, in a play that has a run_time: the play's would set this one too, so it goes (breakPlayTime)
+      const breaks = name === "run_time" && code != null && !isMake(name) && !y.group && x.play.items.some(i => i.name === "run_time")
+      const broke = breaks && this.breakPlayTime(line, change, clip.section) // (both in the one edit)
+      if (!broke) editor.change(change)
       // What the preview can show straight away: a move, a turn or a resize of the thing
       const how = y.kind === "animate" ? { move_to: "move", shift: "move", rotate: "turn", scale: "scale" }[method(name)?.name]
         : y.fn === "Rotate" && name === "angle" ? "turn" : null
       if (how && !isMake(name)) this.nudgeEdited(madeLine, name, how, before ?? defaultOf(y.fn ?? null, name), code)
-      if (name === "run_time") this.stretchEdited(clip, code, live, playsTime(), evaluate(before ?? defaultOf(y.fn ?? null, "run_time") ?? "1"))
+      // Its x: the play's taken out, each animation back to its own; or its own, back to its default
+      const unset = name === "run_time" && code == null && !isMake(name)
+      if (unset && playsWas) this.unstretch(clip.section)
+      else if (name === "run_time") this.stretchEdited(clip, code ?? (y.kind === "animate" ? "1" : defaultOf(y.fn ?? null, "run_time")) ?? "", live, !breaks && playsTime(), evaluate(before ?? defaultOf(y.fn ?? null, "run_time") ?? "1"))
+      if (unset) { clearTimeout(this.debounce); this.requestRun(editor.code) } // (baked now, not once the typing's paused)
+      if (broke && this.retiming) this.retiming.broke = true // (the others in its play: back to their own, retimeLayout)
+      if (name === "run_time") this.markTimed()
       this.pinEdited()
       if (this.editing?.pinned) this.requestSeek(editor.code, this.frame)
       this.editing.tag = `${name} → ${summary(name, code) ?? "default"}`
@@ -2903,7 +3142,19 @@ export default class extends Controller {
 
   // The timeline shown with play `section`'s run_time (whole: clip null), or clip's own, made secs: eased there from
   // where it's drawn now, frame by frame (easeRetime), held until the bake it sets off lands (endRetime)
-  stretchTo(section, secs, live, clip = null, was = null) {
+  // A play's run_time taken out (its x): every animation in it back to its own length, the play as long as the
+  // longest, shown straight away. The bake would say the same, a moment later: that moment read as lag. Not when
+  // one's length can't be told from the code (a Write's): then the bake shows it.
+  unstretch(section) {
+    const sec = this.tlSections?.[section]
+    if (!this.store || !sec) return false
+    const lay = this.retimeLayout(section, 1, null, true, true)
+    if (lay.unknown) return false
+    this.stretchTo(section, (lay.end - sec.start) / this.store.fps, false, null, null, true)
+    return true
+  }
+
+  stretchTo(section, secs, live, clip = null, was = null, own = false) {
     const sec = this.tlSections?.[section]
     if (!this.store || !sec) {
       if (this.rec?.on) this.rec.note("stretchTo-refused", { section, secs, live, clip: clip ? [clip.lane, clip.line] : null, store: !!this.store, drawnPlays: this.tlSections?.length ?? null, storePlays: this.store?.sections?.length ?? null })
@@ -2921,7 +3172,7 @@ export default class extends Controller {
       : drawn ? (drawn.group != null && was > 0 ? was : (drawn.end - drawn.start) / this.store.fps) : (sec.end - sec.start) / this.store.fps
     // (mix: from the timeline as drawn into the layout, eased: a play given a run_time of its own for the first time
     // sets all its animations to it at once, a jump the length alone doesn't ease)
-    this.retiming = { bar: true, dragging: live, section, preview: secs, shown, clip: key, was: same ? r.was : was, naturals: same ? r.naturals : null, mix: same ? r.mix : 0 }
+    this.retiming = { bar: true, dragging: live, section, preview: secs, shown, clip: key, was: same ? r.was : was, naturals: same ? r.naturals : null, mix: same ? r.mix : 0, broke: same ? !!r.broke : false, own }
     if (this.rec?.on) this.rec.note("stretchTo", { section, secs, live, clip: key?.id ?? null, was, same, shown, drawn: drawn ? [drawn.start, drawn.end, drawn.group] : null, play: [sec.start, sec.end, sec.line], drawnPlays: this.tlSections.length, storePlays: this.store.sections?.length ?? null })
     this.easeRetime()
     if (!live) this.endRetime() // its bake lands when it lands: until then the stretch holds
@@ -2970,7 +3221,7 @@ export default class extends Controller {
   // animation's in it, a group's parts spread through it as they were; an animation's own changes it alone, and the
   // play lasts as long as its longest; inside a group, each part starts lag_ratio of the one before's length after
   // it, all of them squeezed or stretched to the group's own run_time if it has one. From the timeline as last baked.
-  retimeLayout(i, secs, key, settled = false) {
+  retimeLayout(i, secs, key, settled = false, own = !key && !!this.retiming?.own && this.retiming.section === i) {
     const fps = this.store.fps, sec = this.tlSections[i], s0 = sec.start, T = Math.max(1, secs * fps)
     const groups = sec.groups ?? []
     const mine = (this.clipEls ?? []).filter(c => c.section === i)
@@ -3009,6 +3260,33 @@ export default class extends Controller {
       for (const [c, [a, b]] of out) { const f = s0 + py(a - s0); out.set(c, [f, Math.max(f + 1, s0 + py(b - s0))]) }
       return { at: out, end: s0 + py(end - s0) }
     }
+    // Each one's own length, and each group's, from the code (the play's run_time gone: unstretch); unknown: one
+    // couldn't be read, left as drawn
+    const owns = parsed => {
+      let unknown = !parsed
+      for (const c of parsed ? mine : []) {
+        if (c.group != null) continue
+        const a = parsed.anims[this.ownAnimation(parsed.anims, c)]
+        const v = a && !a.group ? evaluate(this.ownTime(a)?.text ?? (a.kind === "animate" ? "1" : defaultOf(a.fn ?? null, "run_time") ?? "")) : null
+        if (typeof v === "number" && v > 0) at.set(c, [s0, s0 + v * fps])
+        else if (!c.add) unknown = true
+      }
+      for (const gi of parsed ? new Set(mine.map(c => c.group).filter(gi => gi != null)) : []) {
+        if (groups[gi]?.parent != null) { unknown = true; continue }
+        const its = sibs(gi), len = written(gi, its.length), f = len && spread(gi, len)
+        if (!f) { unknown = true; continue }
+        let t = 0
+        const span = Math.max(1, ...len.map(l => { const v = t; t += l * (groups[gi].lag_ratio ?? 0); return v + l }))
+        const time = evaluate(parsed.groups?.[gi]?.args?.items?.find(x => x.name === "run_time")?.text ?? "")
+        const total = typeof time === "number" && time > 0 ? time * fps : span
+        its.forEach((c, n) => at.set(c, [s0 + f[n][0] * total, s0 + f[n][1] * total]))
+      }
+      return unknown
+    }
+    if (!key && own) {
+      const unknown = owns(this.editor?.animationsAt(sec.line))
+      return { ...done(at, Math.max(s0 + 1, ...mine.map(c => at.get(c)[1]))), unknown: unknown || !mine.length }
+    }
     if (!key) {
       for (const c of mine) {
         const gi = c.group == null ? null : root(c.group), g = groups[gi]
@@ -3032,6 +3310,26 @@ export default class extends Controller {
     const parsed = this.editor?.animationsAt(sec.line)
     const playTime = !!parsed?.play?.items.some(a => a.name === "run_time")
     if (!g && playTime) return done(at, sec.end)
+    // The play's run_time broken for this (breakPlayTime) since the timeline was drawn: the others in it, drawn at
+    // the play's length, go back to their own (each one's run_time as written, else its default; one that can't
+    // be told, a Write's, stays as drawn till the bake)
+    if (this.retiming?.broke && parsed) for (const c of mine) {
+      if (c === clip || c.group != null) continue
+      const a = parsed.anims[this.ownAnimation(parsed.anims, c)]
+      if (!a || a.group) continue
+      const v = evaluate(this.ownTime(a)?.text ?? (a.kind === "animate" ? "1" : defaultOf(a.fn ?? null, "run_time") ?? ""))
+      if (typeof v === "number" && v > 0) at.set(c, [s0, s0 + v * fps])
+    }
+    // (and its groups, squeezed to the play's: to their own run_time, else as long as their parts make them)
+    if (this.retiming?.broke && parsed) for (const gi of new Set(mine.map(c => c.group).filter(gi => gi != null && groups[gi]?.parent == null))) {
+      const its = sibs(gi), len = written(gi, its.length), f = len && spread(gi, len)
+      if (!f) continue
+      let t = 0
+      const span = Math.max(1, ...len.map(l => { const v = t; t += l * (groups[gi].lag_ratio ?? 0); return v + l }))
+      const own = evaluate(parsed.groups?.[gi]?.args?.items?.find(x => x.name === "run_time")?.text ?? "")
+      const total = typeof own === "number" && own > 0 ? own * fps : span
+      its.forEach((c, n) => at.set(c, [s0 + f[n][0] * total, s0 + f[n][1] * total]))
+    }
     if (!g || nested) at.set(clip, [clip.start, clip.start + T]) // (a group in a group: the clip alone, near enough)
     else {
       const sib = sibs(clip.group)
@@ -3347,6 +3645,8 @@ export default class extends Controller {
       // longest of its animations, which only the bake knows
       const t = evaluate(code ?? "")
       if (typeof t === "number" && t > 0) this.stretchTo(section(), t, live)
+      else if (code == null && kindOf() !== "wait") this.unstretch(section())
+      if (code == null) { clearTimeout(this.debounce); this.requestRun(editor.code) } // (its x: baked now, not once the typing's paused)
       if (!this.playing) this.requestSeek(editor.code, this.frame)
       menu.say(said())
     }
@@ -3786,7 +4086,7 @@ export default class extends Controller {
   //   when nothing's written; fallback(name) → manim's default; note(name) → a word on it, in its tooltip
   // where(name): the stretch of code a value is (or, unwritten, what it would go in), lit up and glided to while it's
   // pointed at, scrubbed or typed in
-  argPanel(menu, { names, get, set, base, fallback = () => null, note = () => null, settle = () => {}, where = () => null }) {
+  argPanel(menu, { names, get, set, base, fallback = () => null, note = () => null, settle = () => {}, where = () => null, clearable = name => name === "run_time" }) {
     if (!names.length) return [el("span", "tl__menu-note", "Nothing more to choose. Add puts it in the code.")]
     const row = el("div", "tl__menu-items tl__args")
     const chips = new Map()
@@ -3801,9 +4101,10 @@ export default class extends Controller {
       const old = chip.querySelector(".tl__arg-val")
       const focused = old ? [...old.querySelectorAll(".tl__arg-num, .tl__arg-input, .tl__arg-code[tabindex]")].indexOf(document.activeElement) : -1
       old?.remove()
-      chip.append(scrubValue(name, code, code ?? base(name) ?? def, {
-        // A value typed (or stepped by a key) is done with: its field goes, so the light follows the pointer again
-        set: (c, live) => {
+      // Written, a run_time has an x that takes it out again: back to what it is unwritten (its default, or for a
+      // play, as long as its longest animation)
+      chip.querySelector(".tl__arg-x")?.remove()
+      const put = (c, live) => {
           set(name, c, live)
           if (this.rec?.on) this.rec.note("arg-set", { name, code: c, now: get(name), live, menu: menu === this.editMenu ? "edit" : "make", retiming: this.retiming ? { section: this.retiming.section, dragging: !!this.retiming.dragging } : null })
           // Mid-drag it holds on the play's end; a step from a key or typing loops again once the keys pause
@@ -3811,13 +4112,31 @@ export default class extends Controller {
           held = live ? name : null
           if (!live) label(name)
           show()
-        },
+      }
+      chip.append(scrubValue(name, code, code ?? base(name) ?? def, {
+        // A value typed (or stepped by a key) is done with: its field goes, so the light follows the pointer again
+        set: put,
         done: () => { // a drag let go (or typing given up): the play loops again, showing what the change did
           if (this.rec?.on) this.rec.note("arg-done", { name, dragging: !!this.retiming?.dragging })
           settle(name); label(name); held = null; show()
           if (menu === this.editMenu) this.resumeEdited(300)
         },
       }))
+      if (clearable(name) && code != null) {
+        const x = el("button", "tl__arg-x tl__menu-chip-x")
+        x.type = "button"
+        x.title = x.ariaLabel = `Take ${name} out of the code`
+        x.addEventListener("pointerdown", e => e.stopPropagation()) // (not a press on its chip: nothing's held)
+        x.addEventListener("click", e => {
+          e.stopPropagation()
+          sound("whisper", s => s.tick(0))
+          const back = document.activeElement === x
+          put(null, false)
+          this.markTimed()
+          if (back) chip.querySelector(".tl__arg-num, .tl__arg-code[tabindex]")?.focus()
+        })
+        chip.append(x)
+      }
       if (focused >= 0) chip.querySelectorAll(".tl__arg-num, .tl__arg-code[tabindex]")[focused]?.focus()
       chip.title = [note(name), code == null ? `${name}: manim's default${def ? ` (${def})` : ""}` : name === "position" ? (/\.shift/.test(note(name) ?? "") ? `its middle at ${code}` : `.move_to(${code})`) : `${name}=${code}`,
         "Drag the number sideways to change it, click it to type, or use ↑/↓ (with Shift, ten steps at a time)."].filter(Boolean).join("\n")
@@ -4727,6 +5046,7 @@ export default class extends Controller {
   // wait (always in the plays bar), and lines with nothing in the timeline stay. Folding off: nothing folds.
   foldCode(seen) {
     if (!this.editor?.setRowFolds || this.folding) return // (folding on, the code follows the playhead: foldPlaying)
+    if (!CODE_FOLDS) return this.editor.setRowFolds([])
     const hidden = new Set((this.laneData ?? []).flatMap((l, i) => (seen[i] ? [] : [l.name])))
     if (!this.folding || !hidden.size) return this.editor.setRowFolds([])
     const rows = new Map() // line -> the rows its things are in
@@ -4756,10 +5076,13 @@ export default class extends Controller {
     const cursor = this.playing ? null : this.cursorLine
     const key = `${shown.map(s => `${s.line}@${s.start}`).join(",")}|${cursor ?? ""}`
     let refolded = false
-    if (key !== this.playFoldKey) {
+    // (not while you're scrolling the timeline: each play coming into view or going out of it refolded the code, over
+    // and over, the code jumping about under the scroll. It folds to what's in view once the scroll rests.)
+    const scrolling = performance.now() - (this.scrolledAt ?? -Infinity) < 220
+    if (key !== this.playFoldKey && !scrolling) {
       this.playFoldKey = key
       refolded = true
-      ed.setRowFolds([...shown.flatMap(linesOf), cursor].filter(Boolean), { keep: true })
+      ed.setRowFolds(CODE_FOLDS ? [...shown.flatMap(linesOf), cursor].filter(Boolean) : [], { keep: CODE_FOLDS })
     }
     // Each new play (and each time the folds change under it), the highest of its lines is checked on: bringNear
     const now = this.playing && !this.loop ? this.store?.sectionAt(this.frame) : null
@@ -4956,9 +5279,9 @@ export default class extends Controller {
   // ---------------------------------------------------------------------------
   // Opening: a shroud over the editor (show.html.erb) until the first bake is in and drawn, nothing under it moving
   // meanwhile (app--loading: still()), its colours drifting like an aurora. Then the mark bursts in a flash, and it
-  // opens like an iris from the middle with a turning rainbow rim, the panes rising into place one after another. The
-  // play button wears a magic aura (swirling wisps of colour, stars twinkling off it) until the video's first played
-  // straight through (not a loop in the timeline): then it flares out in a burst of stars, with a chime.
+  // opens like an iris from the middle with a turning rainbow rim, the panes rising into place one after another. Arriving
+  // from the onboarding, the once (AURA_KEY), the play button wears a magic aura (swirling wisps of colour, stars
+  // twinkling off it) until the video's first played straight through (not a loop in the timeline): then it flares out in a burst of stars, with a chime.
   // ---------------------------------------------------------------------------
   shrouded() {
     return this.element.classList.contains("app--loading")
@@ -4982,9 +5305,10 @@ export default class extends Controller {
   }
 
   // Another scene opened: the shroud again over it till its first bake's in and drawn (tick lifts it, as on
-  // opening), and the play button's aura again till that video's first played through
+  // opening). Not the aura again: that's the first scene after the onboarding's, the once (AURA_KEY), and it goes
+  // with it, played or not.
   shroud() {
-    this.auraDone = false
+    this.auraDone = true
     if (this.shrouded() || !this.hasShroudTarget) return
     this.element.querySelector(".app-intro")?.remove()
     this.revealPending = false
@@ -5300,6 +5624,9 @@ export default class extends Controller {
     // (the bar opening may have moved the cursor to the play's first line, or taken the focus: both back)
     if (!view.state.selection.eq(sel)) view.dispatch({ selection: sel })
     if (!view.hasFocus) view.focus()
+    // What's picked in the timeline is what plays, round and round: as if picked there (the press in the code, and
+    // the focus coming back to it, had set it to play the whole video). Last, so nothing after puts that back.
+    this.setPlayMode("timeline")
   }
 
   pipClick(line) {
@@ -6014,6 +6341,7 @@ export default class extends Controller {
     const f0 = frameAt(e.clientX), line = sec.line, x0 = e.clientX
     let moved = false
     let last = Math.round(d0 * 10) / 10
+    this.markTimed() // (held: its grip stays out)
     rec?.note("retime-begun", { section: e.params.section, line, held: !!held, d0, f0, x0, play: [sec.start, sec.end], pps: this.pps, fps, trackLeft: track.getBoundingClientRect().left, text: this.editor.code.split("\n")[line - 1] ?? null })
     document.body.classList.add("scrubbing")
     // No fixed upper bound, but the drag stops at the timeline's visible edge: to go further, scroll it and drag again
@@ -6033,6 +6361,7 @@ export default class extends Controller {
       const wrote = this.writeRunTime(line, next)
       rec?.note("retime-write", { line, secs: next, wrote, text: this.editor.code.split("\n")[line - 1] ?? null })
       if (!wrote) return
+      this.markTimed() // (its run_time's written now: its grip stays)
       detent(next * 10)
       this.editor.showValue(line) // a run_time just written in, or one a digit longer: still lit and in view
       clearTimeout(this.debounce)
@@ -6048,6 +6377,7 @@ export default class extends Controller {
       this.retiming.preview = last // land on the run_time actually written: eased onto it from where it was let go
       this.easeRetime()
       this.retiming.dragging = false
+      this.markTimed()
       this.endRetime()
       this.editor.releaseWidth()
       this.valueTimer = setTimeout(() => this.editor?.showValue(null), 700) // the light stays a moment after letting go
@@ -6643,7 +6973,8 @@ export default class extends Controller {
     this.closeAddMenu() // the timeline's add menu belongs to the code view
     this.closeEditMenu()
     if (view === "code") requestAnimationFrame(() => this.placePluses()) // laid out again now the timeline shows
-    if (view === "home") this.renderHome()
+    // Home hides the video: it stops there, so going back into the scene doesn't find it playing on by itself
+    if (view === "home") { if (this.playing) this.setPlaying(false); this.renderHome() }
     else this.editor?.view.requestMeasure()
     // (opened from home, with no shroud: the aura's first showing, once there's a video to play)
     if (view !== "home" && !this.shrouded() && this.store) this.startAura()
@@ -6689,7 +7020,8 @@ export default class extends Controller {
   }
 
   loadExample({ params: { name } }) {
-    if (EXAMPLES[name]) this.replaceCode(EXAMPLES[name])
+    // (not playing by itself: opened, it's there at its start, ready, as a scene you open is)
+    if (EXAMPLES[name]) this.replaceCode(EXAMPLES[name], { play: false })
   }
 
   // Your other scenes, newest first, to switch to.
@@ -6773,7 +7105,8 @@ export default class extends Controller {
       this.laneOrder = this.laneOrderFor = null
       this.opening = true // the code as the server has it now: not an edit to save
       this.auraRang = false
-      try { this.replaceCode(scene.code) } finally { this.opening = false }
+      // (paused at its start: reset from Home, it'd otherwise be playing already when you go back into it)
+      try { this.replaceCode(scene.code, { play: false }) } finally { this.opening = false }
     }
     this.renderOthers()
     // Back as it was made: four bells falling home (unless the open scene's first play just rang out for it)
@@ -6817,6 +7150,8 @@ export default class extends Controller {
   }
 
   async openScene({ params: { id }, currentTarget }) {
+    // (the one you're leaving stops now: not playing on under the shroud while it saves and the next one comes)
+    if (this.playing) this.setPlaying(false)
     await this.save()
     const response = await fetch(`${this.scenesUrlValue}/${id}`, { headers: { Accept: "application/json" } })
     if (!response.ok) { sound("soft", s => s.chime([3, 1], .12)); return this.setSaved("couldn’t open that scene", "red") }
@@ -7148,6 +7483,11 @@ export default class extends Controller {
     this.errorHeard = false // (an error heard in the code that's going: its bar clearing isn't a fix)
     this.sceneName = null
     this.playedScene = null // another file: its own last class, until one is chosen
+    // (a recipe added, or a clip just made, waiting for its bake to show it: that was the code going, not this; its
+    // bake landing on this code would play it from there, or open a bar on it)
+    this.showAdded = null
+    this.newClip = this.editNewClip = null
+    clearTimeout(this.newClipTimer)
     // Its name from its class at once, not when (if) it first bakes: else the last scene's stays, or "scene"
     const name = /^class\s+(\w+)\s*\(/m.exec(code)?.[1]
     if (name) {

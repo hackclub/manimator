@@ -70,7 +70,7 @@ export const callItem = (call, name) => {
 }
 export const DEFAULTS = {
   run_time: "1", color: "YELLOW", angle: "PI", path_arc: "0", shift: "ORIGIN", scale: "1", scale_factor: "1.2",
-  "Write.run_time": "auto", "Wiggle.run_time": "2", "Rotate.angle": "PI",
+  "Write.run_time": "auto", "Wiggle.run_time": "2", "FocusOn.run_time": "2", "ApplyWave.run_time": "2", "Broadcast.run_time": "3", "Rotate.angle": "PI",
 }
 export const defaultOf = (fn, name) => DEFAULTS[`${fn}.${name}`] ?? DEFAULTS[name] ?? null
 // What a thing is made with, by what makes it: its positional arguments' names (in order), and the arguments worth

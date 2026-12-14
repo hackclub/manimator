@@ -334,7 +334,19 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   position: absolute; right: 0; top: 0; bottom: 0; width: 10px; display: flex; align-items: center; justify-content: flex-end;
   padding-right: 2px; box-sizing: border-box; cursor: ew-resize; touch-action: none;
 }
-.tl__playblock-handle::after { content: ""; width: 2px; height: 8px; border-radius: 1px; background: var(--ink-faint); }
+.tl__playblock-handle::after {
+  content: ""; width: 2px; height: 8px; border-radius: 1px; background: var(--ink-faint);
+  opacity: var(--grip, 1); transform: scaleY(calc(.3 + .7 * var(--grip, 1))); transition: opacity .15s, transform .18s cubic-bezier(.34, 1.7, .5, 1);
+}
+/* Its grip is out when the play's run_time is written in the code (a wait's time always is: markTimed); otherwise it
+   comes out when the play's pointed at, picked, focused or held. A touch screen has no pointing: always out. */
+.tl__playblock { --grip: 0; }
+.tl__playblock--timed, .tl__playblock:hover, .tl__playblock--hover, .tl__playblock--picked, .tl__playblock--retiming, .tl__playblock--popping, .tl__playblock:focus-within { --grip: 1; }
+@media (hover: none) { .tl__playblock { --grip: 1; } }
+@media (prefers-reduced-motion: reduce) { .tl__playblock-handle::after { transition: none; } }
+/* Its run_time broken by one of its animations' own (popHandle): the grip swells past the block as it goes */
+.tl__playblock--popping { overflow: visible; z-index: 3; }
+.tl__playblock--popping::before { opacity: 0; } /* (its fill, slid in from the left, isn't let out with it) */
 .tl__playblock-handle:hover::after, .tl__playblock-handle:active::after { background: var(--ink); }
 .tl__playblock--picked { overflow: visible; z-index: 2; }
 
@@ -636,6 +648,12 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   display: inline-flex; align-items: center; gap: 7px; padding: 3px 9px; border: 1px solid var(--line-hover); border-radius: 7px;
   font: 12px var(--mono); color: var(--ink); white-space: nowrap;
 }
+/* A written run_time's x (argPanel): takes it out of the code again. The trail's x, smaller, tucked into the chip. */
+.tl__arg-x.tl__menu-chip-x { width: 16px; height: 16px; margin: -1px -5px -1px -3px; border-radius: 4px; }
+.tl__arg-x.tl__menu-chip-x::before, .tl__arg-x.tl__menu-chip-x::after { width: 8px; }
+@media (pointer: coarse) { .tl__arg-x.tl__menu-chip-x { width: 28px; height: 28px; margin: 0 -8px 0 -4px; } }
+.app__main > .tl__menu--dock .tl__arg-x.tl__menu-chip-x { width: 16px; height: 16px; } /* (the docked bar sizes the trail's x up: not this one) */
+@media (pointer: coarse) { .app__main > .tl__menu--dock .tl__arg-x.tl__menu-chip-x { width: 28px; height: 28px; } }
 .tl__arg-name { color: var(--ink-muted); user-select: none; -webkit-user-select: none; }
 .tl__arg:has(.tl__arg-num) .tl__arg-name { cursor: ew-resize; touch-action: none; }
 .tl__arg-val { display: inline-flex; align-items: center; gap: 1px; color: var(--blue); cursor: text; }
@@ -828,6 +846,23 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .clip__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* cut short to fit (sizeClip) */
 .clip__props { opacity: .6; } /* what's set on it (and a text's words, where it comes in): clipProps */
 .clip--tiny { min-width: 3px; padding: 0; }
+/* A clip's own length, dragged by its right edge (retimeClip): a grip there. Out, unless its play's run_time sets its
+   length whatever its own says (markTimed): then it comes out when the clip's pointed at, or held. */
+.clip__handle {
+  position: absolute; right: 0; top: 0; bottom: 0; width: min(9px, 30%); z-index: 1; display: flex; align-items: center; justify-content: center;
+  cursor: ew-resize; touch-action: pan-y; /* (a short clip keeps most of itself to be picked up by; a finger still scrolls the rows) */
+}
+.clip__handle::after {
+  content: ""; width: 2px; height: 12px; border-radius: 1px; background: color-mix(in srgb, var(--c) 60%, transparent);
+  opacity: var(--grip, 1); transform: scaleY(calc(.3 + .7 * var(--grip, 1))); transition: opacity .15s, transform .18s cubic-bezier(.34, 1.7, .5, 1), background-color .15s;
+}
+.clip__handle:hover::after, .clip--retiming .clip__handle::after { background: var(--c); }
+.clip--by-play { --grip: 0; }
+.clip--by-play:hover, .clip--retiming { --grip: 1; }
+.clip__handle[hidden], .clip--tiny .clip__handle, .clip--pending .clip__handle, .clip--moving .clip__handle { display: none; }
+@media (hover: none) { .clip--by-play { --grip: 1; } }
+@media (pointer: coarse) { .clip__handle { width: min(16px, 35%); } }
+@media (prefers-reduced-motion: reduce) { .clip__handle::after { transition: none; } }
 .clip--tiny .clip__label { display: none; }
 
 /* The playhead passing over a clip or a play: a progress bar. While it's over one (--on), a fill in the clip's own
@@ -976,6 +1011,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 
 /* Line marks in the code */
 .app .cm-value-scrub { background: rgba(88, 196, 221, .22); box-shadow: 0 0 0 1px var(--blue); border-radius: 3px; }
+/* What's left to see of an argument just taken out (code_editor erase): struck through, and red, a character shorter each moment */
+.app .cm-value-erase { background: color-mix(in srgb, var(--red, #fc6255) 24%, transparent); box-shadow: 0 0 0 1px var(--red, #fc6255); border-radius: 3px; text-decoration: line-through; }
 .app .cm-line-playing { background: rgba(88, 196, 221, .07); box-shadow: inset 2px 0 0 var(--blue); }
 .app .cm-line-hover { background: rgba(244, 211, 69, .14) !important; }
 /* A peek (code_editor peekFold): the lines between fold away to a thin strip, and grow back after; their line numbers
@@ -984,10 +1021,12 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app .cm-line.cm-peek-grow, .app .cm-gutterElement.cm-peek-grow { overflow: hidden; animation: peek-grow 180ms ease-out; }
 .app .cm-line.cm-peek-shrink { animation-name: peek-shrink-line; }
 .app .cm-line.cm-peek-grow { animation-name: peek-grow-line; }
-@keyframes peek-shrink-line { from { height: var(--peek-h); } to { height: 0; opacity: 0; } }
-@keyframes peek-grow-line { from { height: 0; opacity: 0; } to { height: var(--peek-h); opacity: 1; } }
-@keyframes peek-shrink { to { height: 0; opacity: 0; } }
-@keyframes peek-grow { from { height: 0; opacity: 0; } }
+/* (--peek-rest: lines folding into a strip that isn't there yet go to their share of its height, not nothing:
+   code_editor peekOf) */
+@keyframes peek-shrink-line { from { height: var(--peek-h); } to { height: var(--peek-rest, 0); opacity: 0; } }
+@keyframes peek-grow-line { from { height: var(--peek-rest, 0); opacity: 0; } to { height: var(--peek-h); opacity: 1; } }
+@keyframes peek-shrink { to { height: var(--peek-rest, 0); opacity: 0; } }
+@keyframes peek-grow { from { height: var(--peek-rest, 0); opacity: 0; } }
 /* The code folded to the playhead's play (code_editor rowFoldSpans keep): two lines of context either side of what's
    kept, fading out towards the strips. down: the strip's below; up: it's above. 1: next to it (fainter). */
 .app .cm-line.cm-row-fade { transition: opacity .18s; }
@@ -1029,7 +1068,6 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
    the strip. down: coming out of the strip below it, its top first; up: out of the one above, its bottom first. */
 .app .cm-line.cm-row-reveal, .app .cm-gutterElement.cm-row-reveal { overflow: hidden; box-sizing: border-box; }
 .app .cm-gutterElement.cm-row-reveal--up { display: flex; flex-direction: column; justify-content: flex-end; }
-.app .cm-line.cm-row-reveal--up::before { content: ""; display: block; margin-top: var(--reveal-off, 0); } /* (its top cut off instead) */
 @keyframes peek-gap-in { from { opacity: 0; } }
 /* What's left of a strip as its last line comes out (code_editor RowStubWidget): shrinking with no fade in */
 .app .cm-peek-gap.cm-row-stub { animation: none; }

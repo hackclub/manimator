@@ -25,6 +25,8 @@ const VIEW_KEY = "manimator:view"
 const POSTER_KEY = "manimator:poster"
 // The parts of your scene you opened in the story, so the editor opens with the same ones open (editor/parts.js).
 const OPEN_PARTS_KEY = "manimator:open-parts"
+// Set as the story ends: the editor's play button wears its aura on the scene you made here, the once (editor_controller)
+const AURA_KEY = "manimator:play-aura"
 // Your answers, kept in this tab while you're off signing in with Hack Club, so coming back to /start signs the pledge.
 const SIGNING_KEY = "manimator:signing"
 const K_SWEEP = 7.5 // seconds { } takes to sweep k before you get the slider
@@ -1519,6 +1521,7 @@ export default class extends Controller {
       if (!this.sceneId) localStorage.setItem(CODE_KEY, this.code)
       localStorage.setItem(VIEW_KEY, "code")
       localStorage.setItem(OPEN_PARTS_KEY, JSON.stringify([...(this.openParts ?? [])]))
+      localStorage.setItem(AURA_KEY, "1")
     } catch { /* storage unavailable */ }
   }
 
