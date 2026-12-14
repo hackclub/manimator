@@ -1244,7 +1244,11 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .sound__mute { min-width: 80px; height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line-hover); background: transparent; color: var(--ink); font: 12px var(--mono); cursor: pointer; }
 .sound__row--off .sound__mute:not(:disabled) { border-color: var(--yellow, var(--line-hover)); color: var(--yellow, var(--ink-muted)); }
 .sound__mute:disabled { opacity: .45; cursor: default; }
-@media (max-width: 520px) { .sound__row { grid-template-columns: 1fr auto; } .sound__volume { grid-column: 1 / -1; grid-row: 2; } }
+.sound__row--track { grid-template-columns: 1fr minmax(0, 220px); }
+.sound__select { width: 100%; height: 30px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--line-hover); background: var(--bg); color: var(--ink); font: 13px var(--mono); cursor: pointer; }
+.sound__select:disabled { opacity: .45; cursor: default; }
+.sound__row--off .sound__select { opacity: .45; }
+@media (max-width: 520px) { .sound__row { grid-template-columns: 1fr auto; } .sound__volume { grid-column: 1 / -1; grid-row: 2; } .sound__row--track { grid-template-columns: 1fr; } .sound__select { grid-column: 1 / -1; } }
 
 .app__saved--choice { white-space: normal; width: max-content; max-width: min(560px, calc(100vw - 24px)); z-index: 30; padding: 6px 8px; line-height: 1.6; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: 6px; }
 @media (pointer: coarse) { .app__saved-choice { min-height: 32px; padding: 0 10px; margin-top: 4px; } }

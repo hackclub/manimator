@@ -97,6 +97,17 @@
               <button type="button" class="sound__mute" aria-label="Mute <%= name.downcase %>" data-sound-options-target="mute" data-sound-options-channel-param="<%= channel %>" data-action="sound-options#mute">Mute</button>
             </div>
           <% end %>
+          <%# Which track plays under the editor: the piano bed, or one of the compressed soundtrack tracks (name and length) %>
+          <% if soundtrack_tracks.any? %>
+            <div class="sound__row sound__row--track">
+              <label class="sound__name" for="sound-track">Track</label>
+              <select class="sound__select" id="sound-track" data-sound-options-target="track" data-action="change->sound-options#track">
+                <% soundtrack_tracks.each do |t| %>
+                  <option value="<%= t["slug"] %>" data-src="<%= audio_path t["file"] %>" data-stream="true"><%= t["name"] %> · <%= soundtrack_duration(t["seconds"]) %></option>
+                <% end %>
+              </select>
+            </div>
+          <% end %>
           <div class="ship__actions">
             <button type="button" class="ship__cancel" data-action="sound-options#close">Done</button>
           </div>
