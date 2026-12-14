@@ -16,5 +16,6 @@ class EditorsController < ApplicationController
     scenes = current_user.scenes
     @scenes = scenes.recent.select(:id, :name, :edited_at, :example, :shipped_at).to_a
     @scene = (scenes.find_by(id: params[:scene]) if params[:scene]) || scenes.recent.first
+    @proof = Proof.for(current_user)
   end
 end

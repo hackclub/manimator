@@ -1,0 +1,782 @@
+# The proof each question's video walks through (config/demo_questions.yml, by slug), for the editor's Proof tab
+# (Proof): "ask" says what the video answers and shows, starting with the answer; "steps" are the proof, in order,
+# in plain words for a 14 to 17 year old, each one a beat a video could show.
+chessboard:
+  ask: 'No. Your video shows why: every domino covers one dark and one light square, but cutting off two opposite corners takes away two squares of the same colour, so the colours no longer match.'
+  steps:
+  - Colour the 8 by 8 board like a chessboard. It has 32 dark squares and 32 light squares.
+  - A domino always covers two squares side by side, and squares side by side are always different colours. So every domino covers exactly one dark and one light square, wherever it goes.
+  - That means any number of dominoes covers the same number of dark squares as light squares.
+  - 'Opposite corners of the board are the same colour. Cutting them off leaves 62 squares: 30 of one colour and 32 of the other.'
+  - 31 dominoes would cover 31 dark and 31 light squares, but the board has 30 and 32. So no arrangement can ever cover it, and 2 squares are always stranded.
+corner-pieces:
+  ask: 'Yes, always. Your video shows how: split the board into four quarters, put one L-piece in the middle, and each quarter becomes the same puzzle at half the size, all the way down to 2 by 2.'
+  steps:
+  - Start small. A 2 by 2 board with one square taken off is exactly one L-piece, so that size always works.
+  - Now take a 4 by 4 board with one square missing. Split it into four 2 by 2 quarters. The missing square is in one of them.
+  - Look at the 4 squares in the very centre of the board, one from each quarter. Put one L-piece on the three of them that belong to the quarters with no missing square.
+  - Now every quarter is a 2 by 2 board with exactly one square gone or covered, and we already know each of those is one L-piece. So the 4 by 4 board is covered.
+  - Do the same thing for the 8 by 8 chessboard. Split it into four 4 by 4 quarters. Look at the 4 squares in the very centre of the whole board, one from each quarter, and put one L-piece on the three of them in the quarters without the missing square. Now each quarter is a 4 by 4 board with one square gone or covered, which we just solved.
+  - So whichever square you take off, the other 63 squares are covered by 21 L-pieces. The same trick keeps working for 16 by 16, 32 by 32, and every board that doubles.
+four-bars:
+  ask: 'No. Your video shows why: colour the board in 2 by 2 blocks, and every bar covers two squares of each colour, but the 10 by 10 board has 52 of one colour and 48 of the other.'
+  steps:
+  - Split the 10 by 10 board into 2 by 2 blocks. That makes a grid of 5 by 5 blocks.
+  - Colour the blocks like a chessboard, dark and light. With 5 blocks each way there are 13 dark blocks and 12 light ones, so 52 dark squares and 48 light squares.
+  - 'Along any row or column the colours go in pairs: two dark, two light, two dark, two light, and so on.'
+  - So any 4 squares in a straight line, which is what a bar covers, always land on exactly two dark and two light squares, whether the bar lies flat or stands up.
+  - 25 bars would cover exactly 50 dark and 50 light squares. The board has 52 and 48, so the bars can never fit, and a gap is always left.
+knight-corners:
+  ask: 'No. Your video shows why: every knight hop changes the colour of the square, a full tour of 64 squares takes 63 hops, which is odd, so the knight ends on the opposite colour, but opposite corners are the same colour.'
+  steps:
+  - Colour the 8 by 8 board like a chessboard. A knight moves 2 squares one way and 1 square across.
+  - 'That move always lands on the other colour: dark to light, or light to dark. Show a few hops to see the colour flip every time.'
+  - After 2 hops the knight is back on its starting colour, after 3 it is on the other colour, and so on. After an odd number of hops it is always on the other colour.
+  - To visit all 64 squares once, the knight makes 63 hops. 63 is odd, so the last square must be the opposite colour to the first.
+  - But opposite corners of a chessboard are the same colour. So the tour can never finish there, however the knight hops.
+domino-strips:
+  ask: '89 ways. Your video shows how to count them: the right end of any covering is either one upright domino or two flat ones, so each strip''s count is the sum of the counts for the two strips before it.'
+  steps:
+  - 'Count the small strips first. A strip 1 long has 1 way: one upright domino. A strip 2 long has 2 ways: two upright, or two flat ones stacked.'
+  - Look at the right end of any covering. The top right square is covered either by an upright domino or by a flat one.
+  - If it is an upright domino, it fills the last column, and what is left is any covering of a strip one shorter.
+  - If it is a flat domino, the square under it cannot take an upright domino, so it must have a flat domino too. The two flat ones fill the last two columns, and what is left is any covering of a strip two shorter.
+  - Every covering is in exactly one of these two groups, so the number of ways for a strip is the number for one shorter plus the number for two shorter.
+  - 'Build the list: 1, 2, 3, 5, 8, 13, 21, 34, 55, 89. The strip 10 long has 89 ways.'
+clean-cut:
+  ask: 'No. Your video shows why: any cut line that a domino crosses must be crossed by at least two dominoes, there are 10 cut lines, and 18 dominoes can only cross 18 times, not the 20 needed.'
+  steps:
+  - 'A 6 by 6 board has 10 straight cut lines inside it: 5 across and 5 down. Each of the 18 dominoes crosses exactly one of them, the line through its middle.'
+  - Pick any cut line, say 2 rows from the top. The part above it has 2 times 6, which is 12 squares, an even number.
+  - Dominoes that sit fully above the line cover 2 squares each, an even number. Each domino crossing the line covers just 1 square above it.
+  - For the total above the line to be even, the number of dominoes crossing it must be even. So a line is crossed by 0 dominoes, or by at least 2.
+  - To stop all 10 lines, each needs at least 2 dominoes across it, which is at least 20 crossings. But 18 dominoes give only 18 crossings.
+  - So every covering leaves at least one cut line that slices no domino.
+four-shapes:
+  ask: 'No. Your video shows why: on a chessboard colouring of the rectangle there are 10 dark and 10 light squares, four of the shapes always cover two of each, but the T shape always covers three of one colour and one of the other.'
+  steps:
+  - 'Colour the 4 by 5 rectangle like a chessboard. It has 20 squares: 10 dark and 10 light.'
+  - Place the straight bar, the square, the L and the S anywhere you like, turned or flipped. Each one always covers 2 dark and 2 light squares.
+  - Now look at the T. Its middle square touches the other three, so they are all the other colour. The T always covers 3 of one colour and 1 of the other.
+  - 'Add it up: the four shapes cover 8 dark and 8 light, and the T adds 3 and 1. That is 11 of one colour and 9 of the other.'
+  - The rectangle needs exactly 10 and 10. So no arrangement of the five shapes can ever fill it.
+root-two:
+  ask: 'No size ever works. Your video shows why: if two equal squares could make one square, sliding them into opposite corners of the big square would give a smaller pair that also works, and you can''t keep getting smaller forever.'
+  steps:
+  - 'Two 5 by 5 squares have 50 tiles, but 7 by 7 is only 49. Suppose some size did work: two equal squares with side a make one big square with side b.'
+  - If any size works, pick the smallest big square that works. The big square is wider than a small one, but less than twice as wide, since 2a by 2a would hold four small squares.
+  - Slide the two small squares into opposite corners of the big square. They overlap in a square in the middle, and leave two empty squares in the other corners.
+  - The two small squares together have exactly as many tiles as the big one. So the tiles counted twice in the overlap must equal the tiles in the two empty corners.
+  - That means the two equal empty corner squares together make exactly the middle square. That is another pair that works, and the middle square is smaller than the big one.
+  - But we picked the smallest one that works, so this is impossible. No size of tiles ever comes out exact, which is why the square root of 2 is not a fraction.
+primes:
+  ask: 'No, they never run out. Your video shows why: take any list of primes, multiply them all and add 1, and the new number has a prime factor that is not on the list.'
+  steps:
+  - Suppose someone hands you a list that they say is every prime there is.
+  - Multiply all the primes on the list together, then add 1. For example 2 times 3 times 5 times 7, plus 1, is 211.
+  - Divide this new number by any prime on the list. The product divides exactly, so the plus 1 leaves remainder 1. No prime on the list divides it.
+  - Every whole number bigger than 1 has a prime factor. Its smallest factor bigger than 1 must be prime, because any factor of that would be an even smaller factor of the number. Sometimes that prime is the number itself, like 211, and sometimes not, like 2 times 3 times 5 times 7 times 11 times 13 plus 1, which is 59 times 509.
+  - That prime factor is not on the list. So no list of primes is ever complete, and the primes go on forever, even as they thin out.
+odd-numbers:
+  ask: 'Because each new odd number is exactly the L-shaped border that grows a square of dots into the next square. Your video shows how the dots rearrange: 1 dot, then 3 more make a 2 by 2, 5 more make a 3 by 3, and it never stops working.'
+  steps:
+  - Start with 1 dot. That is a 1 by 1 square.
+  - Take the row of 3 dots and bend it into an L around the first dot. Now you have a 2 by 2 square of 4 dots.
+  - To grow any square of dots, say 4 by 4, into the next one, you add a column of 4, a row of 4, and 1 dot in the corner. That is 4 plus 4 plus 1, which is 9, the next odd number after 1, 3, 5 and 7.
+  - In general, a square with n dots on a side is made from the first n odd numbers, and growing it adds n plus n plus 1 dots. The odd numbers go up by 2 from 1, so the next one after the first n is 2 times n plus 1. That is exactly the border.
+  - 'So each odd number you add turns the square into the next square: 1, 4, 9, 16, and so on, forever. Adding the first n odd numbers always gives n times n.'
+staircase:
+  ask: 'Yes: 1 + 2 + 3 all the way up to 100 is 5050, and there is a one-line shortcut. Your video shows why: two copies of the staircase fit together into a 100 by 101 rectangle, so the staircase is half of that.'
+  steps:
+  - 'Build the sum as a staircase: step 1 is 1 block tall, step 2 is 2 blocks, all the way to step 100, which is 100 blocks. The total number of blocks is the sum we want.'
+  - Make an exact copy of the staircase, turn it upside down, and slide it against the first one so the two fit together with no gaps.
+  - Look at any one column. Where the first staircase has k blocks, the flipped copy has 101 minus k blocks on top of it. So every column holds k plus 101 minus k, which is 101 blocks.
+  - There are 100 columns, each 101 blocks tall, so the two staircases together make a 100 by 101 rectangle with 100 times 101 = 10100 blocks.
+  - 'The rectangle is exactly two staircases, so one staircase is half of it: 10100 divided by 2 is 5050.'
+  - Nothing here depended on 100. For a staircase with n steps the two copies make an n by n + 1 rectangle, so 1 + 2 + ... + n is n times (n + 1), divided by 2.
+cubes:
+  ask: 'The total of the first n cubes is always the square of 1 + 2 + ... + n, for example 1 + 8 + 27 + 64 = 100 = 10 squared. Your video shows why: each new cube can be laid flat as an L-shaped border that turns one square into the next, bigger square.'
+  steps:
+  - 'Line up the totals 1, 9, 36, 100 with the squares of 1, 3, 6, 10. Notice 1, 3, 6, 10 are 1, then 1 + 2, then 1 + 2 + 3, then 1 + 2 + 3 + 4: the staircase numbers.'
+  - Picture a square whose side is 1 + 2 + ... + n. Inside it, in one corner, sits the smaller square with side 1 + 2 + ... + (n minus 1). The two sides differ by exactly n, so what is left over is an L-shaped border n wide.
+  - Count the border by cutting it into two long strips and a corner. Each strip is n wide and 1 + 2 + ... + (n minus 1) long, and the corner is n by n.
+  - 'The two strips together are n times twice the staircase number before n. Twice that staircase number is (n minus 1) times n, by the staircase trick. So the strips hold n times n times (n minus 1) blocks, and the corner adds n times n more. That is n times n times n, exactly n cubed. For n = 4: two strips of 4 by 6 make 48, plus a 4 by 4 corner makes 64.'
+  - 'Now build it up: start with a 1 by 1 square for the first cube. Wrap an L of 8 around it to make a 3 by 3 square, then an L of 27 to make 6 by 6, then an L of 64 to make 10 by 10.'
+  - Each new cube is exactly the next L, and every L turns a square into a square. So adding the cubes one at a time always leaves a perfect square, whose side is 1 + 2 + ... + n.
+digit-sums:
+  ask: '9 divides a number exactly when it divides the number''s digit sum, because the number and its digit sum always leave the same remainder when you divide by 9. Your video shows why: 10, 100 and 1000 are each one more than a multiple of 9, so every digit counts as just itself.'
+  steps:
+  - 'Split the number into its digits by place value: 4827 is 4 thousands, 8 hundreds, 2 tens and 7 ones.'
+  - Notice that 10 is 9 + 1, 100 is 99 + 1 and 1000 is 999 + 1. Numbers made only of nines, like 9, 99, 999, are all 9 times 1, 11, 111, so they are multiples of 9.
+  - 'Rewrite each place: 4 thousands is 4 lots of 999 plus 4, 8 hundreds is 8 lots of 99 plus 8, 2 tens is 2 lots of 9 plus 2. So 4827 is a pile of nines-numbers plus 4 + 8 + 2 + 7.'
+  - The pile of nines-numbers is a multiple of 9, so it divides by 9 with nothing left. That means 4827 and its digit sum 21 leave the same remainder when divided by 9. Both leave 3.
+  - So the number divides exactly by 9 when its digit sum does, and not otherwise. The same split works for any number with any number of digits, because every place value is one more than a number made of nines.
+prime-squares:
+  ask: 'For every prime bigger than 3, its square minus 1 is a multiple of 24. Your video shows why: the square minus 1 splits into the two numbers either side of the prime, and between them those two always hold a factor of 8 and a factor of 3.'
+  steps:
+  - Take a prime p bigger than 3, say 7. A p by p square with one corner block removed can be rearranged into a rectangle p minus 1 by p plus 1. So p squared minus 1 is (p minus 1) times (p plus 1). For 7 that is 6 times 8 = 48.
+  - A prime bigger than 3 is odd (any even number bigger than 2 divides by 2). So the numbers just below and just above it, p minus 1 and p plus 1, are both even.
+  - They are two even numbers in a row, and every other even number is a multiple of 4, so one of them is a multiple of 4 and the other is a multiple of 2. Their product is therefore a multiple of 8.
+  - Of any three whole numbers in a row, exactly one is a multiple of 3. In p minus 1, p, p plus 1, it cannot be p, because p is a prime bigger than 3. So 3 divides p minus 1 or p plus 1, and the product is a multiple of 3.
+  - So the product is 8 times some number, and 3 also divides it. Since 3 does not go into 8, the 3 must be inside that other number. That makes the product 8 times 3 times something, a multiple of 24, for every prime bigger than 3.
+point-nine:
+  ask: 'Exactly 1. Your video shows why: the gap between nines forever and 1 is smaller than every positive number you can name, and the only gap that small is zero.'
+  steps:
+  - Fill the bar to 0.9 and the gap to 1 is 0.1. Fill to 0.99 and the gap is 0.01. Each extra nine makes the gap ten times smaller.
+  - Nines forever is at least as big as every one of these, and it never passes 1. So its gap to 1 is no bigger than 0.1, no bigger than 0.01, no bigger than 0.001, and so on for every number of nines.
+  - Suppose the gap were some positive amount, however tiny, say 0.0000003. Written as a decimal it has a first non-zero digit, here in the 7th place.
+  - But with 8 nines the gap is already down to 0.00000001, which has its 1 in the 8th place, so it is smaller than 0.0000003. Nines forever is even closer than that, so the gap cannot be 0.0000003. The same move beats any positive number you pick.
+  - 'So the gap is not any positive number, and it is not negative because the nines never go past 1. The gap is zero, and two numbers with no gap between them are the same number: 0.999 with nines forever is exactly 1.'
+repeating-decimals:
+  ask: 'Every fraction stops or repeats because long division can only ever leave a small number of different remainders. Your video shows why: dividing by 7 leaves at most 7 possible remainders, so one must come round again, and from then on the digits loop.'
+  steps:
+  - Work out 1/7 by long division. Each step takes the remainder, times it by 10, divides by 7, writes down the digit, and keeps the new remainder.
+  - The remainder after dividing by 7 is always one of 0, 1, 2, 3, 4, 5 or 6. There are no other choices.
+  - If a remainder is ever 0, there is nothing left to divide and the decimal stops. That is what happens with 1/8 = 0.125.
+  - 'If 0 never turns up, every remainder is one of just 6 values: 1 to 6. After at most 7 steps you have had more remainders than values, so some remainder must have come up twice. For 1/7 the remainders go 3, 2, 6, 4, 5, 1, then 3 again.'
+  - 'The next digit and the next remainder depend only on the current remainder. So once a remainder comes back, the exact same digits and remainders follow as before, over and over: 1/7 = 0.142857142857 and so on.'
+  - Any fraction works the same way. For 3/7 or 22/7 you just start the long division from a different remainder, after writing down any whole number part. Dividing by a bottom number b there are only b possible remainders, so the decimal either hits 0 and stops, or repeats a remainder within b steps and loops for ever.
+stamps:
+  ask: 'You cannot make 7 cents, but every amount from 8 cents on can be made. Your video shows why: 8, 9 and 10 can be made, and once three amounts in a row can be made, adding 3-cent stamps reaches everything after.'
+  steps:
+  - Check 7 cannot be made. With no 5-cent stamp you only get 3, 6, 9 and so on, which skips 7. With one 5-cent stamp you still need 2 cents, which 3s cannot make. Two 5-cent stamps is already 10, too much.
+  - 'Make the next three amounts: 8 is 5 + 3, 9 is 3 + 3 + 3, and 10 is 5 + 5.'
+  - Add one 3-cent stamp to each of those and you get 11, 12 and 13. Add another and you get 14, 15 and 16. Each new run of three comes from the run before it.
+  - Now take any amount bigger than 10. Keep taking away 3 cents. The first time you reach 10 or less, you were at 11 or more just before, so you land on 8, 9 or 10, never below 8.
+  - That amount is the recipe for 8, 9 or 10 plus the 3-cent stamps you took away. So every amount after 7 can be made, and 7 is the last one that cannot.
+ten-eighty-nine:
+  ask: 'You always get 1089. Your video shows why: the subtraction always lands on a multiple of 99 that has a 9 in the middle and outer digits adding to 9, and every number like that plus its reverse is 1089.'
+  steps:
+  - Call the digits a, b and c, where the bigger of your number and its reverse is the one starting with a. Since the first and last digits differ by 2 or more, a is at least 2 more than c. For 732, a is 7, b is 3, c is 2, and the reverse is 237.
+  - 'The bigger number is 100 times a, plus 10 times b, plus c. The smaller is 100 times c, plus 10 times b, plus a. When you subtract, the middle digits cancel and you are left with 99 times a, take away 99 times c, which is 99 times (a minus c). For 732: 732 minus 237 = 99 times 5 = 495.'
+  - Call a minus c by the name k. It is between 2 and 9, so the answer is one of 198, 297, 396, 495, 594, 693, 792 or 891. Each is 100 times k minus k, which works out as k minus 1 hundreds, then 9 tens, then 10 minus k ones. So the middle digit is always 9, and the first and last digits always add to 9.
+  - 'Now add such a number to its reverse. The two hundreds digits add to 9, giving 900. The two middle 9s make 18 tens, which is 180. The two ones digits add to 9. Total: 900 + 180 + 9 = 1089. For 495: 495 + 594 = 1089.'
+  - That covers every three-digit number whose first and last digits differ by 2 or more, so every one of them ends at 1089.
+lockers:
+  ask: 'The open lockers are exactly the square numbers: 1, 4, 9, 16 and so on up to 100, so 10 lockers are open. Your video shows why: a locker is flipped once for each number that divides it, and only square numbers have an odd number of those.'
+  steps:
+  - Student k flips locker n exactly when k divides n. So locker 12 is flipped by students 1, 2, 3, 4, 6 and 12, one flip for each divisor of 12.
+  - Every locker starts shut. An even number of flips leaves it shut, an odd number leaves it open. So a locker ends open exactly when its number has an odd number of divisors.
+  - Divisors come in pairs that multiply to the number. For 12 the pairs are 1 and 12, 2 and 6, 3 and 4. That is 6 divisors, an even number, so locker 12 ends shut.
+  - A pair only collapses to one divisor when it is a number times itself. For 36 the pairs are 1 and 36, 2 and 18, 3 and 12, 4 and 9, and then 6 is paired with itself. That gives 9 divisors, an odd number, so locker 36 ends open.
+  - 'So a number that is not a square has all its divisors in pairs, an even count, and a square has exactly one divisor left on its own, an odd count. Out of 100 lockers the open ones are 1, 4, 9, 16, 25, 36, 49, 64, 81 and 100: 10 lockers.'
+biggest-tile:
+  ask: 'The biggest tile for a 21 by 15 floor is 3 by 3. Your video shows how to find it for any floor: keep cutting the biggest square you can off the floor, because any tile that fits the floor also fits what is left.'
+  steps:
+  - A square tile fits the floor exactly when its side goes into 21 a whole number of times and into 15 a whole number of times, so the tiles make full rows both ways.
+  - Cut a 15 by 15 square off the 21 by 15 floor, leaving a 6 by 15 strip. If a tile goes a whole number of times into 21 and into 15, it also goes a whole number of times into 21 minus 15, which is 6. And if it goes into 6 and 15, it goes into 6 plus 15, which is 21. So exactly the same tiles fit the 21 by 15 floor and the 15 by 6 strip.
+  - 'Do the same to the strip: cut two 6 by 6 squares off the 15 by 6 strip, leaving 3 by 6. Then cut a 3 by 3 square off that, leaving 3 by 3. By the same reasoning, each cut keeps exactly the same set of tiles that fit.'
+  - 'The last piece is a 3 by 3 square. The biggest tile that fits a 3 by 3 square is 3 by 3 itself. Since every step kept the same tiles, 3 by 3 is also the biggest tile for the 21 by 15 floor: 7 tiles across and 5 down.'
+  - For any floor with whole-number sides, keep cutting the biggest square you can off one end of whatever rectangle is left. The sides are whole numbers that keep shrinking, so this must stop when what is left is a square. The side of that last square is the biggest tile that fits the original floor.
+fibonacci-squares:
+  ask: Because the squares fit together into one rectangle, the last number wide and the next number long. Your video shows the squares being laid down one at a time, each new one fitting exactly along the long side of the rectangle so far.
+  steps:
+  - 'Draw each square as a real square of tiles: 1 by 1, 1 by 1, 2 by 2, 3 by 3, 5 by 5 and so on. The total you add up is just the number of tiles.'
+  - 'Put the first two 1 by 1 squares side by side. Together they make a rectangle 1 by 2: the last number times the next one.'
+  - The long side of that rectangle is 2, and the next square is 2 by 2. It fits exactly along the long side, and the rectangle grows to 2 by 3. Then the 3 by 3 square fits along the side of 3, giving 3 by 5.
+  - This always works. If the rectangle is the last number by the next number, its long side is the next number, which is exactly the side of the next square. Lay that square along it.
+  - The new rectangle has the new square's side one way, and the two old sides added together the other way. Adding two neighbours in the list gives the number after them, so the new rectangle is again the last square's number by the next number in the list.
+  - Since every step keeps the pattern, it holds for any count. The tiles in all the squares fill the rectangle with no gaps and no overlaps, so the total is the last number times the next one, like 1 + 1 + 4 + 9 = 15 = 3 times 5.
+triangle-pairs:
+  ask: Because the smaller triangle, flipped over, fills the gap in the larger one and makes a square. Your video shows the two triangles of dots fitting together into a square, like 6 + 10 = 16 = 4 times 4.
+  steps:
+  - Take the triangle with 3 rows (6 dots) and the next one with 4 rows (10 dots).
+  - 'Push the larger triangle''s rows to the left so they form a staircase: 1 dot, then 2, then 3, then 4. It sits inside a 4 by 4 grid, filling the corner and the diagonal.'
+  - Look at the empty spots in that grid. The top row has 3 empty, then 2, then 1, then 0. That is exactly a 3 row triangle turned upside down.
+  - 'Flip the smaller triangle over and drop it into those spots. Every empty spot gets one dot, and nothing overlaps, so the two triangles make a full 4 by 4 square: 6 + 10 = 16.'
+  - Nothing here depends on the 3 and the 4. For any size, the larger triangle with one more row leaves a gap shaped exactly like the smaller triangle flipped, so any two neighbours make a square whose side is the larger triangle's number of rows.
+whole-triangles:
+  ask: No, they never run out. Your video shows a recipe that turns every odd square number into a new whole-number right triangle, each with a different shape.
+  steps:
+  - A right triangle with whole sides means the two short sides squared add up to the long side squared, like 9 + 16 = 25 for 3, 4, 5.
+  - 'Look at the gap between two neighbouring squares. Growing a 4 by 4 square of tiles into a 5 by 5 needs a row of 4, a column of 4 and 1 corner tile: 9 tiles. In general the gap between a number squared and the next square is that number + that number + 1, an odd number, and every odd number from 3 up is one of these gaps.'
+  - 'Some odd numbers are squares themselves: 9, 25, 49, 81 and so on, one for every odd number 3, 5, 7, 9. Take one, say 25 = 5 squared. It is the gap between 12 squared and 13 squared, because 12 + 12 + 1 = 25.'
+  - So 5 squared + 12 squared = 13 squared, and 5, 12, 13 is a right triangle. The same recipe gives 3, 4, 5 from 9, then 7, 24, 25 from 49, then 9, 40, 41 from 81, forever.
+  - These are all different shapes. In each one the two longer sides differ by 1, like 12 and 13, or 24 and 25. The long side divided by the middle side is 13 over 12, then 25 over 24, a different amount each time, and a bigger copy of a shape always keeps the same amounts.
+  - None of them is a bigger copy of a smaller whole-number triangle either. Shrinking a whole-number triangle to a smaller whole-number copy means dividing all its sides by a shared factor. But two neighbouring numbers like 12 and 13 share no factor bigger than 1, since anything that divides both also divides the gap between them, which is 1. So the list gives endless triangles that are not copies, and it never runs out.
+doubling-weights:
+  ask: Because each weight is one more than all the smaller weights put together, so at every step there is no choice. Your video shows the weights being picked from the biggest down, with each decision forced.
+  steps:
+  - Each weight is either on the right pan or not, and the weights on it must add up to the target, say 11.
+  - Notice that 1 + 2 + 4 = 7, one less than 8. In the same way 1 + 2 = 3 is one less than 4, and 1 is one less than 2. Each weight is one more than all the smaller ones together.
+  - Start with the 8. If the target is 8 or more, you must use the 8, because the others only reach 7. If the target is 7 or less, you cannot use it, because it is too heavy. Either way the choice is made for you. For 11, the 8 goes on and 3 is left to make.
+  - 'What is left is now somewhere from 0 to 7. Do the same with the 4: if 4 or more is left you must use it, otherwise you cannot. Then 0 to 3 is left. For 11, the 4 stays off.'
+  - 'Then the 2 the same way, which leaves 0 or 1, and finally the 1 settles it exactly. For 11, the 2 goes on, leaving 1, and the 1 goes on: 8 + 2 + 1 = 11.'
+  - Every target from 1 to 15 gets through all four steps, so each one can be made, and since no step ever had a choice, there is exactly one way to make it.
+half-and-half:
+  ask: Exactly 1, the whole square. Your video shows the empty part halving every time, so the coloured part gets as close to the whole square as you like but never goes past it.
+  steps:
+  - Colour half the square. Half is coloured and half is empty.
+  - 'Each new piece is half of what is still empty, so the empty part halves every time: 1/2, then 1/4, then 1/8. After 5 pieces it is 1/32 and the coloured part is 31/32.'
+  - All the pieces sit inside the square without overlapping, so the total can never be more than 1.
+  - Pick any amount short of the whole, say the whole minus 1/1000. After 10 pieces the empty part is 1/1024, smaller than 1/1000, so the coloured part has already passed it. Doubling again and again passes any number you name, so halving again and again gets smaller than any gap you name.
+  - So the total never goes past 1, but it gets past every number below 1. The only number that fits both is 1. If you never stop, the pieces add up to exactly the whole square.
+shrinking-pieces:
+  ask: Yes, it passes 10, and any other number too. Your video shows the pieces grouped into runs that each add up to at least a half, and there is no end to the runs.
+  steps:
+  - The pieces get smaller, but that alone does not stop the total from growing forever. The trick is to group them.
+  - 'Group them like this: 1/2 on its own; then 1/3 and 1/4; then 1/5 to 1/8; then 1/9 to 1/16. Each run ends at a number that is double the end of the last run.'
+  - In the run 1/3 and 1/4, both pieces are at least 1/4, and there are 2 of them, so together they are at least 2/4, a half. In the run 1/5 to 1/8 there are 4 pieces, each at least 1/8, so at least 4/8, a half again.
+  - 'Every run works the same way: if a run ends at some number, it has half that many pieces, each at least 1 over that number. So each run adds at least a half.'
+  - 'Start with the 1, then add 19 runs of at least a half each: 1 + 9.5 = 10.5, which is past 10. The 19th run ends at piece number 524,288, so by then the total has passed 10.'
+  - It is slow, which is why the bar seems to stall, but the runs never end, so the total passes 10, 100, or any number you choose.
+neighbours-times:
+  ask: Because moving one row of the square to the side turns it into the neighbours' rectangle with one tile left over. Your video shows the tiles of the 7 by 7 square being moved into a 6 by 8 rectangle, with one tile to spare.
+  steps:
+  - 'Lay out 7 times 7 as a square of tiles: 7 rows of 7, which is 49 tiles.'
+  - Lift off the top row of 7 tiles. What stays is 6 rows of 7.
+  - Stand the lifted row up along the right side as a new column. The rectangle is only 6 tiles tall, so the column uses 6 of the 7 tiles.
+  - Now you have 6 rows of 8, which is 6 times 8 = 48, plus 1 tile left over. So 49 is 48 + 1.
+  - This works for any number. A square of n by n loses a row of n, leaving n minus 1 rows. A column of n minus 1 tiles makes it n minus 1 by n plus 1, and exactly 1 tile is always left. So the number times itself is always 1 more than its two neighbours multiplied.
+pairs-to-eleven:
+  ask: No, any six numbers from 1 to 10 always include two that add up to 11. Your video shows the ten numbers split into five pairs, and why six picks cannot all land in different pairs.
+  steps:
+  - 'Split 1 to 10 into pairs that add up to 11: 1 and 10, 2 and 9, 3 and 8, 4 and 7, 5 and 6. That is five pairs, and every number is in exactly one of them.'
+  - Think of each pair as a box. When you pick a number, it goes into its box.
+  - If every box held at most one pick, you could only have five picks. You have six, so some box must hold two.
+  - A box holds only two numbers, so both of them were picked, and they add up to 11.
+  - 'Six is exactly what is needed: picking 1, 2, 3, 4 and 5 takes one from each box and avoids 11. The sixth pick has to go into a box that is already used.'
+three-to-three:
+  ask: No, any five whole numbers always include three that add up to a multiple of 3. Your video shows the numbers sorted by their remainder after dividing by 3, and why five numbers always give a good three.
+  steps:
+  - 'Divide each number by 3 and look at the remainder: 0, 1 or 2. Sort the five numbers into three groups by remainder.'
+  - 'A number with remainder 1 is a multiple of 3 plus 1, and so on. So when you add numbers, only the remainders matter: the total is a multiple of 3 exactly when the remainders add up to a multiple of 3.'
+  - If one group has three numbers, take those three. Their remainders are the same, and the same remainder three times is 3 times that remainder, a multiple of 3.
+  - If no group has three, each group has at most two. Five numbers in three groups of at most two means no group can be empty, because two groups alone hold at most four.
+  - 'So there is one number from each group. Take those three: the remainders add up to 0 + 1 + 2 = 3, a multiple of 3.'
+  - 'One of these two cases always happens, so five numbers can never avoid it. Four can: 1, 4, 2 and 5 have no three that make a multiple of 3.'
+four-in-a-row:
+  ask: Because pairing the outer two numbers and the inner two gives two answers that differ by 2, and two numbers 2 apart multiply to one less than a square. Your video shows this pairing turning 1 times 2 times 3 times 4 plus 1 into 5 times 5.
+  steps:
+  - 'Pair up the four numbers: the outer two and the inner two. For 1, 2, 3, 4 that is 1 times 4 = 4 and 2 times 3 = 6.'
+  - The inner pair always comes to exactly 2 more than the outer pair. Calling the first number n, the outer pair is n times (n + 3), which is n squared + 3 times n. The inner pair is (n + 1) times (n + 2), which is n squared + 3 times n + 2.
+  - So the two answers sit one below and one above a middle number. For 1, 2, 3, 4 they are 4 and 6, with 5 in the middle. For 2, 3, 4, 5 they are 10 and 12, with 11 in the middle.
+  - 'Two numbers that sit just below and just above a middle number multiply to one less than the middle number squared. With tiles: a 5 by 5 square loses a row of 5, and standing that row up as a column turns it into 4 by 6 with 1 tile left over. So 4 times 6 = 24 = 25 minus 1. The same move works for any middle number.'
+  - 'So the four numbers multiplied together are the middle number squared, minus 1. Adding 1 gives exactly the middle number squared: 24 + 1 = 25 = 5 times 5, and 120 + 1 = 121 = 11 times 11. This works for any starting number.'
+prime-machine:
+  ask: Yes. It fails at n = 40, where the answer is 1681, which is 41 times 41. Your video shows how to find that failure by looking at the shape of the formula instead of checking numbers one by one.
+  steps:
+  - 'Check the first few: n = 0 gives 41, n = 1 gives 43, n = 2 gives 47. In fact every n from 0 up to 39 gives a prime, which is why the machine looks like it never fails.'
+  - Notice that n times n, plus n, is the same as n times (n plus 1). So the formula is n times (n plus 1), plus 41.
+  - Now pick n = 40. Then n plus 1 is 41, so the first part is 40 times 41.
+  - Add the last 41 and you have 40 lots of 41 plus one more lot of 41, which is 41 lots of 41. That is 41 times 41, or 1681.
+  - A prime can only be divided exactly by 1 and itself. 1681 divides exactly by 41, so it is not prime. The machine has failed.
+  - 'It fails again at n = 41: every part of 41 times 41, plus 41, plus 41 is a multiple of 41, so the answer, 1763, is 41 times 43. No single check of the first few cases can prove a pattern goes on forever.'
+ones-and-zeros:
+  ask: 'Every whole number has one. Your video shows why: line up the numbers 1, 11, 111 and so on, and two of them are forced to leave the same remainder, so their difference is a multiple made of only 1s and 0s.'
+  steps:
+  - 'Take your number, say 7. Write down the numbers made only of 1s: 1, 11, 111, 1111, and keep going until you have one more of them than your number. For 7, that is 8 numbers, ending in 11111111.'
+  - Divide each one by 7 and write down the remainder. A remainder when dividing by 7 can only be 0, 1, 2, 3, 4, 5 or 6, so there are just 7 possible remainders.
+  - You have 8 numbers but only 7 remainders to share between them, like 8 pigeons in 7 holes. So at least two of the numbers must leave the same remainder.
+  - Take those two and subtract the smaller from the bigger. Because they leave the same remainder, the remainders cancel, and the difference divides exactly by 7.
+  - The difference of two all 1s numbers is always 1s followed by 0s. For example 1111 minus 11 is 1100. So the difference is a multiple of 7 written with only 1s and 0s.
+  - Nothing here used anything special about 7. For any whole number, write one more all 1s number than the number itself, and the same argument gives a multiple made of only 1s and 0s.
+right-triangle:
+  ask: Because four copies of the triangle can be packed into the same square frame in two ways. Your video shows that one packing leaves the big square uncovered and the other leaves the two small squares uncovered, so they must have the same area.
+  steps:
+  - Call the short sides a and b and the long side c. In the starter scene a is 3, b is 4 and c is 5, so the squares have areas 9, 16 and 25.
+  - Draw a square frame with each side a plus b long, which is 7 for the 3, 4, 5 triangle. Its area is 49.
+  - 'Packing one: mark each side of the frame into a piece a long and a piece b long, going round the same way each time. Join the marks. This cuts off a copy of the triangle in each corner, and the four long sides make a tilted shape in the middle with four sides of length c.'
+  - 'Its corners are square too. Each one sits on a side of the frame between two triangles: the sharp corner beside side a of one triangle and the sharp corner beside side b of the next. Those two sharp corners add to 90 degrees, because with the right angle they make the 180 degrees of the triangle. The frame side is straight, 180 degrees, so the middle corner is 180 minus 90, which is 90 degrees. The gap is a square of area c squared.'
+  - 'Packing two: slide the same four triangles into two a by b rectangles in opposite corners of the frame. What is left uncovered is a square of side a and a square of side b.'
+  - 'Both packings use the same frame and the same four triangles, so they leave the same area uncovered. That means c squared equals a squared plus b squared. For 3, 4, 5: 49 minus four triangles of 6 each leaves 25, and 9 plus 16 is 25.'
+triangle-corners:
+  ask: Because the three corners of any triangle add up to 180 degrees, the size of a straight line. Your video shows why with one extra line drawn through the top corner, parallel to the bottom side.
+  steps:
+  - Draw the triangle with its blue corner bottom left, green corner bottom right and orange corner at the top.
+  - Through the top corner, draw a straight line that runs parallel to the bottom side. A straight line makes 180 degrees at any point on it.
+  - At the top, the orange corner sits on that line, with a gap on its left and a gap on its right. Together the three fill the straight line.
+  - The left side of the triangle crosses both parallel lines, making a Z shape. Angles in the two arms of a Z are equal, so the gap on the left is exactly the size of the blue corner.
+  - The right side makes another Z, so the gap on the right is exactly the size of the green corner.
+  - So blue, orange and green sit side by side along the straight line with no gap and no overlap. They add up to 180 degrees for every triangle, which is why the torn corners always make a straight line.
+half-circle:
+  ask: Because the centre of the circle is the same distance from the point and from both ends. Your video shows how one line from the centre splits the big triangle into two triangles with two equal sides each, and the corners then add up to exactly 90 degrees.
+  steps:
+  - Call the ends of the half circle A and B, the centre O, and the point on the arc P. Join P to A and to B.
+  - Draw one more line, from the centre O to P. Now OA, OB and OP are all radii of the circle, so they are all the same length.
+  - Triangle AOP has two equal sides, OA and OP. A triangle with two equal sides is the same on both sides of its middle, so its corners at A and at P are equal. Call each one x.
+  - Triangle BOP also has two equal sides, OB and OP, so its corners at B and at P are equal. Call each one y.
+  - The corner of the big triangle at P is made of both pieces, so it is x plus y.
+  - 'The corners of triangle APB add up to 180 degrees: x at A, x plus y at P, and y at B. That is 2 times x plus 2 times y, which is 180, so x plus y is 90.'
+  - So the corner at P is 90 degrees, and nothing depended on where P was. It is a right angle at every point of the arc.
+pizza-rectangle:
+  ask: It tells you the area of a circle is half its edge times its radius, which is pi times the radius squared. Your video shows how the slices, made thinner and thinner, become a rectangle you can measure.
+  steps:
+  - Call the radius of the circle r and the length of its edge, all the way round, C. Cut the circle into 8 slices like a pizza.
+  - Lay the slices in a row, tips pointing up and down in turn. Half the crust lies along the top of the strip and half along the bottom, so each wavy edge is half of C long. The slanted ends of the strip are a slice's straight side, which is r long.
+  - Moving slices around does not change how much space they cover, so the strip has exactly the same area as the circle.
+  - 'Now cut more slices: 16, then 24. The crust on each slice gets flatter and the sides stand up straighter, so the strip gets closer and closer to a true rectangle, half of C long and r tall.'
+  - 'The strip''s area is always the circle''s area, and the gap between the strip and that rectangle can be made as small as you like. So the circle''s area cannot differ from the rectangle''s at all: it is half of C times r.'
+  - Pi is the number you get when you divide the edge of any circle by its width, so C is pi times 2 times r. Half of that, times r, is pi times r times r. The area of a circle is pi times the radius squared.
+full-turn:
+  ask: Because the turns are what is left over from the straight lines at each corner once the inside corners are taken away, and that always comes to 360 degrees. Your video shows the count for a shape with 5 sides and why it works for any number of sides.
+  steps:
+  - At each corner you turn by some amount. Your turn and the inside corner of the shape sit side by side on a straight line, so together they make 180 degrees. Your turn is 180 minus the inside corner.
+  - With 5 corners, the turns add up to 5 times 180, which is 900, minus the total of the 5 inside corners.
+  - Because the shape has no dents, you can stand at one corner and draw straight lines to every other corner, and all of them stay inside. They cut the 5 sided shape into 3 triangles, always 2 fewer than the number of sides.
+  - The corners of each triangle add up to 180 degrees. Together the three triangles fill exactly the inside corners of the shape, so those add up to 3 times 180, which is 540.
+  - So the turns add up to 900 minus 540, which is 360 degrees, one full spin. With any number of sides it is that many lots of 180, minus 2 fewer lots of 180, which always leaves 2 lots of 180.
+  - 'That matches what you see while walking: you always turn the same way, and when you get back to the start you face exactly the way you began, having turned all the way round once.'
+three-distances:
+  ask: Because the three distances always add up to the height of the triangle. Your video shows it by splitting the triangle into three smaller triangles and adding up their areas.
+  steps:
+  - Call the length of each side of the triangle s and its height h. Pick a point P inside it, and call its distances to the three sides d1, d2 and d3.
+  - Join P to all three corners. This cuts the big triangle into three smaller triangles that fit together exactly, with no gaps and no overlaps.
+  - Each small triangle has one side of the big triangle as its base, so every base is s. Its height is the distance from P to that side, d1, d2 or d3, because that distance is measured straight out from the side.
+  - The area of a triangle is half the base times the height, so the three small areas are half of s times d1, half of s times d2 and half of s times d3.
+  - Together they make the whole triangle, whose area is half of s times h. So half of s times (d1 plus d2 plus d3) equals half of s times h.
+  - Divide both sides by half of s, and d1 plus d2 plus d3 equals h. The total is always the height of the triangle, wherever P is.
+middle-points:
+  ask: Because each side of the inside shape is parallel to one of the diagonals of the outside shape. Your video shows that both green lines run parallel to one diagonal and both orange lines run parallel to the other, so opposite sides of the inside shape are parallel.
+  steps:
+  - Label the corners of the four sided shape A, B, C and D going round, and mark the middle of each side.
+  - Draw the diagonal from A to C. It splits the shape into two triangles, ABC and ACD.
+  - Shrink triangle ABC towards corner B, moving every point halfway towards B. A lands on the middle of AB and C lands on the middle of BC. Shrinking like this keeps every line pointing the same way and halves its length.
+  - So the line joining the middle of AB to the middle of BC, one of the green lines, is parallel to AC and half as long.
+  - Do the same in triangle ACD, shrinking towards D. The other green line, joining the middles of CD and DA, is also parallel to AC and half as long. Two lines parallel to AC are parallel to each other.
+  - Repeat with the other diagonal, from B to D. Both orange lines are parallel to BD, so they are parallel to each other.
+  - The inside shape has both pairs of opposite sides parallel, so it is a parallelogram, however lopsided the outside shape is.
+river-detour:
+  ask: Touch the bank where the straight line from you to the reflection of the tent crosses the river. Your video shows why reflecting the tent in the river turns the bent walk into a straight line, and finds the best walk, about 101 m in the starter scene.
+  steps:
+  - In the starter scene you are 34 m from the river, the tent is 20 m from it, and you are 85 m apart along the bank. Each walk goes from you to a spot on the bank, then on to the tent.
+  - 'Draw a mirror tent on the other side of the river: straight across from the real tent, and the same 20 m from the bank.'
+  - Pick any spot on the bank. If you fold the picture along the bank, the tent lands on the mirror tent and the spot stays put. So the spot is the same distance from the tent as from the mirror tent.
+  - That means every walk is exactly as long as the path from you to the spot, then on to the mirror tent.
+  - The shortest path from you to the mirror tent is a straight line. It crosses the bank at one point, and that is the best spot. Any other spot puts a bend in the path, which makes it longer.
+  - The straight line drops 34 m to the bank and another 20 m to the mirror tent, so the best spot is 34 parts out of 54 of the way along, about 53.5 m past the point below you. The walk is the straight line, about 101 m, shorter than any other try.
+sliding-corner:
+  ask: 'Because the triangle is made of the same thin strips, only pushed sideways. Your video shows why: cut the triangle into thin flat strips and show that sliding the top corner moves each strip sideways but never changes how long it is.'
+  steps:
+  - The base stays where it is, 3 squares long, and the top corner stays on the dashed line, 3 squares above the base. Sliding only changes how far the triangle leans.
+  - Cut the triangle into lots of thin flat strips that run parallel to the base, like a stack of planks.
+  - Pick a strip some fraction of the way up, say one third. Going up from the base, each slanted side moves that same fraction of the way towards the top corner. So the gap between the two sides has shrunk to the remaining two thirds of the base. The strip is 2 squares long, wherever the top corner is.
+  - So the length of every strip depends only on how high up it is, not on how far the corner has slid. Sliding the corner just pushes each strip sideways along its own height.
+  - Swap each strip for a thin rectangle of the same length. The leaning triangle and the original get exactly the same stack of rectangles, just shifted sideways, and shifting a rectangle does not change its area.
+  - The thinner you cut, the closer each stack fits its own triangle, so the two triangles can not differ in area by any amount at all. Both are 4.5 squares, which is half of 3 times 3.
+moons:
+  ask: 'Because the two small half circles together equal the big one, and both sides share the same two slivers. Your video shows why: split each shape into pieces, then take the same slivers away from both sides to leave moons equal to triangle.'
+  steps:
+  - The area of a half circle is pi divided by 8, times its width squared. So if you compare half circles on different sides, you only need to compare the sides squared.
+  - 'The triangle has a square corner, so Pythagoras says: short side squared plus other short side squared equals long side squared. With the starter''s sides 3, 4 and 5, that is 9 plus 16 equals 25. So the two small half circles together have exactly the area of the big half circle.'
+  - The square corner sits exactly on the big half circle's curve. To see this, fit a turned-round copy of the triangle against it to make a rectangle. The rectangle's two diagonals are the same length and cross at their middles, so the middle of the long side is the same distance from all three corners.
+  - So the big half circle is the triangle plus two thin slivers, one between each short side and the big curve.
+  - 'Each small half circle is a moon plus the sliver on its side. The sliver fits inside the small half circle: the big curve and the small curve meet only at the two ends of that short side, and the big curve is flatter, so between those ends it stays inside the small one.'
+  - 'Now write it out: moons plus slivers equals small half circles, which equals the big half circle, which equals triangle plus slivers. Take the two slivers away from both sides, and the two moons equal the triangle exactly.'
+star-points:
+  ask: 'Because the five sharp corners can be gathered into the three corners of one triangle. Your video shows why: using only the fact that a triangle''s corners add up to 180 degrees, it combines the tips two at a time until they all sit in one triangle.'
+  steps:
+  - Name the five points A, B, C, D and E going round the star, with A at the top. Each line of the star joins a point to the next but one, so the lines are AC, CE, EB, BD and DA.
+  - A triangle's three corners always add up to 180 degrees, and so do the two angles on either side of a straight line. So if you extend one side of a triangle past a corner, the outside angle you make equals the other two corners added together.
+  - Line BE crosses line AC at a point. Call it X. Look at the small triangle with corners X, C and E. Its corners at C and E are exactly the star's tips at C and E. So the outside angle at X equals tip C plus tip E.
+  - Line BE also crosses line AD at a point. Call it Y. The same idea with the small triangle Y, B, D shows that the outside angle at Y equals tip B plus tip D.
+  - Now look at the triangle A, X, Y. Its corner at A is tip A. Its corner at X is the outside angle from before, so it equals C plus E. Its corner at Y equals B plus D.
+  - Its three corners add up to 180 degrees, so all five tips add up to 180 degrees. We only used facts about triangles, so this works for any star you draw, however lopsided, as long as the tips point outwards.
+squares-in-a-square:
+  ask: Because cutting one small square into four adds 3 to the count, and 6, 7 and 8 start a chain that reaches every number. Your video shows how 6, 7 and 8 lead to every bigger number, three at a time.
+  steps:
+  - First, 6, 7 and 8 really work. For 6, use one square two thirds wide with five small squares, each a third wide, round two of its sides. For 7, cut the square into 4 quarters, then cut one quarter into 4 again. For 8, use one square three quarters wide with seven small squares, each a quarter wide, round two of its sides.
+  - 'The key move: take any small square and cut it in half both ways. One square becomes four, so the count goes up by exactly 3.'
+  - Starting from 6 and making that move again and again gives 9, 12, 15 and so on. Starting from 7 gives 10, 13, 16 and so on. Starting from 8 gives 11, 14, 17 and so on.
+  - Take any number from 6 up and keep taking away 3. You land on 6, 7 or 8 before you go below 6, because those are three numbers in a row and you are stepping down by exactly 3.
+  - So every number from 6 up is 6, 7 or 8 plus some threes. Start with that cutting and make the move that many times, and you get the number you wanted.
+two-colours:
+  ask: 'Because you can add the lines one at a time and fix the colouring with a single swap each time. Your video shows how: each time a new line goes in, swap every colour on one side of it.'
+  steps:
+  - Start with no lines at all. The page is one region, so colour it blue. Nothing clashes.
+  - Now suppose the page is already coloured correctly for some lines, and you draw one more line right across it. Every new piece keeps the colour of the old piece it came from.
+  - 'Swap every colour on one side of the new line: blue becomes orange and orange becomes blue. Leave the other side alone.'
+  - Check an edge that is not on the new line. It is part of an old edge, so the two pieces beside it came from two old neighbours, which had different colours. Both pieces are on the same side of the new line, so either both were swapped or neither was, and they are still different.
+  - Now check an edge that lies along the new line. The new line cut one old piece in two, so before the swap both halves were the same colour. Only one half got swapped, so now they are different.
+  - So one swap fixes every edge after each new line. Add the lines one at a time like this and you can colour any number of lines. Going left to right, as in the starter scene, fails because it ignores where the lines are.
+circle-regions:
+  ask: '31, not 32. Your video shows how to count them: the regions always come to 1, plus the number of lines, plus the number of crossings, and for 6 points placed unevenly that gives 1 plus 15 plus 15.'
+  steps:
+  - 'Start with an empty circle: 1 region. Place the points unevenly, like in the starter, so that no three lines ever meet at the same point. Then draw the lines one at a time.'
+  - When a new line crosses lines that are already there, those crossings cut it into pieces. If it crosses 2 lines it has 3 pieces. Each piece cuts one region in two, so each piece adds one region.
+  - So a new line adds 1 region, plus 1 more for every line it crosses. Each crossing point gets counted once, when the second of its two lines goes in. So the regions come to 1 plus the number of lines plus the number of crossing points.
+  - 'Check it: 4 points make 6 lines and 1 crossing, so 1 plus 6 plus 1 makes 8. 5 points make 10 lines and 5 crossings, so 1 plus 10 plus 5 makes 16.'
+  - Every crossing comes from exactly 4 points. Any 4 points on the circle make a four-sided shape whose two diagonals cross once inside it, and two lines can only cross if their four ends take turns round the circle like that.
+  - With 6 points, there are 15 lines, one for each pair. There are 15 ways to pick 4 points, because picking 4 is the same as picking the 2 to leave out. So the count is 1 plus 15 plus 15, which makes 31. The doubling pattern breaks. If the 6 points are evenly spaced, three lines meet in the middle and you get only 30.
+dots-lines-regions:
+  ask: 'Because building any drawing one line at a time never changes the answer, and it starts at 2. Your video shows why: each new line adds a dot or splits a region, and either way dots minus lines plus regions stays the same.'
+  steps:
+  - Start with a single dot. Dots 1, lines 0, regions 1 (just the outside). 1 minus 0 plus 1 is 2.
+  - Any drawing that is all in one piece can be built from one of its dots by adding its lines one at a time, each in its final place and touching what is already drawn. If no remaining line touched the part already drawn, the drawing would be in two pieces.
+  - 'Case one: the new line goes out to a brand new dot. Dots go up by 1 and lines go up by 1. It only pokes into a region and does not close anything off, so regions stay the same. The answer does not change.'
+  - 'Case two: the new line joins two dots that are already drawn. Those two dots were already connected by a path, so the new line closes a loop and cuts one region into two. Lines go up by 1 and regions go up by 1. The answer does not change.'
+  - 'Every step leaves the answer alone, and it started at 2, so any finished drawing gives 2. For the house: 5 dots minus 6 lines plus 3 regions is 2.'
+three-houses:
+  ask: 'No. Your video shows why: if the pipes could be laid without crossing, the dots minus lines plus regions rule says there would be 5 regions, and those regions need more pipes than the 9 there are.'
+  steps:
+  - Suppose all nine pipes could be laid with no crossings. Then you would have a drawing of 6 dots (3 houses and 3 supplies) and 9 lines that never cross, all in one piece.
+  - For such a drawing, dots minus lines plus regions is always 2. So the regions would be 2 minus 6 plus 9, which is 5.
+  - 'Walk round the edge of any region. Every pipe joins a house to a supply, so you take turns: house, supply, house, supply. You get back to the start after an even number of pipes.'
+  - A region with only 2 pipes round it would need two different pipes joining the same house to the same supply, but there is only one of each. So every region has at least 4 pipes round its edge.
+  - Count pipe sides. 5 regions with at least 4 pipes each makes at least 20. But each pipe has only two sides, so it can border at most 2 regions, and 9 pipes give at most 18.
+  - 20 is more than 18, so the drawing cannot exist. However you lay them out, the ninth pipe always has to cross another.
+gallery-guards:
+  ask: Because you can cut any gallery into triangles, colour its corners with three colours, and put guards on the rarest colour. Your video shows how this places at most 4 guards who together see every wall.
+  steps:
+  - 'Cut the floor into triangles using straight cuts from corner to corner that stay inside the room. This always works. Take the leftmost corner: the room must bulge outwards there. If the line between its two neighbours stays inside the room, cut along it. If not, some corner pokes into that triangle, and you join the leftmost corner to the one that pokes in furthest. Keep cutting the smaller rooms the same way until only triangles are left.'
+  - Colour the corners red, green and blue so that every triangle has one corner of each colour. A single triangle is easy. For a bigger room, one cut splits it into two smaller rooms. Colour each one, then rename the colours in one room so the two ends of the cut match.
+  - A guard standing at any corner of a triangle can see the whole of that triangle, because nothing inside a triangle blocks the view.
+  - Pick one colour and put a guard on every corner of that colour. Every triangle has a corner of that colour, so every triangle is seen. So the whole floor is seen, and every wall with it.
+  - There are 12 corners shared among 3 colours. If every colour had 5 or more, that would be at least 15 corners. So the rarest colour has at most 4 corners. Guard those, and 4 guards are always enough.
+pentagon-floor:
+  ask: 'Because a pentagon''s corner is 108 degrees, and no whole number of those fills the space round a point. Your video shows why: where tiles meet, the angles must add up to 360 degrees, or to 180 against a flat side, and 108 never adds up to either.'
+  steps:
+  - Find the corner of each shape. A regular shape cut into triangles from one corner gives 1 triangle for a triangle, 2 for a square, 3 for a pentagon and 4 for a hexagon. Each triangle is 180 degrees, and the corners are all equal. So triangles have 60 degree corners, squares 90, pentagons 540 divided by 5, which is 108, and hexagons 120.
+  - On a floor with no gaps or overlaps, look at the point where any tile has a corner. The tiles round that point must fill a full turn, which is 360 degrees.
+  - Either every tile there has a corner at that point, so the corners add up to 360, or one tile has that point in the middle of a flat side, which takes up 180, and the corners must make up the other 180. Two flat sides can not both be there, because they would fill the whole turn and leave no room for the corner.
+  - 'Triangles, squares and hexagons work: 6 times 60, 4 times 90 and 3 times 120 all make 360.'
+  - For pentagons, 3 corners make 324 and 4 make 432, so 360 is impossible. 1 corner makes 108 and 2 make 216, so 180 is impossible too.
+  - So every point where pentagons meet leaves a gap or forces an overlap. 3 pentagons leave a thin 36 degree gap, just like the red wedges in the starter scene. Regular pentagons can never tile a floor.
+rope-round-earth:
+  ask: 'About 16 cm, and it is the same for a football or for the Earth. Your video shows why: adding 1 metre to the rope always lifts it by 1 metre divided by (2 times pi), whatever size the ball is.'
+  steps:
+  - 'Call the radius of the Earth r. The rope fits snugly, so its length is the distance round a circle: 2 times pi times r.'
+  - Lift the rope by a height h all the way round. Now it is a bigger circle with radius r plus h, so its length is 2 times pi times (r plus h), which is 2 times pi times r, plus 2 times pi times h.
+  - Compare the two lengths. The new rope is longer by exactly 2 times pi times h, and the r has cancelled out completely.
+  - We added 1 metre, so 2 times pi times h must equal 1 metre. That makes h equal to 1 divided by (2 times pi), which is about 0.16 metres, or 16 cm.
+  - The size of the ball never mattered. Change the 40,000 km to any other number and the gap is still about 16 cm, enough for a cat to squeeze under.
+missing-square:
+  ask: 'It never appeared: the pieces do not really fit together. Your video shows why: the long cut that looks like a straight diagonal is slightly bent, and a thin gap along it covers exactly 1 square.'
+  steps:
+  - Add up the pieces before moving them. Each four-sided piece has parallel sides 3 and 5 and is 5 wide, so its area is 5 times (3 plus 5) divided by 2, which is 20. Each triangle is 3 by 8, so its area is 3 times 8 divided by 2, which is 12. Together that is 20 plus 20 plus 12 plus 12, which is 64.
+  - Moving pieces cannot change their area, so whatever they make must still be 64 small squares. A real 5 by 13 rectangle has 65, so the pieces cannot fill it.
+  - Look at the slopes along the long diagonal. The triangle's long edge climbs 3 squares while going 8 across. The four-sided piece's slanted edge climbs 2 squares while going 5 across.
+  - 3 out of 8 is 0.375 and 2 out of 5 is 0.4. They are not equal, so the edges meet at a slight bend, not in one straight line from corner to corner.
+  - Above the diagonal the bend points one way and below it points the other, so the two halves leave a very thin sliver of empty space between them, shaped like a stretched parallelogram.
+  - 'That sliver is the missing area: 65 minus 64 is exactly 1 small square, spread so thinly along the diagonal that your eye misses it. The 21 by 21 square works the same way, with 441 squares against 442.'
+most-room:
+  ask: 'A square. Your video shows why: with 20 metres of fence, the 5 by 5 square holds 25 square metres, and every other rectangle holds less.'
+  steps:
+  - With 20 metres of fence, the width and the length always add up to 10, because the fence goes round two widths and two lengths.
+  - Halfway is 5, so the short side is 5 minus some amount d and the long side is 5 plus d, with d at least 0. For example 3 by 7 is d equal to 2.
+  - 'Draw that pen. Cut a strip off the long end: it is d long and 5 minus d wide. What is left is 5 minus d by 5.'
+  - Turn the strip and stick it along the side that is 5 long. Now the shape almost fills a 5 by 5 square, but one small d by d corner is empty.
+  - So the pen holds 25 minus d squared square metres. For 3 by 7 that is 25 minus 4, which is 21, matching 3 times 7.
+  - 'd squared is never negative and is only 0 when d is 0. So the most room comes from d equal to 0: the 5 by 5 square, with 25 square metres. Any other length of fence works the same way, with half of half the fence as the side of the square.'
+paper-shape:
+  ask: 'A sheet whose long side is the square root of 2 times its short side, about 1.41 times as long. Your video shows why: folding in half keeps the shape only if the long side times itself is 2 when the short side is 1, which is why A4 paper is that shape.'
+  steps:
+  - Make the short side 1 and call the long side L, so L is at least 1. The shape of a rectangle is how many times longer its long side is than its short side, so this sheet's shape is L.
+  - Fold it in half across the long side. The new sheet is 1 by L divided by 2.
+  - If L is 2 or more, the folded sheet's long side is L divided by 2, so its shape is L divided by 2, which is only half of L. Never the same.
+  - So L is less than 2, and the folded sheet's long side is now the 1. Its shape is 1 divided by (L divided by 2), which is 2 divided by L.
+  - 'For the shape to stay the same, 2 divided by L must equal L. Multiply both sides by L: L times L equals 2.'
+  - 'So L is the square root of 2, about 1.414. A sheet 1 by 1.414 folds into a sheet that is the same shape, just smaller. That is the shape of A4 paper: fold A4 in half and you get A5, the same shape again.'
+red-and-blue:
+  ask: 'There is always such a pair, however the page is painted. Your video shows why: draw a triangle with every side 1 cm, and its three corners cannot all be different colours when there are only two colours.'
+  steps:
+  - Pick any spot on the page and draw a triangle there with all three sides exactly 1 cm long.
+  - Every point on the page has been painted, so each of the three corners is red or blue.
+  - There are three corners but only two colours. If you try to give every corner a different colour you run out after two, so at least two corners must match.
+  - Any two corners of this triangle are joined by a side, and every side is 1 cm. So those two matching corners are exactly 1 cm apart.
+  - 'Nothing here depended on how the page was painted: stripes, squares, halves or anything else. Whatever the painting, the triangle finds a matching pair.'
+snowflake:
+  ask: 'No. Your video shows why: the area grows a little every round, but each round adds less than the last, and the total never gets past 1.6 times the starting triangle, even though the edge grows forever.'
+  steps:
+  - Call the area of the starting triangle 1. Each bump in round 1 is a small triangle with sides a third as long, 9 cm instead of 27. Shrinking a shape to a third in both directions shrinks its area to a ninth, so each bump has area 1 ninth.
+  - Round 1 adds 3 bumps, one per side, so it adds 3 ninths, which is a third.
+  - Each round turns every side into 4 shorter sides, so the next round has 4 times as many bumps. But each new bump has sides a third as long, so a ninth of the area. So each round adds 4 ninths of what the round before added.
+  - 'So the rounds add a third times (1, plus 4 ninths, plus 16 eighty-firsts, and so on). Stop after any number of rounds and call that bracket T. Four ninths of T is the same list moved along one place: it has no first 1, but it has one extra tiny piece at the end. So T minus 4 ninths of T is 1 minus that tiny piece, which is less than 1. That means 5 ninths of T is less than 1, so T is less than 9 fifths.'
+  - So however many rounds you do, everything added is less than a third times 9 fifths, which is 3 fifths. The area never goes past 1 plus 3 fifths, which is 1.6 times the starting triangle.
+  - The tiny leftover piece shrinks towards 0, so the area creeps up towards 1.6 but never passes it. The edge, growing by a third each round, really does grow forever. A shape with an endless edge can still hold a limited area.
+party:
+  ask: 'No. Your video shows why: with 6 people the only possible counts are 0 to 5, and 0 and 5 cannot both happen, so two people must share a count.'
+  steps:
+  - With 6 people, each person can have between 0 and 5 friends at the party, since there are only 5 other people. That is 6 possible counts for 6 people.
+  - If everyone had a different count, all 6 counts would be used exactly once. So someone would have 0 friends and someone would have 5.
+  - But the person with 5 friends is friends with everyone, including the person with 0. Then that person does not have 0 friends after all. So 0 and 5 cannot both happen.
+  - 'That leaves only 5 possible counts for 6 people: either 0 to 4 or 1 to 5.'
+  - 6 people and only 5 counts to share out means at least two people must get the same count, like 6 letters in 5 pigeonholes. The same argument works for any party of 2 or more people.
+friends-and-strangers:
+  ask: 'Yes. Your video shows why: pick one person, find three lines of one colour leaving them, and look at the three people on the other ends.'
+  steps:
+  - Pick any one person, call them A. A has a line to each of the other 5 people, and each line is blue or red.
+  - '5 lines and 2 colours: if there were at most 2 of each colour there would be at most 4 lines. So at least 3 of A''s lines are the same colour. Say they are blue, going to B, C and D.'
+  - Now look at the three lines between B, C and D.
+  - 'If any of them is blue, say B to C, then A, B and C are joined by three blue lines: three people who are all friends.'
+  - 'If none of them is blue, then B, C and D are joined by three red lines: three people who are all strangers. Either way we find three. If A''s three lines were red instead, swap the colours and the same argument works.'
+  - Six really is needed. With 5 people you can make a blue ring round the outside and a red star inside, and no three are all one colour.
+three-friends-each:
+  ask: 'No. Your video shows why: adding up everyone''s friends counts every friendship twice, so the total must be even, but 7 people with 3 friends each make 21.'
+  steps:
+  - If all 7 people had exactly 3 friends, adding up everyone's friend count would give 7 times 3, which is 21.
+  - Now count the same total another way. Each friendship is one line joining two people.
+  - Each line is counted once by the person at one end and once by the person at the other end. So adding up everyone's friends counts every line exactly twice.
+  - That means the total is 2 times the number of lines, so it must be an even number.
+  - 21 is odd, so it cannot be twice anything. Seven people each with exactly 3 friends is impossible, however you try to join them. The same goes for 5 or 9 people, which give 15 and 27, but 8 people can do it, like the corners of a cube.
+triangle-rows:
+  ask: 'Because every number is passed down into exactly two numbers in the row below. Your video shows why: each row total counts every number in the row above twice, so the totals go 1, 2, 4, 8, 16 and so on.'
+  steps:
+  - 'Imagine an empty space next to each end of every row counts as 0. Then even the 1s at the ends follow the rule: 0 plus 1 is 1. Every number is the sum of the two just above it.'
+  - Follow one number down. It is used in the number just below it to the left and in the number just below it to the right, and in nothing else. So it is passed down exactly twice.
+  - Try it with the row 1, 2, 1, which adds up to 4. The next row is 1, then 1 plus 2, then 2 plus 1, then 1. Each of 1, 2, 1 appears twice.
+  - So adding up the next row is the same as adding up the row above twice over. That is 8, double 4.
+  - This works for every row. The top row is 1, so the totals go 1, 2, 4, 8, 16, each one double the one before, forever.
+city-routes:
+  ask: '70 routes. Your video shows how to count them without drawing them all: write at every street corner how many shortest routes reach it, and let the numbers add up across the grid.'
+  steps:
+  - The finish is 4 blocks right and 4 blocks down from the start. Any route must go right at least 4 times and down at least 4 times, so it is at least 8 blocks long. A route of exactly 8 blocks has no room for a step left or up, so the shortest routes are exactly the ones that only ever go right or down.
+  - Corners along the top street can only be reached by going straight right, and corners down the left street only by going straight down. So each of those corners has exactly 1 route. Write a 1 on each.
+  - Any other corner is reached by a last block that comes either from the corner just above it or from the corner just to its left. Those two kinds of route are different, and every route is one or the other. So the number at a corner is the number above plus the number to the left.
+  - Fill the grid row by row with that rule. The second row reads 1, 2, 3, 4, 5. The third reads 1, 3, 6, 10, 15. The fourth reads 1, 4, 10, 20, 35.
+  - The last row reads 1, 5, 15, 35, 70. The finish corner gets 35 plus 35, so there are 70 shortest routes across a 4 by 4 city.
+same-hairs:
+  ask: 'They must, because there are far more people than possible hair counts. Your video shows why: give every possible hair count its own box, put each Londoner in the box for their number, and two people are forced into the same box.'
+  steps:
+  - A person can have 0 hairs, 1 hair, 2 hairs, and so on up to about 150,000. That is only about 150,001 different possible numbers.
+  - Picture one box for each of those numbers, lined up in a row. That is 150,001 boxes.
+  - Take the Londoners one at a time and put each person in the box that matches their hair count.
+  - If no two people shared a box, each box would hold at most one person, so there could be at most 150,001 people.
+  - London has around 9 million people, which is far more than 150,001. So some box must hold at least two people, and those two have exactly the same number of hairs.
+tower-moves:
+  ask: 'Because moving the biggest disc forces you to move the smaller tower twice. Your video shows that the best way to move a tower is: move the smaller tower out of the way, move the biggest disc once, then move the smaller tower back on top, and that no way can be faster.'
+  steps:
+  - Say the best way to move a tower of some number of discs from one peg to another takes M moves. Add one more disc at the bottom, the biggest one.
+  - Here is a way to do it. Move the small tower on top to the spare peg, which takes M moves. Move the biggest disc to the target peg, which takes 1 move. Move the small tower onto it, which takes M moves again. That is M plus 1 plus M, so double M and add one.
+  - Now show you cannot do better. The biggest disc has to move at some point. When it first moves, nothing can be on top of it and nothing can be on the peg it lands on, so all the other discs must be stacked on the third peg. Getting them there, before that first move, takes at least M moves.
+  - Look at the last time the biggest disc moves. Again all the other discs are on the third peg at that moment, and afterwards they all have to be piled on top of it on the target peg. That is moving a whole tower again, at least M more moves after that last move.
+  - Those two batches of moves do not overlap, and the biggest disc moves at least once in between. So any solution takes at least M, plus 1, plus M. The best is exactly double M plus one.
+  - Start from 1 disc taking 1 move. Then 2 discs take 3 moves, 3 discs take 7 moves, as the starter scene shows, and 4 discs take 15.
+knockout:
+  ask: '63 matches. Your video shows why you do not need to count round by round: count the losers instead of the matches.'
+  steps:
+  - In a knockout, every match has exactly one loser, and that player is out for good.
+  - So each match knocks out exactly one player, and every player who is knocked out lost exactly one match. Matches and knocked-out players pair up one to one.
+  - 'At the end, exactly one player is left: the champion. Everyone else has been knocked out.'
+  - With 64 players, that means 63 players were knocked out.
+  - 'Since each match knocks out exactly one player, there were exactly 63 matches. The same idea works for any number of players, even when the rounds are uneven: always one fewer match than players.'
+chocolate-snaps:
+  ask: 'It always takes one fewer snap than there are squares, so 11 snaps for a 4 by 3 bar. Your video shows why: instead of following the order, count the pieces.'
+  steps:
+  - Each snap takes one piece of chocolate and breaks it along a line into two pieces.
+  - So every snap makes the number of pieces go up by exactly one, no matter which piece you snap or which way.
+  - You start with 1 piece, the whole bar. You finish when every square is its own piece. A 4 by 3 bar has 4 times 3, which is 12 squares, so you finish with 12 pieces.
+  - To go from 1 piece to 12 pieces, going up by one each time, takes exactly 11 snaps.
+  - Nothing in that count depended on the order you chose. So snapping into rows first, columns first, or any other way always takes 11 snaps.
+ups-and-downs:
+  ask: 'Yes. Your video shows why: give each number a label made of two counts, show that no two numbers can get the same label, and then there are not enough labels to go round.'
+  steps:
+  - For each number in the row, write two counts under it. The first is the length of the longest climb (numbers going up, left to right) that ends at that number. The second is the length of the longest fall that ends at that number. Each count is at least 1, since the number alone counts.
+  - Take any two numbers, one earlier in the row and one later. If the later one is bigger, it can be added to the end of the earlier one's longest climb, so its climb count is bigger. If the later one is smaller, it can be added to the end of the earlier one's longest fall, so its fall count is bigger. Either way, their labels are different.
+  - Now suppose there were no climbing three and no falling three. Then every count would be 1 or 2.
+  - 'That allows only 4 possible labels: 1 and 1, 1 and 2, 2 and 1, 2 and 2.'
+  - But there are 5 numbers, and each needs its own different label. Five numbers cannot fit into four labels, so the supposition is wrong. Some count reaches 3, which means a climbing three or a falling three is there.
+grid-midpoints:
+  ask: 'It always happens, because two of the five dots must be the same type of odd and even. Your video shows why: sort the dots into four types by whether each position is odd or even, and two of the five must share a type.'
+  steps:
+  - Every grid dot has a position across and a position up, both whole numbers.
+  - The halfway point between two dots is found by adding their across numbers and halving, and adding their up numbers and halving.
+  - Half of a sum is a whole number exactly when the sum is even. Two whole numbers add to an even number exactly when both are odd or both are even.
+  - 'So each dot has one of four types: odd across and odd up, odd across and even up, even across and odd up, or even across and even up. Colour the dots with four colours by type.'
+  - Five dots and only four colours means two dots share a colour. For that pair, the across numbers are both odd or both even, and so are the up numbers. So both sums are even, their halfway point has whole number positions, and it lands on a grid dot.
+five-in-a-square:
+  ask: 'No. Your video shows why: cut the square into four smaller squares, two of the five points must land in the same one, and inside a small square two points can be at most half the big diagonal apart.'
+  steps:
+  - The square is 10 wide. Its diagonal is the square root of 200, about 14.14, so half a diagonal is about 7.07.
+  - Cut the square into four smaller squares, each 5 by 5, by drawing one line across the middle and one line down the middle. A point that lands on a cut line just picks one of the squares it touches.
+  - There are five points and only four small squares, so two of the points must be in the same small square.
+  - Those two points are at most 5 apart across and at most 5 apart up. Those gaps are the two short sides of a right-angled triangle, so by the rule for right-angled triangles the points are at most the square root of 5 squared plus 5 squared apart. That is the square root of 50, about 7.07, the diagonal of the small square.
+  - The small square's diagonal is exactly half the big square's diagonal. So some pair is never more than half a diagonal apart, and you cannot keep every pair further apart than that.
+take-three:
+  ask: Player 2 wins by always making the two moves in a round add up to 4. Your video shows that this keeps the pile at 20, 16, 12, 8, 4 and then 0, so Player 2 always takes the last counter.
+  steps:
+  - The pile starts at 20, which is 5 lots of 4.
+  - 'Whatever Player 1 takes, 1, 2 or 3, Player 2 takes the rest of 4: 3, 2 or 1. That is always a legal move.'
+  - 'So every round of two turns removes exactly 4 counters. After each round the pile is still a multiple of 4: 16, then 12, then 8, then 4.'
+  - Player 1 can never take the last counter, because Player 1 always faces a pile of at least 4 and can take at most 3.
+  - When the pile is 4, Player 1 takes 1, 2 or 3 and Player 2 takes everything left, which is the last counter. Player 2 wins, whatever Player 1 does.
+chomp:
+  ask: 'Player 1 can always win, on any bar bigger than one square, even though nobody knows the winning moves for most bars. Your video shows a clever argument: if Player 2 had a winning plan, Player 1 could steal it, so Player 2 cannot have one.'
+  steps:
+  - Every bite eats at least one square, so the game always ends, and somebody always loses. There are no draws.
+  - 'So every bar is either a win or a loss for the player about to move. Work it out from the smallest bars up: a bar is a win for you if some bite leaves your opponent a losing bar, and a loss if every bite leaves them a winning one. In particular, one of the two players has a plan that always wins from the start.'
+  - Suppose it was Player 2. Let Player 1 start by eating only the top-right square.
+  - Player 2's winning plan says to answer with some square. Eating that square also eats everything above and to the right of it, which includes the top-right corner anyway.
+  - So the bar left after Player 2's answer is exactly the bar Player 1 would get by eating that same square as the very first move. Player 1 could have done that, and then followed Player 2's winning plan from there.
+  - That means Player 1 could win too, but both players cannot have a plan that always wins. So Player 2 has no winning plan, and Player 1 must have one.
+coin-flips:
+  ask: 'No. Your video shows why: the number of coins showing tails is always even, and all 7 showing tails would be an odd number.'
+  steps:
+  - Keep a count of how many coins show tails. At the start all 7 show heads, so the count is 0, which is even.
+  - 'A move turns over exactly two coins, so there are only three kinds of move: two heads become tails, two tails become heads, or one of each swaps.'
+  - Two heads turned over adds 2 to the count. Two tails turned over takes 2 away. One of each adds 1 and takes 1 away, so the count stays the same.
+  - So every move changes the count by 2, by 0 or by minus 2. An even number changed by an even amount is still even, so the count is even after every move, however many moves you make.
+  - All 7 showing tails would need the count to be 7, which is odd. The count can never be odd, so you can never get all tails.
+last-number:
+  ask: 'No. Your video shows why: the total of the numbers on the board stays odd at every step, so the last number left is odd and cannot be 0.'
+  steps:
+  - 'Add up the numbers 1 to 10: the total is 55, which is odd.'
+  - Pick two numbers and replace them with their difference, the bigger minus the smaller. If the two are equal, either one counts as the smaller and the difference is 0. Both numbers are taken away, and the bigger minus the smaller is put back.
+  - The new total is the old total minus 2 times the smaller number. Taking away 2 times anything takes away an even amount.
+  - Taking an even amount from a number never changes whether it is odd or even. So after every step the total is still odd.
+  - At the end only one number is left, so that number is the total, and it is odd. Since 0 is even, the last number can never be 0.
+seven-bridges:
+  ask: 'No. Your video shows why: every piece of land in the middle of a walk uses its bridges in pairs, but all four pieces of land here have an odd number of bridges.'
+  steps:
+  - Count the bridges touching each piece of land. The west island has 5, and the north bank, the south bank and the east island have 3 each. All four numbers are odd.
+  - Each time a walk passes through a piece of land, it arrives on one bridge and leaves on another, so it uses up two of that land's bridges.
+  - So for any piece of land where the walk neither starts nor ends, its bridges get used two at a time. If the walk crosses every bridge once, that land must have an even number of bridges.
+  - Only the place you start and the place you finish can have an odd number of bridges. That is at most two pieces of land.
+  - Here all four pieces of land have an odd number, so wherever you start, at least two of them break the rule. No walk can cross all seven bridges exactly once.
+round-robin:
+  ask: 'You always can. Your video shows how: build the line one player at a time, and show that each new player always has a place to slot in.'
+  steps:
+  - Start with just one player. A line of one is fine, since there is no next player to beat.
+  - Now suppose you already have a good line for some of the players, where each one beat the next, and one new player is left to add. The new player played everyone in the line, and there were no draws.
+  - If the new player beat the first player in the line, put them at the front. The line is still good.
+  - If the new player beat nobody in the line, then the last player in the line beat them, so put them at the very end.
+  - 'Otherwise, walk along the line and find the first player the new player beat. That player is not at the front, because the new player lost to the front player. The player just before them was not beaten by the new player, so that player beat the new player. Slot the new player in between those two: the one before beat the new player, and the new player beat the one after.'
+  - Every new player fits somewhere, so you can keep adding players one at a time until everyone is in a good line.
+hat-line:
+  ask: 'With an odd or even plan. Your video shows how: the person at the back says whether they see an odd or even number of red hats, and with that clue all 99 people in front of them can work out their own hat for certain.'
+  steps:
+  - Before the game, everyone agrees on a code. The person at the back will say red if they see an odd number of red hats in front of them, and blue if they see an even number. Their own hat is a 50 50 guess, so they are the one who might be wrong.
+  - The next person counts the red hats they can see in front of them. Those are the same hats the back person saw, apart from their own. If the clue was odd but they see an even number, the missing red hat must be their own, so they say red. If the odd or even matches, their hat is blue. So they are right.
+  - Now take anyone further along, and suppose everyone between the back person and them has already got it right. They heard all those answers, so they know for sure which of those hats are red.
+  - They add those red hats to the red hats they can see in front of them. Together with their own hat, that is every hat the back person saw.
+  - If that count is odd or even the same as the clue, their own hat is blue. If not, their own hat is red. So they are right too.
+  - The first person after the back is right, so the next one is right, and so on all the way to the front. Every one of the 99 people in front of the back person gets it right.
+poisoned-bottle:
+  ask: 'By giving each bottle a number written in binary. Your video shows how: each strip stands for one binary digit, and the strips that turn red spell out the poisoned bottle''s number.'
+  steps:
+  - Number the bottles 1 to 1000. Write each number in binary, using only 0s and 1s, with ten digits, adding 0s at the front if needed. Ten binary digits can make 1024 different patterns, which is more than 1000, so every bottle gets its own pattern of ten digits.
+  - Label the ten strips digit 1 to digit 10, in the same order as the digits. For each bottle, put a drop on every strip where that bottle's number has a 1. Do all of this before any test runs.
+  - Run all ten strips at once. Only the poisoned bottle has poison, so a strip turns red exactly when the poisoned bottle dropped onto it.
+  - 'Read the strips in order: red means 1, not red means 0. That is the poisoned bottle''s number in binary.'
+  - No two bottles share a pattern, so the colours point to exactly one bottle. One round of tests is enough.
+nine-coins:
+  ask: 'Because each weighing can have three results. Your video shows how: split the coins into three piles of 3, so the first weighing finds the right pile and the second finds the right coin.'
+  steps:
+  - A balance can tip left, tip right or stay level. So one weighing can pick out one of three groups, not just one of two.
+  - Split the 9 coins into three piles of 3. Put one pile on each side of the balance and leave the third off.
+  - If one side goes down, the heavy coin is in that pile. If the balance stays level, both sides are normal, so the heavy coin is in the pile left off. Either way, you now have 3 coins.
+  - For the second weighing, put one of those 3 coins on each side and leave the third off.
+  - If one side goes down, that is the heavy coin. If it stays level, the heavy coin is the one left off. So two weighings always find it, whichever coin it is.
+ants-on-a-stick:
+  ask: '100 seconds. Your video shows why: when two ants bump and turn round, it looks exactly the same as if they had walked straight through each other, and no ant walking straight on can stay on a metre stick for more than 100 seconds.'
+  steps:
+  - Watch two ants bump and both turn round. Now picture them walking through each other instead. From far away, where the dots are at each moment is exactly the same.
+  - So forget the bumps. Picture every ant as a ghost that never turns, walking straight on at 1 cm a second.
+  - At every moment, the ants are in exactly the same places as the ghosts, even though the ants have swapped names. So the stick is empty exactly when every ghost has walked off the end.
+  - A ghost walks at most 100 cm before it reaches an end, and that takes at most 100 seconds. So after 100 seconds every ghost is off, and so is every ant.
+  - It can really take that long, however many ants there are. Put one ant just inside the left end, walking right. Its ghost has to walk almost the whole metre, so the stick is not empty until almost 100 seconds have passed, whatever the other ants do. The closer it starts to the end, the closer the time gets to 100 seconds, so the longest it can take is 100 seconds.
+mountain-path:
+  ask: 'Because the climber and the walker coming down must meet. Your video shows why: put both days on top of each other as if they happened on the same day, and the two walkers have to pass each other on the path.'
+  steps:
+  - Picture both days happening on the same day. At 8:00 one walker sets off up from the bottom, doing exactly what you did on day 1. At the same time a second walker sets off down from the top, doing exactly what you did on day 2.
+  - Measure where each walker is by how far along the path they are from the bottom. At 8:00 the climber is at the bottom and the walker coming down is at the top, so the climber is behind.
+  - Later on, both walks are over. The climber is at the top and the walker coming down is at the bottom, so now the climber is ahead.
+  - There is only one path, and both walkers move along it without jumping. To get from behind to ahead, the climber must at some moment be at the same spot as the other walker.
+  - At that moment they are at the same spot at the same time of day. The climber is you on day 1 and the other walker is you on day 2, so you passed that spot at the same time on both days.
+map-on-the-floor:
+  ask: 'Because the map has a smaller map inside it, and that one has a smaller one inside it, forever. Your video shows why: these shrinking copies close in on a single point, and that point is right over the place it shows.'
+  steps:
+  - Every place in the town has a drawing of it somewhere on the map. Since the map lies inside the town, the whole town gets drawn onto the patch of ground the map covers.
+  - The map is lying on some part of the town. That part of the town is drawn on the map too, as a smaller patch inside the map. This smaller patch is the map's picture of the map itself.
+  - Do it again. That smaller patch shows a piece of ground, and that piece is drawn as an even smaller patch inside it. Each patch sits inside the last one and is shrunk by the map's scale, so they get smaller every time.
+  - 'Keep going forever. Each patch sits inside all the ones before it, so there is at least one point inside every patch. The patches shrink down to nothing, so there cannot be two such points: they would be some distance apart, and soon a patch is too small to hold both. So exactly one point is in every patch.'
+  - Look at where that point is drawn on the map. The point is in every patch, so its drawing is in the next patch down, which means its drawing is also in every patch. Only one point is in every patch, so the drawing is the point itself. That spot on the map is lying exactly over the place it shows.
+three-doors:
+  ask: 'Yes, switch: switching wins 2 times in 3. Your video shows why: your first pick is wrong 2 times in 3, and every time it is wrong, the host has to leave the prize behind the other shut door.'
+  steps:
+  - Before anything happens, the prize is equally likely to be behind door 1, door 2 or door 3. Say you pick door 1. It is right 1 time in 3 and wrong 2 times in 3.
+  - 'Case one: the prize is behind door 1, your door. The host opens either empty door. If you switch, you lose.'
+  - 'Case two: the prize is behind door 2. The host may not open your door or the prize door, so he has to open door 3. The only shut door left is door 2, so switching wins.'
+  - 'Case three: the prize is behind door 3. Now he has to open door 2, and switching to door 3 wins.'
+  - The three cases are equally likely, and switching wins in two of them. So switching wins 2 times in 3, and staying wins only 1 time in 3.
+  - 'Opening a door does not make your door any luckier: the host can always find an empty door to open, whatever is behind yours. All he does is point you to the prize in the 2 cases out of 3 where you picked wrong.'
+three-boxes:
+  ask: '2 in 3, not 1 in 2. Your video shows why: there are three gold coins you could be holding, and two of them sit in the box with two gold coins.'
+  steps:
+  - Give each of the six coins its own name. The two gold coins in the first box are gold 1 and gold 2. The gold coin in the box with one of each is gold 3.
+  - You pick a box at random and a coin from it at random, so each of the six coins is equally likely to be the one you take out.
+  - You know you took out a gold coin. So it is gold 1, gold 2 or gold 3, and these three are still equally likely.
+  - If you hold gold 1, the other coin in the box is gold 2. If you hold gold 2, the other coin is gold 1. If you hold gold 3, the other coin is silver.
+  - The other coin is gold in 2 of the 3 equally likely cases, so the chance is 2 in 3.
+  - The guess of 1 in 2 forgets that the two-gold box is twice as likely to hand you a gold coin as the mixed box, so seeing gold points more strongly to the two-gold box.
+better-in-both:
+  ask: Yes. Your video shows an example with made-up but possible numbers where A does better for mild cases and for severe cases, yet worse overall, because A was given far more of the hard, severe cases.
+  steps:
+  - 'Each treatment goes to 350 people. A gets 90 mild cases and 260 severe cases. B gets the mix the other way round: 260 mild and 90 severe.'
+  - 'Mild cases: 84 of A''s 90 got better, which is 93%. 226 of B''s 260 got better, which is 87%. A wins.'
+  - 'Severe cases: 190 of A''s 260 got better, which is 73%. 62 of B''s 90 got better, which is 69%. A wins again.'
+  - Now add up. A helped 84 plus 190, which is 274 of 350 people, or 78%. B helped 226 plus 62, which is 288 of 350 people, or 82%. Overall B wins.
+  - 'Why: the overall figure is a mix of the two group figures, weighted by group size. Most of A''s people were severe cases, so A''s overall figure sits close to its 73%. Most of B''s people were mild cases, so B''s figure sits close to its 87%.'
+  - So being ahead in every group does not guarantee being ahead overall when the groups are different sizes. To compare fairly, you have to compare like with like, group by group.
+dice-circle:
+  ask: No. Your video shows three dice where A usually beats B and B usually beats C, but C usually beats A, so the winners go round in a circle.
+  steps:
+  - Use these dice. A has faces 2, 2, 4, 4, 9, 9. B has 1, 1, 6, 6, 8, 8. C has 3, 3, 5, 5, 7, 7. Each number is on two faces, so each die is really a choice of three numbers, each equally likely.
+  - Two dice can land 3 times 3, which is 9, equally likely ways. Each of those ways covers 4 of the 36 pairings of faces, so winning 5 ways in 9 is the same as winning 20 pairings in 36. Count the ways each die wins.
+  - 'A against B: A''s 2 beats only B''s 1, A''s 4 beats only B''s 1, and A''s 9 beats all three. That is 1 plus 1 plus 3, so A wins 5 of the 9 ways.'
+  - 'B against C: B''s 1 beats nothing, B''s 6 beats 3 and 5, and B''s 8 beats all three. That is 0 plus 2 plus 3, so B wins 5 of the 9 ways.'
+  - 'C against A: C''s 3 beats A''s 2, C''s 5 beats 2 and 4, and C''s 7 beats 2 and 4. That is 1 plus 2 plus 2, so C wins 5 of the 9 ways, and A loses to C.'
+  - 'So A usually beats B and B usually beats C, yet C usually beats A. One example like this is enough to answer the question: A does not have to beat C. (The other set of dice in the scene happens to line up, with A beating C 7 ways in 9. That shows it can happen, but it never has to.)'
+bent-coin:
+  ask: Flip it twice. Heads then tails means heads, tails then heads means tails, and two the same means flip twice again. Your video shows why this is exactly fair however bent the coin is.
+  steps:
+  - Say the bent coin lands heads 70 times in 100 and tails 30 times in 100. Each flip does not care what came before.
+  - Flip it twice. Heads then tails happens 70 in 100 times 30 in 100, which is 2100 in 10000, or 21 times in 100.
+  - Tails then heads happens 30 in 100 times 70 in 100, which is the same 21 times in 100. Swapping the order of a multiplication never changes the answer, so these two are always equally likely, whatever the bend.
+  - 'Rule: heads then tails counts as heads, tails then heads counts as tails. Two heads or two tails count for nothing, and you flip a new pair.'
+  - Each new pair is a fresh start, because the coin has no memory. In every pair, the chance of stopping on heads equals the chance of stopping on tails. Add up over all the pairs and heads and tails get exactly the same total, so the result is exactly half and half.
+  - 'You will not be flipping forever: each pair counts 42 times in 100, so usually you are done after one or two pairs. The chance of still going after 10 pairs is less than 1 in 200, and it keeps shrinking towards nothing.'
+popular-friends:
+  ask: Because people with lots of friends turn up in lots of people's friend lists. Your video shows that in any web of friends, the average of the their-friends column is always at least the average of the friends column.
+  steps:
+  - Add up the friends column. Each friendship gives 1 friend to each of the two people in it, so the total is 2 times the number of friendships. The average is that total divided by 7.
+  - Now the their-friends column. If P has 2 friends, Q and R, with 4 and 1 friends, P's entry is 4 over 2 plus 1 over 2, which is 2.5. Each of P's friends adds their own count divided by P's count.
+  - So split that column total up by friendship. A friendship between P with p friends and Q with q friends adds q divided by p to P's entry and p divided by q to Q's entry.
+  - 'Those two parts together are always at least 2. For example 3 and 1 give 3 plus a third. The reason: p minus q, squared, is never below 0, so p squared plus q squared is at least 2 times p times q, and dividing by p times q gives the claim.'
+  - 'So the their-friends column adds up to at least 2 times the number of friendships, which is exactly the total of the friends column. Divide both by 7: the average of the their-friends column is at least the average of the friends column.'
+  - It is a tie only if every friendship joins two people with the same number of friends. Otherwise popular people get counted again and again, once in each of their friends' averages, and that pulls the their-friends column up.
+accurate-test:
+  ask: 'You have only about a 1 in 11 chance of being ill. Your video shows why: among 999 healthy people, a 1 in 100 error rate gives about 10 wrong results, while the one ill person can give at most 1 right one.'
+  steps:
+  - 'To get whole numbers, picture 100 towns like this one: 100000 people, of whom 100 are ill and 99900 are healthy.'
+  - The test is right 99 times in 100. Of the 100 ill people, it correctly says ill for 99 of them.
+  - Of the 99900 healthy people, it is wrong for 1 in 100, so it wrongly says ill for 999 of them.
+  - So 99 plus 999, which is 1098 people, are told they are ill. Only 99 of them really are.
+  - Your result puts you somewhere in that group of 1098, so your chance of being ill is 99 in 1098, about 9 in 100, or roughly 1 in 11. You are probably fine.
+  - The test is accurate, but the illness is so rare that healthy people far outnumber ill ones. A small error rate on a huge group beats a high hit rate on a tiny one.
+full-hotel:
+  ask: Everyone moves up one room. Your video shows that after the move every old guest still has a room, nobody shares, and room 1 is empty for the new guest.
+  steps:
+  - Rooms are numbered 1, 2, 3 and on forever, and every room has a guest, so you cannot walk along and find an empty one.
+  - 'Ask every guest to move at the same moment: the guest in room 1 goes to room 2, the guest in room 2 to room 3, and in general the guest in room n goes to room n plus 1.'
+  - 'Nobody is left without a room: whatever number n is, room n plus 1 exists, because the rooms never run out.'
+  - 'Nobody has to share: two guests start in different rooms, so after adding 1 they still end up in different rooms.'
+  - Nobody moves into room 1, because no room number plus 1 equals 1. So room 1 is empty and the new guest takes it.
+  - 'For more new guests, say 5, everyone moves up 5 rooms instead: room n goes to room n plus 5. The same checks work, and rooms 1 to 5 are left free. This only works because the hotel is endless; a hotel with a last room would push its last guest out.'
+every-fraction:
+  ask: 'Yes. Your video shows how: sweep the table in short diagonal slices instead of along the endless first row, and every fraction gets a place a finite number of steps along the list.'
+  steps:
+  - Row a holds a over 1, a over 2, a over 3 and on. So the fraction a over b sits in row a, place b. Every fraction with a counting number (1, 2, 3 and on) on top and on the bottom is somewhere in the table.
+  - 'Going along row 1 fails: it never ends, so the list never reaches 2 over 1. We need a path that never gets stuck.'
+  - Group the fractions by top plus bottom. Top plus bottom equals 2 gives just 1 over 1. Equals 3 gives 1 over 2 and 2 over 1. Equals 4 gives 1 over 3, 2 over 2 and 3 over 1. Each group is a short diagonal slice of the table.
+  - 'Each slice is finite: when top plus bottom equals s, there are only s minus 1 fractions in it. So list slice 2, then slice 3, then slice 4, and so on, writing each slice in order of its top number.'
+  - The list starts 1 over 1, 1 over 2, 2 over 1, 1 over 3, 2 over 2, 3 over 1, and goes on.
+  - Any fraction a over b is in slice a plus b. Before that slice come only finitely many fractions, so the list reaches a over b after a finite number of steps. For example 2 over 1 is 3rd, and 3 over 4 is in slice 7, after 1 plus 2 plus 3 plus 4 plus 5, which is 15 fractions, so it is 18th. None is missed (fractions like 2 over 2 that repeat an earlier value can be skipped or kept).
+endless-decimals:
+  ask: No. Your video shows that whatever list you write, you can build an endless decimal that differs from every decimal on it, so every list misses one.
+  steps:
+  - 'Take any list at all: a 1st decimal, a 2nd, a 3rd, and so on forever. We will build a new decimal that is not on it.'
+  - Look at the 1st digit after the point of the 1st decimal, the 2nd digit of the 2nd decimal, the 3rd digit of the 3rd, and so on down the slanting line.
+  - 'Build the new decimal one digit at a time: its nth digit is 5, unless the nth digit of the nth decimal is 5, in which case it is 4.'
+  - The new decimal differs from the 1st decimal in the 1st digit, from the 2nd in the 2nd digit, and from the nth decimal in the nth digit. So it is not equal to any decimal on the list.
+  - 'Using only 4 and 5 matters: a number like 0.1 can also be written 0.0999 forever, so two different-looking decimals can be the same number. Those clashes only happen with endless 0s or 9s, and the new decimal has neither, so being different in a digit really means being a different number.'
+  - The list was any list we liked, so every list misses at least one endless decimal. No single list can hold them all, so there are more endless decimals than places in a list.
+short-and-long:
+  ask: No, they have exactly as many points. Your video shows how to pair every point of the short line with exactly one point of the long line, with none left over on either.
+  steps:
+  - 'Counting marked dots cannot settle it, because both lines have endless points. Instead compare by pairing, the way you can tell a room has as many chairs as people without counting: everyone sits and no chair is empty.'
+  - Put the short line, length 3, above the long line, length 9, centred. Draw a line through the two left ends and one through the two right ends. They meet at a point above the short line; call it the lamp.
+  - From the lamp, every straight line that goes down through a point of the short line stays between the two edge lines, so it carries on and hits exactly one point of the long line. Pair those two points.
+  - Every point of the long line gets a partner too. The straight line from it up to the lamp stays between the two edge lines. At the height of the short line, the edge lines pass exactly through the short line's two ends, so this line crosses the short line at exactly one point.
+  - Two different points on the short line lie on different lines from the lamp, so they land on different points of the long line. No point is used twice on either side.
+  - So every point of the short line is paired with exactly one point of the long line, and every point of the long line with exactly one of the short line. They have the same number of points, even though one is 3 times longer. The dot count in the scene only differed because dots were spaced by distance, not by pairing.

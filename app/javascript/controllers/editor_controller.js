@@ -3,6 +3,7 @@ import { EXAMPLES } from "editor/examples"
 import { FrameStore } from "editor/frames"
 import { highlightLine } from "editor/highlight"
 import { Recorder } from "editor/recorder"
+import { auraOn } from "aura"
 import { Renderer } from "editor/renderer"
 import { detent, midiOf, panAt, phrase, play as sound, stepAt, wake as wakeSound } from "editor/sounds"
 import { CALL_ARGS, CALL_POSITIONAL, MAKE_ARGS, MAKE_POSITIONAL, METHOD_ARG, TEXT_ARG, callItem, defaultOf, makeDefaultOf, evaluate, kwargChange, labelOf, scrubValue, summary, turnWords, vectorCode } from "editor/args"
@@ -17,6 +18,8 @@ const OPEN_PARTS_KEY = "manimator:open-parts"
 // Left by the story onboarding as it ends (story_controller): the play button's aura, on the first scene you open
 // after it, the once. Taken as the editor opens, so it's never there again, even if that video isn't played.
 const AURA_KEY = "manimator:play-aura"
+// Left by the story's last step, as Δ shows you the Proof tab: the tab wears the aura till you first open it
+const PROOF_AURA_KEY = "manimator:proof-aura"
 const OLD_KEYS = [STORAGE_KEY, "manimator:edited", "manimator:cursor"]
 // Saves wait until typing stops for this long.
 const SAVE_MS = 800
@@ -598,19 +601,26 @@ export default class extends Controller {
     // Keep the stage at 16:9 inside its pane
     this.showPoster()
     this.stackedQuery = matchMedia("(max-width: 960px)")
-    this.resizeObserver = new ResizeObserver(() => {
-      const { width, height } = this.wrapTarget.getBoundingClientRect()
+    // Stacked, an open menu drops down from the preview's top (dockMenu), and the video fits in what's left under it
+    this.fitStage = () => {
+      const { width, height: all } = this.wrapTarget.getBoundingClientRect()
+      const menu = this.wrapTarget.querySelector(":scope > .tl__menu--dock")
+      const top = menu ? menu.getBoundingClientRect().height : 0, height = Math.max(0, all - top)
+      this.wrapTarget.style.setProperty("--top", `${top}px`)
       // As big as fits, edge to edge. Its controls float in the gray beside it when that has room for Export (the wider
-      // of the two); else they're a bar along the preview's bottom, and the video fits above that.
+      // of the two); else they're a bar along the preview's bottom, and the video fits above that. Stacked, there's no
+      // Export (app.css): play and the time, in the gray's lower left, are what need the room.
       const full = Math.min(width, (height * 16) / 9)
-      const float = (width - full) / 2 >= this.outTarget.offsetWidth + 18 // its 12px from the edge, and some air
+      const need = this.stackedQuery.matches ? Math.max(this.transportTarget.offsetWidth, this.outTarget.offsetWidth) : this.outTarget.offsetWidth
+      const float = (width - full) / 2 >= need + 18 // its 12px from the edge, and some air
       this.wrapTarget.classList.toggle("app__stage--float", float)
       this.wrapTarget.style.setProperty("--gutter", `${Math.max(0, (width - full) / 2)}px`) // (play, in the middle of it)
       const w = float ? full : Math.min(width, ((height - CONTROLS_BAR) * 16) / 9)
       this.renderer.resize(Math.max(0, Math.floor(w)), Math.max(0, Math.floor((w * 9) / 16)))
       if (this.poster) Object.assign(this.poster.style, { width: `${Math.floor(w)}px`, height: `${Math.floor((w * 9) / 16)}px` })
       this.dirty = true
-    })
+    }
+    this.resizeObserver = new ResizeObserver(this.fitStage)
     this.resizeObserver.observe(this.wrapTarget)
     // The timeline wider or narrower (the window, or the code pane dragged): a second keeps its share of it
     this.zoomObserver = new ResizeObserver(() => {
@@ -639,6 +649,9 @@ export default class extends Controller {
     }
     this.placeOut()
     this.stackedQuery.addEventListener("change", this.placeOut)
+    // Whether a press is going on (undockMenu: a press that closes a menu in the preview doesn't move the video under it)
+    this.onHeld = e => { this.pointerHeld = e.type === "pointerdown" }
+    for (const t of ["pointerdown", "pointerup", "pointercancel"]) addEventListener(t, this.onHeld, true)
     // Pane sizes as last dragged, kept in bounds as the window changes size
     this.fitSizes = () => { if (!this.stacked) this.applySizes(this.paneSizes); this.sizeInspector() }
     this.fitSizes()
@@ -723,6 +736,7 @@ export default class extends Controller {
     this.requestRun(this.editor.code)
     this.showShip()
     this.renderHome()
+    if (!this.shrouded()) this.startProofAura() // (else as the shroud lifts)
     // Code from before scenes were saved here becomes your first scene
     if (local != null) this.edited()
     this.dispatch("ready")
@@ -755,6 +769,8 @@ export default class extends Controller {
     cancelAnimationFrame(this.keepPickRaf)
     cancelAnimationFrame(this.insSizeRaf)
     this.aura?.remove() // (over the page, not in the editor: it'd stay)
+    this.proofAura?.remove()
+    this.proofAura = null
     this.aura = null
     window.removeEventListener("pointerdown", wakeSound, true)
     window.removeEventListener("keydown", wakeSound, true)
@@ -771,6 +787,7 @@ export default class extends Controller {
     this.zoomObserver?.disconnect()
     this.groupRowsObserver?.disconnect()
     this.stackedQuery?.removeEventListener("change", this.placeOut)
+    for (const t of ["pointerdown", "pointerup", "pointercancel"]) removeEventListener(t, this.onHeld, true)
     window.removeEventListener("resize", this.fitSizes)
     this.closeInsertMenu()
     this.closeAddMenu()
@@ -4203,8 +4220,12 @@ export default class extends Controller {
       else if (step) { e.preventDefault(); items[i < 0 ? 0 : Math.min(items.length - 1, Math.max(0, i + step))]?.focus() }
     })
     this.element.classList.add("app--docked")
-    if (this.stacked) this.mainTarget.append(menu)
-    else {
+    if (this.stacked) {
+      // Stacked: it drops down from the preview's top, and the video shrinks to what's left under it (fitStage, as
+      // the menu's height changes: coming down, and as what's in it does)
+      this.wrapTarget.prepend(menu)
+      this.resizeObserver.observe(menu)
+    } else {
       // Wide: into the inspector, the bar that's always there. Taking another menu's place, the two rows slide past
       // each other by where their things are (swapRows); coming into an empty bar, it just fades in.
       const a = this.pressAnchor
@@ -4330,7 +4351,17 @@ export default class extends Controller {
       h.timer = setTimeout(() => { if (this.barHandoff === h) { this.barHandoff = null; this.fadeRow(menu, false) } }, 150)
       this.barHandoff = h
     } else if (bar) this.fadeRow(menu, false) // the last: it fades, the bar stays (empty, its hint back)
-    else menu.remove()
+    else if (menu.parentElement === this.wrapTarget) {
+      // In the preview: the video takes its whole height back. Closed by a press (on the video, say), only once that
+      // press has landed, so what it's on doesn't move from under it; till then the menu's place stays, unseen.
+      this.resizeObserver.unobserve(menu)
+      menu.style.visibility = "hidden"
+      const settle = () => { if (!menu.isConnected) return; menu.remove(); this.fitStage() }
+      if (this.pointerHeld) {
+        addEventListener("pointerup", () => setTimeout(settle), { once: true, capture: true }) // (after its click)
+        setTimeout(settle, 1500) // (a drag that never lets go here)
+      } else settle()
+    } else menu.remove()
     if (!this.insertMenu && !this.addMenu && !this.editMenu && !this.makeMenu) this.element.classList.remove("app--docked")
   }
 
@@ -5332,6 +5363,7 @@ export default class extends Controller {
     for (const part of this.element.querySelectorAll(".app__bar, .app__main")) part.inert = false
     const intro = this.element.querySelector(".app-intro")
     this.element.classList.remove("app--loading")
+    this.startProofAura()
     if (!intro || still()) { intro?.remove(); return this.startAura() }
     intro.setAttribute("aria-busy", "false")
     clearTimeout(this.auraWait)
@@ -5342,6 +5374,21 @@ export default class extends Controller {
     if (this.shroudByUser) sound("soft", s => s.reveal(.9))
     this.shroudByUser = false
     setTimeout(() => { intro.remove(); this.element.classList.remove("app--revealing") }, 1500)
+  }
+
+  // The Proof tab's aura, from the story's last step (PROOF_AURA_KEY): on its rail item till it's first opened, then
+  // gone for good with a burst of stars
+  startProofAura() {
+    if (this.proofAura || load(PROOF_AURA_KEY, null) == null) return
+    if (this.element.dataset.view === "proof") return this.endProofAura() // (opened on it: that's it seen)
+    const item = this.element.querySelector('.app__rail-item[data-view="proof"]')
+    if (item) this.proofAura = auraOn(item.querySelector(".app__glyph") ?? item, { behind: true })
+  }
+
+  endProofAura() {
+    forget([PROOF_AURA_KEY])
+    this.proofAura?.out()
+    this.proofAura = null
   }
 
   // The aura: over the page (not in the button, whose text play and pause rewrite), kept on the button by tick
@@ -6973,6 +7020,7 @@ export default class extends Controller {
     this.closeAddMenu() // the timeline's add menu belongs to the code view
     this.closeEditMenu()
     if (view === "code") requestAnimationFrame(() => this.placePluses()) // laid out again now the timeline shows
+    if (view === "proof") this.endProofAura()
     // Home hides the video: it stops there, so going back into the scene doesn't find it playing on by itself
     if (view === "home") { if (this.playing) this.setPlaying(false); this.renderHome() }
     else this.editor?.view.requestMeasure()

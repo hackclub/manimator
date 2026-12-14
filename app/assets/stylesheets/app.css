@@ -117,6 +117,7 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .app__pane { display: none; flex: 1; min-height: 0; }
 .app[data-view="code"] .app__pane--code, .app[data-view="home"] .app__pane--code { display: flex; flex-direction: column; }
 .app[data-view="docs"] .app__pane--docs { display: flex; flex-direction: column; }
+.app[data-view="proof"] .app__pane--proof { display: flex; flex-direction: column; }
 .app[data-view="buddy"] .app__pane--buddy, .app[data-view="board"] .app__pane--board, .app[data-view="examples"] .app__pane--examples {
   display: flex; flex-direction: column; gap: 16px; padding: 22px 24px; overflow: auto;
 }
@@ -166,6 +167,23 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .soon__friend .friend { display: block; width: 52px; height: 58px; overflow: visible; }
 .soon .bubble { flex: 1; }
 
+/* The Proof tab (editors/_proof): your question, what your video shows, and the proof, step by step */
+.proof { flex: 1; min-height: 0; display: flex; flex-direction: column; font-size: 15px; line-height: 1.5; }
+.proof__top { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.proof__scroll { flex: 1; min-height: 0; overflow: auto; padding: 16px 16px 28px; }
+.proof__intro { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 6px; }
+.proof__friend .friend { display: block; width: 44px; height: 50px; overflow: visible; }
+.proof__intro .bubble { flex: 1; font-size: 15px; }
+.proof__link { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.proof__label { margin: 0; padding: 18px 0 6px; font-size: 13px; font-weight: 400; color: var(--ink-faint); }
+.proof__question { margin: 0; font: 21px/1.35 var(--serif); color: var(--ink); max-width: 60ch; }
+.proof__ask { margin: 0; color: var(--ink); max-width: 66ch; }
+.proof__steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; counter-reset: none; }
+.proof__step { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: rgb(255 255 255 / .02); }
+.proof__step p { margin: 0; color: var(--ink-muted); max-width: 66ch; }
+.proof__n { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; font: 13px var(--mono); color: #16181b; background: #FF862F; }
+.proof__note { margin: 16px 0 0; font-size: 13.5px; }
+
 .examples { display: flex; flex-direction: column; gap: 8px; }
 .example {
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 14px 16px; text-align: left;
@@ -187,7 +205,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* When the gray beside the video has room for them (editor_controller), no bar: play floats in the left margin and
    Export in the right, and the video takes the whole height */
 .app__stage--float > .app__controls {
-  position: absolute; inset: 0; height: auto; padding: 0 12px; border: 0; background: none; pointer-events: none;
+  position: absolute; inset: var(--top, 0px) 0 0; height: auto; padding: 0 12px; border: 0; background: none; pointer-events: none;
 }
 .app__stage--float > .app__controls > * { pointer-events: auto; }
 .app__stage--float > .app__controls > .app__spacer { pointer-events: none; }
@@ -199,7 +217,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   --size: clamp(40px, calc(var(--gutter, 60px) - 32px), 64px);
   width: var(--size); height: var(--size); font-size: calc(var(--size) * .32) !important;
 }
-.app__stage--float > .app__poster { top: 50%; }
+.app__stage--float > .app__poster { top: calc(var(--top, 0px) + (100% - var(--top, 0px)) / 2); }
 .app__controls .tl__transport { gap: 8px; }
 .app__controls .tl__play { width: 26px; height: 26px; font-size: 10px !important; }
 .app__controls .tl__time { font-size: 12px; }
@@ -208,7 +226,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app__controls .tl__export { padding: 0 9px; border-radius: 6px; }
 .app__controls .tl__select { border-radius: 6px; }
 /* The poster over the video, which sits above the bar (38px) */
-.app__stage > .app__poster { top: calc(50% - 19px); border: 0; border-radius: 0; }
+.app__stage > .app__poster { top: calc(var(--top, 0px) + (100% - var(--top, 0px)) / 2 - 19px); border: 0; border-radius: 0; }
 .app__stage canvas {
   display: block;
   /* A finger dragged on it moves the thing under it (stageDown), not the page, which has nothing to pan to; two still
@@ -652,8 +670,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__arg-x.tl__menu-chip-x { width: 16px; height: 16px; margin: -1px -5px -1px -3px; border-radius: 4px; }
 .tl__arg-x.tl__menu-chip-x::before, .tl__arg-x.tl__menu-chip-x::after { width: 8px; }
 @media (pointer: coarse) { .tl__arg-x.tl__menu-chip-x { width: 28px; height: 28px; margin: 0 -8px 0 -4px; } }
-.app__main > .tl__menu--dock .tl__arg-x.tl__menu-chip-x { width: 16px; height: 16px; } /* (the docked bar sizes the trail's x up: not this one) */
-@media (pointer: coarse) { .app__main > .tl__menu--dock .tl__arg-x.tl__menu-chip-x { width: 28px; height: 28px; } }
+.app__stage > .tl__menu--dock .tl__arg-x.tl__menu-chip-x { width: 16px; height: 16px; } /* (the docked bar sizes the trail's x up: not this one) */
+@media (pointer: coarse) { .app__stage > .tl__menu--dock .tl__arg-x.tl__menu-chip-x { width: 28px; height: 28px; } }
 .tl__arg-name { color: var(--ink-muted); user-select: none; -webkit-user-select: none; }
 .tl__arg:has(.tl__arg-num) .tl__arg-name { cursor: ew-resize; touch-action: none; }
 .tl__arg-val { display: inline-flex; align-items: center; gap: 1px; color: var(--blue); cursor: text; }
@@ -1092,6 +1110,12 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   .app .app__slash, .app .app__crumb { font-size: 13px; }
   .app .app__ship { height: 26px; padding: 0 10px; border-radius: 7px; font-size: 12px; }
   .app__group > * { flex: none; }
+  /* No Export (no one exports from a phone), and play smaller, low in the gray to the video's left and centred
+     across it, with the time beside it */
+  .app__controls .tl__export { display: none; }
+  .app__stage--float > .app__controls > .tl__transport { top: auto; bottom: 14px; translate: -50% 0; gap: 10px; }
+  .app__stage--float > .app__controls .tl__play { --size: 42px; }
+  .app__stage--float > .app__controls .tl__time { display: inline; font-size: 15px; }
   .app .app__crumb { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* the one that gives way */
   .app__main { display: flex; flex-direction: column; }
   /* Stacked, the tools are tabs, as a browser's: the friend before the name, like a favicon, and the open one joined
@@ -1118,29 +1142,29 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   .app--error-open .app__error pre { font-size: 11px; }
   .app--error-open .app__left { flex-grow: 4; }
   .app--error-open .app__stage { max-height: calc((100% - 34px) / 6); } /* 34px: the tabs */
-  /* A timeline menu docked: it comes up from the bottom, a quarter of the screen, and the code, timeline and preview
-     close up to a quarter each */
-  .tl__inspector { display: none; } /* stacked, each menu is a pane of its own (below) */
-  .app__main > .tl__menu--dock {
-    order: 3; flex: 1 1 0; min-height: 0; max-height: none; padding: 0 10px calc(10px + env(safe-area-inset-bottom));
-    overflow: auto; animation-name: tl-dock-up;
+  /* A timeline menu docked: it drops down from the preview's top (editor_controller dockMenu), as tall as what's in it
+     up to most of the preview, and the video shrinks to fit under it (fitStage). The code and timeline keep their size. */
+  .tl__inspector { display: none; } /* stacked, each menu goes in the preview (below) */
+  .app__stage > .tl__menu--dock {
+    order: -1; align-self: stretch; flex: none; max-height: 64%; padding: 0 10px 10px; /* (it keeps its height: the video gives way) */
+    overflow: auto; border-top: 0; border-bottom: 1px solid var(--line-hover); background: var(--bg);
+    position: relative; z-index: 4; animation-name: tl-dock-down;
   }
-  /* …a clip's or a thing's bar, just as tall as what's in it (a row or two of values), so the timeline keeps the rest */
-  .app__main > .tl__menu--dock.tl__menu--edit { flex: 0 1 auto; max-height: 40%; }
-  .app__main > .tl__menu--dock .tl__menu-item { padding: 8px 10px; font-size: 13px !important; }
-  .app__main > .tl__menu--dock .tl__menu-group { grid-template-columns: 76px minmax(0, 1fr); }
-  .app__main > .tl__menu--dock .tl__menu-head { padding-top: 10px; }
-  .app__main > .tl__menu--dock .tl__menu-body { flex-direction: column; gap: 8px; }
-  .app__main > .tl__menu--dock .tl__menu-trail { flex-wrap: wrap; }
-  .app__main > .tl__menu--dock .tl__menu-chip { height: 32px; font-size: 13px; padding-left: 12px; }
-  .app__main > .tl__menu--dock .tl__menu-chip-x { width: 28px; height: 28px; }
-  .app__main > .tl__menu--dock .tl__menu-stage { flex-direction: column; flex-wrap: nowrap; align-self: stretch; gap: 6px; }
-  .app__main > .tl__menu--dock .tl__menu-stage .tl__menu-group { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: start; }
-  .app__main > .tl__menu--dock .tl__menu-stage .tl__menu-head { padding-top: 9px; }
-  /* The four share the height the bars leave equally: the preview too, the video letterboxed in its quarter */
-  .app--docked .app__left, .app--docked .app__timeline, .app--docked .app__stage { flex: 1 1 0; min-height: 0; }
-  .app--docked .app__stage { aspect-ratio: auto; max-height: none; }
-  @keyframes tl-dock-up { from { flex-grow: 0; opacity: 0; } }
+  .app__stage > .tl__menu--dock .tl__menu-item { padding: 8px 10px; font-size: 13px !important; }
+  .app__stage > .tl__menu--dock .tl__menu-group { grid-template-columns: 76px minmax(0, 1fr); }
+  .app__stage > .tl__menu--dock .tl__menu-head { padding-top: 10px; }
+  .app__stage > .tl__menu--dock .tl__menu-body { flex-direction: column; gap: 8px; }
+  .app__stage > .tl__menu--dock .tl__menu-trail { flex-wrap: wrap; }
+  .app__stage > .tl__menu--dock .tl__menu-chip { height: 32px; font-size: 13px; padding-left: 12px; }
+  .app__stage > .tl__menu--dock .tl__menu-chip-x { width: 28px; height: 28px; }
+  .app__stage > .tl__menu--dock .tl__menu-stage { flex-direction: column; flex-wrap: nowrap; align-self: stretch; gap: 6px; }
+  .app__stage > .tl__menu--dock .tl__menu-stage .tl__menu-group { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: start; }
+  .app__stage > .tl__menu--dock .tl__menu-stage .tl__menu-head { padding-top: 9px; }
+  .app--docked .app__stage { overflow: hidden; } /* (the video, till fitStage shrinks it under the menu) */
+  /* …and on a short screen (a phone on its side, or with the error open) the preview a little taller, so the menu has
+     room: 200px at least, up to 55% of the height. Where the preview's already that tall, nothing changes. */
+  .app--docked .app__stage, .app--docked.app--error-open .app__stage { aspect-ratio: auto; max-height: none; height: min(max(min(56.25vw, 33%), 200px), 55%); }
+  @keyframes tl-dock-down { from { max-height: 0; opacity: 0; } }
   .app__left { border-right: 0; border-bottom: 1px solid var(--line); }
   .app[data-view="home"] .app__left, .app[data-view="home"] .app__stage, .app[data-view="home"] .app__timeline { display: none; }
   /* Stacked, the timeline sits between the code and the preview, so the clips are right under what you're editing */
@@ -1158,7 +1182,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   .resume { grid-template-columns: 1fr; }
   .resume__code { border-right: 0; border-bottom: 1px solid var(--line); }
 }
-/* A phone: the bottom row drops the word "Export" and the scene's total time, and only the open tab is named */
+/* A phone: only the open tab is named */
 @media (max-width: 520px) {
   /* Home's "New scene" beside the date, not on a row of its own that pushes "Open the editor" off the first screen */
   .home__top { position: relative; }
@@ -1168,8 +1192,6 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   .app .app__brand { font-size: 18px; }
   .app .app__slash, .app .app__crumb { font-size: 12px; }
   .app .app__ship { height: 24px; padding: 0 8px; font-size: 11px; }
-  .app__controls .tl__wide { display: none; }
-  .app__controls .tl__export { display: none; } /* (a phone: no exporting a video from here) */
   .app__rail-item { flex: 0 1 auto; padding: 0 10px; }
   .app__rail-item:not(.app__rail-item--on) .app__rail-label { display: none; }
   .app__rail-item--on { flex: 1 1 auto; }
@@ -1458,6 +1480,18 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   animation: aura-wave 700ms cubic-bezier(.1, .7, .3, 1) forwards;
 }
 @keyframes aura-wave { from { scale: .8; opacity: 1; rotate: 0deg; } to { scale: 5.5; opacity: 0; rotate: 120deg; } }
+/* Behind a friend's glyph (aura.js, behind): inside it, under the glyph, lit right across, with no hole in the middle
+   (round a glyph, not a button, the hole was a dark disk the glyph sat in). The glyph's box is its host. */
+.aura-host { position: relative; isolation: isolate; }
+.aura-host > :not(.play-aura) { position: relative; z-index: 1; }
+.play-aura--behind {
+  position: absolute; left: 50%; top: 50%; z-index: 0;
+  --fade: radial-gradient(circle, #000 calc(var(--s) * .45), rgba(0, 0, 0, .55) calc(var(--s) * .62), rgba(0, 0, 0, .28) calc(var(--s) * .75),
+    rgba(0, 0, 0, .13) calc(var(--s) * .88), rgba(0, 0, 0, .05) calc(var(--s) * 1), transparent calc(var(--s) * 1.15));
+  --fade-far: radial-gradient(circle, rgba(0, 0, 0, .7) calc(var(--s) * .45), rgba(0, 0, 0, .36) calc(var(--s) * .68),
+    rgba(0, 0, 0, .18) calc(var(--s) * .86), rgba(0, 0, 0, .07) calc(var(--s) * 1.1), transparent calc(var(--s) * 1.45));
+}
+.play-aura--behind .play-aura__flame { -webkit-mask: none; mask: none; }
 .tl__play--burst { animation: play-burst 620ms cubic-bezier(.3, 1.8, .5, 1); }
 @keyframes play-burst { 0% { transform: scale(1); } 25% { transform: scale(.85); } 55% { transform: scale(1.22); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .play-aura > span, .play-aura__flame::before { animation: none !important; } }

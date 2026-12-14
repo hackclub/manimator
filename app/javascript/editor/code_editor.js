@@ -1682,7 +1682,10 @@ export function createEditor(parent, doc, hooks) {
         if (!at.length) return
         const box = view.scrollDOM.getBoundingClientRect(), lh = view.defaultLineHeight
         const top = n => lineTop(n) - box.top
-        const n = at.find(k => top(k) >= -1) ?? at[0]
+        // (the play's own line, the one lit as playing (lines[0]); only without one, the nearest of the rest: where
+        // what it animates was made. Else a play in a helper drifted to where it was called, the lit line out of view.)
+        const own = lines[0] >= 1 && lines[0] <= doc.lines ? lines[0] : null
+        const n = own ?? at.find(k => top(k) >= -1) ?? at[0]
         const y = top(n), bottom = y + view.lineBlockAt(doc.line(n).from).height
         ride.n = n
         // in view, well above the bottom: drifts on (a line still being brought up no longer aimed at: eases into it)

@@ -7,7 +7,9 @@ module FriendsHelper
     "buddy" => { id: "inf", name: "∞", color: "#83C167", glyph: "∞", size: 104, base: 90, eyes: [ [ 31, 39.5 ], [ 69, 39.5 ] ] },
     "board" => { id: "sig", name: "Σ", color: "#FC6255", glyph: "Σ", size: 100, base: 94, eyes: [ [ 43, 25 ], [ 60.3, 25 ] ] },
     "examples" => { id: "int", name: "∫", color: "#5CD0B3", glyph: "∫", size: 120, base: 96, eyes: [ [ 66, 13 ], [ 82, 8 ] ], tilt: -18, round: true },
-    "docs" => { id: "root", name: "√", color: "#F4D345", glyph: "√", size: 104, base: 92, eyes: [ [ 58, 20 ], [ 75, 20 ] ] }
+    "docs" => { id: "root", name: "√", color: "#F4D345", glyph: "√", size: 104, base: 92, eyes: [ [ 58, 20 ], [ 75, 20 ] ] },
+    # Δ keeps your proof (the Proof tab), and is the last friend the story introduces
+    "proof" => { id: "delta", name: "Δ", color: "#FF862F", glyph: "Δ", size: 112, base: 98, eyes: [ [ 41, 74 ], [ 59, 74 ] ], round: true }
   }.freeze
 
   def friend_glyph(view)

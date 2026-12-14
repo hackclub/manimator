@@ -1,0 +1,41 @@
+<%# The Proof tab: the question your video answers and the proof it walks through, in plain words (Proof). With no
+    question (your own idea, or no pledge yet), Δ says so instead. %>
+<div class="proof">
+  <div class="proof__top">
+    <span class="board__title">Proof</span>
+    <% if proof %><span class="mono-xs c-faint"><%= proof.area.to_s.downcase %></span><% end %>
+  </div>
+  <div class="proof__scroll">
+    <% if proof %>
+      <div class="proof__intro">
+        <span class="proof__friend"><%= friend_glyph "proof" %></span>
+        <p class="bubble bubble--plain">Here's your proof. Your video walks someone through it, one step at a time. Your starter scene sets the question up and stops there.</p>
+      </div>
+
+      <h2 class="proof__label">The question</h2>
+      <p class="proof__question"><%= proof.question %></p>
+
+      <% if proof.ask.present? %>
+        <h2 class="proof__label">What your video shows</h2>
+        <p class="proof__ask"><%= proof.ask %></p>
+      <% end %>
+
+      <% if proof.steps.any? %>
+        <h2 class="proof__label">The proof, step by step</h2>
+        <ol class="proof__steps">
+          <% proof.steps.each_with_index do |step, i| %>
+            <li class="proof__step"><span class="proof__n" aria-hidden="true"><%= i + 1 %></span><p><%= step %></p></li>
+          <% end %>
+        </ol>
+        <p class="proof__note c-faint">Say it your own way. These are the steps to get across, not a script. Good luck, have fun!</p>
+      <% else %>
+        <p class="proof__note c-faint">Its steps aren't written up yet.</p>
+      <% end %>
+    <% else %>
+      <div class="proof__intro">
+        <span class="proof__friend"><%= friend_glyph "proof" %></span>
+        <p class="bubble bubble--plain">Your video is your own idea, so there's no set proof here. Want one to explain? <%= link_to "Pick a question", demos_path, class: "proof__link" %>.</p>
+      </div>
+    <% end %>
+  </div>
+</div>

@@ -11,7 +11,7 @@
 <%# ?view= opens on a tool (the story onboarding hands over to code), so the first paint is already right. %>
 <%# Buddy, board and examples are hidden for now (buddy and board aren't built; an example replaces your code), so
     only these open, and a ?view= for one of them opens home. The panes stay in the page for when they're back. %>
-<% shown_views = %w[home code docs] %>
+<% shown_views = %w[home code docs proof] %>
 <% view_now = params[:view].presence_in(shown_views) || "home" %>
 <div class="app<%= " app--loading" unless view_now == "home" %>" data-controller="shell editor heartbeat" data-heartbeat-url-value="<%= heartbeat_path %>" data-view="<%= view_now %>"
      data-editor-worker-value="<%= asset_path "workers/python_worker.js" %>" data-editor-manim-value="<%= asset_path "manim.py" %>" data-editor-tex-value="<%= asset_path "tex_paths.js" %>"
@@ -156,6 +156,11 @@
 
       <div class="app__pane app__pane--docs">
         <%= render "docs/pane" %>
+      </div>
+
+      <%# What your video is about: your question and its proof, step by step (Proof, config/proofs.yml) %>
+      <div class="app__pane app__pane--proof">
+        <%= render "editors/proof", proof: @proof %>
       </div>
     </section>
 
