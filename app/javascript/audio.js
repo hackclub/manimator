@@ -130,21 +130,69 @@ export const audio = {
     src.start()
   },
 
-  // Starts the bed, or carries on with the one already playing, at `level` (this page's: the editor's is quieter)
-  async startBed(url, level = BED_LEVEL) {
+  // Starts the bed, or carries on with the one already playing, at `level` (this page's: the editor's is quieter).
+  // `stream`: play through a media element (progressive, no full decode) rather than decoding the whole file — for the
+  // editor's long soundtrack tracks, which would be hundreds of MB of RAM decoded whole.
+  async startBed(url, level = BED_LEVEL, { stream = false, onEnd = null } = {}) {
     if (!this.unlock() || !url) return
     this.bedLevel = level
     if (this.bed) return this.fadeBed(level, FADE)
+    await this.beginBed(url, { stream, onEnd, fade: FADE })
+  },
+
+  // Switches the bed to a different track (the editor's music picker, or one track rolling into the next), overlapping
+  // the old and new for XFADE seconds so one dissolves into the other. Nothing playing yet: just starts it. Same track
+  // already on: only eases to `level`. `onEnd`: a streamed track calls it XFADE from its end, so the next can cross in.
+  async changeBed(url, level = this.bedLevel, { stream = false, onEnd = null } = {}) {
+    if (!this.unlock() || !url) return
+    if (!this.bed) return this.startBed(url, level, { stream, onEnd })
+    if (this.bed.url === url) return this.fadeBed(level, FADE)
+    this.bedLevel = level
+    await this.beginBed(url, { stream, onEnd, fade: XFADE, replacing: this.bed })
+  },
+
+  // Brings a fresh bed in from silence over `fade` seconds — decoding and looping a buffer, or wiring up a streaming
+  // element — and, if it's taking over from another, fades that one out over the same stretch and lets it go. If the
+  // source won't load, or another bed takes over while this one is still loading, nothing is left playing or leaking.
+  async beginBed(url, { stream, onEnd = null, fade, replacing = null }) {
     const gain = this.ctx.createGain()
     gain.gain.value = 0
     gain.connect(this.channels.music)
-    const bed = this.bed = { url, gain, timer: null }
+    const bed = this.bed = { url, gain, timer: null, el: null, released: false, ending: false }
     this.changed()
-    let buf
-    try { buf = await this.load(url) } catch { if (this.bed === bed) this.stopBed(); return }
-    if (this.bed !== bed) return
-    this.loopBed(buf, this.ctx.currentTime + .05)
-    this.fadeBed(this.bedLevel, FADE)
+    try {
+      if (stream) {
+        const el = bed.el = new Audio(url)
+        el.preload = "auto"
+        this.ctx.createMediaElementSource(el).connect(gain)
+        // With an onEnd, run through to the next track: fire the handover XFADE seconds before the end so they cross
+        // over (and once at the very end, as a backstop). Without one, just loop this track.
+        if (onEnd) {
+          const roll = () => { if (!bed.ending && !bed.released) { bed.ending = true; onEnd() } }
+          // Within XFADE of a known end: hand over so the next track crosses in. The `ended` event is the backstop if
+          // the duration never resolves (it won't fire the handover early, since duration must be finite above).
+          el.addEventListener("timeupdate", () => {
+            const left = el.duration - el.currentTime
+            if (Number.isFinite(left) && left <= XFADE) roll()
+          })
+          el.addEventListener("ended", roll)
+        } else {
+          el.loop = true
+        }
+        await el.play()
+      } else {
+        const buf = await this.load(url)
+        if (this.bed === bed) this.loopBed(buf, this.ctx.currentTime + .05)
+      }
+    } catch {
+      if (this.bed === bed) this.bed = replacing
+      this.releaseBed(bed)
+      return
+    }
+    // Taken over while loading: drop what we built (and the bed we meant to replace, so it doesn't linger)
+    if (this.bed !== bed) { if (replacing) this.dropBed(replacing, fade); return this.releaseBed(bed) }
+    if (replacing) this.dropBed(replacing, fade)
+    this.fadeBed(this.bedLevel, fade)
   },
 
   // Plays the bed from `t` and schedules the next copy to start XFADE seconds before this one ends, crossfading the
@@ -176,11 +224,28 @@ export const audio = {
   stopBed(secs = 1) {
     const bed = this.bed
     if (!bed) return
-    this.fadeBed(0, secs)
     this.bed = null
-    clearTimeout(bed.timer)
-    setTimeout(() => bed.gain.disconnect(), secs * 1000 + 100)
+    this.dropBed(bed, secs)
     this.changed()
+  },
+
+  // Fades a bed out over `secs` and lets it go once it's silent.
+  dropBed(bed, secs) {
+    if (!bed || bed.released) return
+    const g = bed.gain.gain, t = this.ctx.currentTime
+    g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + secs)
+    clearTimeout(bed.timer)
+    setTimeout(() => this.releaseBed(bed), secs * 1000 + 100)
+  },
+
+  // Everything a bed holds, released and idempotent: its loop timer stopped, a streaming element paused and dropped
+  // (so it stops fetching), its gain unhooked.
+  releaseBed(bed) {
+    if (!bed || bed.released) return
+    bed.released = true
+    clearTimeout(bed.timer)
+    if (bed.el) { bed.el.pause(); bed.el.removeAttribute("src"); bed.el.load() }
+    try { bed.gain.disconnect() } catch {}
   },
 
   // Sound controllers check in and out. When a page change leaves none behind (the editor, say), the music fades.
