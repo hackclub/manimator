@@ -1,27 +1,14 @@
 import { Controller } from "@hotwired/stimulus"
 import { Renderer } from "editor/renderer"
 import { FrameStore } from "editor/frames"
+import { FONTS, ROLES, renderPayload, ensureFontLinks, loadStyleFont } from "editor/style_fonts"
 
 // The Style tab: pick a font and a palette (a Style) for your video, edit it, or make your own, and see it on a scene
 // you can scrub. The preview runs its own Python worker — a second one, booted only when you first open this tab, so
 // everyone else pays nothing for it. The look is applied in the bake (manim.py); here we just hand it the palette and
-// the font and draw what comes back.
-//
-// Fonts the editor knows how to load and name. `css` is the family stack the canvas draws with (and what the bake
-// echoes back); `load` is the exact family to wait for before drawing (null = already on the system); `google` adds it
-// to one Google Fonts request. Uploading your own font is a later seam — the picker shows it, disabled.
-const FONTS = {
-  "serif-cmu":      { label: "Computer Modern (serif)", css: `"Computer Modern Serif","Latin Modern Roman",Georgia,serif`, load: null },
-  "garamond":       { label: "EB Garamond (serif)", css: `"EB Garamond",Georgia,serif`, load: "EB Garamond", google: "EB+Garamond:ital,wght@0,400;0,600;1,400" },
-  "inter":          { label: "Inter (sans)", css: `"Inter","Helvetica Neue",Arial,sans-serif`, load: "Inter", google: "Inter:wght@400;600;700" },
-  "nunito":         { label: "Nunito (rounded)", css: `"Nunito","Segoe UI",sans-serif`, load: "Nunito", google: "Nunito:wght@400;700" },
-  "archivo-narrow": { label: "Archivo Narrow (condensed)", css: `"Archivo Narrow","Arial Narrow",sans-serif`, load: "Archivo Narrow", google: "Archivo+Narrow:wght@400;600" },
-  "caveat":         { label: "Caveat (handwritten)", css: `"Caveat","Comic Sans MS",cursive`, load: "Caveat", google: "Caveat:wght@400;700" },
-  "shantell":       { label: "Shantell Sans (marker)", css: `"Shantell Sans","Comic Neue",cursive`, load: "Shantell Sans", google: "Shantell+Sans:wght@400;600" },
-  "jetbrains-mono": { label: "JetBrains Mono", css: `"JetBrains Mono",ui-monospace,monospace`, load: "JetBrains Mono", google: "JetBrains+Mono:wght@400;700" },
-  "orbitron":       { label: "Orbitron (display)", css: `"Orbitron","Trebuchet MS",sans-serif`, load: "Orbitron", google: "Orbitron:wght@500;700" },
-}
-const ROLES = ["background", "text", "accent1", "accent2", "accent3", "accent4", "muted"]
+// the font and draw what comes back. Fonts and how to load them live in editor/style_fonts, shared with the main
+// stage and the export. Applying a style, or editing the one the video uses, tells the editor (style:changed) so the
+// main stage and MP4 follow.
 const ROLE_LABELS = { background: "Background", text: "Text & ink", accent1: "Accent 1", accent2: "Accent 2", accent3: "Accent 3", accent4: "Accent 4", muted: "Muted" }
 const NO_HL = { hoverLine: null, focus: null, overLine: null }
 const HEX6 = /^#[0-9a-fA-F]{6}$/
@@ -64,7 +51,7 @@ export default class extends Controller {
   ensureStarted() {
     if (this.started) return
     this.started = true
-    this.loadFonts()
+    ensureFontLinks()
     this.renderer = new Renderer(this.canvasTarget)
     // Same blob-wrapped module worker the editor uses: a plain module worker off the asset URL won't instantiate under
     // the editor's cross-origin isolation, and the worker needs absolute URLs to fetch manim.py and the TeX bundle.
@@ -77,17 +64,6 @@ export default class extends Controller {
       texUrl: this.texValue && new URL(this.texValue, location.href).href })
     this.fitCanvas()
     this.bake()
-  }
-
-  // One Google Fonts request for every family the styles use, plus the CSS so the cards' samples show the real font.
-  loadFonts() {
-    const families = [...new Set(Object.values(FONTS).map(f => f.google).filter(Boolean))]
-    if (!families.length || document.getElementById("style-fonts")) return
-    const link = document.createElement("link")
-    link.id = "style-fonts"
-    link.rel = "stylesheet"
-    link.href = `https://fonts.googleapis.com/css2?${families.map(f => `family=${f}`).join("&")}&display=swap`
-    document.head.appendChild(link)
   }
 
   // ---- cards -----------------------------------------------------------------------------------------------------
@@ -189,6 +165,7 @@ export default class extends Controller {
     this.updateCard(style)
     this.save()
     this.bake()
+    this.notifyIfApplied()
   }
 
   editColor(role, hex) {
@@ -198,6 +175,14 @@ export default class extends Controller {
     this.updateCard(style)
     this.save()
     this.bake()
+    this.notifyIfApplied()
+  }
+
+  // If the style being edited is the one the video uses, tell the editor so the main stage and export follow it.
+  notifyIfApplied() {
+    if (this.selected && this.selectedId === this.currentIdValue) {
+      this.dispatch("changed", { detail: { style: this.selected, apply: false } })
+    }
   }
 
   // Re-draw one card in place (so a colour or name shows at once, without rebuilding the grid).
@@ -242,12 +227,14 @@ export default class extends Controller {
     const res = await this.api(`${this.stylesUrlValue}/${style.id}`, "DELETE")
     if (!res?.ok) return
     this.styles = this.styles.filter(s => s.id !== style.id)
-    if (this.currentIdValue === style.id) this.currentIdValue = this.styles.find(s => s.built_in)?.id || 0
+    const wasApplied = this.currentIdValue === style.id
+    if (wasApplied) this.currentIdValue = 0 // its scene.style_id was nullified server-side; the video goes back to plain
     this.renderCards()
     this.select(this.styles[0]?.id)
+    if (wasApplied) this.dispatch("changed", { detail: { style: null, apply: true } })
   }
 
-  // Set the picked style as the one the video renders in (persisted on the scene).
+  // Set the picked style as the one the video renders in (persisted on the scene; the editor restyles the main stage).
   async applyToVideo() {
     const style = this.selected
     if (!style || !this.sceneIdValue) return
@@ -256,6 +243,7 @@ export default class extends Controller {
     this.currentIdValue = style.id
     this.renderCards()
     this.select(style.id, { bake: false })
+    this.dispatch("changed", { detail: { style, apply: true } })
   }
 
   refreshApply() {
@@ -283,10 +271,6 @@ export default class extends Controller {
     return this.source === "mine" && mine ? this.mineValue : this.demoValue
   }
 
-  styleObject(style) {
-    return { ...pick(style.palette, ROLES), font: FONTS[style.font]?.css || "" }
-  }
-
   bake() {
     if (!this.started || !this.worker) return
     clearTimeout(this.bakeTimer)
@@ -302,7 +286,7 @@ export default class extends Controller {
     this.noteTarget.hidden = true
     this.worker.postMessage({
       type: "run", id: this.bakeId, code: this.previewCode(), fps: 30, scene: null,
-      style: JSON.stringify(this.styleObject(style)),
+      style: JSON.stringify(renderPayload(style)),
     })
   }
 
@@ -327,8 +311,7 @@ export default class extends Controller {
 
   // A finished bake: load its font (so the canvas draws the real letters, not a fallback), then show it.
   async land() {
-    const fam = FONTS[this.selected?.font]?.load
-    if (fam && document.fonts) { try { await document.fonts.load(`16px "${fam}"`) } catch { /* draw with the fallback */ } }
+    await loadStyleFont(this.selected)
     if (!this.store) return
     this.renderer.setBodyFont(this.store.font)
     this.totalTarget.textContent = (this.store.length / this.store.fps).toFixed(2)

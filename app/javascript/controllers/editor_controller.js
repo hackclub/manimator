@@ -5,6 +5,7 @@ import { highlightLine } from "editor/highlight"
 import { Recorder } from "editor/recorder"
 import { auraOn } from "aura"
 import { Renderer } from "editor/renderer"
+import { renderPayload, loadStyleFont } from "editor/style_fonts"
 import { detent, midiOf, panAt, phrase, play as sound, stepAt, wake as wakeSound } from "editor/sounds"
 import { CALL_ARGS, CALL_POSITIONAL, MAKE_ARGS, MAKE_POSITIONAL, METHOD_ARG, TEXT_ARG, callItem, defaultOf, makeDefaultOf, evaluate, kwargChange, labelOf, scrubValue, summary, turnWords, vectorCode } from "editor/args"
 
@@ -672,7 +673,7 @@ export default class extends Controller {
     "sceneName", "examples", "resume", "resumeMeta", "thumb", "saved", "others", "exportButton",
     "shipButton", "devApprove", "shipDialog", "shipNote", "shipProgress", "shipGo",
     "exportDialog", "exportAbout", "exportProgress", "exportGo", "resolution", "resetCurrent"]
-  static values = { worker: String, manim: String, tex: String, scenesUrl: String, scene: Object, scenes: Array }
+  static values = { worker: String, manim: String, tex: String, scenesUrl: String, scene: Object, scenes: Array, styles: Array }
 
   async connect() {
     // Which control focus came to with a press of the pointer (not Tab): Space there still plays (key)
@@ -719,6 +720,10 @@ export default class extends Controller {
     // base: the version of its code this tab has (its edited_at), sent with each save so another tab's isn't written over
     this.scene = { id: this.sceneValue.id ?? null, status: this.sceneValue.status ?? "making", seconds: this.sceneValue.seconds ?? 0, base: this.sceneValue.edited_at ?? null, example: !!this.sceneValue.example }
     this.scenes = this.scenesValue
+    // The look the video renders in (Style tab): its styles by id, and which one this scene uses. The bake applies it.
+    this.styleById = new Map((this.stylesValue || []).map(s => [s.id, s]))
+    this.styleId = this.sceneValue.style_id ?? null
+    if (this.currentStyle()) loadStyleFont(this.currentStyle()).then(() => { this.dirty = true }, () => {})
     this.minShipSeconds = this.sceneValue.min_ship_seconds ?? 3 * 3600
     // The open video's time, as each heartbeat counts it (heartbeat_controller)
     this.onTick = ({ detail }) => {
@@ -1132,6 +1137,7 @@ export default class extends Controller {
     const d = this.stageDrag
     if (d && (d.code != null && src?.code === d.code && store?.frames[frame])) this.stageDrag = null
     else if (shown && d?.moved && (d.dx || d.dy)) shown = this.renderer.adjusted(shown, d.line, { dx: d.dx, dy: d.dy })
+    this.renderer.setBodyFont(src?.font ?? "") // the style's body font (empty = the serif default)
     this.renderer.draw(shown, src?.strings ?? [], src?.background ?? "#000", { hoverLine: this.hoverLine, overLine: this.overLine, focus: this.focus })
     const fps = store?.fps ?? 30
     const total = store?.length ?? 0
@@ -6837,6 +6843,27 @@ export default class extends Controller {
   }
 
   // A preview run (a menu choice pointed at) shows like any other, but isn't the scene's: nothing hears it rendered
+  // The style this scene renders in (Style tab), or null for manim's plain defaults.
+  currentStyle() { return this.styleById?.get(this.styleId) || null }
+
+  // That style as the JSON the bake wants (manim.py applies it), or null.
+  currentStyleJson() {
+    const p = renderPayload(this.currentStyle())
+    return p ? JSON.stringify(p) : null
+  }
+
+  // The Style tab applied a style, or edited the one in use: follow it on the main stage (so the export matches too).
+  styleChanged({ detail }) {
+    const style = detail?.style ?? null
+    if (style) this.styleById.set(style.id, style)
+    if (detail?.apply) this.styleId = style?.id ?? null
+    if ((style?.id ?? null) !== this.styleId) return // an edit to a style this video isn't using: nothing to redo
+    clearTimeout(this.styleDebounce)
+    this.styleDebounce = setTimeout(() => {
+      loadStyleFont(this.currentStyle()).then(() => { if (this.editor) this.requestRun(this.editor.code) }, () => {})
+    }, 350)
+  }
+
   requestRun(code, preview = false) {
     if (this.rec?.on) this.rec.note("requestRun", { preview, busy: !!this.busy, ready: !!this.ready, seek: this.runSeek != null, chars: code?.length ?? null, same: code === this.store?.code })
     this.pendingCode = code
@@ -6875,7 +6902,7 @@ export default class extends Controller {
       this.busy = true
       this.runSeek = seek
       if (this.rec?.on) this.rec.note("seek-begun", { id, frame: seek.frame, isNow: seek.code === this.editor?.code, pending: this.pendingCode != null })
-      this.worker.postMessage({ type: "run", id, code: seek.code, fps: Number(this.fpsTarget.value), scene: this.sceneToPlay(), seek: seek.frame })
+      this.worker.postMessage({ type: "run", id, code: seek.code, fps: Number(this.fpsTarget.value), scene: this.sceneToPlay(), seek: seek.frame, style: this.currentStyleJson() })
       return
     }
     this.runSeek = null
@@ -6888,7 +6915,7 @@ export default class extends Controller {
     this.incoming.preview = this.runIsPreview
     this.incoming.code = this.runCode // what it's a bake of (nudgeEdited: where the thing is in it)
     if (this.rec?.on) this.rec.note("bake-begun", { id, preview: this.runIsPreview, isNow: this.runCode === this.editor?.code })
-    this.worker.postMessage({ type: "run", id, code: this.pendingCode, fps: Number(this.fpsTarget.value), scene: this.sceneToPlay() })
+    this.worker.postMessage({ type: "run", id, code: this.pendingCode, fps: Number(this.fpsTarget.value), scene: this.sceneToPlay(), style: this.currentStyleJson() })
     this.watchStuck(id)
     this.pendingCode = null
   }
@@ -7411,6 +7438,9 @@ export default class extends Controller {
 
   switchTo(scene) {
     this.scene = { id: scene.id ?? null, status: scene.status ?? "making", seconds: scene.seconds ?? 0, base: scene.edited_at ?? null, example: !!scene.example }
+    // Each scene keeps its own style; the bake that follows (replaceCode) renders it.
+    this.styleId = scene.style_id ?? null
+    if (this.currentStyle()) loadStyleFont(this.currentStyle())
     this.conflict = null
     this.cursorMoved = false
     this.showSceneInUrl()
@@ -7464,7 +7494,7 @@ export default class extends Controller {
       const { exportVideo } = await import("editor/exporter")
       const { blob, seconds } = await exportVideo({
         code, workerUrl: this.workerValue, manimUrl: this.manimValue, texUrl: this.texValue,
-        fps: Number(this.fpsTarget.value), height: Number(this.resolutionTarget.value), onProgress: say,
+        fps: Number(this.fpsTarget.value), height: Number(this.resolutionTarget.value), style: this.currentStyle(), onProgress: say,
       })
       // Kept for shipping: what was exported, from which code
       this.exported = { blob, seconds, code, sceneId: scene.id }
@@ -7557,7 +7587,7 @@ export default class extends Controller {
       let video = this.exported?.code === code && this.exported.sceneId === scene.id ? this.exported.blob : null
       if (!video) {
         const { exportVideo } = await import("editor/exporter")
-        ;({ blob: video } = await exportVideo({ code, workerUrl: this.workerValue, manimUrl: this.manimValue, texUrl: this.texValue, fps: Number(this.fpsTarget.value), onProgress: progress }))
+        ;({ blob: video } = await exportVideo({ code, workerUrl: this.workerValue, manimUrl: this.manimValue, texUrl: this.texValue, fps: Number(this.fpsTarget.value), style: this.currentStyle(), onProgress: progress }))
       }
       progress(`uploading ${(video.size / 1e6).toFixed(1)} MB`)
       const form = new FormData()

@@ -1,6 +1,7 @@
 import { Muxer, ArrayBufferTarget } from "mp4-muxer"
 import { FrameStore } from "editor/frames"
 import { Renderer } from "editor/renderer"
+import { renderPayload, loadStyleFont } from "editor/style_fonts"
 
 // What an export is: 16:9 H.264 at a height picked in the editor's export dialog (1080p unless said), at the frame
 // rate picked there. Each height has the High profile level that covers it at 60 fps, and a bitrate to match.
@@ -19,8 +20,11 @@ export function canExport() {
 // A video as an MP4: every Scene class in the file, rendered in order, one after another. It runs its own Python
 // worker, so the editor keeps working while it goes. onProgress gets a few words for the editor to show.
 // Resolves to { blob, seconds }.
-export async function exportVideo({ code, workerUrl, manimUrl, texUrl, fps, height = 1080, onProgress = () => {} }) {
+export async function exportVideo({ code, workerUrl, manimUrl, texUrl, fps, height = 1080, style = null, onProgress = () => {} }) {
   if (!canExport()) throw new Error("This browser can't make videos. Try Chrome, Edge or Firefox.")
+  // The look the video renders in (Style tab): the JSON the bake wants, and the webfont ready so the canvas draws it.
+  const styleJson = renderPayload(style) ? JSON.stringify(renderPayload(style)) : null
+  if (style) await loadStyleFont(style)
   const { codec, bitrate } = HEIGHTS[height] ?? HEIGHTS[1080]
   const HEIGHT = HEIGHTS[height] ? height : 1080, WIDTH = Math.round((HEIGHT * 16) / 9)
   const config = { codec, width: WIDTH, height: HEIGHT, bitrate, framerate: fps }
@@ -39,13 +43,14 @@ export async function exportVideo({ code, workerUrl, manimUrl, texUrl, fps, heig
 
     // A plain run renders the file's last scene and says which scenes there are; the others are run by name
     onProgress("rendering")
-    const first = await python.run(code, fps, null, n => onProgress(`rendering · ${n} frames`))
+    const first = await python.run(code, fps, null, n => onProgress(`rendering · ${n} frames`), styleJson)
     const { scenes } = first
     let frame = 0
     for (const [i, name] of scenes.entries()) {
       const counting = n => onProgress(`rendering ${name} (${i + 1} of ${scenes.length}) · ${n} frames`)
-      const store = name === first.scene ? first : await python.run(code, fps, name, counting)
+      const store = name === first.scene ? first : await python.run(code, fps, name, counting, styleJson)
       onProgress(`encoding ${name} (${i + 1} of ${scenes.length})`)
+      renderer.setBodyFont(store.font) // the style's body font (empty = the serif default)
       for (const data of store.frames) {
         if (failure) throw failure
         renderer.draw(data, store.strings, store.background, {})
@@ -103,11 +108,11 @@ function startPython(workerUrl, manimUrl, texUrl, onProgress) {
   worker.postMessage({ type: "init", interrupt: null, manimUrl: new URL(manimUrl, location.href).href, texUrl: texUrl && new URL(texUrl, location.href).href })
 
   return ready.then(() => ({
-    run(code, fps, scene, onFrames) {
+    run(code, fps, scene, onFrames, style = null) {
       return new Promise((resolve, reject) => {
         const id = ++seq
         pending = { id, store: new FrameStore(id), onFrames, resolve, reject }
-        worker.postMessage({ type: "run", id, code, fps, scene })
+        worker.postMessage({ type: "run", id, code, fps, scene, style })
       })
     },
     stop() { worker.terminate() },
