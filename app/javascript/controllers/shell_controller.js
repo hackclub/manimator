@@ -3,7 +3,7 @@ import { play as sound } from "editor/sounds"
 
 const VIEW_KEY = "manimator:view"
 // Buddy, board and examples are hidden for now (show.html.erb): one left open last time opens home instead
-const VIEWS = ["home", "code", "docs", "proof"]
+const VIEWS = ["home", "code", "docs", "proof", "style"]
 
 // The app shell: the rail switches between home and the editor's side panels.
 export default class extends Controller {

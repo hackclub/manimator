@@ -1520,3 +1520,62 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app:not([data-view="home"]) .app__bar { z-index: 45; } /* (positioned: .app__bar, sticky when narrow) */
 .app:not([data-view="home"]) .app__pane--code.pane--fading::after { opacity: 0; transition: opacity 3s cubic-bezier(.4, 0, .8, .6); }
 @media (prefers-reduced-motion: reduce) { .app :is(.app__pane--code, .app__pane--docs, .app__stage, .app__timeline)::after { transition: none !important; } }
+
+/* Style tab: pick a font and a palette for your video and preview it. Overlays the editor like home (style_controller). */
+.style { display: none; position: absolute; inset: 0 0 0 var(--rail); z-index: 5; overflow: auto; background: var(--bg); }
+.app[data-view="style"] .style { display: flex; flex-direction: column; }
+.style__head { display: flex; flex-direction: column; gap: 10px; padding: 26px 32px 10px; }
+.style__intro { max-width: 680px; }
+.style__body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(300px, 1fr) minmax(360px, 500px); gap: 28px; padding: 14px 32px 32px; align-items: start; }
+
+/* The cards */
+.style__cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; align-content: start; }
+.style-card { display: flex; flex-direction: column; gap: 0; padding: 0; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--bg-raised); color: var(--ink); cursor: pointer; overflow: hidden; text-align: left; transition: border-color .15s, box-shadow .15s; }
+.style-card:hover { border-color: var(--line-hover); }
+.style-card--on { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
+.style-card__swatch { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 74px; padding: 0 14px; }
+.style-card__aa { font-size: 27px; line-height: 1; }
+.style-card__dots { display: flex; gap: 4px; }
+.style-card__dot { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); }
+.style-card__name { display: flex; align-items: center; gap: 6px; padding: 9px 12px 11px; font: 13px var(--mono); border-top: 1px solid var(--line); }
+.style-card__check { color: var(--green); }
+.style-card--new { align-items: center; justify-content: center; gap: 8px; min-height: 130px; border-style: dashed; color: var(--ink-muted); background: transparent; }
+.style-card--new:hover { color: var(--ink); border-color: var(--line-hover); }
+.style-card__plus { font-size: 30px; line-height: 1; }
+
+/* The picked style: preview on top, editor below */
+.style__panel { display: flex; flex-direction: column; gap: 18px; position: sticky; top: 14px; }
+.style__preview { display: flex; flex-direction: column; gap: 9px; }
+.style__sources { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--bg-footer); align-self: flex-start; }
+.style__source { padding: 5px 13px; border: 0; border-radius: 7px; background: transparent; color: var(--ink-muted); font: 12px var(--mono); cursor: pointer; }
+.style__source--on { background: var(--bg-raised); color: var(--ink); }
+.style__screen { position: relative; }
+.style__canvas { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; background: #000; }
+.style__note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; text-align: center; font: 13px var(--mono); line-height: 1.5; color: var(--red); background: rgba(0, 0, 0, .55); border-radius: 10px; }
+.style__transport { display: flex; align-items: center; gap: 10px; }
+.style__timeline { position: relative; height: 10px; border-radius: 5px; background: var(--bg-footer); cursor: pointer; }
+.style__playhead { position: absolute; top: -3px; bottom: -3px; width: 2px; border-radius: 1px; background: var(--blue); pointer-events: none; }
+
+/* The editor */
+.style__editor { display: flex; flex-direction: column; gap: 10px; padding-top: 16px; border-top: 1px solid var(--line); }
+.style__field { display: grid; grid-template-columns: 78px minmax(0, 1fr); align-items: center; gap: 10px; }
+.style__flabel { font: 13px var(--mono); color: var(--ink-muted); }
+.style__name, .style__select { width: 100%; }
+.style__roles { display: grid; gap: 8px; }
+.style__role { display: grid; grid-template-columns: 90px 34px minmax(0, 1fr); align-items: center; gap: 10px; }
+.style__rlabel { font: 13px var(--mono); color: var(--ink-muted); }
+.style__swatch-input { width: 34px; height: 28px; padding: 0; border: 1px solid var(--line-hover); border-radius: 6px; background: none; cursor: pointer; }
+.style__swatch-input::-webkit-color-swatch-wrapper { padding: 2px; }
+.style__swatch-input::-webkit-color-swatch { border: none; border-radius: 4px; }
+.style__hex { height: 30px; padding: 0 9px; border: 1px solid var(--line-hover); border-radius: 8px; background: var(--bg); color: var(--ink); font-size: 13px; }
+.style__actions { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+.style__delete[hidden] { display: none; }
+
+@media (max-width: 960px) {
+  .app[data-view="style"] .app__left, .app[data-view="style"] .app__stage, .app[data-view="style"] .app__timeline { display: none; }
+  .app[data-view="style"] { position: static; min-height: 100vh; }
+  .style { position: static; inset: auto; }
+  .style__body { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 12px 16px 28px; }
+  .style__head { padding: 18px 16px 6px; }
+  .style__panel { position: static; }
+}

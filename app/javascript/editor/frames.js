@@ -10,6 +10,7 @@ export class FrameStore {
   names = [] // every mobject construct() named: { lane, lane_line }, a lane each even if nothing animates it
   values = {} // ValueTracker lane name -> value per frame
   background = "#000000"
+  font = "" // the style's body-font CSS family (renderer.setBodyFont); empty = the serif default
   fps = 30
   done = false
 
@@ -32,6 +33,7 @@ export class FrameStore {
       values.forEach((v, i) => { arr[start + i] = v })
     }
     this.background = meta.background
+    this.font = meta.font ?? ""
     this.fps = meta.fps
   }
 

@@ -18,10 +18,20 @@ export class Renderer {
   scale = 1 // device px per Manim unit
   dpr = 1
   widthCache = new Map()
+  fonts = [...FONTS] // per instance, so a style can swap the body font (index 0) without touching another canvas
 
   constructor(canvas) {
     this.canvas = canvas
     this.ctx = canvas.getContext("2d", { alpha: false })
+  }
+
+  // The body font (plain Text, index 0) for a styled render: a CSS family string, or empty for the serif default.
+  // Math (index 1) and code (index 2) keep their fixed families. Clears the width cache, since widths change with it.
+  setBodyFont(cssFamily) {
+    const next = cssFamily || FONTS[0]
+    if (this.fonts[0] === next) return
+    this.fonts[0] = next
+    this.widthCache.clear()
   }
 
   resize(cssWidth, cssHeight) {
@@ -198,7 +208,7 @@ export class Renderer {
     const key = font + "|" + text
     let w = this.widthCache.get(key)
     if (w === undefined) {
-      this.ctx.font = `${FONT_STYLE[font]}100px ${FONTS[font]}`
+      this.ctx.font = `${FONT_STYLE[font]}100px ${this.fonts[font]}`
       w = this.ctx.measureText(text).width / 100
       if (this.widthCache.size > 5000) this.widthCache.clear()
       this.widthCache.set(key, w)
@@ -226,7 +236,7 @@ export class Renderer {
       ctx.clip()
     }
     ctx.scale(m.w / natural, 1)
-    ctx.font = `${FONT_STYLE[font]}${em}px ${FONTS[font]}`
+    ctx.font = `${FONT_STYLE[font]}${em}px ${this.fonts[font]}`
     ctx.textAlign = "center"
     ctx.textBaseline = "middle"
     ctx.fillStyle = rgba(frame[h + 8], frame[h + 9], frame[h + 10], frame[h + 11])

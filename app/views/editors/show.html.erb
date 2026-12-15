@@ -11,15 +11,17 @@
 <%# ?view= opens on a tool (the story onboarding hands over to code), so the first paint is already right. %>
 <%# Buddy, board and examples are hidden for now (buddy and board aren't built; an example replaces your code), so
     only these open, and a ?view= for one of them opens home. The panes stay in the page for when they're back. %>
-<% shown_views = %w[home code docs proof] %>
+<% shown_views = %w[home code docs proof style] %>
 <% view_now = params[:view].presence_in(shown_views) || "home" %>
-<div class="app<%= " app--loading" unless view_now == "home" %>" data-controller="shell editor heartbeat" data-heartbeat-url-value="<%= heartbeat_path %>" data-view="<%= view_now %>"
+<%# home and style stand on their own (they overlay the editor), so neither waits behind the editor's first-bake shroud %>
+<% own_view = %w[home style].include?(view_now) %>
+<div class="app<%= " app--loading" unless own_view %>" data-controller="shell editor heartbeat" data-heartbeat-url-value="<%= heartbeat_path %>" data-view="<%= view_now %>"
      data-editor-worker-value="<%= asset_path "workers/python_worker.js" %>" data-editor-manim-value="<%= asset_path "manim.py" %>" data-editor-tex-value="<%= asset_path "tex_paths.js" %>"
      data-editor-scenes-url-value="<%= scenes_path %>" data-editor-scene-value="<%= @scene&.to_json || "{}" %>"
      data-editor-scenes-value="<%= @scenes.map { |s| { id: s.id, name: s.name, edited_at: s.edited_at.iso8601, example: s.resettable? } }.to_json %>"
      data-action="keydown@window->editor#key shell:changed->editor#viewChanged editor:switched->heartbeat#ask shell:changed->heartbeat#ask docs-live:insert->editor#addRecipe">
   <%# Over the editor until its first bake is in and drawn (editor_controller reveal): nothing underneath moves meanwhile %>
-  <% unless view_now == "home" %>
+  <% unless own_view %>
     <%= render "shroud" %>
   <% end %>
   <%# The same again for each scene opened after (editor_controller shroud) %>
@@ -222,6 +224,9 @@
       <div class="tl__scroll tl__scroll--x" data-editor-target="hbar" data-axis="x" data-action="pointerdown->editor#barDown" aria-hidden="true"><div class="tl__thumb"></div></div>
       </div>
     </section>
+
+    <%# The Style tab: pick a font and colours (a Style), with a preview you can scrub. Overlays the editor like home. %>
+    <%= render "editors/style", styles: @styles, scene: @scene %>
 
     <section class="home">
       <div class="home__main">

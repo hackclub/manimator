@@ -37,3 +37,6 @@
 
 # Python bytecode from running the engine locally
 __pycache__/
+
+# Raw studio soundtrack (lives on the editor-soundtrack-music branch; never commit the 2.3GB of source files)
+/soundtrack

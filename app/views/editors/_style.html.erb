@@ -1,0 +1,70 @@
+<%# The Style tab (style_controller). Picks a font and a palette (a Style) for your video and previews it on a baked
+    scene you can scrub. Styles and the font list are rendered by the controller so edits, new styles and deletes update
+    live. The preview runs its own Python worker (a second one, booted only once you open this tab). %>
+<section class="style" data-controller="style"
+         data-style-styles-value="<%= styles.map(&:as_json).to_json %>"
+         data-style-current-id-value="<%= scene&.style_id %>"
+         data-style-scene-id-value="<%= scene&.id %>"
+         data-style-scenes-url-value="<%= scenes_path %>"
+         data-style-styles-url-value="<%= styles_path %>"
+         data-style-mine-value="<%= scene&.code %>"
+         data-style-demo-value="<%= Scene::FEATURE_DEMO %>"
+         data-style-worker-value="<%= asset_path "workers/python_worker.js" %>"
+         data-style-manim-value="<%= asset_path "manim.py" %>"
+         data-style-tex-value="<%= asset_path "tex_paths.js" %>">
+  <div class="style__head">
+    <div class="stack stack--6">
+      <span class="mono-sm c-faint">your video's look</span>
+      <span class="home__title">Style</span>
+    </div>
+    <p class="style__intro ship__rule">A font and a palette, applied to the whole video. Pick one for your video, tweak it, or make your own. Math keeps its classic TeX letters — only its colour follows the style.</p>
+  </div>
+
+  <div class="style__body">
+    <%# The style cards (ten built-ins + your own), then a dotted button to make a new one %>
+    <div class="style__cards" data-style-target="cards"></div>
+
+    <%# The picked style: its preview, and the controls to edit it %>
+    <div class="style__panel" data-style-target="panel" hidden>
+      <div class="style__preview">
+        <div class="style__sources" role="tablist" aria-label="What to preview">
+          <button type="button" class="style__source style__source--on" role="tab" data-style-target="sourceMine" data-action="style#showMine">Your video</button>
+          <button type="button" class="style__source" role="tab" data-style-target="sourceDemo" data-action="style#showDemo">Feature demo</button>
+        </div>
+        <div class="style__screen">
+          <canvas class="style__canvas" data-style-target="canvas"></canvas>
+          <div class="style__note" data-style-target="note" hidden></div>
+        </div>
+        <div class="style__transport">
+          <button type="button" class="tl__play" data-style-target="play" data-action="style#toggle" aria-label="Play">▶</button>
+          <span class="tl__time"><span data-style-target="time">0.00</span><span class="c-faint"> / <span data-style-target="total">0.00</span>s</span></span>
+          <span class="app__spacer"></span>
+          <span class="style__status mono-xs c-faint" data-style-target="status"></span>
+        </div>
+        <div class="style__timeline" data-style-target="timeline" data-action="pointerdown->style#scrub">
+          <div class="style__playhead" data-style-target="playhead"></div>
+        </div>
+      </div>
+
+      <div class="style__editor">
+        <div class="row-between">
+          <span class="board__title" data-style-target="editTitle">Edit style</span>
+          <span class="badge badge--yellow" data-style-target="inUse" hidden>in use</span>
+        </div>
+        <label class="style__field"><span class="style__flabel">Name</span>
+          <input class="ship__note style__name" maxlength="60" autocomplete="off" data-style-target="name" data-action="input->style#editName">
+        </label>
+        <label class="style__field"><span class="style__flabel">Font</span>
+          <select class="tl__select style__select" data-style-target="font" data-action="change->style#editFont"></select>
+        </label>
+        <div class="style__roles" data-style-target="roles"></div>
+        <div class="style__actions">
+          <button type="button" class="ship__cancel style__delete" data-style-target="delete" data-action="style#destroy">Delete</button>
+          <span class="app__spacer"></span>
+          <span class="style__saved mono-xs c-faint" role="status" data-style-target="saved"></span>
+          <button type="button" class="btn-md" data-style-target="apply" data-action="style#applyToVideo">Use for my video</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

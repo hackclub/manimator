@@ -9,7 +9,9 @@ module FriendsHelper
     "examples" => { id: "int", name: "∫", color: "#5CD0B3", glyph: "∫", size: 120, base: 96, eyes: [ [ 66, 13 ], [ 82, 8 ] ], tilt: -18, round: true },
     "docs" => { id: "root", name: "√", color: "#F4D345", glyph: "√", size: 104, base: 92, eyes: [ [ 58, 20 ], [ 75, 20 ] ] },
     # Δ keeps your proof (the Proof tab), and is the last friend the story introduces
-    "proof" => { id: "delta", name: "Δ", color: "#FF862F", glyph: "Δ", size: 112, base: 98, eyes: [ [ 41, 74 ], [ 59, 74 ] ], round: true }
+    "proof" => { id: "delta", name: "Δ", color: "#FF862F", glyph: "Δ", size: 112, base: 98, eyes: [ [ 41, 74 ], [ 59, 74 ] ], round: true },
+    # Φ, the golden ratio, minds the look of your video (the Style tab)
+    "style" => { id: "phi", name: "Φ", color: "#B07FE0", glyph: "Φ", size: 96, base: 92, eyes: [ [ 42, 44 ], [ 58, 44 ] ], round: true }
   }.freeze
 
   def friend_glyph(view)

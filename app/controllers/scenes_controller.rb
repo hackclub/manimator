@@ -39,6 +39,6 @@ class ScenesController < ApplicationController
 
   private
     def scene_params
-      params.expect(scene: [ :code, :cursor_line, :frame ])
+      params.expect(scene: [ :code, :cursor_line, :frame, :style_id ])
     end
 end

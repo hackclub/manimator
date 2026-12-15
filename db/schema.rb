@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_120100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -176,7 +176,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_200000) do
     t.bigint "idea_id"
     t.string "whatif"
     t.string "example"
+    t.bigint "style_id"
     t.index ["idea_id"], name: "index_scenes_on_idea_id"
+    t.index ["style_id"], name: "index_scenes_on_style_id"
     t.index ["user_id", "edited_at"], name: "index_scenes_on_user_id_and_edited_at"
     t.index ["user_id"], name: "index_scenes_on_user_id"
     t.index ["visitor_id"], name: "index_scenes_on_visitor_id"
@@ -352,6 +354,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_200000) do
     t.index ["user_id"], name: "index_stickers_on_user_id", unique: true
   end
 
+  create_table "styles", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "name", null: false
+    t.string "slug"
+    t.string "font", default: "serif-cmu", null: false
+    t.jsonb "palette", default: {}, null: false
+    t.boolean "built_in", default: false, null: false
+    t.integer "built_in_rank", default: 1000, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "built_in_rank"], name: "index_styles_on_user_id_and_built_in_rank"
+    t.index ["user_id", "slug"], name: "index_styles_on_user_id_and_slug", unique: true, where: "(slug IS NOT NULL)"
+    t.index ["user_id"], name: "index_styles_on_user_id"
+  end
+
   create_table "users", force: :cascade do |t|
     t.string "hca_id", null: false
     t.string "email"
@@ -380,6 +397,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_200000) do
   add_foreign_key "onboarding_visits", "users"
   add_foreign_key "pledges", "users"
   add_foreign_key "scenes", "ideas"
+  add_foreign_key "scenes", "styles"
   add_foreign_key "scenes", "users"
   add_foreign_key "solid_queue_batch_executions", "solid_queue_batches", column: "batch_id", on_delete: :cascade
   add_foreign_key "solid_queue_batch_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
@@ -390,4 +408,5 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_200000) do
   add_foreign_key "solid_queue_recurring_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_scheduled_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "stickers", "users"
+  add_foreign_key "styles", "users"
 end
