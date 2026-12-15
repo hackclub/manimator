@@ -1,0 +1,130 @@
+---
+tracks:
+- slug: centroid
+  name: Centroid
+  file: tracks/centroid.mp3
+  seconds: 1243.8
+- slug: clarity
+  name: Clarity
+  file: tracks/clarity.mp3
+  seconds: 1069.1
+- slug: endpoint
+  name: Endpoint
+  file: tracks/endpoint.mp3
+  seconds: 1029.8
+- slug: euler-s-clock
+  name: Euler's Clock
+  file: tracks/euler-s-clock.mp3
+  seconds: 1828.0
+- slug: far-away
+  name: Far Away
+  file: tracks/far-away.mp3
+  seconds: 983.0
+- slug: focalpoint
+  name: Focal Point
+  file: tracks/focalpoint.mp3
+  seconds: 887.5
+- slug: fractals
+  name: Fractals
+  file: tracks/fractals.mp3
+  seconds: 909.0
+- slug: gnomon
+  name: Gnomon
+  file: tracks/gnomon.mp3
+  seconds: 659.6
+- slug: grant-s-etude
+  name: Grant's Etude
+  file: tracks/grant-s-etude.mp3
+  seconds: 75.9
+- slug: grant-s-new-etude
+  name: Grant's New Etude
+  file: tracks/grant-s-new-etude.mp3
+  seconds: 1839.8
+- slug: grant-s-opus
+  name: Grant's Opus
+  file: tracks/grant-s-opus.mp3
+  seconds: 153.1
+- slug: heartbeat
+  name: Heartbeat
+  file: tracks/heartbeat.mp3
+  seconds: 1867.1
+- slug: machinery
+  name: Machinery
+  file: tracks/machinery.mp3
+  seconds: 1000.0
+- slug: occlusion
+  name: Occlusion
+  file: tracks/occlusion.mp3
+  seconds: 905.7
+- slug: one-two-or-three
+  name: One Two or Three
+  file: tracks/one-two-or-three.mp3
+  seconds: 268.3
+- slug: one-two-zeta
+  name: One, Two, Zeta
+  file: tracks/one-two-zeta.mp3
+  seconds: 414.9
+- slug: orbit
+  name: Orbit
+  file: tracks/orbit.mp3
+  seconds: 906.8
+- slug: quantumblue
+  name: Quantum Blue
+  file: tracks/quantumblue.mp3
+  seconds: 1185.7
+- slug: quaternions
+  name: Quaternions
+  file: tracks/quaternions.mp3
+  seconds: 1884.7
+- slug: quintic
+  name: Quintic
+  file: tracks/quintic.mp3
+  seconds: 1253.3
+- slug: reflections
+  name: Reflections
+  file: tracks/reflections.mp3
+  seconds: 1740.8
+- slug: resonance
+  name: Resonance
+  file: tracks/resonance.mp3
+  seconds: 1789.0
+- slug: serendipity
+  name: Serendipity
+  file: tracks/serendipity.mp3
+  seconds: 1805.5
+- slug: shards
+  name: Shards
+  file: tracks/shards.mp3
+  seconds: 1165.2
+- slug: sixes
+  name: Sixes
+  file: tracks/sixes.mp3
+  seconds: 1890.5
+- slug: spirals
+  name: Spirals
+  file: tracks/spirals.mp3
+  seconds: 1322.6
+- slug: stepwise
+  name: Stepwise
+  file: tracks/stepwise.mp3
+  seconds: 1938.8
+- slug: the-wallis-ballade
+  name: The Wallis Ballade
+  file: tracks/the-wallis-ballade.mp3
+  seconds: 1722.7
+- slug: transformers
+  name: Transformers
+  file: tracks/transformers.mp3
+  seconds: 1189.1
+- slug: trinkets
+  name: Trinkets
+  file: tracks/trinkets.mp3
+  seconds: 120.7
+- slug: wading
+  name: Wading
+  file: tracks/wading.mp3
+  seconds: 864.5
+- slug: zeta
+  name: Zeta
+  file: tracks/zeta.mp3
+  seconds: 1852.9

@@ -13,11 +13,14 @@ import { play as sound } from "editor/sounds"
 const CHANNELS = ["ui", "music", "video"]
 
 export default class extends Controller {
-  static targets = ["dialog", "button", "all", "row", "volume", "mute"]
+  static targets = ["dialog", "button", "all", "row", "volume", "mute", "track"]
   static values = { bed: String, level: { type: Number, default: .12 } }
 
   connect() {
     audio.join()
+    // When a track is ending, roll on to the next one (the engine calls this XFADE seconds before the end, so they
+    // cross over). Only the editor streams tracks, so it's the only one that sets this hook.
+    this.onBedEnd = () => this.advance()
     this.wake = () => { this.unwake(); this.start() }
     this.unwake = () => ["pointerdown", "keydown"].forEach(ev => window.removeEventListener(ev, this.wake, true))
     if (audio.on) {
@@ -39,7 +42,40 @@ export default class extends Controller {
 
   start() {
     if (!audio.unlock()) return
-    audio.startBed(this.bedValue, this.levelValue)
+    // A different track each time the editor loads. changeBed, not startBed: if music came with you from the last page
+    // (the onboarding's piano bed), this crossfades from it into the one we picked.
+    const opt = this.randomTrack()
+    if (opt) this.play(opt)
+    else audio.changeBed(this.bedValue, this.levelValue) // no tracks compressed yet: fall back to the piano bed
+  }
+
+  // A track at random, so the editor opens on something different each visit.
+  randomTrack() {
+    if (!this.hasTrackTarget) return null
+    const opts = [...this.trackTarget.options]
+    return opts[Math.floor(Math.random() * opts.length)] || null
+  }
+
+  // Plays an option: shows it in the picker and crossfades to it — handing the engine the hook that rolls on to the
+  // next track when this one ends.
+  play(opt) {
+    if (!opt) return
+    this.trackTarget.value = opt.value
+    audio.changeBed(opt.dataset.src, this.levelValue, { stream: opt.dataset.stream === "true", onEnd: this.onBedEnd })
+  }
+
+  // A different track picked: crossfade to it and remember it. A soft note to confirm.
+  track({ target }) {
+    this.play(target.selectedOptions[0])
+    sound("soft", s => s.plink(2))
+  }
+
+  // The track that's playing is ending: crossfade into the next one, wrapping back to the top after the last.
+  advance() {
+    if (!this.hasTrackTarget) return
+    const opts = [...this.trackTarget.options]
+    const i = opts.findIndex(o => o.value === this.trackTarget.value)
+    this.play(opts[(i + 1) % opts.length])
   }
 
   open() {
@@ -117,6 +153,11 @@ export default class extends Controller {
       mute.removeAttribute("aria-pressed") // (its words say which it does)
       mute.textContent = muted ? "Unmute" : "Mute"
       mute.setAttribute("aria-label", `${muted ? "Unmute" : "Mute"} ${row.querySelector(".sound__name")?.firstChild?.textContent.trim().toLowerCase() ?? c}`)
+    }
+    if (this.hasTrackTarget) {
+      const quiet = !on || audio.levels.music.muted
+      this.trackTarget.closest(".sound__row")?.classList.toggle("sound__row--off", quiet)
+      this.trackTarget.disabled = !on
     }
   }
 }

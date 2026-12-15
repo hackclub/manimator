@@ -37,3 +37,6 @@
 
 # Python bytecode from running the engine locally
 __pycache__/
+
+# Raw studio soundtrack (compressed into app/assets/audio/tracks by script/compress_soundtrack.rb)
+/soundtrack
