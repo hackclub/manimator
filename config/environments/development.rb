@@ -76,4 +76,8 @@ Rails.application.configure do
   # Let ngrok tunnels reach the dev server (the subdomain changes every session).
   config.hosts << /.*\.ngrok-free\.app/
   config.hosts << /.*\.ngrok\.app/
+
+  # Let Tailscale serve reach the dev server: its MagicDNS names end in .ts.net, and `tailscale serve`
+  # forwards that Host, so the server can be opened over HTTPS from a phone on the tailnet.
+  config.hosts << /.*\.ts\.net/
 end
