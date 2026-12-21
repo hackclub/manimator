@@ -1,5 +1,6 @@
 # The looks a video can be rendered in (Style), made and edited from the editor's Style tab. All JSON, scoped to the
-# signed-in user, like scenes. Built-in styles can be edited (they're the user's own copies) but not deleted.
+# signed-in user, like scenes. Built-in styles are read-only templates: editing one in the tab forks it into a new user
+# style ("Save as New Style"), so they can be neither updated nor deleted here.
 class StylesController < ApplicationController
   before_action :require_sign_in
 
@@ -14,6 +15,8 @@ class StylesController < ApplicationController
 
   def update
     style = current_user.styles.find(params[:id])
+    # A built-in is a template, not something you overwrite — the tab saves edits as a new style instead.
+    return render(json: { error: "A built-in style can't be edited; save it as a new style." }, status: :forbidden) if style.built_in?
     style.update(style_params) ? render(json: style) : render(json: style.errors, status: :unprocessable_content)
   end
 
