@@ -51,24 +51,29 @@
 
     <%# Preview pane: always in view (below the selector when stacked). Resizes to fit — never scrolls. %>
     <div class="style__preview" data-style-target="previewPane">
+      <%# The reel: one canvas per source side by side; switching slides it horizontally to the chosen cell. %>
       <div class="style__screen" data-style-target="screen">
-        <canvas class="style__canvas" data-style-target="canvas"></canvas>
+        <div class="style__reel" data-style-target="reel">
+          <div class="style__cell"><canvas class="style__canvas" data-style-target="canvasMine"></canvas></div>
+          <div class="style__cell"><canvas class="style__canvas" data-style-target="canvasDemo"></canvas></div>
+        </div>
         <div class="style__note" data-style-target="note" hidden></div>
       </div>
-      <%# Transport: play, time, and the scrub bar all on one row %>
+      <%# Scrub bar on its own row, above the controls %>
+      <div class="style__timeline" data-style-target="timeline" data-action="pointerdown->style#scrub">
+        <div class="style__playhead" data-style-target="playhead"></div>
+      </div>
+      <%# Controls row: play, time, status, and the source slider-switch (bottom-right) %>
       <div class="style__transport">
         <button type="button" class="tl__play" data-style-target="play" data-action="style#toggle" aria-label="Play">▶</button>
         <span class="tl__time"><span data-style-target="time">0.00</span><span class="c-faint"> / <span data-style-target="total">0.00</span>s</span></span>
-        <div class="style__timeline" data-style-target="timeline" data-action="pointerdown->style#scrub">
-          <div class="style__playhead" data-style-target="playhead"></div>
-        </div>
         <span class="style__status mono-xs c-faint" data-style-target="status"></span>
-      </div>
-      <%# Slider-switch (bottom-right): preview your own scene, or the feature demo %>
-      <div class="style__srcswitch" data-style-target="srcSwitch" role="group" aria-label="What to preview">
-        <span class="style__srcswitch-knob" aria-hidden="true"></span>
-        <button type="button" class="style__srcswitch-opt is-on" data-style-target="sourceMine" data-action="style#showMine">Your video</button>
-        <button type="button" class="style__srcswitch-opt" data-style-target="sourceDemo" data-action="style#showDemo">Feature demo</button>
+        <span class="app__spacer"></span>
+        <div class="style__srcswitch" data-style-target="srcSwitch" role="group" aria-label="What to preview">
+          <span class="style__srcswitch-knob" aria-hidden="true"></span>
+          <button type="button" class="style__srcswitch-opt is-on" data-style-target="sourceMine" data-action="style#showMine">Your video</button>
+          <button type="button" class="style__srcswitch-opt" data-style-target="sourceDemo" data-action="style#showDemo">Feature demo</button>
+        </div>
       </div>
     </div>
   </div>

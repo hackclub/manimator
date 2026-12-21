@@ -18,7 +18,7 @@ const HEX6 = /^#[0-9a-fA-F]{6}$/
 const DISCARD_MSG = "Discard your unsaved changes to this style?"
 
 export default class extends Controller {
-  static targets = ["cards", "canvas", "note", "play", "time", "total", "status", "timeline", "playhead",
+  static targets = ["cards", "canvasMine", "canvasDemo", "reel", "note", "play", "time", "total", "status", "timeline", "playhead",
                     "name", "font", "roles", "delete", "saveNew", "saved", "editTitle", "editHint",
                     "sourceMine", "sourceDemo", "srcSwitch", "left", "selector", "editor", "back", "screen"]
   static values = {
@@ -31,7 +31,6 @@ export default class extends Controller {
     this.appliedId = this.currentIdValue || null   // the style your video uses (persisted on the scene); rings its card
     this.edit = null                               // the open edit session, or null (see openEditor)
     this.source = this.hasMineValue && this.mineValue.trim() ? "mine" : "demo"
-    this.frame = 0
     this.playing = false
     this.started = false
     this.renderFontOptions()
@@ -39,7 +38,9 @@ export default class extends Controller {
     this.syncSource()
 
     this.app = this.element.closest(".app")
-    this.onView = e => { if (e.detail?.view === "style") this.ensureStarted() }
+    // Opening the Style tab starts the preview the first time, and always re-fits — the pane has no height until it's
+    // the shown view, so a fit done while it was hidden measured a zero box.
+    this.onView = e => { if (e.detail?.view === "style") { this.ensureStarted(); this.refit() } }
     this.app?.addEventListener("shell:changed", this.onView)
     this.onResize = () => this.fitCanvas()
     window.addEventListener("resize", this.onResize)
@@ -67,7 +68,9 @@ export default class extends Controller {
     if (this.started) return
     this.started = true
     ensureFontLinks()
-    this.renderer = new Renderer(this.canvasTarget)
+    // One canvas per source, each in its own reel cell; one renderer and one baked-frame channel per canvas.
+    this.rends = { mine: new Renderer(this.canvasMineTarget), demo: new Renderer(this.canvasDemoTarget) }
+    this.chans = { mine: { store: null, frame: 0, key: null, err: null }, demo: { store: null, frame: 0, key: null, err: null } }
     // Same blob-wrapped module worker the editor uses: a plain module worker off the asset URL won't instantiate under
     // the editor's cross-origin isolation, and the worker needs absolute URLs to fetch manim.py and the TeX bundle.
     const src = new URL(this.workerValue, location.href).href
@@ -77,9 +80,12 @@ export default class extends Controller {
     this.worker.postMessage({ type: "init", interrupt: null,
       manimUrl: new URL(this.manimValue, location.href).href,
       texUrl: this.texValue && new URL(this.texValue, location.href).href })
-    this.fitCanvas()
+    this.refit()
     this.bake()
   }
+
+  // Fit after layout settles (the pane may have just been shown, so its box isn't measurable this tick yet).
+  refit() { requestAnimationFrame(() => this.fitCanvas()) }
 
   // ---- cards -----------------------------------------------------------------------------------------------------
 
@@ -349,138 +355,175 @@ export default class extends Controller {
   }
 
   // ---- preview bake + playback ----------------------------------------------------------------------------------
+  //
+  // Two sources — your scene ("mine") and the feature demo — each get their own canvas in a sliding reel (mine = left
+  // cell, demo = right cell). Switching glides the reel horizontally in the switch's own direction. Both are baked at
+  // the current style so each cell holds a real frame: the single worker bakes one at a time (active source first, then
+  // the other), and whenever the style moves on it re-bakes whatever's gone stale the next time it falls idle.
 
   // The style the preview shows: the draft while editing, otherwise the applied one (or the first, just to show something).
   previewStyle() { return this.edit ? this.edit.draft : (this.styleOf(this.appliedId) || this.styles[0]) }
+
+  // The active channel: its canvas, baked frames and scrub position drive playback and the transport.
+  active() { return this.chans[this.source] }
 
   showMine() { this.setSource("mine") }
   showDemo() { this.setSource("demo") }
   setSource(src) {
     if (this.source === src) return
+    this.pause()
     this.source = src
-    this.syncSource()
-    this.bake()
+    this.syncSource()          // slides the reel (and the switch knob) in the switch's direction
+    this.refreshTransport()    // the new source's duration/time, at once
+    this.drawChan(src)         // its last frame, if already baked (so the slide carries real content)
+    this.showNote(src)         // this source's own render error (or none)
+    this.pump()                // (re)bake it if its frames are missing or stale; land() draws when ready
   }
 
-  // Reflect the current source on the slider-switch: the knob slides to the active side, the active label brightens.
+  // Show the active source's render error, if it failed at the current style; otherwise clear the note.
+  showNote(src) {
+    const c = this.chans[src]
+    if (c.err && c.key === this.styleKey()) { this.noteTarget.textContent = c.err; this.noteTarget.hidden = false }
+    else this.noteTarget.hidden = true
+  }
+
+  // Reflect the current source: the reel slides to its cell, the knob slides to its side, the active label brightens.
   syncSource() {
     this.sourceMineTarget.classList.toggle("is-on", this.source === "mine")
     this.sourceDemoTarget.classList.toggle("is-on", this.source === "demo")
     this.srcSwitchTarget.classList.toggle("is-demo", this.source === "demo")
+    this.reelTarget.classList.toggle("is-demo", this.source === "demo")
   }
 
-  // The code to preview: your scene, or the feature demo (and the demo as a fallback if your scene is empty).
-  previewCode() {
+  // The code for a source: your scene, or the feature demo (and the demo as a fallback if your scene is empty).
+  codeFor(src) {
     const mine = (this.mineValue || "").trim()
-    return this.source === "mine" && mine ? this.mineValue : this.demoValue
+    return src === "mine" && mine ? this.mineValue : this.demoValue
   }
 
+  // A signature of the current look. When it changes, every channel's frames are stale and want re-baking.
+  styleKey() { const s = this.previewStyle(); return s ? JSON.stringify(renderPayload(s)) : null }
+
+  // Ask for a bake pass (debounced). The pump re-bakes whatever no longer matches the current style.
   bake() {
     if (!this.started || !this.worker) return
     clearTimeout(this.bakeTimer)
-    this.bakeTimer = setTimeout(() => this.dispatchBake(), 250)
+    this.bakeTimer = setTimeout(() => this.pump(), 250)
   }
 
-  dispatchBake() {
-    const style = this.previewStyle()
-    if (!style) return
-    // The preview worker bakes one scene at a time, to completion — it can't skip a superseded one. So never let a
-    // second queue behind it: while a bake is in flight, just remember that the selection still needs one, and fire it
-    // (for whatever's selected by then) the moment this one lands. Without this guard, clicking through styles piles a
-    // backlog of stale bakes onto the worker — each ~1.5–2.5s — and the preview looks frozen on "rendering…" until it
-    // grinds through every one.
-    if (this.baking) { this.pendingBake = true; return }
+  // Bake one stale channel at a time — the active source first (live feedback), then the other — until both match the
+  // current style. One bake in flight; nothing queues behind it, so the single-threaded worker never builds a backlog.
+  pump() {
+    if (!this.started || !this.worker || this.baking) return
+    const want = this.styleKey()
+    if (!want) return
+    const order = this.source === "mine" ? ["mine", "demo"] : ["demo", "mine"]
+    const src = order.find(s => this.chans[s].key !== want)
+    if (src) this.dispatchBake(src, want)
+  }
+
+  dispatchBake(src, want) {
     this.baking = true
     this.bakeId = (this.bakeId || 0) + 1
+    this.bakeFor = src
+    this.bakingKey = want
     this.incoming = new FrameStore(this.bakeId)
-    this.statusTarget.textContent = "rendering…"
-    this.noteTarget.hidden = true
-    this.worker.postMessage({
-      type: "run", id: this.bakeId, code: this.previewCode(), fps: 30, scene: null,
-      style: JSON.stringify(renderPayload(style)),
-    })
-  }
-
-  // The in-flight bake reached a terminal state (landed, errored, or was cancelled): free the worker and, if selections
-  // came in while it ran, bake the latest one now.
-  bakeDone() {
-    this.baking = false
-    if (this.pendingBake) { this.pendingBake = false; this.dispatchBake() }
+    if (src === this.source) { this.statusTarget.textContent = "rendering…"; this.noteTarget.hidden = true }
+    this.worker.postMessage({ type: "run", id: this.bakeId, code: this.codeFor(src), fps: 30, scene: null, style: want })
   }
 
   onMessage(msg) {
     if (msg.id !== this.bakeId) return
+    const src = this.bakeFor
+    const chan = this.chans[src]
     if (msg.type === "error") {
-      this.statusTarget.textContent = ""
-      this.noteTarget.textContent = msg.message || "That scene didn't render."
-      this.noteTarget.hidden = false
-      this.bakeDone()
+      // Mark this style as attempted (key), so pump() treats the channel as settled instead of re-baking the failing
+      // scene on a tight loop. It retries only when the style actually changes (a new key), or you re-pick the source.
+      chan.key = this.bakingKey
+      chan.err = msg.message || "That scene didn't render."
+      if (src === this.source) { this.statusTarget.textContent = ""; this.noteTarget.textContent = chan.err; this.noteTarget.hidden = false }
+      this.baking = false; this.pump()
       return
     }
-    if (msg.type === "cancelled") {
-      this.bakeDone()
-      return
-    }
+    if (msg.type === "cancelled") { this.baking = false; this.pump(); return }
     if (msg.type === "chunk") {
       this.incoming.append(msg.data, msg.lengths, msg.meta)
     } else if (msg.type === "done") {
       this.incoming.done = true
-      this.store = this.incoming
-      this.statusTarget.textContent = ""
-      this.frame = Math.min(this.frame, Math.max(0, this.store.length - 1))
-      // If more selections arrived while this baked, it's already stale — re-dispatch for the latest and skip drawing
-      // this one, so the preview jumps straight to the style you ended on.
-      const superseded = this.pendingBake
-      this.bakeDone()
-      if (!superseded) this.land()
+      chan.store = this.incoming
+      chan.key = this.bakingKey
+      chan.err = null
+      chan.frame = Math.min(chan.frame, Math.max(0, this.incoming.length - 1))
+      this.baking = false
+      this.land(src)
+      this.pump()   // bake the other source next (or re-bake this one, if the style moved on while it ran)
     }
   }
 
-  // A finished bake: load its font (so the canvas draws the real letters, not a fallback), then show it.
-  async land() {
+  // A finished bake for a source: load its font, then draw it into its canvas; if it's the active one, clear "rendering".
+  async land(src) {
+    const chan = this.chans[src]
+    const store = chan.store
     await loadStyleFont(this.previewStyle())
-    if (!this.store) return
-    this.renderer.setBodyFont(this.store.font)
-    this.totalTarget.textContent = (this.store.length / this.store.fps).toFixed(2)
+    if (chan.store !== store) return   // a newer bake landed while the font loaded
+    this.rends[src].setBodyFont(store.font)
+    if (src === this.source) { this.statusTarget.textContent = ""; this.refreshTransport() }
     this.fitCanvas()
-    this.draw()
+    this.drawChan(src)
   }
 
-  // Fit the canvas inside the preview's box — the largest 16:9 that fits its width and height, so it never scrolls.
+  // The active source's duration on the transport (and 0 before it has baked).
+  refreshTransport() {
+    const c = this.active()
+    this.totalTarget.textContent = c?.store ? (c.store.length / c.store.fps).toFixed(2) : "0.00"
+  }
+
+  // Fit both canvases inside the preview's box — the largest 16:9 that fits its width and height, so it never scrolls.
   fitCanvas() {
-    if (!this.renderer || !this.hasScreenTarget) return
+    if (!this.rends || !this.hasScreenTarget) return
     const r = this.screenTarget.getBoundingClientRect()
     if (r.width < 2 || r.height < 2) return
     let w = r.width, h = w * 9 / 16
     if (h > r.height) { h = r.height; w = h * 16 / 9 }
-    this.renderer.resize(Math.round(w), Math.round(h))
-    if (this.store) this.draw()
+    for (const src of ["mine", "demo"]) {
+      this.rends[src].resize(Math.round(w), Math.round(h))
+      if (this.chans[src].store) this.drawChan(src)
+    }
   }
 
-  draw() {
-    if (!this.store || !this.renderer) return
-    const i = Math.max(0, Math.min(this.store.length - 1, Math.floor(this.frame)))
-    this.renderer.draw(this.store.frames[i], this.store.strings, this.store.background, NO_HL)
-    this.timeTarget.textContent = (i / this.store.fps).toFixed(2)
-    this.playheadTarget.style.left = `${this.store.length > 1 ? (i / (this.store.length - 1)) * 100 : 0}%`
+  // Draw one channel's current frame into its canvas; for the active one, also move the playhead and time readout.
+  drawChan(src) {
+    const c = this.chans[src]
+    if (!c?.store) return
+    const i = Math.max(0, Math.min(c.store.length - 1, Math.floor(c.frame)))
+    this.rends[src].draw(c.store.frames[i], c.store.strings, c.store.background, NO_HL)
+    if (src === this.source) {
+      this.timeTarget.textContent = (i / c.store.fps).toFixed(2)
+      this.playheadTarget.style.left = `${c.store.length > 1 ? (i / (c.store.length - 1)) * 100 : 0}%`
+    }
   }
+
+  draw() { this.drawChan(this.source) }
 
   toggle() {
-    if (!this.store || this.store.length < 2) return
+    const c = this.active()
+    if (!c.store || c.store.length < 2) return
     this.playing ? this.pause() : this.play()
   }
 
   play() {
+    const c = this.active()
     this.playing = true
     this.playTarget.textContent = "⏸"
     this.playTarget.setAttribute("aria-label", "Pause")
-    if (this.frame >= this.store.length - 1) this.frame = 0
+    if (c.frame >= c.store.length - 1) c.frame = 0
     this.last = performance.now()
     const step = now => {
       if (!this.playing) return
-      this.frame += ((now - this.last) / 1000) * this.store.fps
+      const a = this.active()   // playback pauses on a source switch, so this stays the channel we started on
+      a.frame += ((now - this.last) / 1000) * a.store.fps
       this.last = now
-      if (this.frame >= this.store.length - 1) { this.frame = this.store.length - 1; this.draw(); return this.pause() }
+      if (a.frame >= a.store.length - 1) { a.frame = a.store.length - 1; this.draw(); return this.pause() }
       this.draw()
       this.raf = requestAnimationFrame(step)
     }
@@ -495,12 +538,14 @@ export default class extends Controller {
   }
 
   scrub(e) {
-    if (!this.store || this.store.length < 2) return
+    const c = this.active()
+    if (!c.store || c.store.length < 2) return
     this.pause()
     const move = ev => {
+      const a = this.active()
       const r = this.timelineTarget.getBoundingClientRect()
       const t = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width))
-      this.frame = t * (this.store.length - 1)
+      a.frame = t * (a.store.length - 1)
       this.draw()
     }
     move(e)

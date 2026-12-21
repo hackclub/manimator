@@ -1585,10 +1585,10 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app:not([data-view="home"]) .app__pane--code.pane--fading::after { opacity: 0; transition: opacity 3s cubic-bezier(.4, 0, .8, .6); }
 @media (prefers-reduced-motion: reduce) { .app :is(.app__pane--code, .app__pane--docs, .app__stage, .app__timeline)::after { transition: none !important; } }
 
-/* Style tab: pick a font and a palette for your video and preview it. Overlays the editor like home (style_controller).
+/* Style tab: pick a font and a palette for your video and preview it. Fills its .app__screen (--idx 4) so it slides in
+   and out with the other views like a normal pane — not an overlay, which would blank out mid-slide instead of moving.
    Two panes, both always in view: the selector (its region is where the editor slides in) and the preview. */
-.style { display: none; position: absolute; inset: 0 0 0 var(--rail); z-index: 5; overflow: hidden; background: var(--bg); }
-.app[data-view="style"] .style { display: flex; flex-direction: column; }
+.style { display: flex; flex-direction: column; width: 100%; height: 100%; overflow: hidden; background: var(--bg); }
 .style__body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(320px, 1fr) minmax(360px, 520px); }
 
 /* Selector pane, with the editor sliding in over it (from the right). Each layer scrolls on its own. */
@@ -1625,16 +1625,22 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 
 /* Preview pane. Resizes to fit its box — never scrolls. */
 .style__preview { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; padding: 24px 28px; border-left: 1px solid var(--line); }
-.style__screen { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+/* The reel clips to the pane; it's twice as wide (one cell per source) and slides to show the active cell. */
+.style__screen { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.style__reel { position: absolute; inset: 0; width: 200%; display: flex; transition: transform .35s ease; }
+.style__reel.is-demo { transform: translateX(-50%); }
+.style__cell { width: 50%; display: flex; align-items: center; justify-content: center; }
 .style__canvas { display: block; border-radius: 10px; background: #000; } /* sized to fit by the controller (fitCanvas) */
 .style__note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; text-align: center; font: 13px var(--mono); line-height: 1.5; color: var(--red); background: rgba(0, 0, 0, .55); border-radius: 10px; }
-/* Transport: play, time and the scrub bar all on one row; the bar flexes to fill. */
-.style__transport { display: flex; align-items: center; gap: 12px; }
-.style__timeline { position: relative; flex: 1; min-width: 0; height: 10px; border-radius: 5px; background: var(--bg-footer); cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .style__reel { transition: none; } }
+/* Scrub bar: its own full-width row, above the controls. */
+.style__timeline { position: relative; height: 10px; border-radius: 5px; background: var(--bg-footer); cursor: pointer; }
 .style__playhead { position: absolute; top: -2px; bottom: -2px; width: 2px; border-radius: 1px; background: color-mix(in srgb, var(--blue) 55%, var(--bg-footer)); pointer-events: none; }
+/* Controls row: play, time, status, and the source switch pushed to the right. */
+.style__transport { display: flex; align-items: center; gap: 12px; }
 .style__status { flex: none; white-space: nowrap; }
-/* Slider-switch (bottom-right): preview your own scene, or the feature demo. The knob slides between the two. */
-.style__srcswitch { position: relative; display: inline-flex; align-self: flex-end; padding: 3px; border-radius: 999px; background: var(--bg-footer); border: 1px solid var(--line); }
+/* Slider-switch: preview your own scene, or the feature demo. The knob slides between the two. */
+.style__srcswitch { position: relative; display: inline-flex; flex: none; padding: 3px; border-radius: 999px; background: var(--bg-footer); border: 1px solid var(--line); }
 .style__srcswitch-knob { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 999px; background: var(--bg-raised); box-shadow: 0 1px 2px rgba(0, 0, 0, .18); transition: left .22s ease; }
 .style__srcswitch.is-demo .style__srcswitch-knob { left: 50%; }
 .style__srcswitch-opt { position: relative; z-index: 1; padding: 5px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-muted); font: 12px var(--mono); cursor: pointer; transition: color .15s; }
@@ -1666,8 +1672,6 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 
 /* Stacked: two panes that fill the screen — selector on top (scrolls), preview below (fits). No page scroll. */
 @media (max-width: 960px) {
-  .app[data-view="style"] .app__left, .app[data-view="style"] .app__stage, .app[data-view="style"] .app__timeline { display: none; }
-  .style { position: static; inset: auto; flex: 1 1 auto; }
   /* Definite track heights (fr, not auto) so the preview fills its share and its canvas has a real box to fit into. */
   .style__body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 2fr) minmax(0, 1fr); }
   .style__left { grid-row: 1; }
