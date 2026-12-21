@@ -182,9 +182,9 @@ export default class extends Controller {
   applyStyle(id, opts = {}) {
     const style = this.styleOf(id)
     if (!style) return
-    // Direction of the preview filmstrip: through the list of styles. A later style (further down) brings its preview
-    // in from the top (the strip travels down); an earlier one comes from the bottom — the vertical twin of the source
-    // switch, where picking the later option (the demo) brings it in from the left.
+    // Direction of the preview filmstrip: it tracks the list order, like scrolling to the style. A later style (further
+    // down the list) comes in from the bottom (the old view rises away, the new one climbs up from below); an earlier
+    // one comes in from the top.
     const fromIndex = opts.fromIndex != null ? opts.fromIndex : this.styleIndex(this.appliedId)
     const toIndex = this.styles.indexOf(style)
     const changed = this.appliedId !== id
@@ -203,7 +203,7 @@ export default class extends Controller {
       // slide: a fresh filmstrip (slideStyle drops any previous one). Otherwise we're settling in place — clicking back
       // to the style that's still on screen mid-slide, say — so cancel any slide still running, or its orphaned strip
       // keeps gliding to the abandoned style and then snaps back.
-      if (slide) this.slideStyle(toIndex >= fromIndex ? "top" : "bottom")
+      if (slide) this.slideStyle(toIndex >= fromIndex ? "bottom" : "top")
       else { this.cancelSlide(); this.syncPlaceholder() }
       this.syncPlay()   // a cache hit plays at once; an unbaked style pauses now and land() resumes once it's in
     }
