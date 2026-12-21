@@ -154,6 +154,14 @@ const ROW_SLIDE_EASE = "cubic-bezier(.4, 0, .2, 1)"
 const REVEAL_OPEN_MS = 400
 const REVEAL_CLOSE_MS = 340
 
+// Min gap kept between the type-selector drawer (or the overflowing category row) and the screen edge — used both to
+// left-align the row when it's wider than the viewport and to decide/size the scroll that brings an opening drawer on screen.
+const PICK_EDGE = 16
+// Open/close cascade: the type-selector drawer and the category selector overlap rather than run in sequence — one begins
+// when the other is this far through. Opening: the category selector leads, the drawer opens at its midpoint. Closing: the
+// drawer leads, the category selector begins closing at the drawer's midpoint.
+const CASCADE = 0.5
+
 // ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 // AxisReveal — a reusable selection-reveal drawer motion. A clip grows from showing one SELECTED item to the full list;
 // every item moves at ONE shared (eased) velocity and PARKS when it reaches its slot — the selected item first, then the
@@ -2575,9 +2583,10 @@ export default class extends Controller {
     document.addEventListener("pointerdown", this.pickingOutside, true)
   }
 
-  // Dismiss the whole selector with its full closing animation. In the edit flow that's the reverse of openObjectEditor:
-  // collapse the open drawer back to its resting selection, fade the other categories (playCommitClose), then slide the band
-  // off to reveal the element — unchanged (no-op edit). Otherwise (new row, or reduced motion) the category selector closes.
+  // Click-out dismissal. In the EDIT flow it commits the no-op edit — the reverse of openObjectEditor: collapse the open drawer
+  // back to its resting selection, fade the other categories (playCommitClose), then slide the band off to reveal the element.
+  // In the NEW-ROW flow it's a two-step (matching Escape): a click-out with the drawer open closes just that drawer, back to the
+  // category row; a second click-out (no drawer) closes the whole category selector.
   dismissPicking() {
     const p = this.picking
     if (!p || p.committing) return
@@ -2587,6 +2596,7 @@ export default class extends Controller {
       this.playCommitClose(p, chosen, () => this.revealEditedRow(p, () => false, p.cover, p.catsel))
       return
     }
+    if (p.typesel) return this.closeTypeSelector() // new row, drawer open: close just the type selector
     this.closeCategorySelector()
   }
 
@@ -2629,25 +2639,52 @@ export default class extends Controller {
     if (!r) return
     const vw = window.innerWidth
     const w0 = p.catselW0 || p.catsel.offsetWidth
-    const EDGE = 16 // min gap between the type-selector drawer and the screen edge when the category row overflows
-    const overflow = w0 > vw - EDGE
-    const base = overflow ? EDGE : Math.round((vw - w0) / 2)
+    const overflow = w0 > vw - PICK_EDGE
+    // Fits: centre it. Too wide, with a drawer open: left-align at the margin so the open type-selector clears the screen edge
+    // (scroll-to-fit then refines a right-side drawer). Too wide, resting row (no drawer): tuck the leftmost pill's rounded cap
+    // just off screen so no rounded end floats on screen — the cap shows only as the row animates in/out. (cap = the pill's
+    // corner radius, half its 20px height; opening a category switches base to the margin, so the row nudges over by cap+edge.)
+    const cap = Math.round((p.cats?.[0]?.querySelector(".tl__pill")?.offsetHeight || 20) / 2)
+    const base = !overflow ? Math.round((vw - w0) / 2) : (p.typesel ? PICK_EDGE : -cap)
     // The selector is portalled + fixed (it has to clear the timeline's overflow clips and the code pane's stacking context),
-    // so it isn't carried by the timeline's own scroll — we re-glue it here. It opens at `base`, then rides the timeline's
-    // HORIZONTAL scroll so it stays stuck to the timeline as if part of it. Only the open-time scroll position is frozen
-    // (anchorScroll); `base` is recomputed live so a window resize re-aligns it while the scroll offset keeps riding.
+    // so it isn't carried by the timeline on its own — we re-glue it here. It and the timeline move as ONE object: it opens at
+    // `base`, then rides (a) the timeline's HORIZONTAL scroll and (b) the timeline body's viewport-left, which shifts right when
+    // the label column widens on hover. Only the open-time scroll and body-left are frozen (anchors); `base` is recomputed live
+    // so a window resize re-aligns it while both offsets keep riding. Keeping a drawer that opens off-screen in view is done by
+    // scrolling the timeline (scrollPickingDrawerIntoView), not by shifting the selector off the timeline.
+    const bodyLeft = this.tlBodyTarget.getBoundingClientRect().left
     if (p.anchorScroll == null) p.anchorScroll = this.tlBodyTarget.scrollLeft
-    let left = base - (this.tlBodyTarget.scrollLeft - p.anchorScroll)
-    // Too wide + a drawer open: keep the open type-selector fully on screen. Left-aligning can push a right-side category's
-    // drawer off the right edge — when it would, slide the whole row left just enough that the drawer's right edge sits at
-    // the screen's right edge. (catEl.offsetLeft is relative to the fixed catsel; pillW is the drawer's open width.)
-    if (overflow && p.typesel && p.catEl && p.pillW) {
-      const drawerRight = left + p.catEl.offsetLeft + p.pillW
-      if (drawerRight > vw - EDGE) left -= drawerRight - (vw - EDGE)
-    }
+    if (p.anchorBodyLeft == null) p.anchorBodyLeft = bodyLeft
+    const left = base - (this.tlBodyTarget.scrollLeft - p.anchorScroll) + (bodyLeft - p.anchorBodyLeft)
     p.catsel.style.left = `${Math.round(left)}px`
     p.catsel.style.top = `${Math.round(r.top)}px` // vertical: the row (pill is centred in the row by its height)
     if (p.cover) p.cover.style.top = `${Math.round(r.top)}px` // the editor-open band tracks the row's y too
+  }
+
+  // Clicking a category opens its type-selector drawer at the category's own spot in the row — which may be off-screen when the
+  // row is wider than the viewport. Since the selector and timeline move as one object, we bring the drawer on screen by SCROLLING
+  // THE TIMELINE (not by sliding the selector off it): the scroll listener re-runs placePicking each frame, carrying the whole
+  // selector along. We scroll the minimum that lands the drawer's EXPANDED form inside [PICK_EDGE, vw - PICK_EDGE]; one-shot on
+  // open, so the user can still scroll the drawer back out afterwards. (catEl.offsetLeft is relative to the fixed catsel; pillW
+  // is the open width. Scrolling the timeline right — scrollLeft+ — slides the selector, and so the drawer, left.)
+  scrollPickingDrawerIntoView() {
+    const p = this.picking
+    if (!p || !p.typesel || !p.catEl || !p.pillW) return
+    const vw = window.innerWidth
+    // Measure from the SETTLED position (style.left), not getBoundingClientRect — the latter includes the open-time glide
+    // transform still in flight, which would make us compute the scroll from the wrong place and under-shoot the alignment.
+    const drawerLeft = (parseFloat(p.catsel.style.left) || 0) + p.catEl.offsetLeft
+    const drawerRight = drawerLeft + p.pillW
+    let ds = 0
+    if (p.pillW > vw - 2 * PICK_EDGE) ds = drawerLeft - PICK_EDGE       // too wide to fully fit: show its left edge
+    else if (drawerRight > vw - PICK_EDGE) ds = drawerRight - (vw - PICK_EDGE) // off the right: scroll right, drawer slides left
+    else if (drawerLeft < PICK_EDGE) ds = drawerLeft - PICK_EDGE        // off the left: scroll left, drawer slides right
+    if (!ds) return
+    const bodyEl = this.tlBodyTarget
+    const max = bodyEl.scrollWidth - bodyEl.clientWidth
+    const target = Math.max(0, Math.min(max, bodyEl.scrollLeft + ds))
+    if (Math.round(target) === Math.round(bodyEl.scrollLeft)) return
+    bodyEl.scrollTo({ left: target, behavior: still() ? "auto" : "smooth" })
   }
 
   // The type drawer IS the category button, opened: the clicked pill rises up out of the row and the category's label ends
@@ -2804,7 +2841,15 @@ export default class extends Controller {
     }
     // The hovered type's options dock into the inspector (below); its preview runs in the preview pane as you point.
     this.openTypeInspector()
-    this.placePicking() // re-align now the drawer is open (keeps it on screen when the category row overflows)
+    const prevLeft = parseFloat(p.catsel.style.left) || 0
+    this.placePicking() // re-glue now the drawer is open — base shifts from the tucked rest position to the margin
+    // New-row flow: opening a category moves the row from its tucked-off-screen rest to the margin. Glide that shift over the
+    // open so it doesn't jump. (The edit flow slides its whole band in instead, and keeps the drawer at the margin throughout.)
+    if (!still() && p.mode !== "edit") {
+      const jump = (parseFloat(p.catsel.style.left) || 0) - prevLeft
+      if (Math.abs(jump) > 0.5) p.catsel.animate([{ transform: `translateX(${-jump}px)` }, { transform: "translateX(0)" }], { duration: REVEAL_OPEN_MS, easing: DRAWER_EASE_OPEN })
+    }
+    this.scrollPickingDrawerIntoView() // then scroll the timeline so the drawer's expanded form is fully on screen
     sound("soft", s => s.arrive())
   }
 
@@ -2983,9 +3028,9 @@ export default class extends Controller {
     others.forEach((c, i) => c.animate(
       [{ opacity: 1 }, { opacity: 0 }],
       { duration: CAT_FADE_MS, delay: CROSS_LEAD + i * CAT_STAGGER, easing: "ease", fill: "forwards" }))
-    const catEnd = CROSS_LEAD + Math.max(0, others.length - 1) * CAT_STAGGER + CAT_FADE_MS
-
-    setTimeout(() => { if (this.picking === p) done() }, Math.max(closeEnd, catEnd))
+    // Cascade: the drawer collapses first; the category selector begins closing (the caller slides the band off) at the drawer's
+    // midpoint (CASCADE), overlapping the two. The drawer's own close + the pills' fade keep running on the band as it slides.
+    setTimeout(() => { if (this.picking === p) done() }, Math.round(closeEnd * CASCADE))
   }
 
   // The REVERSE of playCommitClose: expand a drawer that openTypeSelector left parked (collapsed to the element's current type —
@@ -3288,7 +3333,8 @@ export default class extends Controller {
       this.playCommitOpen(this.picking)
       catEl?.focus({ preventScroll: true }) // focus into the selector so the keyboard (↑/↓ types, ←/→ categories) works at once
     }
-    setTimeout(expand, ROW_SLIDE_MS)
+    // Cascade: the category selector slides in first; the drawer begins opening at its midpoint (CASCADE), so the two overlap.
+    setTimeout(expand, Math.round(ROW_SLIDE_MS * CASCADE))
     return true
   }
 
@@ -6193,8 +6239,10 @@ export default class extends Controller {
   // a row picked, new rows) eases there instead (FOLD_LANES_MS). anchor: a row (or its name) that stays where it is
   // on screen while the rows above it open or close.
   foldLanes(anchor = null) {
-    if (this.picking) return // a provisional row sits among the lanes: folding pairs rows with laneData by index, so hold off
-    const rows = [...this.lanesTarget.children]
+    if (this.picking?.mode === "edit") return // edit flow: folding stays paused while the element's editor is up
+    // Skip the provisional new-row lane (it has no laneData): folding pairs rows with laneData by index, so with the provisional
+    // filtered out the pairing holds and folding stays LIVE while a new row is being created (and as scroll-to-fit scrolls).
+    const rows = [...this.lanesTarget.children].filter(r => !r.classList.contains("tl__lane--newrow"))
     const names = this.nameEls ?? []
     const body = this.tlBodyTarget
     const data = this.laneData ?? []
@@ -6309,7 +6357,7 @@ export default class extends Controller {
   // the view: open while any of it is in view, folding over FOLD_RAMP_PX past either edge (eased, so it starts and
   // ends gently), and gone beyond. Kept-open rows, and every row with folding off: 1.
   laneOpenness() {
-    const rows = this.lanesTarget.children
+    const rows = [...this.lanesTarget.children].filter(r => !r.classList.contains("tl__lane--newrow")) // align with laneData during new-row creation
     const body = this.tlBodyTarget
     const left = body.scrollLeft, right = left + this.tlViewWidth()
     const kept = this.folding ? this.keptOpen() : null
