@@ -434,3 +434,36 @@ html:has(.story), body:has(.story) { overflow: hidden; overscroll-behavior: none
   .story__dev-step { display: none; }
   .story[data-dev] .story__dialog { bottom: calc(var(--tl) + 30px); }
 }
+
+/* Development only (story_controller jumpUI): a muted ⋯ in the top-right corner that opens a little row of icon
+   buttons — ◂ back a step, ▸ on a step, ⏭ skip the whole onboarding. Unobtrusive, touch-friendly, and gone the
+   instant the story hands over to the editor ([data-final]). It sits above the stage, the dialogue and the idea
+   picker (z 5) so you can step from anywhere. */
+.story__jump { position: absolute; top: 8px; right: 8px; z-index: 60; display: flex; align-items: center; gap: 6px; }
+.story[data-final] .story__jump { display: none; }
+.story__jump-toggle, .story__jump-btn {
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 26px; height: 26px;
+  padding: 0; border: 1px solid transparent; border-radius: 999px; background: color-mix(in srgb, var(--bg) 65%, transparent);
+  color: var(--ink-faint); font: 13px var(--mono); line-height: 1; cursor: pointer;
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  transition: color .15s, border-color .15s, background-color .15s, opacity .15s;
+}
+.story__jump-toggle:hover, .story__jump-toggle:focus-visible, .story__jump-toggle[aria-expanded="true"],
+.story__jump-btn:hover:not(:disabled), .story__jump-btn:focus-visible {
+  color: var(--ink); border-color: var(--line-hover); background: var(--bg); outline: none;
+}
+.story__jump-menu { display: flex; align-items: center; gap: 6px; }
+.story__jump-menu[hidden] { display: none; }
+.story__jump-btn:disabled { opacity: .3; cursor: not-allowed; }
+/* While skip-all drives, the toggle glows and breathes so it's clear it's auto-advancing (click it to stop). */
+.story__jump[data-running] .story__jump-toggle {
+  color: var(--yellow); border-color: color-mix(in srgb, var(--yellow) 50%, transparent);
+  animation: story-jump-run 1s ease-in-out infinite alternate;
+}
+@keyframes story-jump-run { to { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .story__jump[data-running] .story__jump-toggle { animation: none; } }
+/* Phones: a touch bigger to tap, still tucked in the corner. */
+@media (max-width: 760px) {
+  .story__jump { top: 6px; right: 6px; }
+  .story__jump-toggle, .story__jump-btn { width: 30px; height: 30px; font-size: 14px; }
+}
