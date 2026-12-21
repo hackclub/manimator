@@ -281,6 +281,9 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 
 /* Scrolls both ways: the lane names stay pinned at the left while the track (as wide as sizeTrack makes it) moves */
 .tl__frame { --names: 120px; transition: grid-template-columns .15s ease; flex: 1; min-height: 0; display: grid; grid-template-columns: var(--names) minmax(0, 1fr); grid-template-rows: 42px minmax(0, 1fr); } /* the ruler, 24px, and the plays bar under it */
+/* The row-maker's light-midtone surface and the dark text on it (the inverse of the editor), on the frame so both
+   columns — the names slot and the lane — share one fill as the band runs across them. */
+.tl__frame { --tl-surface: color-mix(in srgb, var(--ink) 74%, var(--bg)); --tl-surface-ink: color-mix(in srgb, var(--bg) 80%, var(--ink)); }
 /* The ruler's row stays put; its strip is moved sideways with the lanes (timelineScrolled), so the lanes' own
    scrollbars run only beside and under the lanes */
 /* Two lines, as the timeline beside it: the zoom, the whole width, level with the ruler; the fold under it, level with
@@ -457,19 +460,31 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   height: 26px; display: flex; align-items: center; gap: 8px; padding: 0; background: none; border: 0; text-align: left;
   font: 13px var(--mono) !important; color: var(--ink-muted) !important; cursor: pointer; white-space: nowrap; overflow: hidden;
 }
+/* The type-icon left of a row's name: drawn in currentColor, so it follows the label (muted at rest, ink on hover, and
+   blue later when its pill is open). A hair dimmer than the text, so the name still leads. */
+.tl__type-icon { flex: none; width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink-faint); transition: color .15s; opacity: var(--ot, 1); }
+.tl__type-icon svg { display: block; width: 16px; height: 16px; }
+.tl__name:hover .tl__type-icon, .tl__name--cursor .tl__type-icon, .tl__name--active .tl__type-icon, .tl__name--picked .tl__type-icon { color: inherit; }
+.tl__name-text { min-width: 0; }
 .tl__name:hover, .tl__name--cursor { color: var(--ink) !important; }
 /* The row being worked on (its spot picked, its menu open), and its name in the menu's description: bright white */
 .tl__name--active { color: #fff !important; font-weight: 600; }
 .tl__menu-subject { color: #fff; font-weight: 600; }
 /* Pointed at, or being renamed: the column has widened to fit it, so it shows whole */
 .tl__name--open { -webkit-mask-image: none; mask-image: none; color: var(--ink) !important; }
-/* A name being renamed: a quiet field, 6px shorter than its row (the row keeps its height, so the lanes stay in line)
-   with a faint fill (a name that won't do gets a red underline), leaving room for the + above and below it */
-.tl__name.tl__name-input {
-  height: 20px; width: 100%; min-width: 0; box-sizing: border-box; margin: 3px 0 3px -5px; padding: 0 4px; cursor: text;
-  border: 0 !important; border-radius: 4px;
-  background: rgba(255, 255, 255, .04) !important; outline: none;
+/* A name being renamed: the row keeps its type-icon (if any) and holds a quiet field in place of the static name, so the
+   icon stays visible while you type. The field is 6px shorter than its row (the row keeps its height, so the lanes stay in
+   line) with a faint fill (a name that won't do gets a red underline), leaving room for the + above and below it. */
+.tl__name--renaming { cursor: text; }
+.tl__name-input {
+  height: 20px; flex: 1 1 auto; min-width: 0; box-sizing: border-box; padding: 0 4px; cursor: text;
+  border: 0 !important; border-radius: 4px; font: 13px var(--mono); color: var(--ink);
+  background: rgba(255, 255, 255, .04); outline: none;
 }
+/* No type-icon in the row (a row without one): the field fills it, nudged left to sit where the name did. */
+.tl__name--renaming > .tl__name-input:first-child { margin-left: -5px; }
+/* The icon beside the field is decoration while renaming — inert, so a press on it can't start a names-drag and blur the field. */
+.tl__name--renaming .tl__type-icon { pointer-events: none; }
 /* A "+" in each gap between lane names (editor_controller placePluses), centred in the column over the gap so nothing
    moves. Hidden until you point at a name (the two around it show) or at the + itself; around a name being renamed,
    the two stand a little apart from its field, bigger and brighter */
@@ -719,7 +734,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__ghost--picked { box-shadow: 0 0 0 1px color-mix(in srgb, var(--blue) 30%, transparent); }
 /* …with what it would add on it (the add menu's switch): muted, as its clip will look once added */
 .tl__ghost--named { display: flex; align-items: center; padding: 0 8px; overflow: hidden; white-space: nowrap; font-size: 12px; color: color-mix(in srgb, var(--blue) 70%, var(--ink-muted)); }
-.tl__name.tl__name-input--bad { border-radius: 4px 4px 0 0; box-shadow: inset 0 -1px 0 var(--red); }
+.tl__name-input--bad { border-radius: 4px 4px 0 0; box-shadow: inset 0 -1px 0 var(--red); }
 .tl__name-why { position: fixed; z-index: 50; max-width: 260px; padding: 4px 8px; border-radius: 4px; background: var(--bg); border: 1px solid var(--red);
   color: var(--ink); font-size: 12px; line-height: 1.35; pointer-events: none; }
 .tl__track { position: relative; min-height: 100%; cursor: pointer; touch-action: none; user-select: none; }
@@ -773,6 +788,130 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__lane { position: relative; height: 26px; border-radius: 6px; background: rgba(255, 255, 255, .015); }
 /* Picked (by its name, editor_controller pickedLane): the whole row a shade brighter, its clips lit as a play's are */
 .tl__lane--picked { background: rgba(255, 255, 255, .06); }
+
+/* Making a row (editor_controller openCategorySelector): a provisional row where the + was, and its empty name-column
+   slot (the pill docks there later). Both a normal row's height, so the two columns stay in step. */
+/* The name-column slot carries the same surface and bleeds across the whole column — over the dividing line on the
+   right and out to the window's left edge (negative margins as the fold band uses) — so the band runs unbroken,
+   full width, with no rounded corners. */
+.tl__newrow-name {
+  flex: none; height: 26px; margin: 0 -11px 0 -20px; padding-left: 20px;
+  background: var(--tl-surface); border-radius: 0;
+}
+/* The lane half of the band: the same solid fill covering the whole row, hiding the timeline cells underneath until
+   it slides away (later). Square corners so it reads as one continuous band with the name slot. */
+.tl__lane--newrow {
+  background: var(--tl-surface); border-radius: 0; overflow: visible;
+}
+/* The object selector (the far-left column of object elements) expands in place when a "+" is clicked or an existing
+   element's type-icon is clicked. The category-selector and the type drawer are both portalled to .app and positioned
+   (fixed) by editor_controller from the object element's rect, so they clear the timeline's scroll clips (.tl__names /
+   .tl__body) and its stacking context (else the code pane paints over them) while riding with the row as it scrolls. */
+
+/* The five categories, laid across from the object-selector column's left edge (left/top set inline in JS). A good
+   margin between them. */
+/* z-index 210 so it sits above ALL the timeline/code chrome it can overlap: the permanent timeline scrollbars (.tl__scroll,
+   z4), the full-width gradient at the bottom of the timeline (.app__timeline::after, z40), and — since the drawer floats up
+   over the code pane — the code gutters (.cm-gutters, z200) and the fold peek-gap (.cm-peek-gap, z201). */
+.tl__catsel { position: fixed; z-index: 210; height: 26px; display: flex; align-items: center; gap: 22px; white-space: nowrap; }
+/* Two classes deep so the type reads as the drawer's does (plain .tl__catsel-cat loses the font to `.app button`,
+   which is more specific). Bold, so a category sits a touch stronger than a type in the drawer. */
+.tl__catsel .tl__catsel-cat { position: relative; flex: none; padding: 0; border: 0; background: none; cursor: pointer; font: 700 13px var(--mono); line-height: 1; }
+.tl__catsel-cat:focus-visible { outline: none; }
+/* The pill behind a category's text: a solid dark fill, standing out as a chip. Shorter than the row it sits in, so
+   there's a little breathing room above and below (the catsel centres it in the row). */
+.tl__pill {
+  position: relative; /* anchors the drawer body, which is appended inside when this pill opens */
+  display: inline-flex; align-items: center; height: 20px; padding: 0 13px; border-radius: 999px;
+  background: transparent; box-shadow: inset 0 0 0 1px transparent;
+  transition: background .16s ease, color .16s ease, box-shadow .16s ease, border-radius .16s ease;
+}
+.tl__catsel .tl__pill { background: color-mix(in srgb, var(--panel) 88%, var(--ink)); color: var(--ink-muted); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+.tl__catsel-cat:hover .tl__pill, .tl__catsel-cat:focus-visible .tl__pill { color: #fff; }
+.tl__category-label { pointer-events: none; }
+
+/* The type drawer is the category button opened: the clicked pill rises up out of the row to become the drawer's top row
+   (the category label), the types listed below it. While open the pill is an invisible, widened spacer (it keeps the
+   categories to its right pushed aside, in JS) and the risen slab covers it. The opened category is lifted above siblings. */
+.tl__catsel-cat--open { position: relative; z-index: 3; }
+.tl__catsel-cat--open .tl__pill, .tl__catsel-cat--open:hover .tl__pill {
+  background: transparent; color: transparent; box-shadow: none; /* an invisible spacer; the risen slab shows instead */
+}
+/* The body: an overflow clip anchored with its BOTTOM at the row (bottom:0 on the pill) so the drawer opens upward. Its
+   height is animated in JS from the label row's height up to the full slab; because it's bottom-anchored, the extra height
+   opens away from the row — the inner slab (label on top, types below) rides up, the label ending at the top as the types
+   are revealed below it. (No drop shadow: the drawer sits flat on the timeline.) */
+.tl__typesel-body {
+  position: absolute; bottom: 0; left: 0; right: 0; overflow: hidden; z-index: 1;
+  border-radius: 12px;
+}
+.tl__typesel-body--down { top: 0; bottom: auto; } /* the rare flip: drawer below the row (top row in a tall timeline) */
+.tl__typesel-inner {
+  display: flex; flex-direction: column;
+  /* The drawer slab, a touch LIGHTER than the rows that sit on it (each unselected .tl__typesel-opt has its own slightly
+     darker fill), so it reads as a backing behind the row chips. The inset hairline shows at the rounded corners (the opts'
+     opaque fill covers it along the straight edges — an accepted trade for the darker rows the user asked for). */
+  background: color-mix(in srgb, var(--panel) 72%, var(--ink));
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08);
+}
+/* The drawer's top row: the category label, risen to the top. Bold (a touch stronger than a type). Its COLOUR is left to
+   the base .tl__typesel-opt rule (muted) or, when the head is the drawer's current selection, to --chosen (the darker
+   "chosen" shade + bright text) — the head is the resting selection (category, no type picked) so by default it wears the
+   chosen look; in the edit flow the selection moves to the element's current type instead. No colour is set here, which
+   would beat --chosen. The head carries BOTH .tl__typesel-opt and .tl__typesel-head, so this selector is scoped through
+   both classes to out-specify the .tl__typesel-opt rule's `font:` shorthand, which would otherwise reset the weight to 400. */
+.tl__typesel-inner .tl__typesel-opt.tl__typesel-head { font-weight: 700; cursor: pointer; }
+.tl__typesel-inner .tl__typesel-head .tl__typesel-label { padding-left: 0; }
+/* One kind of row per type: icon + label, muted text on the drawer fill (a touch darker than the standard --ink-muted so
+   unselected types sit back a little). Two looks sit on top (scoped two classes deep so they beat `.app button { color:
+   inherit }`): a type under the pointer/focus lights up blue; the chosen type takes a darker fill + bright text (the "this
+   is it" look). editor_controller sets --chosen on click and on an element's current type in the edit flow; hover/focus is
+   pure CSS. */
+.tl__typesel-inner .tl__typesel-opt {
+  display: flex; align-items: center; gap: 9px; height: 26px; width: 100%; flex: none; padding: 0 13px;
+  border: 0; cursor: pointer;
+  font: 13px var(--mono); line-height: 1; text-align: left; white-space: nowrap;
+  /* Each unselected row has its own fill, a little darker than the drawer slab behind it, so the rows read as distinct chips. */
+  background: color-mix(in srgb, var(--panel) 82%, var(--ink));
+  color: color-mix(in srgb, var(--ink-muted) 82%, var(--panel));
+  transition: background .18s ease, color .18s ease, text-shadow .18s ease;
+}
+.tl__typesel-inner .tl__typesel-opt .tl__type-icon { color: inherit; opacity: .85; transition: color .18s ease; }
+/* A type lights up blue under the pointer — but NOT while the drawer is "calm" (just opened under a still cursor): the
+   :hover highlight is gated on the body not carrying --calm, which JS removes on the first pointer move after the drawer is
+   fully open. Keyboard focus (:focus-visible) is always intentional, so it is never gated. */
+.tl__typesel-body:not(.tl__typesel-body--calm) .tl__typesel-inner .tl__typesel-opt:hover,
+.tl__typesel-inner .tl__typesel-opt:focus-visible {
+  outline: none; background: color-mix(in srgb, var(--blue) 24%, var(--panel)); color: var(--blue);
+}
+/* The category-label head, when it is the resting selection (new-row flow, no type picked yet): a neutral dark chip with
+   bright text — the blue "selection" look is for TYPES only (it must not apply to the category label). */
+.tl__typesel-inner .tl__typesel-opt--chosen.tl__typesel-head {
+  background: color-mix(in srgb, var(--panel) 92%, var(--ink)); color: #fff; text-shadow: none;
+}
+/* A chosen TYPE: its text (and icon) transition to blue with a soft glow in a lighter shade of blue — the selection look.
+   The transition (on .tl__typesel-opt above) carries it smoothly in on select and back out on deselect. */
+.tl__typesel-inner .tl__typesel-opt--chosen:not(.tl__typesel-head) {
+  background: color-mix(in srgb, var(--blue) 15%, var(--panel)); color: var(--blue);
+  text-shadow: 0 0 10px rgba(130, 214, 242, .6), 0 0 18px rgba(130, 214, 242, .3);
+}
+.tl__typesel-opt--chosen .tl__type-icon, .tl__typesel-opt:hover .tl__type-icon, .tl__typesel-opt:focus-visible .tl__type-icon { opacity: 1; }
+/* The opaque cover that is the row-band itself: on a new-row commit it slides off to the LEFT (in JS) to reveal the real
+   row underneath; on opening an existing element's editor it slides in from the left to the right to occupy the row (the
+   reverse). Portalled to .app and fixed (left/width span the screen; top/height set inline), background from --tl-surface
+   so it matches the band. Its right edge is pill-rounded so, as it slides, the leading/trailing edge reads as a pill cap
+   (matching the pill-shaped selectors). */
+.tl__rowwipe { position: fixed; left: 0; width: 100vw; z-index: 205; pointer-events: none; border-top-right-radius: 13px; border-bottom-right-radius: 13px; }
+
+/* An existing object element's type-icon is a hit target: clicking it turns the element into the object selector. */
+.tl__name-typeicon { cursor: pointer; pointer-events: auto; }
+.tl__name:hover .tl__name-typeicon { color: var(--blue); }
+/* While an element's type is being edited, the (screen-centred) selector isn't over it, so the element stays visible —
+   but it's made inert so clicking its name can't open a menu over the open selector. Its own type-icon keeps
+   pointer-events (the rule below), so clicking the icon again still toggles the editor closed. */
+.tl__name--editing { pointer-events: none; }
+.tl__name--editing .tl__name-typeicon { pointer-events: auto; }
 /* A play picked: a band behind its whole column, every row (editor_controller drawColumnPick) */
 .tl__colpick {
   position: absolute; top: 0; bottom: 0; pointer-events: none; opacity: 0; transition: opacity .25s ease;
@@ -1233,10 +1372,10 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app__sound-wave { transition: opacity .2s; }
 .app__sound--off .app__sound-x { opacity: 1; }
 .app__sound--off .app__sound-wave { opacity: 0; }
-.sound__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sound__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .sound__all { min-width: 52px; height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--green); background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green); font: 600 12px var(--mono); cursor: pointer; transition: border-color .2s, background .2s, color .2s; }
 .sound__all[aria-checked="false"] { border-color: var(--line-hover); background: transparent; color: var(--ink-muted); }
-.sound__row { display: grid; grid-template-columns: 1fr 120px auto; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); transition: opacity .2s; }
+.sound__row { display: grid; grid-template-columns: 1fr 120px auto; align-items: center; gap: 12px; padding: 10px 0; transition: opacity .2s; }
 .sound__row--off .sound__name, .sound__row--off .sound__volume { opacity: .45; }
 .sound__name { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
 .sound__volume { width: 100%; accent-color: var(--blue); cursor: pointer; }

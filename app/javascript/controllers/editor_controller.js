@@ -93,6 +93,71 @@ const INSERTABLE = [
   ]],
 ]
 
+// A small line-drawn icon for each type, by its manim class (the leading name of its INSERTABLE code, which madeOf's fn
+// gives too). Inner SVG only — iconEl wraps it in a 20×20 svg drawn in currentColor, so it follows the label's colour
+// (ink when the row is at rest, blue when its pill is open). A type with no icon (or a constructor we don't know) falls
+// back to GENERIC_ICON.
+const GENERIC_ICON = '<circle cx="10" cy="10" r="6" stroke-dasharray="2.6 2.6"/>'
+const TYPE_ICONS = {
+  Circle: '<circle cx="10" cy="10" r="6.5"/>',
+  Square: '<rect x="3.5" y="3.5" width="13" height="13" rx="1"/>',
+  Rectangle: '<rect x="2.5" y="5.5" width="15" height="9" rx="1"/>',
+  Triangle: '<path d="M10 3.3 16.7 16 3.3 16Z"/>',
+  RegularPolygon: '<path d="M10 3.2 16 6.6V13.4L10 16.8 4 13.4V6.6Z"/>',
+  Star: '<path d="M10 2.8 11.9 7.5 17 7.9 13.1 11.2 14.4 16.2 10 13.4 5.6 16.2 6.9 11.2 3 7.9 8.1 7.5Z"/>',
+  Ellipse: '<ellipse cx="10" cy="10" rx="7" ry="4.6"/>',
+  Arc: '<path d="M3.6 12.8A7.2 7.2 0 0 1 16.4 12.8"/>',
+  Dot: '<circle cx="10" cy="10" r="2.7" fill="currentColor" stroke="none"/>',
+  RoundedRectangle: '<rect x="3" y="5" width="14" height="10" rx="3.2"/>',
+  Annulus: '<circle cx="10" cy="10" r="6.6"/><circle cx="10" cy="10" r="2.9"/>',
+  Line: '<path d="M4 15 16 5"/>',
+  Arrow: '<path d="M3.6 10H15.4"/><path d="M11.8 6.3 15.8 10 11.8 13.7"/>',
+  DoubleArrow: '<path d="M5 10H15"/><path d="M7.6 6.8 4.4 10 7.6 13.2"/><path d="M12.4 6.8 15.6 10 12.4 13.2"/>',
+  DashedLine: '<path d="M3.6 10H16.4" stroke-dasharray="2.6 2.2"/>',
+  Vector: '<path d="M5 15 15 5.2"/><path d="M10.4 5.2H15.2V10"/>',
+  Text: '<path d="M5 5.4H15"/><path d="M10 5.4V15"/>',
+  MathTex: '<path d="M3.2 11 5.6 15 9 4.2H16.4"/>',
+  Tex: '<path d="M4 6.6H13"/><path d="M4 10.4H15"/><path d="M4 14.2H11"/>',
+  DecimalNumber: '<path d="M7.4 4.5 6 13.2"/><path d="M12.4 4.5 11 13.2"/><path d="M4.5 7.6H14.6"/><path d="M4 10.8H14.1"/><circle cx="15.1" cy="14.7" r="1.1" fill="currentColor" stroke="none"/>',
+  Integer: '<path d="M8 4.8 6.4 15.2"/><path d="M13.2 4.8 11.6 15.2"/><path d="M5 8.4H15.2"/><path d="M4.2 11.8H14.4"/>',
+  Axes: '<path d="M4.5 16.5V3.5"/><path d="M3.5 15.5H16.5"/><path d="M2.9 6 4.5 4 6.1 6"/><path d="M14 13.9 16 15.5 14 17.1"/>',
+  NumberPlane: '<rect x="3.5" y="3.5" width="13" height="13" rx="0.5"/><path d="M8 3.5V16.5"/><path d="M12 3.5V16.5"/><path d="M3.5 8H16.5"/><path d="M3.5 12H16.5"/>',
+  NumberLine: '<path d="M3 10H17"/><path d="M6 8.3V11.7"/><path d="M10 8.3V11.7"/><path d="M14 8.3V11.7"/>',
+  VGroup: '<path d="M8 4H5.5A1.5 1.5 0 0 0 4 5.5V14.5A1.5 1.5 0 0 0 5.5 16H8"/><path d="M12 4H14.5A1.5 1.5 0 0 1 16 5.5V14.5A1.5 1.5 0 0 1 14.5 16H12"/><circle cx="10" cy="10" r="2"/>',
+  ValueTracker: '<path d="M3 10H17"/><circle cx="12" cy="10" r="2.7" fill="currentColor" stroke="none"/>',
+}
+// Every type by its constructor name → { category, label, base, code, what }. Lets an existing row (whose code is, say,
+// Circle(color=BLUE)) find its category and icon from madeOf(l).fn.
+const TYPE_BY_FN = new Map()
+for (const [category, items] of INSERTABLE)
+  for (const [label, base, code, what] of items)
+    TYPE_BY_FN.set(code.match(/^\s*([A-Za-z_]\w*)/)?.[1] ?? label, { category, label, base, code, what })
+const typeInfo = fn => (fn ? TYPE_BY_FN.get(fn) : null) ?? null
+const typeIconSVG = fn => TYPE_ICONS[fn] ?? GENERIC_ICON
+// The type drawer's pull-out/pull-in. Open eases out (decelerates into place); close is the same motion in reverse — the
+// time-mirrored easing (reverse of a cubic-bezier(x1,y1,x2,y2) is cubic-bezier(1-x2,1-y2,1-x1,1-y1)) over the same duration.
+const DRAWER_MS = 260
+// The two motions are staggered, not simultaneous: the lagging one waits DRAWER_STAGGER (half the lead) so it begins
+// midway through the other. Open: the pill expands horizontally first, the drawer starts growing out of it halfway through.
+// Close reverses the order: the drawer retracts first, the pill starts contracting halfway through. Either way the whole
+// gesture runs for DRAWER_TOTAL (the lead's full run plus the lag's head start).
+const DRAWER_STAGGER = 130
+const DRAWER_TOTAL = DRAWER_MS + DRAWER_STAGGER
+const DRAWER_EASE_OPEN = "cubic-bezier(.22, .61, .36, 1)"
+const DRAWER_EASE_CLOSE = "cubic-bezier(.64, 0, .78, .39)"
+// How long the whole row-band (and the category selector riding it) takes to slide across — off-screen on a new-row commit,
+// or in from the left on opening an element's editor. A deliberate, unhurried sweep.
+const ROW_SLIDE_MS = 560
+const ROW_SLIDE_EASE = "cubic-bezier(.4, 0, .2, 1)"
+
+// A span holding a type's icon, in currentColor so it takes the colour of whatever it sits in
+function iconEl(fn) {
+  const span = el("span", "tl__type-icon")
+  span.setAttribute("aria-hidden", "true")
+  span.innerHTML = `<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${typeIconSVG(fn)}</svg>`
+  return span
+}
+
 // What the timeline offers to do to a lane's object at a moment (editor_controller openAddMenu): bring it in when it
 // isn't on screen then, or change, point at or take it out when it is. Each is a manim call, fn(n, …) or
 // n.animate.method(…), whose arguments (editor/args) are offered once it's picked, init the ones written to begin with.
@@ -1300,7 +1365,18 @@ export default class extends Controller {
   // A lane's name in the column: the name alone, and the line it's made on when hovered
   // A thing no variable holds (a copy TransformFromCopy makes) has no name to rename or animate: a click shows its line
   nameButton({ name, line, unnamed, clips }) {
-    const b = el("button", `tl__name${unnamed ? " tl__name--unnamed" : ""}`, name)
+    const b = el("button", `tl__name${unnamed ? " tl__name--unnamed" : ""}`)
+    // The label is a type-icon (for a named row: its constructor says which) then the name. An unnamed row — a copy no
+    // variable holds — keeps the name alone, in italic. (The icon follows the label's colour, drawn in currentColor.)
+    // Clicking the type-icon turns the element into the object selector (openObjectEditor) rather than renaming it.
+    if (!unnamed) {
+      const icon = iconEl(this.madeOf({ name, line })?.fn)
+      icon.classList.add("tl__name-typeicon")
+      icon.addEventListener("pointerdown", e => e.stopPropagation(), true) // don't start a names drag/scrub
+      icon.addEventListener("click", e => { if (this.openObjectEditor(b)) { e.stopImmediatePropagation(); e.preventDefault() } }, true)
+      b.append(icon)
+    }
+    b.append(el("span", "tl__name-text", name))
     b.title = unnamed ? `${name} · first on line ${line}. Give it a name in the code to animate it here.` : `${name} · line ${line}`
     // Made and then never used: nothing can put it on screen (an empty row is otherwise often a Transform's target,
     // which is seen, under the thing it turns from)
@@ -1349,6 +1425,9 @@ export default class extends Controller {
   }
 
   renderTimeline() {
+    // The category-selector's provisional rows live in the lanes/names columns but aren't real laneData; a rebuild's
+    // replaceChildren would wipe them mid-pick. Hold off (timelineDirty stays set) and rebuild once the pick closes.
+    if (this.picking) return
     this.timelineDirty = false
     // (drawn afresh, from this code: nothing moved or taken out yet. backToDrawn, an undo back to it)
     this.drawnCode = this.store?.code ?? null
@@ -1734,10 +1813,15 @@ export default class extends Controller {
       .map(c => ({ lane: c.lane, start: c.start }))
     if (!members.length) return
     const span = Math.max(1, g.end - g.start)
-    const gap = Math.min(80, 640 / members.length) // ms between neighbours, at the least (all within ~2/3 s)
+    // The whole strum resolves within about twice a normal clip flash: squeeze the stagger into roughly half a flash so
+    // the last member fires by ~SPREAD and, with its own flash tail (FLASH_MS, .clip--answer in app.css), the ripple is
+    // over by ~2× a flash. Keeps LaggedStart/Succession a quick ripple rather than a slow sweep.
+    const FLASH_MS = 550 // keep in sync with .clip--answer in app.css
+    const SPREAD = FLASH_MS * 0.6 // ~330ms from first flash to last
+    const gap = Math.min(30, SPREAD / members.length) // ms between neighbours, at the least
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
     members.forEach((m, i) => {
-      const when = Math.max(i * gap, ((m.start - g.start) / span) * 640) // as staggered as it plays, compressed
+      const when = Math.max(i * gap, ((m.start - g.start) / span) * SPREAD) // as staggered as it plays, compressed
       this.cascadeTimers.push(setTimeout(() => {
         const c = this.clipEls?.find(c => inside(c) && c.lane === m.lane && c.start === m.start)
         if (!c) return
@@ -1909,6 +1993,7 @@ export default class extends Controller {
   // nothing moves). Hidden until you point at a name, when the two around it show; while a name is being renamed its
   // two stand a little apart, bigger and brighter. Drawn again when the rows change.
   placePluses() {
+    if (this.picking) return // the category-selector is up in place of the +s; they come back when it closes
     const names = this.laneNamesTarget
     names.querySelectorAll(":scope > .tl__gap").forEach(g => g.remove())
     const rows = [...names.querySelectorAll(":scope > .tl__name")]
@@ -1923,10 +2008,13 @@ export default class extends Controller {
       const gap = el("button", "tl__gap") // a heavy plus, drawn in CSS so it sits dead centre (app.css)
       gap.type = "button"
       gap.style.top = `${y}px`
+      // Pin it to the centre of the column's BASE width, not left:50% — else hovering a name widens the column (--names) and
+      // the + drifts right with the moving 50%. A fixed px keeps it put while the row expands. (translate(-50%) still centres.)
+      gap.style.left = `${(this.stacked ? 84 : 120) / 2}px`
       gap.title = "Add something here"
       const name = r => r?.dataset.editorNameParam ?? r?.value
       gap.setAttribute("aria-label", above ? `Add something after ${name(above)}` : `Add something before ${name(below)}`)
-      gap.addEventListener("click", e => { e.stopPropagation(); this.openInsertMenu(j, gap) })
+      gap.addEventListener("click", e => { e.stopPropagation(); this.openCategorySelector(j, gap) })
       names.append(gap)
     }
   }
@@ -2227,6 +2315,839 @@ export default class extends Controller {
     setTimeout(() => { this.menuAnchor = null }) // after the click that closed it, so that click doesn't reopen it
   }
 
+  // ---------------------------------------------------------------------------
+  // Making a row: the category-selector. Clicking a "+" between names opens a new row where it was, holding the five
+  // categories (Shapes, Lines, …) laid across the lanes track — spatially tied to the timeline, so it scrolls with it
+  // and its leftmost category sits at the timeline's left edge wherever it's scrolled. Hovering a category's text
+  // reveals its pill; clicking the pill opens the type-selector (the column of that category's types). The row and the
+  // categories are provisional — not a real lane (no laneData) — so while they're up, the handlers that pair rows with
+  // laneData by index (fold, peek, spot) are held off by this.picking.
+  // ---------------------------------------------------------------------------
+  openCategorySelector(at, anchorEl) {
+    if (this.picking?.committing) return // a new-row commit is playing — don't tear it down
+    const same = this.picking?.anchor === anchorEl
+    this.closeCategorySelector(true)
+    // one interface at a time
+    this.closeInsertMenu(true)
+    this.closeAddMenu(true)
+    this.closeEditMenu(true)
+    this.closeMakeMenu(true)
+    if (same) return // its + again: just closes
+
+    // The row goes in both columns where the + was. The +s step aside (placePluses, held off while picking, puts them back on close).
+    this.laneNamesTarget.querySelectorAll(":scope > .tl__gap").forEach(g => g.remove())
+    const nameRow = el("div", "tl__newrow-name")
+    const laneRow = el("div", "tl__lane tl__lane--newrow")
+    this.laneNamesTarget.insertBefore(nameRow, this.laneNamesTarget.children[at] ?? null)
+    this.lanesTarget.insertBefore(laneRow, this.lanesTarget.children[at] ?? null)
+
+    // The categories, laid across from the new row's left edge in the object-selector column. Portalled to .app and fixed
+    // (startPickingPlacement keeps it glued to the row as the timeline scrolls) so it clears the names/body scroll clips
+    // and the code pane's stacking context.
+    const catsel = this.buildCatsel()
+    this.element.append(catsel)
+
+    this.picking = { mode: "new", at, anchor: anchorEl, nameRow, laneRow, rowEl: nameRow, catsel, cats: catsel._cats, catselW0: catsel.offsetWidth }
+    this.startPickingPlacement()
+    const cats = catsel._cats
+    anchorEl.classList.add("tl__gap--open")
+    this.element.classList.add("app--picking")
+
+    // The row grows in; the categories float in from the left, a touch staggered
+    growIn(nameRow, laneRow)
+    if (!still()) cats.forEach((cat, i) => cat.animate(
+      [{ opacity: 0, transform: "translateX(-10px)" }, { opacity: 1, transform: "none" }],
+      { duration: 260, delay: 60 + i * 45, easing: "cubic-bezier(.2, .7, .3, 1)", fill: "backwards" }))
+    sound("soft", s => s.arrive())
+
+    this.armCatselKeys(catsel, cats)
+    this.armPickingOutside()
+    cats[0]?.focus({ preventScroll: true })
+  }
+
+  // Each category's button: a pill behind its text (revealed on hover/focus). Built detached so it can be portalled.
+  // Returns the catsel with its buttons on `._cats`. `order` lets the edit flow put an element's own category first.
+  buildCatsel(order = INSERTABLE) {
+    const catsel = el("div", "tl__catsel")
+    const cats = order.filter(Boolean).map(([category]) => {
+      // A div (role=button), not a <button>, because when its drawer opens its type rows (role=menuitem buttons) become
+      // descendants of it — and a <button> may not contain interactive descendants. activateCatKey handles Enter/Space.
+      const cat = el("div", "tl__catsel-cat")
+      cat.setAttribute("role", "button")
+      cat.tabIndex = 0
+      cat.dataset.category = category
+      cat.setAttribute("aria-label", `${category}: choose a type to add`)
+      cat.setAttribute("aria-haspopup", "menu")
+      const pill = el("span", "tl__pill")
+      pill.append(el("span", "tl__category-label", category))
+      cat.append(pill)
+      cat.addEventListener("click", e => { e.stopPropagation(); this.openTypeSelector(category, cat) })
+      catsel.append(cat)
+      return cat
+    })
+    catsel._cats = cats
+    this.armCatselScroll(catsel)
+    return catsel
+  }
+
+  // The selector is a fixed overlay, so it isn't inside the timeline's scroll container — but it should feel attached to the
+  // timeline: a wheel or a drag ON it (the categories or the open drawer, which bubble here) scrolls the timeline sideways,
+  // and placePicking then re-glues the selector to its spot. Mirrors the ruler's wheel + the names column's drag-to-scroll.
+  armCatselScroll(catsel) {
+    catsel.addEventListener("wheel", e => {
+      if (!this.picking || this.picking.committing || e.ctrlKey || e.metaKey) return
+      const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
+      if (!d) return
+      e.preventDefault()
+      this.scrollTimelineBy(d * (e.deltaMode === 1 ? 16 : 1), 0)
+    }, { passive: false })
+    catsel.addEventListener("pointerdown", e => {
+      if (e.button !== 0 || !this.picking || this.picking.committing) return
+      const body = this.tlBodyTarget
+      if (body.scrollWidth - body.clientWidth <= 1) return // nothing to scroll sideways
+      const x0 = e.clientX
+      let lastX = x0, dragging = false
+      const move = ev => {
+        if (!dragging && Math.abs(ev.clientX - x0) < 5) return // a small move is still a click (open a category/type)
+        if (!dragging) { dragging = true; try { catsel.setPointerCapture(ev.pointerId) } catch {} }
+        const dx = lastX - ev.clientX
+        lastX = ev.clientX
+        if (dx) this.scrollTimelineBy(dx, 0)
+      }
+      const up = () => {
+        catsel.removeEventListener("pointermove", move)
+        catsel.removeEventListener("pointerup", up)
+        catsel.removeEventListener("pointercancel", up)
+        if (dragging) { // swallow the click the drag would otherwise fire on a category/type
+          const swallow = ce => { ce.stopPropagation(); ce.preventDefault(); catsel.removeEventListener("click", swallow, true) }
+          catsel.addEventListener("click", swallow, true)
+          setTimeout(() => catsel.removeEventListener("click", swallow, true), 0)
+        }
+      }
+      catsel.addEventListener("pointermove", move)
+      catsel.addEventListener("pointerup", up)
+      catsel.addEventListener("pointercancel", up)
+    })
+  }
+
+  // Keyboard on the (portalled) category selector: ← → walk the categories; ↓ opens the focused one and drops into its
+  // types; Escape closes the open drawer first, then the whole thing. (A drawer's own keys are handled on it, and stop here.)
+  armCatselKeys(catsel, cats) {
+    catsel.addEventListener("keydown", e => {
+      if (this.picking?.committing) return // the commit choreography is playing — ignore keys
+      if (e.key === "Escape") {
+        e.preventDefault(); e.stopPropagation(); sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
+        return this.picking?.typesel ? this.closeTypeSelector() : this.closeCategorySelector()
+      }
+      const cat = cats.find(c => c === document.activeElement)
+      if ((e.key === "Enter" || e.key === " ") && cat) { // the category is a div (role=button): activate it ourselves
+        e.preventDefault(); e.stopPropagation()
+        return this.openTypeSelector(cat.dataset.category, cat)
+      }
+      if (e.key === "ArrowDown" && cat) {
+        e.preventDefault(); e.stopPropagation()
+        if (!(this.picking?.typesel && this.picking.catEl === cat)) this.openTypeSelector(cat.dataset.category, cat)
+        return this.picking?.opts?.[0]?.focus({ preventScroll: true }) // drop onto the first type
+      }
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
+      if (!step) return
+      e.preventDefault(); e.stopPropagation()
+      const i = cats.indexOf(document.activeElement)
+      cats[Math.min(cats.length - 1, Math.max(0, (i < 0 ? 0 : i) + step))]?.focus({ preventScroll: true })
+    })
+  }
+
+  // A press anywhere but on the row, its +, the category selector, the drawer, or the docked inspector dismisses — but one
+  // step at a time: if a drawer is open it closes just the drawer (back to the categories); only with no drawer open does
+  // the whole category selector close. (Mirrors Escape, which also steps the drawer off first.)
+  armPickingOutside() {
+    this.pickingOutside = ev => {
+      const p = this.picking
+      if (!p || p.committing) return
+      if (p.rowEl?.contains(ev.target) || p.laneRow?.contains(ev.target) || ev.target === p.anchor) return
+      if (p.catsel?.contains(ev.target) || p.typesel?.contains(ev.target) || p.argMenu?.contains(ev.target)) return
+      if (p.typesel) this.closeTypeSelector()
+      else this.closeCategorySelector()
+    }
+    document.addEventListener("pointerdown", this.pickingOutside, true)
+  }
+
+  // Keep the portalled category selector (and the open drawer) glued to the row's live position as the timeline scrolls
+  // or resizes (docking the inspector reflows the timeline, moving the row; so does a track resize).
+  startPickingPlacement() {
+    const p = this.picking
+    if (!p) return
+    const place = () => this.placePicking()
+    this.placePickingFn = place
+    place()
+    this.tlBodyTarget.addEventListener("scroll", place, { passive: true })
+    window.addEventListener("resize", place)
+    const ro = new ResizeObserver(place)
+    ro.observe(this.tlBodyTarget)
+    p.placeRO = ro
+    // Constrain (don't forbid) the timeline's vertical scroll while the selector is open, so it can't be scrolled out of
+    // view: overflowY:hidden stops native/trackpad scroll from bypassing us, and the custom wheel handlers route their dy
+    // through clampPickingDy, which limits a scroll to the range that keeps the selector's row within the band. So the user
+    // can still scroll vertically, just not past where the selector would leave view. Horizontal scroll works and the
+    // selector rides it (placePicking). closeCategorySelector restores overflowY.
+    this.tlBodyTarget.style.overflowY = "hidden"
+  }
+
+  // The row the selector hangs off: the provisional new row, or the existing object element being edited.
+  pickingRowRect() {
+    const r = this.picking?.rowEl?.getBoundingClientRect()
+    return r && r.width ? r : null
+  }
+
+  // Position the category selector horizontally centred on screen (its five categories as one centred row) and vertically
+  // at the object element's row. The open drawer needs no separate placement — it's a child of the category button (its
+  // pill is the drawer's header), so it rides with the selector for free. The centred-left is from the natural five-pill
+  // width (catselW0, captured before any pill widened) so opening a drawer doesn't shove the whole row sideways.
+  placePicking() {
+    const p = this.picking
+    if (!p) return
+    const r = this.pickingRowRect()
+    if (!r) return
+    const w0 = p.catselW0 || p.catsel.offsetWidth
+    const centered = Math.round((window.innerWidth - w0) / 2)
+    // The selector is portalled + fixed (it has to clear the timeline's overflow clips and the code pane's stacking
+    // context), so it isn't carried by the timeline's own scroll — we re-glue it here. It opens centred, then rides the
+    // timeline's HORIZONTAL scroll so it stays stuck to the timeline as if part of it. Only the open-time scroll position
+    // is frozen (anchorScroll); `centered` is recomputed live so a window resize still re-centres it while the scroll
+    // offset keeps riding. Vertical stays on the row (vertical scroll is held while picking so it can't leave view).
+    if (p.anchorScroll == null) p.anchorScroll = this.tlBodyTarget.scrollLeft
+    const left = centered - (this.tlBodyTarget.scrollLeft - p.anchorScroll)
+    p.catsel.style.left = `${Math.round(left)}px`
+    p.catsel.style.top = `${Math.round(r.top)}px` // vertical: the row (pill is centred in the row by its height)
+    if (p.cover) p.cover.style.top = `${Math.round(r.top)}px` // the editor-open band tracks the row's y too
+  }
+
+  // The type drawer IS the category button, opened: the clicked pill rises up out of the row and the category's label ends
+  // up at the TOP of a drawer, its types listed below it down to the row — one continuous surface that slides up as a rigid
+  // slab. The slab (its first row the category label, then the types) lives behind an overflow clip appended INSIDE the pill
+  // — so it's a child of the already-placed, portalled category selector and rides with it for free (no separate panel, no
+  // separate placement). While open the pill is an invisible, widened spacer: it keeps the categories to its right pushed
+  // aside, and the risen slab covers it. Hovering a type lights it blue, names its arguments in the inspector, and ghosts
+  // the code that would be written. (The commit — reverse, slide, write — is handled in commitNewType.)
+  openTypeSelector(category, catEl, { park = null } = {}) {
+    const p = this.picking
+    if (!p || p.committing) return
+    if (p.catEl === catEl && p.typesel) return this.closeTypeSelector() // its pill again: close the drawer
+    // Opening a category while another drawer is already open: animate that one shut (it rides its own deferred restore) so
+    // the close transition actually plays as the new drawer opens, instead of the old instant teardown. With nothing open,
+    // just settle any still-pending deferred close before reusing a pill.
+    if (p.typesel) this.closeTypeSelector(false)
+    else this.flushTypeselClose()
+    p.category = category
+    p.catEl = catEl
+    p.argValues = {}
+    p.cats.forEach(c => c.classList.toggle("tl__catsel-cat--open", c === catEl))
+    const catPill = catEl.querySelector(".tl__pill")
+    p.catPill = catPill
+    catEl.setAttribute("aria-expanded", "true")
+
+    const items = INSERTABLE.find(([c]) => c === category)?.[1] ?? []
+    const body = el("div", "tl__typesel-body")   // the overflow clip, anchored with its bottom at the row
+    const inner = el("div", "tl__typesel-inner") // the rigid slab (label on top, then types) that slides up
+    inner.setAttribute("role", "menu")
+    inner.setAttribute("aria-label", `${category}: pick a type`)
+    // The category label is the drawer's top row — the pill risen to the top. (It's decorative; the focusable handle is the
+    // catEl spacer behind it, and clicking it bubbles to catEl, which toggles the drawer shut.)
+    const head = el("div", "tl__typesel-opt tl__typesel-head")
+    head.append(el("span", "tl__typesel-label", category))
+    const opts = items.map((item) => {
+      const [label, base, code] = item
+      const fn = code.match(/^\s*([A-Za-z_]\w*)/)?.[1] ?? label
+      const b = el("button", "tl__typesel-opt")
+      b.type = "button"
+      b.setAttribute("role", "menuitem")
+      b.dataset.base = base
+      b.append(iconEl(fn), el("span", "tl__typesel-label", label))
+      b._item = item // so the first-move handler (below) can re-run hover for whatever row the cursor woke over
+      b.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") this.hoverType(item, b) })
+      b.addEventListener("focus", () => { this.wakeDrawer(); this.hoverType(item, b) }) // keyboard focus is intentional: wake
+      b.addEventListener("click", e => { e.stopPropagation(); this.chooseType(item, b) })
+      return b
+    })
+    inner.append(head, ...opts)
+    body.append(inner)
+    catPill.append(body) // the drawer is part of the pill: the button opened
+    p.typesel = body
+    p.typeselBody = inner
+    p.opts = opts
+    p.head = catEl
+    p.headRow = head
+    // The drawer's resting selection is the category label itself — i.e. no type picked yet — UNLESS the edit flow is parking
+    // an element's current type here (park=its base): then that type is the selection, shown in the pill, and the label is not.
+    const chosenOpt = park != null ? opts.find(o => o.dataset.base === park) : null
+    if (chosenOpt) { chosenOpt.classList.add("tl__typesel-opt--chosen"); p.current = chosenOpt }
+    else head.classList.add("tl__typesel-opt--chosen")
+
+    // Calm until the user moves: a type must not light up (or preview) just because the drawer opened under a still cursor.
+    // The hover highlight is gated in CSS on --calm, and hoverType bails while calm; the first pointer move AFTER the drawer
+    // is fully open (openSettled) clears it and highlights whatever the cursor is now over. Keyboard focus wakes it directly.
+    p.calm = true
+    p.openSettled = false
+    body.classList.add("tl__typesel-body--calm")
+    if (still()) p.openSettled = true
+    else p.calmTimer = setTimeout(() => { if (this.picking === p) p.openSettled = true }, DRAWER_TOTAL)
+    body.addEventListener("pointermove", e => {
+      if (e.pointerType && e.pointerType !== "mouse") return
+      if (!p.openSettled || !p.calm) return
+      this.wakeDrawer()
+      const opt = e.target.closest?.(".tl__typesel-opt")
+      if (opt && opt._item) this.hoverType(opt._item, opt)
+    })
+
+    // Pointer off the drawer back onto the timeline: the selection slides back to its resting state (the current type in
+    // edit mode, else nothing) — unless it's gone into the inspector to tweak the type's options, where the type stays active.
+    body.addEventListener("pointerleave", e => {
+      if (e.pointerType !== "mouse" || p.argMenu?.contains(e.relatedTarget)) return
+      this.restoreCategories()
+    })
+    // Keyboard inside the type list: ↑/↓ walk the rows (↑ off the top returns to the category handle, which toggles the
+    // drawer shut); ←/→ are swallowed (so they don't leak to the shortcut that steps the video frame). Escape bubbles to
+    // the category selector's handler; Enter on a type is its native button click.
+    body.addEventListener("keydown", e => {
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); return }
+      const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
+      if (!step) return
+      e.preventDefault(); e.stopPropagation()
+      const i = opts.indexOf(document.activeElement)
+      const next = (i < 0 ? -1 : i) + step
+      if (next < 0) return catEl.focus({ preventScroll: true }) // back up onto the category handle
+      opts[Math.min(opts.length - 1, next)]?.focus({ preventScroll: true })
+    })
+
+    // Widen the pill (the spacer) to the natural width of the widest row so the rows fit, pushing the categories to its
+    // right aside; the body is left:0/right:0 so it follows. Measure the rows' natural width with the slab free first.
+    const w0 = catPill.offsetWidth
+    p.pillW0 = w0
+    inner.style.width = "max-content"
+    const W = Math.max(w0, 184, Math.ceil(inner.offsetWidth)) // 184 keeps a slim category from looking cramped
+    inner.style.width = ""
+    const H = inner.offsetHeight
+    const headH = head.offsetHeight // the drawer collapses to just this (the label row) — the start/end height of the grow
+    p.headH = headH
+    body.style.height = `${H}px`
+    catPill.style.width = `${W}px`
+
+    // Which way does the drawer pull? It should rise UP so the label ends at the top — and the timeline sits in a fixed
+    // bottom band (vertical scroll locked, .app fixed, no window scroll) so there's room above (the drawer floats over the
+    // code pane). Only when there's genuinely more room below (a top row in a tall timeline) does it open downward instead,
+    // so it can't clip off-screen unreachable. Either way the label is the top row.
+    const pr = catPill.getBoundingClientRect()
+    const roomUp = pr.top, roomDown = window.innerHeight - pr.bottom
+    const down = roomUp < H + 12 && roomDown > roomUp
+    p.drawerUp = !down
+    body.classList.toggle("tl__typesel-body--down", down)
+
+    // The drawer pulls open in two staggered beats. First the pill widens (the spacer, pushing the categories to its right
+    // aside; the body is left:0/right:0 so it widens with it) — through this phase the body is only the label's height, so
+    // you see the category chip stretch horizontally. Then, halfway through that, the body grows from the label's height up
+    // to the full slab: the clip is anchored at the row (bottom:0 up / top:0 down) so the extra height opens AWAY from the
+    // row, the label riding to the top as the types are revealed below it. (closeTypeSelector plays this reversed.)
+    if (chosenOpt && !still()) {
+      // Edit flow: don't play the normal open. Leave the drawer COLLAPSED to the chosen type parked in the pill (the end
+      // state of a commit-close), ready for playCommitOpen to reverse the close and expand it. The pill is already at W (as a
+      // close leaves it), so no width beat — just the collapsed, parked slab.
+      p.fullH = H
+      p.parked = chosenOpt
+      const rowH = chosenOpt.offsetHeight || headH
+      body.style.height = `${rowH}px`
+      inner.style.transform = `translateY(${-chosenOpt.offsetTop}px)`
+      ;[head, ...opts].forEach(o => { if (o !== chosenOpt) [...o.children].forEach(c => { c.style.opacity = "0" }) }) // hide content only; row fills stay
+    } else if (!still()) {
+      catPill.animate([{ width: `${w0}px` }, { width: `${W}px` }], { duration: DRAWER_MS, easing: DRAWER_EASE_OPEN })
+      body.animate([{ height: `${headH}px` }, { height: `${H}px` }], { duration: DRAWER_MS, delay: DRAWER_STAGGER, easing: DRAWER_EASE_OPEN, fill: "backwards" })
+    }
+    // The hovered type's options dock into the inspector (below); its preview runs in the preview pane as you point.
+    this.openTypeInspector()
+    sound("soft", s => s.arrive())
+  }
+
+  // The hovered type's options (color, a shape's fill), docked into the inspector — the editor's always-there bar — as
+  // the same scrub-or-type chips the edit bars use (argPanel). The options are per-category, so the bar holds steady as
+  // you move between a category's types; each change re-previews the hovered type. (A category with no options shows a
+  // note.) The inspector's header names the type the pointer's on. Focus-steal is harmless here: the keyboard path
+  // re-focuses a drawer option right after this returns, and on the pointer path nothing in the drawer needs focus.
+  openTypeInspector() {
+    const p = this.picking
+    if (!p) return
+    const args = INSERT_ARGS[p.category] ?? []
+    const menu = this.menuShell(`${p.category} options`)
+    menu.settled = () => "Point at a type to preview it. What you set here is added to it."
+    const base = name => (name === "color" ? "BLUE" : name === "fill_opacity" ? "0.5" : null)
+    menu.say(menu.settled())
+    this.menuStage(menu, this.argPanel(menu, {
+      names: args,
+      get: name => p.argValues[name] ?? null,
+      set: (name, code) => { if (code == null) delete p.argValues[name]; else p.argValues[name] = code; this.previewType() },
+      base,
+      clearable: () => true,
+    }))
+    p.argMenu = menu
+    this.dockMenu(menu, () => this.closeTypeSelector())
+  }
+
+  // The blue on the hovered (or focused) type, its options named in the inspector's header, and its preview in the
+  // preview pane.
+  // Clear the drawer's just-opened "calm" state: from here on a type lights up on hover and previews. Called on the first
+  // pointer move after the drawer is fully open, and on keyboard focus of a type.
+  wakeDrawer() {
+    const p = this.picking
+    if (!p || !p.calm || p.committing) return
+    p.calm = false
+    p.typesel?.classList.remove("tl__typesel-body--calm")
+    if (p.calmTimer) { clearTimeout(p.calmTimer); p.calmTimer = null }
+  }
+
+  hoverType(item, b) {
+    const p = this.picking
+    if (!p || !p.typesel || p.calm || p.committing) return // calm/committing: no highlight/preview yet
+    p.hovered = item
+    // (the blue highlight on the hovered/focused type is CSS — :hover / :focus-visible; a chosen type keeps its --chosen look)
+    const [label, , , what] = item
+    p.argMenu?.say(`${label} — ${what}`)
+    this.previewType()
+  }
+
+  // No type active: nothing previewed, the inspector back to its resting prompt (the pointer left the drawer for the
+  // row). The "selected" look slides back to its resting row — the current type in edit mode, else the category label.
+  // The inspector itself stays docked — its options are the category's, not one type's.
+  restoreCategories() {
+    const p = this.picking
+    if (!p || p.committing) return
+    p.hovered = null
+    // nothing to toggle back: the hover/focus highlight is CSS, and the chosen/current type keeps its --chosen look
+    p.argMenu?.say(p.argMenu.settled())
+    this.endPreview()
+    this.editor?.showRange(null)
+  }
+
+  // Where the new row's statement goes in the code: after the row above the +, or first in construct() for the top.
+  // (The provisional rows aren't in nameEls, so the index still points at the real row above.)
+  pickAnchor() {
+    const at = this.picking?.at ?? 0
+    return at > 0 && this.nameEls[at - 1] ? { line: this.nameEls[at - 1].line, where: "after" } : { line: -1, where: "before" }
+  }
+
+  // The code a type writes, with whatever arguments the inspector has set folded in
+  typeCode(item) {
+    const p = this.picking
+    const args = (INSERT_ARGS[p.category] ?? []).filter(a => p.argValues[a] != null).map(a => `${a}=${p.argValues[a]}`)
+    return withArgs(item[2], args)
+  }
+
+  // Demonstrate the hovered type in the preview pane (and ghost it in the code). A made-but-unadded object draws
+  // nothing, so to actually show it we add it to the scene in the preview — it's only a preview; the commit writes the
+  // construction alone. The options set in the inspector are folded into the code it shows.
+  previewType() {
+    const p = this.picking
+    if (!p?.hovered || !this.editor) return
+    // Edit mode has no insertion point — previewing here would wrongly ADD a new default object at the scene's top rather
+    // than show the in-place type change the commit makes. Skip it (a true in-place preview would need a rewrite-preview API).
+    if (p.mode === "edit") return
+    const anchor = this.pickAnchor()
+    const name = this.uniqueName(p.hovered[1])
+    const plan = this.editor.planStatement(`${name} = ${this.typeCode(p.hovered)}\nself.add(${name})`, anchor.line, anchor.where)
+    if (plan) this.previewChange(plan)
+    else this.endPreview()
+  }
+
+  // A type picked: mark it chosen (the darker "this is it" look) and write it to the code. For a new row, insert a fresh
+  // statement where the + was and drop into renaming the name; for an existing element, rewrite its constructor in place.
+  chooseType(item, b) {
+    const p = this.picking
+    if (!p || !p.opts || p.committing) return // a commit is already underway: ignore a double-click
+    p.headRow?.classList.remove("tl__typesel-opt--chosen") // the selection moves off the category label onto the picked type
+    p.opts.forEach(o => o.classList.toggle("tl__typesel-opt--chosen", o === b))
+    if (p.mode === "edit") this.commitEditType(item)
+    else this.commitNewType(item)
+  }
+
+  // New row, with its commit choreography, staged in sequence:
+  //   1. every non-chosen drawer row fades to 0 opacity in a staggered cascade;
+  //   2. the drawer collapses, the chosen type riding DOWN to the category-selector row and held there (so it stays visible
+  //      once the drawer is fully closed), while the other categories fade out;
+  //   3. the whole row-band slides left off-screen — its right edge pill-rounded — revealing the real new row underneath,
+  //      which is written to the code and left focused for an immediate rename.
+  commitNewType(item) {
+    const p = this.picking
+    if (!p || p.committing) return
+    const at = p.at
+    const anchor = this.pickAnchor()
+    const code = this.typeCode(item) // reads p.category / p.argValues — before we tear the drawer down
+    const base = item[1]
+    const nameRow = p.nameRow, laneRow = p.laneRow, catsel = p.catsel
+    const chosen = p.opts?.find(o => o.classList.contains("tl__typesel-opt--chosen")) // the clicked type row
+    this.endPreview(false) // the insert itself runs the scene
+    const reveal = () => { if (this.picking === p) this.revealNewRow({ base, code }, at, anchor, nameRow, laneRow, catsel) }
+    if (!p.typesel || !chosen || still()) { this.closeTypeSelector(true); reveal(); return } // reduced motion / no drawer
+    this.beginCommit(p) // lock out further interaction for the commit's duration, undock the inspector
+    this.playCommitClose(p, chosen, reveal)
+  }
+
+  // Shared start-of-commit: freeze interaction (p.committing is checked by every path that could tear the picking down or
+  // mutate the drawer) and undock the type inspector. Used by both commitNewType and commitEditType.
+  beginCommit(p) {
+    p.committing = true
+    p.parked = null // so a still-pending edit-open expand() (the ROW_SLIDE_MS timer) can't reverse-expand the drawer mid-commit
+    document.removeEventListener("pointerdown", this.pickingOutside, true)
+    if (p.argMenu) { this.undockMenu(p.argMenu); p.argMenu = null }
+  }
+
+  // The shared closing choreography for a commit (new row OR existing element), in sequence/overlap:
+  //   1. the non-chosen DRAWER rows cascade-fade to 0 (staggered, top to bottom);
+  //   2. the drawer collapses, the chosen type riding DOWN to the category-selector row and held there;
+  //   and, OVERLAPPING the whole close (offset by CROSS_LEAD so the two read as related-but-distinct beats), the rest of the
+  //   category selector — the non-open category pills — fades out as its own staggered group.
+  // Calls done() once the slowest of these finishes (then the caller slides the band off to reveal the row).
+  playCommitClose(p, chosen, done) {
+    const body = p.typesel, inner = p.typeselBody, catPill = p.catPill
+    // Step 1: cascade every non-chosen DRAWER row (the category label head + the other types), top to bottom, to 0 opacity.
+    // Fade only each row's CONTENT (its icon + label), never the row's own background: the darker row fills stay solid as the
+    // slab collapses over them, so the cascade reads as the text/icons clearing from a wall of rows, not the rows dissolving.
+    const fading = [p.headRow, ...(p.opts || [])].filter(el => el && el !== chosen)
+    const FADE_MS = 150, FADE_STAGGER = 45
+    fading.forEach((el, i) => [...el.children].forEach(c => c.animate(
+      [{ opacity: 1 }, { opacity: 0 }],
+      { duration: FADE_MS, delay: i * FADE_STAGGER, easing: "ease", fill: "forwards" })))
+    const step1 = FADE_MS + Math.max(0, fading.length - 1) * FADE_STAGGER
+
+    // Step 2: collapse the body to one row and slide the slab up by the chosen row's offset so the chosen row lands in the
+    // (bottom-anchored) window — it rides down to the category-selector row and is held there. The pill keeps its open width
+    // so the chosen label stays readable.
+    const H = body.offsetHeight
+    const rowH = chosen.offsetHeight || p.headH || 26
+    const parkY = chosen.offsetTop // chosen row's top within the slab — translate the slab up by this to bring it to the window
+    body.getAnimations().forEach(a => a.cancel()) // the open height anim, if still mid-flight (the fades are on descendants)
+    if (catPill) catPill.getAnimations().forEach(a => a.cancel())
+    body.style.height = `${H}px`
+    body.animate([{ height: `${H}px` }, { height: `${rowH}px` }], { duration: DRAWER_MS, delay: step1, easing: DRAWER_EASE_CLOSE, fill: "forwards" })
+    inner.animate([{ transform: "translateY(0)" }, { transform: `translateY(${-parkY}px)` }], { duration: DRAWER_MS, delay: step1, easing: DRAWER_EASE_CLOSE, fill: "forwards" })
+    const closeEnd = step1 + DRAWER_MS
+
+    // The other category-selector content fades out as its OWN staggered group, OVERLAPPING the drawer close (the type
+    // selector drawer) above by 50%: the group begins at the drawer close's midpoint, so the two share their back/front halves.
+    // The open category (holding the chosen type) is left alone; it rides off in the slide.
+    const others = (p.cats || []).filter(c => !c.classList.contains("tl__catsel-cat--open"))
+    const CROSS_LEAD = Math.round(closeEnd * 0.5), CAT_FADE_MS = 160, CAT_STAGGER = 55
+    others.forEach((c, i) => c.animate(
+      [{ opacity: 1 }, { opacity: 0 }],
+      { duration: CAT_FADE_MS, delay: CROSS_LEAD + i * CAT_STAGGER, easing: "ease", fill: "forwards" }))
+    const catEnd = CROSS_LEAD + Math.max(0, others.length - 1) * CAT_STAGGER + CAT_FADE_MS
+
+    setTimeout(() => { if (this.picking === p) done() }, Math.max(closeEnd, catEnd))
+  }
+
+  // The REVERSE of playCommitClose: expand a drawer that openTypeSelector left parked (collapsed to the element's current
+  // type sitting in the pill — see the `park` branch). The slab grows back out of the parked row, the chosen type riding UP to
+  // its slot; the other drawer rows fade back in (reverse cascade) once the slab is open; and the other category pills fade
+  // back in as their own group, overlapping the slab open by 50% (mirroring the close). Used by the edit-open choreography.
+  playCommitOpen(p) {
+    const body = p.typesel, inner = p.typeselBody, chosen = p.parked
+    if (!body || !inner || !chosen) return
+    const H = p.fullH ?? body.offsetHeight
+    const rowH = chosen.offsetHeight || p.headH || 26
+    const parkY = chosen.offsetTop
+    const fading = [p.headRow, ...(p.opts || [])].filter(el => el && el !== chosen)
+    const FADE_MS = 150, FADE_STAGGER = 45
+    // Clear the parked inline state → the final open state, then animate from the parked geometry up to it.
+    body.style.height = `${H}px`
+    inner.style.transform = ""
+    fading.forEach(el => [...el.children].forEach(c => { c.style.opacity = "" }))
+    body.animate([{ height: `${rowH}px` }, { height: `${H}px` }], { duration: DRAWER_MS, easing: DRAWER_EASE_OPEN })
+    inner.animate([{ transform: `translateY(${-parkY}px)` }, { transform: "translateY(0)" }], { duration: DRAWER_MS, easing: DRAWER_EASE_OPEN })
+    // The other rows fade back in after the slab has opened — only their content (icon + label), mirroring the close's cascade,
+    // which clears each row's text/icons while the row's own background stays solid.
+    fading.forEach((el, i) => [...el.children].forEach(c => c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, delay: DRAWER_MS + i * FADE_STAGGER, easing: "ease", fill: "backwards" })))
+    // The other category pills fade back in as their own group, overlapping the slab open by 50% (the close's mirror).
+    const others = (p.cats || []).filter(c => !c.classList.contains("tl__catsel-cat--open"))
+    const CROSS_LEAD = Math.round(DRAWER_MS * 0.5), CAT_FADE_MS = 160, CAT_STAGGER = 55
+    others.forEach((c, i) => {
+      c.style.opacity = ""
+      c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: CAT_FADE_MS, delay: CROSS_LEAD + i * CAT_STAGGER, easing: "ease", fill: "backwards" })
+    })
+    p.parked = null
+  }
+
+  // Step 3 of the new-row commit: write the code + build the real row in the band's slot, then slide the whole row-band off
+  // to the left to reveal it — the category selector (now showing only the held chosen type) riding off with it, its right
+  // edge pill-rounded. Tears the picking shell down itself (it does NOT go through closeCategorySelector — the band/catsel
+  // are kept and animated out here).
+  revealNewRow({ base, code }, at, anchor, nameRow, laneRow, catsel) {
+    const p = this.picking
+    this.flushTypeselClose() // settle any deferred restore now, so it can't steal focus from the rename below
+    document.removeEventListener("pointerdown", this.pickingOutside, true)
+    this.stopPickingPlacement(p) // stop tracking the row's position; we animate the band/catsel out here
+    this.tlBodyTarget.style.overflowY = ""
+    this.element.classList.remove("app--picking")
+    p?.anchor?.classList.remove("tl__gap--open")
+    this.picking = null
+    this.editor?.showPreview(null); this.editor?.showRange(null)
+
+    // swap the provisional band for the real row (same slot, same height; synchronous so there's no paint between)
+    nameRow.remove(); laneRow.remove()
+    const button = this.insertThing({ base, code }, at, anchor, { animate: still() })
+    if (!button) { catsel?.remove(); this.placePluses(); return } // insert failed: still bring the +s back around the real rows
+    if (still()) { catsel?.remove(); return } // reduced motion: no slide, the row is just there
+
+    // an opaque cover over the row (the band, styled from --tl-surface, right edge pill-rounded), slid off to the left with
+    // the category selector to reveal the row beneath it
+    const br = button.getBoundingClientRect()
+    const surface = getComputedStyle(this.tlFrameTarget).getPropertyValue("--tl-surface").trim()
+    const cover = this.rowCover(br, surface)
+    this.element.append(cover)
+    const dist = window.innerWidth
+    const slide = cover.animate([{ transform: "translateX(0)" }, { transform: `translateX(${-dist}px)` }], { duration: ROW_SLIDE_MS, easing: ROW_SLIDE_EASE, fill: "forwards" })
+    catsel?.animate([{ transform: "translateX(0)" }, { transform: `translateX(${-dist}px)` }], { duration: ROW_SLIDE_MS, easing: ROW_SLIDE_EASE, fill: "forwards" })
+    const done = () => { cover.remove(); catsel?.remove() }
+    slide.onfinish = done
+    slide.oncancel = done
+    sound("soft", s => s.arrive())
+  }
+
+  // The opaque row-band cover: portalled + fixed, spanning the screen width at the row's y, filled like the band, its right
+  // edge pill-rounded (CSS). Used by the new-row commit (slides off left) and the editor open (slides in from the left).
+  rowCover(rect, surface) {
+    const cover = el("div", "tl__rowwipe")
+    cover.style.top = `${Math.round(rect.top)}px`
+    cover.style.height = `${Math.round(rect.height)}px`
+    if (surface) cover.style.background = surface
+    return cover
+  }
+
+  // Drop the placement listeners (scroll / resize / ResizeObserver) that keep the portalled selector glued to its row.
+  stopPickingPlacement(p = this.picking) {
+    if (this.placePickingFn) {
+      this.tlBodyTarget.removeEventListener("scroll", this.placePickingFn)
+      window.removeEventListener("resize", this.placePickingFn)
+      this.placePickingFn = null
+    }
+    if (p?.placeRO) { p.placeRO.disconnect(); p.placeRO = null }
+  }
+
+  // Editing an element: rewrite just its constructor call — keeping the variable name and any chained .move_to(...) etc. —
+  // to the chosen type, in one undoable edit. Re-picking the element's current type is a no-op (its args are left intact);
+  // switching type carries over the styling args the new type also understands (color, fill) so they aren't silently lost
+  // (type-specific args like a Circle's radius are dropped, since the new type may not accept them). The next bake redraws
+  // the row's type-icon from the new code.
+  commitEditType(item) {
+    const p = this.picking
+    if (!p || p.committing) return
+    const line = p.editLine, name = p.editName
+    const made = this.editor?.madeAt(line, name)
+    const newFn = item[2].match(/^\s*([A-Za-z_]\w*)/)?.[1]
+    p.argValues ??= {}
+    for (const a of made?.args?.items ?? []) { // carry over color/fill/… the new type also takes, unless already set in the inspector
+      if (a.name && (INSERT_ARGS[p.category] ?? []).includes(a.name) && p.argValues[a.name] == null) p.argValues[a.name] = a.text
+    }
+    const newCode = this.typeCode(item) // reads p.category / p.argValues — before teardown
+    const sameType = !!made && made.fn === newFn
+    const chosen = p.opts?.find(o => o.classList.contains("tl__typesel-opt--chosen"))
+    const cover = p.cover, catsel = p.catsel
+    // Re-picking the current type is a no-op on the code (its exact args + chained methods are kept); otherwise rewrite just
+    // the constructor call in place, in one undoable edit. The next bake redraws the row's type-icon from the new code.
+    const applyEdit = () => {
+      if (sameType || !made?.base || !this.editor) return false
+      this.editor.change({ from: made.base.from, to: made.base.to, insert: newCode })
+      this.timelineDirty = true
+      return true
+    }
+    // Same closing choreography as a new row (cascade-fade, collapse holding the chosen type, categories fade), then the band
+    // slides off to reveal the element — now rewritten to the chosen type.
+    const reveal = () => { if (this.picking === p) this.revealEditedRow(p, applyEdit, cover, catsel) }
+    if (!p.typesel || !chosen || still()) { this.closeCategorySelector(true); if (applyEdit()) sound("soft", s => s.arrive()); return }
+    this.beginCommit(p)
+    this.playCommitClose(p, chosen, reveal)
+  }
+
+  // The edit equivalent of revealNewRow: tear the picking shell down, rewrite the element's constructor in place, then slide
+  // the band (and the category selector riding it) off to reveal the element — now the chosen type. No provisional row to
+  // swap: the real element is already there, under the band.
+  revealEditedRow(p, applyEdit, cover, catsel) {
+    this.flushTypeselClose()
+    document.removeEventListener("pointerdown", this.pickingOutside, true)
+    this.stopPickingPlacement(p)
+    this.tlBodyTarget.style.overflowY = ""
+    this.element.classList.remove("app--picking")
+    p?.anchorRow?.classList.remove("tl__name--editing")
+    this.picking = null
+    this.editor?.showPreview(null); this.editor?.showRange(null)
+    applyEdit() // rewrite the constructor; the element under the band becomes the chosen type
+    if (!cover) { catsel?.remove(); return } // opened without the slide-in band (reduced motion): nothing to slide off
+    const dist = window.innerWidth
+    const slide = cover.animate([{ transform: "translateX(0)" }, { transform: `translateX(${-dist}px)` }], { duration: ROW_SLIDE_MS, easing: ROW_SLIDE_EASE, fill: "forwards" })
+    catsel?.animate([{ transform: "translateX(0)" }, { transform: `translateX(${-dist}px)` }], { duration: ROW_SLIDE_MS, easing: ROW_SLIDE_EASE, fill: "forwards" })
+    const done = () => { cover.remove(); catsel?.remove() }
+    slide.onfinish = done
+    slide.oncancel = done
+    sound("soft", s => s.arrive())
+  }
+
+  // Run (and clear) a deferred close's pending restore right now, if one is in flight. Called before reusing the pill
+  // (openTypeSelector) or tearing the whole selector down, so a stale 180ms timer can't later collapse a reopened drawer.
+  flushTypeselClose() {
+    if (this.typeselCloseTimer == null) return
+    clearTimeout(this.typeselCloseTimer)
+    this.typeselCloseTimer = null
+    const r = this.typeselCloseRestore; this.typeselCloseRestore = null
+    r?.()
+  }
+
+  closeTypeSelector(instant = false) {
+    const p = this.picking
+    if (!p || !p.typesel || p.committing) return // a commit owns the drawer's teardown; don't interrupt it
+    // Settle any EARLIER deferred close before this one runs. The deferred restore lives in single slots
+    // (typeselCloseTimer/typeselCloseRestore); without this, closing a second drawer (e.g. switching categories, then
+    // committing or switching again) would overwrite the slots and orphan the first timer, which later fires on a
+    // since-reopened pill — cancelling its open animation and clearing its width, collapsing a visibly-open drawer.
+    this.flushTypeselClose()
+    const body = p.typesel, catPill = p.catPill, catEl = p.head, w0 = p.pillW0, headH = p.headH ?? 26, cats = p.cats
+    const hadFocus = body.contains(document.activeElement) // the focused type row is about to be removed
+    this.restoreCategories()
+    if (p.argMenu) { this.undockMenu(p.argMenu); p.argMenu = null } // the type's options leave the inspector
+    p.cats.forEach(c => c.classList.remove("tl__catsel-cat--open"))
+    catEl?.removeAttribute("aria-expanded")
+    if (p.calmTimer) { clearTimeout(p.calmTimer); p.calmTimer = null } // the "wait for the open to settle" timer, if still pending
+    p.calm = p.openSettled = false
+    p.typesel = p.typeselBody = p.opts = p.head = p.headRow = p.catEl = p.category = p.hovered = p.catPill = p.pillW0 = p.current = p.drawerUp = p.headH = p.parked = p.fullH = null
+    p.argValues = {}
+    // (the placement listeners belong to the whole picking session — startPickingPlacement — not the drawer; they stay)
+    const restore = () => {
+      body.remove()
+      cats?.forEach(c => { c.style.opacity = "" }) // clear any inline opacity a parked edit-open left on the other category pills
+      if (catPill) { catPill.getAnimations().forEach(a => a.cancel()); catPill.style.width = "" }
+      // The drawer closed but the category selector remains (two-step close / Escape): return focus to the header so the
+      // next arrow/escape keeps working, instead of letting it fall to document.body (where arrows step the video frame).
+      if (hadFocus && catEl?.isConnected) catEl.focus({ preventScroll: true })
+    }
+    if (instant || still()) return restore()
+    // The open pull-out, run in reverse with the two beats' order flipped: the drawer retracts FIRST (height collapses back
+    // to the label row), and the pill only starts narrowing halfway through — so the drawer is already sliding back in before
+    // the horizontal contraction begins. Same per-beat duration, time-mirrored easing. Start from the current geometry (in
+    // case a close interrupts a still-running open) and cancel the open animations so they don't compose with these.
+    const curH = body.offsetHeight, curW = catPill ? catPill.offsetWidth : w0
+    body.getAnimations().forEach(a => a.cancel())
+    if (catPill) catPill.getAnimations().forEach(a => a.cancel())
+    body.animate([{ height: `${curH}px` }, { height: `${headH}px` }], { duration: DRAWER_MS, easing: DRAWER_EASE_CLOSE, fill: "forwards" })
+    if (catPill) catPill.animate([{ width: `${curW}px` }, { width: `${w0}px` }], { duration: DRAWER_MS, delay: DRAWER_STAGGER, easing: DRAWER_EASE_CLOSE, fill: "both" })
+    this.typeselCloseRestore = restore
+    this.typeselCloseTimer = setTimeout(() => { this.typeselCloseTimer = null; this.typeselCloseRestore = null; restore() }, DRAWER_TOTAL)
+  }
+
+  closeCategorySelector(instant = false) {
+    this.flushPickingClose() // finish any still-animating PREVIOUS close NOW, so its band/cover can't linger behind this open/close
+    const p = this.picking
+    if (!p) return
+    this.flushTypeselClose() // settle any deferred drawer close first, so its timer can't fire on the removed catsel
+    this.closeTypeSelector(true) // any open drawer goes instantly; the catsel's own close animation plays below
+    this.editor?.showPreview(null)
+    this.editor?.showRange(null)
+    this.picking = null
+    document.removeEventListener("pointerdown", this.pickingOutside, true)
+    this.stopPickingPlacement(p) // stop tracking the row's position
+    this.tlBodyTarget.style.overflowY = "" // unlock the vertical scroll the selector held
+    this.element.classList.remove("app--picking")
+    p.anchor?.classList.remove("tl__gap--open")
+    p.anchorRow?.classList.remove("tl__name--editing")
+
+    const catsel = p.catsel, cover = p.cover
+    // The removal is held in a single flushable slot so a rapid re-open (openCategorySelector/openObjectEditor → this(true),
+    // which calls flushPickingClose above) tears the band/cover down synchronously BEFORE it measures the row — else the next
+    // editor's cover/catsel get placed against a still-collapsing provisional band and sit a row off for the session.
+    let timer = null
+    const finish = () => {
+      if (this.pickingCloseFlush !== finish) return // already run or superseded
+      this.pickingCloseFlush = null
+      if (timer) clearTimeout(timer)
+      cover?.remove(); catsel?.remove() // the editor-open row-band (edit) + the portalled catsel
+      p.nameRow?.remove(); p.laneRow?.remove() // the provisional band (new mode); no-op for edit / if already gone
+      this.placePluses() // the +s come back around the real rows (new); a harmless re-lay (edit)
+    }
+
+    if (instant || still()) { this.pickingCloseFlush = finish; finish(); return }
+
+    // The closing animation: the category pills fade out as a staggered group; the provisional band (new row) collapses in
+    // step; the editor-open cover (edit) cross-fades off the real row. Then finish() removes everything and the +s come back.
+    const cats = catsel?._cats ?? []
+    const CAT_FADE_MS = 150, CAT_STAGGER = 45
+    const fadeEnd = CAT_FADE_MS + Math.max(0, cats.length - 1) * CAT_STAGGER
+    cats.forEach((c, i) => c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CAT_FADE_MS, delay: i * CAT_STAGGER, easing: "ease", fill: "forwards" }))
+    cover?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fadeEnd, easing: "ease", fill: "forwards" })
+    if (p.mode !== "edit") {
+      smoothHeight(p.nameRow, null)
+      smoothHeight(p.laneRow, null)
+    }
+    this.pickingCloseFlush = finish
+    timer = setTimeout(finish, fadeEnd)
+  }
+
+  // Run a pending animated category-selector close teardown immediately (before a new open measures layout, so a
+  // still-collapsing provisional band / fading cover can't skew the next editor's placement).
+  flushPickingClose() {
+    this.pickingCloseFlush?.()
+  }
+
+  // Clicking an existing object element's type-icon turns the element into the object selector. This plays the REVERSE of a
+  // new row's reveal: an opaque row-band (right edge pill-rounded) sweeps in from the left to occupy the full row, the
+  // category selector riding in on top of it; then the drawer opens on the element's own category with its current type
+  // shown selected. (Its category is put first so its drawer sits at the column's left edge.)
+  openObjectEditor(nameBtn) {
+    if (this.picking?.committing) return false // a new-row commit is playing — don't tear it down
+    const name = nameBtn.dataset.editorNameParam
+    const line = Number(nameBtn.dataset.editorLineParam)
+    const info = typeInfo(this.madeOf({ name, line })?.fn)
+    if (!info) return false // an unknown constructor: nothing to turn into
+    const reopen = this.picking?.mode === "edit" && this.picking.anchorRow === nameBtn
+    this.closeCategorySelector(true)
+    this.closeInsertMenu(true); this.closeAddMenu(true); this.closeEditMenu(true); this.closeMakeMenu(true)
+    if (reopen) return true // its icon again: just closes
+
+    const order = [INSERTABLE.find(([c]) => c === info.category), ...INSERTABLE.filter(([c]) => c !== info.category)]
+    const catsel = this.buildCatsel(order)
+    this.element.append(catsel)
+    // catselW0 (natural five-pill width) captured now, before openTypeSelector widens a pill, so placePicking can centre it.
+    this.picking = { mode: "edit", anchorRow: nameBtn, rowEl: nameBtn, editName: name, editLine: line, catsel, cats: catsel._cats, catselW0: catsel.offsetWidth }
+    nameBtn.classList.add("tl__name--editing") // inert while editing, and hidden under the band the selector rides in on
+    this.element.classList.add("app--picking")
+    this.startPickingPlacement()
+    this.armCatselKeys(catsel, catsel._cats)
+    this.armPickingOutside()
+
+    // Build its own category's drawer right now, PARKED to its current type (the end state of a commit-close): the drawer is
+    // collapsed to that type sitting in the pill, so the category selector rides in showing the selected type (not the category
+    // label). openTypeSelector(park) sets this up; playCommitOpen (below) then reverses the close to expand it.
+    const catEl = catsel._cats.find(c => c.dataset.category === info.category)
+    this.openTypeSelector(info.category, catEl, { park: info.base })
+
+    const r = this.pickingRowRect()
+    if (still() || !r) { catEl?.focus({ preventScroll: true }); return true } // reduced motion / no rect: the drawer is already fully open
+
+    // The other category pills ride in hidden (only the parked type shows); playCommitOpen fades them back in as it expands.
+    const others = catsel._cats.filter(c => c !== catEl)
+    others.forEach(c => { c.style.opacity = "0" })
+
+    // Slide the band (and the category selector riding on it) in from the left to occupy the row; then reverse the close to
+    // expand the parked drawer in place.
+    const surface = getComputedStyle(this.tlFrameTarget).getPropertyValue("--tl-surface").trim()
+    const cover = this.rowCover(r, surface)
+    this.picking.cover = cover
+    this.element.append(cover)
+    const dist = window.innerWidth
+    cover.animate([{ transform: `translateX(${-dist}px)` }, { transform: "translateX(0)" }], { duration: ROW_SLIDE_MS, easing: ROW_SLIDE_EASE })
+    catsel.animate([{ transform: `translateX(${-dist}px)` }, { transform: "translateX(0)" }], { duration: ROW_SLIDE_MS, easing: ROW_SLIDE_EASE })
+    const expand = () => {
+      // torn down / replaced while the band was sliding in, already expanded, or a commit grabbed the drawer — leave it be
+      if (!this.picking || this.picking.catsel !== catsel || !this.picking.parked || this.picking.committing) return
+      this.playCommitOpen(this.picking)
+      catEl?.focus({ preventScroll: true }) // focus into the selector so the keyboard (↑/↓ types, ←/→ categories) works at once
+    }
+    setTimeout(expand, ROW_SLIDE_MS)
+    return true
+  }
+
   // A name not yet used in the code: the base itself, or base2, base3…
   uniqueName(base) {
     let name = base
@@ -2293,11 +3214,11 @@ export default class extends Controller {
     for (const e of els) if (e) { e.classList.add("tl--gone"); (this.goneEls ??= []).push(e) }
   }
 
-  insertThing({ base, code }, at, anchor) {
-    if (!this.editor) return
+  insertThing({ base, code }, at, anchor, { animate = true } = {}) {
+    if (!this.editor) return null
     const name = this.uniqueName(base)
     const line = this.editor.insertStatement(`${name} = ${code}`, anchor.line, anchor.where)
-    if (!line) return
+    if (!line) return null
     sound("soft", s => s.arrive()) // a new thing in the scene: a little pop
     // Its row, where you clicked, until the next bake draws the timeline again (the rows under it, and every line in
     // the timeline below, moved down a line by the edit itself: followEdit)
@@ -2320,7 +3241,8 @@ export default class extends Controller {
     this.editor.placeCursor(line) // the new line, glided into view
     this.openMakeMenu(name, line, { thenWords: true })
     this.startRename(button, name, line)
-    if (!shown) growIn(this.renaming?.input ?? button, this.lanesTarget.children[at])
+    if (!shown && animate) growIn(this.renaming?.row ?? button, this.lanesTarget.children[at])
+    return button
   }
 
   // ---------------------------------------------------------------------------
@@ -2332,6 +3254,7 @@ export default class extends Controller {
 
   // The spot on a lane at a point in time: the block there (the last one, past the end), or null if nothing can go there
   spotAt(row, clientX) {
+    if (this.picking) return null // a provisional row is in the lanes: its index doesn't line up with laneData
     const lane = this.laneData?.[row]
     if (!lane || lane.unnamed || !this.store || !this.editor) return null
     let f = ((clientX - this.timelineTarget.getBoundingClientRect().left) / this.pps) * this.store.fps
@@ -2427,6 +3350,7 @@ export default class extends Controller {
   // Picks the spot under a tap or click on a lane's empty space (anything else lets go of it)
   // Returns true when it took the press itself: the clip being added, clicked again (its preview's clip, or the spot)
   pickSpot(target, clientX) {
+    if (this.picking) return false // the category-selector handles its own presses; the rest just close it
     const row = target?.closest?.(".tl__lane")
     // (only once its preview's on show: a quick second click, a double-click, doesn't add what was never seen)
     if (this.addMenu?.takeFallback && this.store?.preview && (this.isPendingClip(target) || this.onPickedGhost(row, clientX)) && this.addMenu.takeFallback()) return true
@@ -2610,6 +3534,7 @@ export default class extends Controller {
   // The mouse over a lane's empty space shows the spot a click would pick
   hoverSpot(e) {
     const off = () => { this.drawGhost(null, true); this.drawBlocked(null) }
+    if (this.picking) return off() // no ghost on the provisional row
     if (e.pointerType !== "mouse" || this.scrubbing || this.retiming || e.buttons) return off()
     const row = e.target.closest(".tl__lane")
     const left = () => { this.blockPressed = null; off() } // (out of a blocked cell pressed once: its next press is a first again)
@@ -4348,6 +5273,7 @@ export default class extends Controller {
   // A bar opening along the bottom shrinks the lanes: the row it's about is scrolled to stay in sight, as it grows
   // (now, and once it's grown)
   keepLaneInView(name) {
+    if (this.picking) return // the provisional row throws off the row/laneData indexing this uses
     const fit = () => {
       const k = this.laneData?.findIndex(l => l.name === name) ?? -1
       const row = this.lanesTarget.children[k], body = this.tlBodyTarget
@@ -4714,7 +5640,8 @@ export default class extends Controller {
     const col = getComputedStyle(this.laneNamesTarget)
     const sides = s => ["Left", "Right"].reduce((n, side) => n + (parseFloat(s[`padding${side}`]) || 0) + (parseFloat(s[`border${side}Width`]) || 0), 0)
     // (4: the caret, and rounding; a picked name's box, its padding and margin, besides)
-    const need = textWidth(text, getComputedStyle(shownIn).font) + NAME_FIELD_SIDES + sides(col) + 4 + (shownIn.classList?.contains("tl__name--picked") ? 22 : 0)
+    const iconRoom = shownIn.querySelector?.(".tl__type-icon") ? 24 : 0 // the type-icon and its gap sit left of the name
+    const need = textWidth(text, getComputedStyle(shownIn).font) + NAME_FIELD_SIDES + sides(col) + 4 + iconRoom + (shownIn.classList?.contains("tl__name--picked") ? 22 : 0)
     const base = this.stacked ? 84 : 120 // the column's own width (app.css --names); it may be mid-transition now
     if (need > base) frame.style.setProperty("--names", `${Math.ceil(need)}px`)
     else frame.style.removeProperty("--names")
@@ -4802,15 +5729,21 @@ export default class extends Controller {
   }
 
   startRename(button, name, line) {
-    const input = el("input", "tl__name tl__name--open tl__name-input")
+    const input = el("input", "tl__name-input")
     Object.assign(input, { value: name, spellcheck: false, autocomplete: "off", title: `Rename ${name} everywhere in the code` })
     input.setAttribute("aria-label", `Rename ${name}`)
     input.dataset.editorLineParam = line
-    this.renaming = { button, input, name, line }
-    button.replaceWith(input)
-    this.widenNames(name, input)
+    // The field sits in a row shell that keeps the row's type-icon visible beside it, so editing the name doesn't drop the
+    // icon. (gapsAround/placePluses/widenNames all key off .tl__name, which the shell carries; widenNames adds icon room.)
+    const row = el("div", "tl__name tl__name--open tl__name--renaming")
+    const srcIcon = button.querySelector(".tl__name-typeicon")
+    if (srcIcon) row.append(srcIcon.cloneNode(true))
+    row.append(input)
+    this.renaming = { button, input, row, name, line }
+    button.replaceWith(row)
+    this.widenNames(name, row)
     this.clearGaps()
-    const [up, down] = this.gapsAround(input)
+    const [up, down] = this.gapsAround(row)
     up?.classList.add("tl__gap--up")
     down?.classList.add("tl__gap--down")
     // (Not scrolled into view by the browser: that would move the names alone, off their rows. keepLaneInView scrolls
@@ -4836,13 +5769,13 @@ export default class extends Controller {
       why.remove()
       window.removeEventListener("resize", placeWhy)
       const typing = document.activeElement === input
-      input.replaceWith(button)
+      row.replaceWith(button)
       this.clearGaps()
       button.classList.remove("tl__name--open")
       this.widenNames(null)
       // Left with a name that won't do: it goes back to what it was
       if (keep && to !== name && !problem(to) && this.editor?.renameVariable(name, to)) {
-        button.firstChild.textContent = to // until the next bake redraws the lanes under their new names
+        ;(button.querySelector(".tl__name-text") ?? button).textContent = to // until the next bake redraws the lanes under their new names
         button.dataset.editorNameParam = to
         this.makeMenu?.renamed?.(to)
         sound("notable", s => s.meet(midiOf(this.laneStep(name) + 2))) // a new name: the jingle for meeting someone, in its lane's key
@@ -4868,7 +5801,7 @@ export default class extends Controller {
       input.classList.toggle("tl__name-input--bad", !!reason)
       input.setAttribute("aria-invalid", !!reason)
       input.title = reason ?? `Rename ${name} everywhere in the code`
-      this.widenNames(input.value || name, input)
+      this.widenNames(input.value || name, row)
       why.textContent = reason ? `${reason}. Esc keeps ${name}.` : ""
       if (!reason) return why.remove()
       if (!why.isConnected) document.body.append(why)
@@ -4898,14 +5831,15 @@ export default class extends Controller {
   namesWheel(e) {
     this.userScrolledRows()
     const body = this.tlBodyTarget
-    const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? body.clientHeight : 1)
+    let dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? body.clientHeight : 1)
     const room = body.scrollHeight - body.clientHeight
     if (e.deltaX && Math.abs(e.deltaX) > Math.abs(dy)) {
       e.preventDefault()
       body.scrollLeft += e.deltaX
       return
     }
-    if ((dy < 0 && body.scrollTop <= 0) || (dy > 0 && body.scrollTop >= room - 1) || room <= 1) return
+    if (this.picking) dy = this.clampPickingDy(dy) // scrollable while a selector is open, but clamped so it stays in view
+    if ((dy < 0 && body.scrollTop <= 0) || (dy > 0 && body.scrollTop >= room - 1) || room <= 1 || !dy) return
     e.preventDefault()
     body.scrollTop += dy
   }
@@ -5035,10 +5969,22 @@ export default class extends Controller {
 
   scrollTimelineBy(dx, dy) {
     const body = this.tlBodyTarget
+    if (this.picking && dy) dy = this.clampPickingDy(dy) // let it scroll vertically, but not far enough to push the selector off
     if (dx) body.scrollLeft += dx
     if (dy) body.scrollTop += dy
     this.timelineScrolled()
     this.placeHead()
+  }
+
+  // While a selector is open, limit a vertical scroll of `dy` px so the picking row (and the category selector glued to it)
+  // stays fully within the timeline band — you can still scroll up/down, just not past where it would start to leave view.
+  // A +dy scrolls down (content, and the row, move up); it's capped so the row's top can't rise above the band top. A −dy
+  // scrolls up; it's capped so the row's bottom can't fall below the band bottom.
+  clampPickingDy(dy) {
+    const r = this.pickingRowRect()
+    if (!r) return dy
+    const b = this.tlBodyTarget.getBoundingClientRect()
+    return Math.max(r.bottom - b.bottom, Math.min(r.top - b.top, dy))
   }
 
   // Where the playhead's drawn, in frames: not only whole ones, so it moves as smoothly as the view does. Playing, as
@@ -5103,6 +6049,7 @@ export default class extends Controller {
   // a row picked, new rows) eases there instead (FOLD_LANES_MS). anchor: a row (or its name) that stays where it is
   // on screen while the rows above it open or close.
   foldLanes(anchor = null) {
+    if (this.picking) return // a provisional row sits among the lanes: folding pairs rows with laneData by index, so hold off
     const rows = [...this.lanesTarget.children]
     const names = this.nameEls ?? []
     const body = this.tlBodyTarget
@@ -5112,7 +6059,7 @@ export default class extends Controller {
     // How open each row is drawn: kept by name across redraws (a bake rebuilds the rows), so a row the same as before
     // carries on from where it was, and a new one starts as it should be
     const open = (this.laneOpen ??= new Map())
-    const left = body.scrollLeft, view = `${left}|${body.clientWidth}|${this.pps}`
+    const left = body.scrollLeft, view = `${left}|${this.tlViewWidth()}|${this.pps}`
     const moved = view !== this.foldView
     this.foldView = view
     const dt = Math.min(100, now - (this.foldAt ?? now))
@@ -5220,7 +6167,7 @@ export default class extends Controller {
   laneOpenness() {
     const rows = this.lanesTarget.children
     const body = this.tlBodyTarget
-    const left = body.scrollLeft, right = left + body.clientWidth
+    const left = body.scrollLeft, right = left + this.tlViewWidth()
     const kept = this.folding ? this.keptOpen() : null
     const gap = (a, b) => (b <= left ? left - b : a >= right ? a - right : 0)
     return (this.laneData ?? []).map((l, i) => {
@@ -5296,6 +6243,7 @@ export default class extends Controller {
   // into view up or down, smoothly, if none of them is: as the code brings its lines (foldPlaying). Once the rows
   // have folded and opened for it; not while you're scrolling.
   followLanes() {
+    if (this.picking) return // the provisional row throws off the row/laneData indexing this uses
     const s = this.store?.sectionAt(this.frame)
     const key = s ? `${s.line}@${s.start}` : null
     if (key === this.laneFollowKey) return
@@ -6348,9 +7296,20 @@ export default class extends Controller {
     return Number.isFinite(at) ? Math.min(100, Math.max(0, at)) : ZOOM_DEFAULT
   }
 
+  // The timeline's visible width as if the names column were at its resting size. The names column and the lanes are
+  // the two columns of one grid, so a name widening (on hover, to pre-size the rename field; or while renaming) steals
+  // that width from the lanes — but that must not drive the zoom or what folds, or hovering a label would rescale and
+  // refold the whole timeline. The two widths sum to a constant, so add back whatever the names column has grown past
+  // its base; through the width transition the sum stays put, so this is steady.
+  tlViewWidth() {
+    const base = this.stacked ? 84 : 120
+    const grown = this.hasLaneNamesTarget ? Math.max(0, this.laneNamesTarget.clientWidth - base) : 0
+    return this.tlBodyTarget.clientWidth + grown
+  }
+
   // The width the zoom's shares are of: the timeline's visible part (less its right padding), or a guess before it's laid out
   zoomWidth() {
-    const view = this.hasTlBodyTarget ? this.tlBodyTarget.clientWidth - 20 : 0
+    const view = this.hasTlBodyTarget ? this.tlViewWidth() - 20 : 0
     return view > 100 ? view : 800
   }
 
@@ -6753,7 +7712,7 @@ export default class extends Controller {
   // without moving the cursor; off the timeline, the code scrolls back to where it was. Delegated from the lanes and
   // names containers (not each clip), since the timeline rebuilds its clips under a resting pointer on every bake.
   peekTimeline(e) {
-    if (e.pointerType === "touch" || this.retiming || !this.editor) return
+    if (e.pointerType === "touch" || this.retiming || !this.editor || this.picking) return
     const line = Number(e.target.closest("[data-editor-line-param]")?.dataset.editorLineParam) || null
     // The thing whose clip or name is under the pointer right now (no rest; its lane's line, where it's made): the
     // preview outlines a menu's thing only while it's there
@@ -7827,6 +8786,10 @@ export default class extends Controller {
     // just clicked keeps focus too: there Space still plays (a key press makes it :focus-visible, so that can't tell).
     const control = e.target.closest?.("button, a[href], summary, [role=button], [role=slider], [role=checkbox]")
     if (e.code === "Space" && control && !control.contains(this.clickFocused)) return
+    if (e.key === "Escape" && this.picking && !this.picking.committing) { // a commit in flight can't be interrupted
+      sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
+      return this.picking.typesel ? this.closeTypeSelector() : this.closeCategorySelector()
+    }
     if (e.key === "Escape" && this.picked) {
       sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
       return this.clearPick()
@@ -7944,6 +8907,10 @@ export default class extends Controller {
   // clip lands on the track rather than the clip: a press that doesn't travel is that click, and picks the clip's line.
   scrub(e) {
     if (this.scrubbing) return // (a second finger while one's held)
+    // A press on the row-creation UI (the category-selector, the type-selector drawer, or anywhere on the provisional
+    // new row) belongs to that interaction. Bail before setPointerCapture, or the track would swallow the pointer and
+    // the category/type button's own click would retarget to the track and never fire.
+    if (this.picking && e.target.closest(".tl__catsel, .tl__typesel, .tl__lane--newrow")) return
     const track = this.timelineTarget
     this.viewSpring = null // (the view stays put under a press)
     this.pageSlide = null
