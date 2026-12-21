@@ -193,7 +193,6 @@ export default class extends Controller {
     this.persistSceneStyle(id)
     this.dispatch("changed", { detail: { style, apply: true } })
     if (!this.edit) {
-      if (changed) { this.chans.mine.frame = 0; this.chans.demo.frame = 0 }   // each style's preview plays from the start
       this.serveFromCache(this.source)   // if we've rendered this style before, hydrate the channel now — no re-bake
       // Slide on every real style change — even to a style that's still warm in the channel. "Already baked" doesn't
       // mean "already on screen": you might be looking at the previous style's stand-in while this one sits ready, and
