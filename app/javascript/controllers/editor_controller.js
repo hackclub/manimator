@@ -2647,7 +2647,7 @@ export default class extends Controller {
   // separate placement). While open the pill is an invisible, widened spacer: it keeps the categories to its right pushed
   // aside, and the risen slab covers it. Hovering a type lights it blue, names its arguments in the inspector, and ghosts
   // the code that would be written. (The commit — reverse, slide, write — is handled in commitNewType.)
-  openTypeSelector(category, catEl, { park = null } = {}) {
+  openTypeSelector(category, catEl, { park = null, defer = false } = {}) {
     const p = this.picking
     if (!p || p.committing) return
     // Edit flow: (re)opening the edited element's OWN category re-parks to its current type, so switching away and back shows
@@ -2747,6 +2747,7 @@ export default class extends Controller {
     inner.style.width = "max-content"
     const W = Math.max(w0, 184, Math.ceil(inner.offsetWidth)) // 184 keeps a slim category from looking cramped
     inner.style.width = ""
+    p.pillW = W // the expanded width, so playCommitOpen can grow the pill out to it as part of the opening motion
     const H = inner.offsetHeight
     const headH = head.offsetHeight
     p.headH = headH
@@ -2773,16 +2774,20 @@ export default class extends Controller {
     const selRow = chosenOpt ?? head
     // collapse to the pill height (20px) so the resting drawer matches the sibling category pills exactly, not the 26px rows
     p.reveal = new AxisReveal({ clip: body, items: [head, ...opts], selected: [head, ...opts].indexOf(selRow), grow: down ? "down" : "up", collapsedSize: catPill.offsetHeight })
-    catPill.style.width = `${W}px`
     if (still()) {
+      catPill.style.width = `${W}px`
       p.reveal.setExpanded()
-    } else if (chosenOpt) {
-      // Edit flow: leave the drawer COLLAPSED to the element's current type, parked at the row, for playCommitOpen to
-      // reverse-expand. The pill is already at full width (as a close leaves it), so no width beat.
+    } else if (defer) {
+      // Initial edit open (openObjectEditor only): leave the drawer COLLAPSED to the element's current type AND the pill at its
+      // collapsed (selection) width — the slide-in's playCommitOpen then grows the width w0→W alongside the reveal, so the
+      // horizontal expansion is part of the opening motion.
+      catPill.style.width = `${w0}px`
       p.parked = chosenOpt
       p.reveal.setCollapsed()
     } else {
-      // New row: grow the pill to width and reveal the list in one motion.
+      // Any direct open — a new row, or clicking a category (including re-opening the edited element's own, its type chosen):
+      // grow the pill to width and reveal the list in one motion.
+      catPill.style.width = `${W}px`
       catPill.animate([{ width: `${w0}px` }, { width: `${W}px` }], { duration: REVEAL_OPEN_MS, easing: DRAWER_EASE_OPEN })
       p.reveal.setCollapsed()
       p.reveal.open()
@@ -2928,9 +2933,35 @@ export default class extends Controller {
   // base-near, base-far parking in reverse); and, OVERLAPPING that close by 50% (offset by CROSS_LEAD so the two read as
   // related-but-distinct beats), fade the rest of the category selector — the non-open pills — out as its own staggered group.
   // Calls done() once the slowest of these finishes (then the caller slides the band off to reveal the row).
+  // A drawer row's natural width as a standalone pill (icon + label + padding) — it's normally stretched to the full list
+  // width inside the drawer, so measure it free. .tl__typesel-opt and .tl__pill share the same 0 13px padding, so this is
+  // the width the pill should take when collapsed to that selection.
+  optPillWidth(opt) {
+    if (!opt) return null
+    const prev = opt.style.width
+    opt.style.width = "max-content"
+    const w = Math.ceil(opt.getBoundingClientRect().width)
+    opt.style.width = prev
+    return w
+  }
+
+  // Animate the pill's width to a target over the reveal's duration (the cross-axis beat shared by open and close). Clears any
+  // in-flight width animation first and pins the end state inline so the pill holds its new width.
+  animatePillWidth(catPill, targetW, ms, ease) {
+    if (!catPill || targetW == null || still()) return
+    const curW = catPill.offsetWidth
+    catPill.getAnimations().forEach(a => a.cancel())
+    catPill.style.width = `${targetW}px`
+    if (curW === targetW) return
+    catPill.animate([{ width: `${curW}px` }, { width: `${targetW}px` }], { duration: ms, easing: ease, fill: "both" })
+  }
+
   playCommitClose(p, chosen, done) {
     const items = [p.headRow, ...(p.opts || [])]
     p.reveal?.setSelected(items.indexOf(chosen)) // collapse toward the clicked type, whatever the drawer opened on
+    // Contract the pill's WIDTH to fit the chosen selection, alongside the vertical collapse — the cross-axis beat of the
+    // close (mirrors the open's width beat), so the drawer shrinks to a snug pill around the picked type, not the full list.
+    this.animatePillWidth(p.catPill, this.optPillWidth(chosen), REVEAL_CLOSE_MS, DRAWER_EASE_CLOSE)
     p.reveal?.close()
     const closeEnd = REVEAL_CLOSE_MS
 
@@ -2953,6 +2984,9 @@ export default class extends Controller {
   playCommitOpen(p) {
     if (!p.reveal || !p.parked) return
     p.reveal.open()
+    // Grow the pill's WIDTH (its collapsed selection width → the full list width) alongside the reveal — the cross-axis beat
+    // of the open (mirrors the close). The edit flow parks the pill narrow; this widens it as the list assembles.
+    this.animatePillWidth(p.catPill, p.pillW, REVEAL_OPEN_MS, DRAWER_EASE_OPEN)
     const others = (p.cats || []).filter(c => !c.classList.contains("tl__catsel-cat--open"))
     const CROSS_LEAD = Math.round(REVEAL_OPEN_MS * 0.5), CAT_FADE_MS = 160, CAT_STAGGER = 55
     others.forEach((c, i) => {
@@ -3102,7 +3136,7 @@ export default class extends Controller {
     catEl?.removeAttribute("aria-expanded")
     if (p.calmTimer) { clearTimeout(p.calmTimer); p.calmTimer = null } // the "wait for the open to settle" timer, if still pending
     p.calm = p.openSettled = false
-    p.typesel = p.typeselBody = p.opts = p.head = p.headRow = p.catEl = p.category = p.hovered = p.catPill = p.pillW0 = p.current = p.drawerUp = p.headH = p.parked = p.fullH = p.reveal = null
+    p.typesel = p.typeselBody = p.opts = p.head = p.headRow = p.catEl = p.category = p.hovered = p.catPill = p.pillW0 = p.pillW = p.current = p.drawerUp = p.headH = p.parked = p.fullH = p.reveal = null
     p.argValues = {}
     // (the placement listeners belong to the whole picking session — startPickingPlacement — not the drawer; they stay)
     const restore = () => {
@@ -3219,7 +3253,7 @@ export default class extends Controller {
     // Build its own category's drawer right now, PARKED to its current type (the end state of a commit-close): the drawer is
     // collapsed to that type sitting in the pill, so the category selector rides in showing the selected type (not the category
     // label). openTypeSelector(park) sets this up; playCommitOpen (below) then reverses the close to expand it.
-    this.openTypeSelector(info.category, catEl, { park: info.base })
+    this.openTypeSelector(info.category, catEl, { park: info.base, defer: true })
 
     const r = this.pickingRowRect()
     if (still() || !r) { catEl?.focus({ preventScroll: true }); return true } // reduced motion / no rect: the drawer is already fully open
