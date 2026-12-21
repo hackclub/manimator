@@ -32,6 +32,8 @@ Rails.application.routes.draw do
     # An example's copy, back to the example's code
     post :reset, on: :member
   end
+  # The looks a video can be rendered in (StylesController): the editor's Style tab makes and edits them.
+  resources :styles, only: %i[index create update destroy]
   # A scene's latest frame as a JPEG, by signed id, for Slack to fetch (FramesController)
   get "frames/:id" => "frames#show", as: :frame
   resource :heartbeat, only: %i[show create]

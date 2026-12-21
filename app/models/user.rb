@@ -7,12 +7,15 @@ class User < ApplicationRecord
   has_many :heartbeats, dependent: :delete_all
   has_many :nudges, dependent: :destroy
   has_many :onboarding_visits, dependent: :nullify
+  # The look of a video: everyone starts with the built-in styles, kept as their own editable copies (Style.seed_for!).
+  has_many :styles, dependent: :destroy
 
   has_one :sticker, dependent: :destroy
 
   validates :hca_id, presence: true, uniqueness: true
 
   after_create :add_feature_demo
+  after_create { Style.seed_for!(self) }
 
   # Where to post things, from Hack Club Auth (its address claim), as wrong tool keeps it: street_address, locality,
   # region, postal_code and country. Encrypted.

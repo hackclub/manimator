@@ -3,6 +3,10 @@
 .friend .eye { animation: friend-blink 4.2s infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes friend-blink { 0%, 95%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
 
+/* The pupil + glint, slid by gaze_controller to aim the eye. The ease makes a gaze shift glide and a follow trail. */
+.friend .look { transition: transform .26s cubic-bezier(.2, .7, .2, 1); }
+@media (prefers-reduced-motion: reduce) { .friend .look { transition: none; } }
+
 /* In the editor's rail, in place of the bare symbols. */
 .app__glyph .friend { display: block; width: 26px; height: 28px; object-fit: contain; overflow: visible; }
 .app__rail-item:not(.app__rail-item--on):not(:hover) .friend { opacity: .7; }

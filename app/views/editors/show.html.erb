@@ -11,15 +11,18 @@
 <%# ?view= opens on a tool (the story onboarding hands over to code), so the first paint is already right. %>
 <%# Buddy, board and examples are hidden for now (buddy and board aren't built; an example replaces your code), so
     only these open, and a ?view= for one of them opens home. The panes stay in the page for when they're back. %>
-<% shown_views = %w[home code docs proof] %>
+<% shown_views = %w[home code docs proof style] %>
 <% view_now = params[:view].presence_in(shown_views) || "home" %>
-<div class="app<%= " app--loading" unless view_now == "home" %>" data-controller="shell editor heartbeat" data-heartbeat-url-value="<%= heartbeat_path %>" data-view="<%= view_now %>"
+<%# home and style stand on their own (they overlay the editor), so neither waits behind the editor's first-bake shroud %>
+<% own_view = %w[home style].include?(view_now) %>
+<div class="app<%= " app--loading" unless own_view %>" data-controller="shell editor heartbeat bottombar" data-heartbeat-url-value="<%= heartbeat_path %>" data-view="<%= view_now %>"
      data-editor-worker-value="<%= asset_path "workers/python_worker.js" %>" data-editor-manim-value="<%= asset_path "manim.py" %>" data-editor-tex-value="<%= asset_path "tex_paths.js" %>"
      data-editor-scenes-url-value="<%= scenes_path %>" data-editor-scene-value="<%= @scene&.to_json || "{}" %>"
      data-editor-scenes-value="<%= @scenes.map { |s| { id: s.id, name: s.name, edited_at: s.edited_at.iso8601, example: s.resettable? } }.to_json %>"
-     data-action="keydown@window->editor#key shell:changed->editor#viewChanged editor:switched->heartbeat#ask shell:changed->heartbeat#ask docs-live:insert->editor#addRecipe">
+     data-editor-styles-value="<%= @styles.map(&:as_json).to_json %>"
+     data-action="keydown@window->editor#key shell:changed->editor#viewChanged editor:switched->heartbeat#ask shell:changed->heartbeat#ask shell:changed->bottombar#relayout docs-live:insert->editor#addRecipe style:changed->editor#styleChanged">
   <%# Over the editor until its first bake is in and drawn (editor_controller reveal): nothing underneath moves meanwhile %>
-  <% unless view_now == "home" %>
+  <% unless own_view %>
     <%= render "shroud" %>
   <% end %>
   <%# The same again for each scene opened after (editor_controller shroud) %>
@@ -60,7 +63,7 @@
     </form>
   </dialog>
 
-  <header class="app__bar">
+  <header class="app__bar" data-bottombar-target="bar">
     <%# Two groups: where you are and shipping on the left, today's goal and your totals on the right %>
     <div class="app__group app__group--left">
     <span class="app__title">
@@ -123,10 +126,7 @@
   </header>
 
   <div class="app__main" data-editor-target="main">
-    <%# Drag to resize (wide layout only): code against the preview, and the timeline's height. Double-click resets. %>
-    <div class="app__split app__split--left" data-action="pointerdown->editor#resizeDown dblclick->editor#resizeReset keydown->editor#resizeKey focus->editor#dividerFocus" data-editor-size-param="left" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Resize the code" title="Drag, or arrow keys; double-click or Enter to reset"></div>
-    <div class="app__split app__split--tl" data-action="pointerdown->editor#resizeDown dblclick->editor#resizeReset keydown->editor#resizeKey focus->editor#dividerFocus" data-editor-size-param="tl" tabindex="0" role="separator" aria-orientation="horizontal" aria-label="Resize the timeline" title="Drag, or arrow keys; double-click or Enter to reset"></div>
-    <nav class="app__rail">
+    <nav class="app__rail" data-controller="gaze">
       <%# Each tool is one of π's friends (FriendsHelper), the ones you meet in the story onboarding. %>
       <% shown_views.each do |view| %>
         <button class="app__rail-item <%= "app__rail-item--on" if view == view_now %>" data-view="<%= view %>" data-action="shell#show" data-shell-view-param="<%= view %>" aria-label="<%= view.capitalize %>"<%= ' aria-current="page"'.html_safe if view == view_now %>>
@@ -139,137 +139,173 @@
       <% end %>
     </nav>
 
-    <section class="app__left">
-      <div class="app__pane app__pane--code">
-        <div class="app__code" data-editor-target="code"></div>
-        <div class="app__error" role="status" aria-live="polite" data-editor-target="error" data-action="click->editor#errorClicked"></div>
-      </div>
-
-      <%# Buddies and the board aren't built yet: their friends say so rather than show made-up people. %>
-      <div class="app__pane app__pane--buddy">
-        <div class="soon">
-          <span class="soon__friend"><%= friend_glyph "buddy" %></span>
-          <p class="bubble bubble--plain">No buddy yet. Once more people are animating, I'll pair you with someone who works when you do.</p>
-        </div>
-      </div>
-
-      <div class="app__pane app__pane--board">
-        <div class="soon">
-          <span class="soon__friend"><%= friend_glyph "board" %></span>
-          <p class="bubble bubble--plain">Nothing to add up yet. The board opens once there's more than one of you on it.</p>
-        </div>
-      </div>
-
-      <div class="app__pane app__pane--examples">
-        <div class="row-between"><span class="board__title">Examples</span><span class="mono-xs c-faint">replaces the code in the editor</span></div>
-        <div class="examples" data-editor-target="examples"></div>
-      </div>
-
-      <div class="app__pane app__pane--docs">
-        <%= render "docs/pane" %>
-      </div>
-
-      <%# What your video is about: your question and its proof, step by step (Proof, config/proofs.yml) %>
-      <div class="app__pane app__pane--proof">
-        <%= render "editors/proof", proof: @proof %>
-      </div>
-    </section>
-
-    <section class="app__stage" data-editor-target="wrap">
-      <canvas data-editor-target="stage" data-action="pointerdown->editor#stageDown mousemove->editor#hover mouseleave->editor#unhover click->editor#jump"></canvas>
-      <div class="app__tooltip" hidden data-editor-target="tooltip"></div>
-      <%# Play, time and export: a low row under the video on a wide screen; stacked, editor_controller moves them to
-          the bottom row %>
-      <div class="app__controls" data-editor-target="controls">
-        <div class="tl__transport" data-editor-target="transport">
-        <button class="tl__play" aria-label="Play" aria-keyshortcuts="Space Control+Enter Meta+Enter" title="Play (space; ⌘/Ctrl+Enter in the code)" data-editor-target="play" data-action="editor#toggle">▶</button>
-        <span class="tl__time"><span data-editor-target="time">0.00</span><span class="c-faint tl__wide"> / <span data-editor-target="total">0.00</span></span><span class="c-faint">s</span></span>
-        </div>
-        <div class="app__spacer"></div>
-        <div class="tl__out" data-editor-target="out">
-        <select class="tl__select" aria-label="Scene to render" hidden data-editor-target="scene" data-action="editor#pickScene"></select>
-        <%# Small: it opens the export dialog, where the size and frame rate are %>
-        <button class="tl__export" title="Export an MP4" data-editor-target="exportButton" data-action="editor#openExport">Export</button>
-        </div>
-      </div>
-    </section>
-
-    <section class="app__timeline">
-      <%# The inspector: one bar, always there, its size fixed, where what's picked in the timeline shows its choices and
-          values (each menu docks into it: editor_controller dockMenu). Nothing picked: a hint. %>
-      <div class="tl__inspector tl__inspector--empty" data-editor-target="inspector"></div>
-      <%# Two rows: the ruler (always in sight), then the lanes, which scroll; the ruler follows them sideways %>
-      <div class="tl__frame" data-editor-target="tlFrame">
-      <%# The zoom, level with the ruler above the lane names %>
-      <div class="tl__corner" data-editor-target="corner">
-        <input type="range" class="tl__zoom" min="0" max="100" step="any" aria-label="Timeline zoom" title="Timeline zoom" data-editor-target="zoom" data-action="input->editor#zoom">
-        <%# Folding rows with nothing in view (on unless turned off). Its chevrons meet while it's on (rows folded) and
-            part while it's off; pointed at, it shows what a click would make it (app.css .tl__fold--preview) %>
-        <button type="button" class="tl__fold" aria-label="Fold rows with nothing in view" aria-pressed="true" data-editor-target="fold" data-action="editor#toggleFold pointerenter->editor#foldEnter pointerleave->editor#foldLeave">
-          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-            <path class="tl__fold-top" d="M3 1.5 6 4.5 9 1.5"/><path class="tl__fold-bottom" d="M3 10.5 6 7.5 9 10.5"/>
-          </svg>
-        </button>
-      </div>
-      <div class="tl__rulerbox" data-editor-target="rulerBox" data-action="pointerdown->editor#scrub wheel->editor#rulerWheel:!passive">
-        <div class="tl__strip" data-editor-target="strip">
-          <div class="tl__ruler" data-editor-target="ruler"></div>
-          <%# A block per play() (and wait()), always in sight: its length, and the handle that changes it %>
-          <div class="tl__plays" data-editor-target="plays" data-action="pointermove->editor#peekTimeline pointerleave->editor#unpeekSoon"></div>
-          <div class="tl__head tl__head--ruler" data-editor-target="rulerHead"></div>
-        </div>
-      </div>
-      <div class="tl__names" data-editor-target="laneNames" data-action="pointermove->editor#peekTimeline pointerleave->editor#unpeekSoon wheel->editor#namesWheel:!passive pointerdown->editor#namesDown scroll->editor#namesScrolled"></div>
-      <div class="tl__body" data-editor-target="tlBody" data-action="scroll->editor#timelineScrolled wheel->editor#bodyWheel:!passive focusin->editor#timelineFocused">
-        <div class="tl__track" data-editor-target="timeline" data-action="pointerdown->editor#scrub">
-          <div class="tl__waits" data-editor-target="waits"></div>
-          <div class="tl__lanes" data-editor-target="lanes" data-action="pointermove->editor#peekTimeline pointerleave->editor#unpeekSoon pointermove->editor#hoverSpot pointerleave->editor#unhoverSpot"></div>
-          <div class="tl__head" data-editor-target="playhead"></div>
-        </div>
-      </div>
-      <%# The timeline's own scrollbars, always there (not the system's, which come and go): up and down at the far left,
-          beside the names; along at the bottom, under the lanes, where the timeline fades out (app.css) %>
-      <div class="tl__scroll tl__scroll--y" data-editor-target="vbar" data-axis="y" data-action="pointerdown->editor#barDown" aria-hidden="true"><div class="tl__thumb"></div></div>
-      <div class="tl__scroll tl__scroll--x" data-editor-target="hbar" data-axis="x" data-action="pointerdown->editor#barDown" aria-hidden="true"><div class="tl__thumb"></div></div>
-      </div>
-    </section>
-
-    <section class="home">
-      <div class="home__main">
-        <div class="home__top">
-          <div class="stack stack--6"><span class="mono-sm c-faint" data-shell-target="date"></span><span class="home__title">Pick up where you left off</span></div>
-          <div class="app__spacer"></div>
-          <button class="btn-md" data-action="editor#newScene shell#show" data-shell-view-param="code">New scene</button>
-        </div>
-        <div class="resume">
-          <div class="resume__code">
-            <div class="resume__head"><span>scene.py</span><span class="c-teal" data-editor-target="sceneName"><%= @scene&.name.presence || "scene" %></span><div class="app__spacer"></div><span class="badge badge--yellow">in progress</span></div>
-            <div class="resume__lines" data-editor-target="resume"></div>
-            <div class="resume__meta" data-editor-target="resumeMeta"></div>
+    <%# The tabs are full-screen views laid out side by side; switching slides horizontally between them, as if they're
+        all attached in a row (app.css .app__screen — shell sets data-view, which sets --active). Only the rail above is
+        shared between them. %>
+    <div class="app__stack">
+      <%# Home: pick up where you left off %>
+      <section class="app__screen app__screen--home" style="--idx: 0">
+        <section class="home">
+          <div class="home__main">
+            <div class="home__top">
+              <div class="stack stack--6"><span class="mono-sm c-faint" data-shell-target="date"></span><span class="home__title">Pick up where you left off</span></div>
+              <div class="app__spacer"></div>
+              <%# Narrow home has no top bar, so the sound button moves in here (bottombar_controller) %>
+              <div class="home__sound" data-bottombar-target="homeSound"></div>
+              <button class="btn-md" data-action="editor#newScene shell#show" data-shell-view-param="code">New scene</button>
+            </div>
+            <div class="resume">
+              <%# The preview plays on its own; the scrubber seeks it and it keeps playing from wherever it's dropped %>
+              <div class="resume__preview">
+                <canvas class="resume__thumb" data-editor-target="thumb"></canvas>
+                <input class="resume__scrub" type="range" min="0" max="0" value="0" step="1"
+                       data-editor-target="scrub"
+                       data-action="pointerdown->editor#homeScrubStart input->editor#homeScrub change->editor#homeScrubEnd"
+                       aria-label="Scrub the preview">
+              </div>
+              <div class="resume__info">
+                <span class="badge badge--yellow">in progress</span>
+                <span class="resume__name" data-editor-target="sceneName"><%= @scene&.name.presence || "scene" %></span>
+                <span class="resume__sub" data-editor-target="resumeMeta"></span>
+                <div class="app__spacer"></div>
+                <button class="resume__open" data-action="shell#show" data-shell-view-param="code">Open the editor →</button>
+                <%# An example's copy: back to how the example was (editor_controller resetScene) %>
+                <button class="resume__reset" type="button" hidden data-editor-target="resetCurrent" data-action="editor#resetScene" data-label="Reset this Example" title="Put this example back as it was, undoing your changes to it">Reset this Example</button>
+              </div>
+            </div>
+            <div class="mono-sm c-faint">other scenes</div>
+            <div class="home__scenes">
+              <div class="home__others" data-editor-target="others"></div>
+              <%# A blank scene, as "New scene" up top makes (the examples pane, which replaced your code, is hidden: recipes are in docs) %>
+              <button class="scene-card scene-card--new" data-action="editor#newScene shell#show" data-shell-view-param="code"><span class="scene-card__plus" aria-hidden="true">+</span>start a new scene</button>
+            </div>
           </div>
-          <div class="resume__side">
-            <canvas class="resume__thumb" data-editor-target="thumb"></canvas>
-            <button class="resume__open" data-action="shell#show" data-shell-view-param="code">Open the editor →</button>
-            <%# An example's copy: back to how the example was (editor_controller resetScene) %>
-            <button class="resume__reset" type="button" hidden data-editor-target="resetCurrent" data-action="editor#resetScene" data-label="Reset this Example" title="Put this example back as it was, undoing your changes to it">Reset this Example</button>
-          </div>
-        </div>
-        <div class="mono-sm c-faint">other scenes</div>
-        <div class="home__scenes">
-          <div class="home__others" data-editor-target="others"></div>
-          <%# A blank scene, as "New scene" up top makes (the examples pane, which replaced your code, is hidden: recipes are in docs) %>
-          <button class="scene-card scene-card--new" data-action="editor#newScene shell#show" data-shell-view-param="code"><span class="scene-card__plus" aria-hidden="true">+</span>start a new scene</button>
-        </div>
-      </div>
 
-      <aside class="home__side">
-        <div class="panel home__streak">
-          <div class="row-base"><span class="home__big" data-heartbeat-target="streak">0</span><span class="home__unit">day streak</span><div class="app__spacer"></div><span class="mono-sm c-faint"><span data-heartbeat-target="total">0m</span> total</span></div>
-          <%# The last seven days, today last, filled in by each heartbeat (heartbeat_controller) %>
-          <div class="home__week" data-heartbeat-target="week"><div class="home__week-line"></div></div>
+          <aside class="home__side">
+            <div class="panel home__streak">
+              <div class="row-base"><span class="home__big" data-heartbeat-target="streak">0</span><span class="home__unit">day streak</span><div class="app__spacer"></div><span class="mono-sm c-faint"><span data-heartbeat-target="total">0m</span> total</span></div>
+              <%# The last seven days, today last, filled in by each heartbeat (heartbeat_controller) %>
+              <div class="home__week" data-heartbeat-target="week"><div class="home__week-line"></div></div>
+            </div>
+          </aside>
+        </section>
+      </section>
+
+      <%# Code: the editor itself — resizable code / preview / timeline %>
+      <section class="app__screen app__screen--code" style="--idx: 1">
+        <%# Drag to resize (wide layout only): code against the preview, and the timeline's height. Double-click resets. %>
+        <div class="app__split app__split--left" data-action="pointerdown->editor#resizeDown dblclick->editor#resizeReset keydown->editor#resizeKey focus->editor#dividerFocus" data-editor-size-param="left" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Resize the code" title="Drag, or arrow keys; double-click or Enter to reset"></div>
+        <div class="app__split app__split--tl" data-action="pointerdown->editor#resizeDown dblclick->editor#resizeReset keydown->editor#resizeKey focus->editor#dividerFocus" data-editor-size-param="tl" tabindex="0" role="separator" aria-orientation="horizontal" aria-label="Resize the timeline" title="Drag, or arrow keys; double-click or Enter to reset"></div>
+        <section class="app__left">
+          <div class="app__pane app__pane--code">
+            <div class="app__code" data-editor-target="code"></div>
+            <div class="app__error" role="status" aria-live="polite" data-editor-target="error" data-action="click->editor#errorClicked"></div>
+          </div>
+
+          <%# Buddies and the board aren't built yet: their friends say so rather than show made-up people. %>
+          <div class="app__pane app__pane--buddy">
+            <div class="soon">
+              <span class="soon__friend"><%= friend_glyph "buddy" %></span>
+              <p class="bubble bubble--plain">No buddy yet. Once more people are animating, I'll pair you with someone who works when you do.</p>
+            </div>
+          </div>
+
+          <div class="app__pane app__pane--board">
+            <div class="soon">
+              <span class="soon__friend"><%= friend_glyph "board" %></span>
+              <p class="bubble bubble--plain">Nothing to add up yet. The board opens once there's more than one of you on it.</p>
+            </div>
+          </div>
+
+          <div class="app__pane app__pane--examples">
+            <div class="row-between"><span class="board__title">Examples</span><span class="mono-xs c-faint">replaces the code in the editor</span></div>
+            <div class="examples" data-editor-target="examples"></div>
+          </div>
+        </section>
+
+        <section class="app__stage" data-editor-target="wrap">
+          <canvas data-editor-target="stage" data-action="pointerdown->editor#stageDown mousemove->editor#hover mouseleave->editor#unhover click->editor#jump"></canvas>
+          <div class="app__tooltip" hidden data-editor-target="tooltip"></div>
+          <%# Play, time and export: a low row under the video on a wide screen; stacked, editor_controller moves them to
+              the bottom row %>
+          <div class="app__controls" data-editor-target="controls" data-bottombar-target="controls">
+            <%# Narrow screens: the top bar's bits move in here (bottombar_controller) — scene name at the left,
+                play/time in the middle, sound + progress dial (and Ship) at the right. Empty (display:none) on wide. %>
+            <div class="app__cbar app__cbar--left" data-bottombar-target="left"></div>
+            <div class="tl__transport" data-editor-target="transport">
+            <button class="tl__play" aria-label="Play" aria-keyshortcuts="Space Control+Enter Meta+Enter" title="Play (space; ⌘/Ctrl+Enter in the code)" data-editor-target="play" data-action="editor#toggle">▶</button>
+            <span class="tl__time"><span data-editor-target="time">0.00</span><span class="c-faint tl__wide"> / <span data-editor-target="total">0.00</span></span><span class="c-faint">s</span></span>
+            </div>
+            <div class="app__spacer"></div>
+            <div class="tl__out" data-editor-target="out">
+            <select class="tl__select" aria-label="Scene to render" hidden data-editor-target="scene" data-action="editor#pickScene"></select>
+            <%# Small: it opens the export dialog, where the size and frame rate are %>
+            <button class="tl__export" title="Export an MP4" data-editor-target="exportButton" data-action="editor#openExport">Export</button>
+            </div>
+            <div class="app__cbar app__cbar--right" data-bottombar-target="right"></div>
+          </div>
+        </section>
+
+        <section class="app__timeline">
+          <%# The inspector: one bar, always there, its size fixed, where what's picked in the timeline shows its choices and
+              values (each menu docks into it: editor_controller dockMenu). Nothing picked: a hint. %>
+          <div class="tl__inspector tl__inspector--empty" data-editor-target="inspector"></div>
+          <%# Two rows: the ruler (always in sight), then the lanes, which scroll; the ruler follows them sideways %>
+          <div class="tl__frame" data-editor-target="tlFrame">
+          <%# The zoom, level with the ruler above the lane names %>
+          <div class="tl__corner" data-editor-target="corner">
+            <input type="range" class="tl__zoom" min="0" max="100" step="any" aria-label="Timeline zoom" title="Timeline zoom" data-editor-target="zoom" data-action="input->editor#zoom">
+            <%# Folding rows with nothing in view (on unless turned off). Its chevrons meet while it's on (rows folded) and
+                part while it's off; pointed at, it shows what a click would make it (app.css .tl__fold--preview) %>
+            <button type="button" class="tl__fold" aria-label="Fold rows with nothing in view" aria-pressed="true" data-editor-target="fold" data-action="editor#toggleFold pointerenter->editor#foldEnter pointerleave->editor#foldLeave">
+              <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                <path class="tl__fold-top" d="M3 1.5 6 4.5 9 1.5"/><path class="tl__fold-bottom" d="M3 10.5 6 7.5 9 10.5"/>
+              </svg>
+            </button>
+          </div>
+          <div class="tl__rulerbox" data-editor-target="rulerBox" data-action="pointerdown->editor#scrub wheel->editor#rulerWheel:!passive">
+            <div class="tl__strip" data-editor-target="strip">
+              <div class="tl__ruler" data-editor-target="ruler"></div>
+              <%# A block per play() (and wait()), always in sight: its length, and the handle that changes it %>
+              <div class="tl__plays" data-editor-target="plays" data-action="pointermove->editor#peekTimeline pointerleave->editor#unpeekSoon"></div>
+              <div class="tl__head tl__head--ruler" data-editor-target="rulerHead"></div>
+            </div>
+          </div>
+          <div class="tl__names" data-editor-target="laneNames" data-action="pointermove->editor#peekTimeline pointerleave->editor#unpeekSoon wheel->editor#namesWheel:!passive pointerdown->editor#namesDown scroll->editor#namesScrolled"></div>
+          <div class="tl__body" data-editor-target="tlBody" data-action="scroll->editor#timelineScrolled wheel->editor#bodyWheel:!passive focusin->editor#timelineFocused">
+            <div class="tl__track" data-editor-target="timeline" data-action="pointerdown->editor#scrub">
+              <div class="tl__waits" data-editor-target="waits"></div>
+              <div class="tl__lanes" data-editor-target="lanes" data-action="pointermove->editor#peekTimeline pointerleave->editor#unpeekSoon pointermove->editor#hoverSpot pointerleave->editor#unhoverSpot"></div>
+              <div class="tl__head" data-editor-target="playhead"></div>
+            </div>
+          </div>
+          <%# The timeline's own scrollbars, always there (not the system's, which come and go): up and down at the far left,
+              beside the names; along at the bottom, under the lanes, where the timeline fades out (app.css) %>
+          <div class="tl__scroll tl__scroll--y" data-editor-target="vbar" data-axis="y" data-action="pointerdown->editor#barDown" aria-hidden="true"><div class="tl__thumb"></div></div>
+          <div class="tl__scroll tl__scroll--x" data-editor-target="hbar" data-axis="x" data-action="pointerdown->editor#barDown" aria-hidden="true"><div class="tl__thumb"></div></div>
+          </div>
+        </section>
+      </section>
+
+      <%# Docs: full-screen recipe/reference pane %>
+      <section class="app__screen app__screen--docs" style="--idx: 2">
+        <div class="app__pane app__pane--docs">
+          <%= render "docs/pane" %>
         </div>
-      </aside>
-    </section>
+      </section>
+
+      <%# Proof: what your video is about, step by step (Proof, config/proofs.yml) %>
+      <section class="app__screen app__screen--proof" style="--idx: 3">
+        <div class="app__pane app__pane--proof">
+          <%= render "editors/proof", proof: @proof %>
+        </div>
+      </section>
+
+      <%# Style: pick a font and colours (a Style), with a preview you can scrub %>
+      <section class="app__screen app__screen--style" style="--idx: 4">
+        <%= render "editors/style", styles: @styles, scene: @scene %>
+      </section>
+    </div>
   </div>
 
 </div>

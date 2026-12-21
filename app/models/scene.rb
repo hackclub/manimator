@@ -9,6 +9,8 @@ class Scene < ApplicationRecord
   belongs_to :user, optional: true
   # The question card it was started from, and which of its what-ifs (its mode), if it came from one.
   belongs_to :idea, optional: true
+  # The look it renders in (Style); nil is manim's plain defaults.
+  belongs_to :style, optional: true
   has_many :heartbeats, dependent: :nullify
   has_one_attached :video
 
@@ -35,6 +37,7 @@ class Scene < ApplicationRecord
   validate :has_owner
   validate :frame_is_a_small_jpeg, if: :frame_changed?
   validate :whatif_is_the_ideas, if: :whatif?
+  validate :style_is_the_owners, if: :style_id?
   validates :example, inclusion: { in: EXAMPLES.keys }, allow_nil: true
 
   before_validation { self.edited_at ||= Time.current }
@@ -50,7 +53,7 @@ class Scene < ApplicationRecord
   # What the editor needs to switch to it.
   def as_json(*)
     { id:, name:, code:, cursor_line:, edited_at: edited_at.iso8601(6), seconds:, status:, min_ship_seconds: MIN_SHIP_SECONDS,
-      ship_note:, plan: idea&.plan(whatif), example: resettable? }
+      ship_note:, plan: idea&.plan(whatif), example: resettable?, style_id: }
   end
 
   # A copy of an example that's still being made: it can go back to the example's code.
@@ -136,6 +139,11 @@ class Scene < ApplicationRecord
 
     def whatif_is_the_ideas
       errors.add(:whatif, "isn't one of its idea's") unless idea&.whatif(whatif)
+    end
+
+    # A scene can only wear one of its owner's styles, not someone else's.
+    def style_is_the_owners
+      errors.add(:style, "isn't yours") unless style && style.user_id == user_id
     end
 
     def has_owner

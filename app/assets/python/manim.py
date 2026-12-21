@@ -57,6 +57,8 @@ FRAME_X_RADIUS = FRAME_WIDTH / 2
 FRAME_Y_RADIUS = FRAME_HEIGHT / 2
 
 WHITE = "#FFFFFF"
+# The literal white, kept aside so a style remapping WHITE to its ink never hides a plain shape meant to be the ink.
+_ORIG_WHITE = "#FFFFFF"
 # Text's weight= and slant=, as manim names them (accepted; the preview draws one weight)
 THIN, ULTRALIGHT, LIGHT, BOOK, NORMAL, MEDIUM = "THIN", "ULTRALIGHT", "LIGHT", "BOOK", "NORMAL", "MEDIUM"
 SEMIBOLD, BOLD, ULTRABOLD, HEAVY, ULTRAHEAVY = "SEMIBOLD", "BOLD", "ULTRABOLD", "HEAVY", "ULTRAHEAVY"
@@ -88,9 +90,20 @@ class _Config:
         self.background_color = BLACK
         self.frame_width = FRAME_WIDTH
         self.frame_height = FRAME_HEIGHT
+        # A style fills these in (_apply_style); WHITE / "" is manim's plain look, so nothing changes without a style.
+        self.default_text_color = WHITE
+        self.default_stroke_color = WHITE
+        self.text_font_css = ""
 
 
 config = _Config()
+
+# A colour that a style leaves to the default: resolved from config when the object is built, not pinned at import.
+_UNSET = object()
+
+
+def _resolve_text_color(color):
+    return (getattr(config, "default_text_color", None) or WHITE) if color is _UNSET else color
 
 
 # ---------------------------------------------------------------------------
@@ -1247,7 +1260,9 @@ class VMobject(Mobject):
     def __init__(self, color=None, stroke_color=None, stroke_width=DEFAULT_STROKE_WIDTH,
                  stroke_opacity=1.0, fill_color=None, fill_opacity=0.0, **kwargs):
         super().__init__(**kwargs)
-        base = color_to_rgb(color if color is not None else WHITE)
+        # No colour, or the plain default white most shapes pass: follow the style's ink when one is set (else white).
+        ink = getattr(config, "default_stroke_color", None) or WHITE
+        base = color_to_rgb(ink if color is None or color == _ORIG_WHITE else color)
         self.stroke_rgba = np.append(color_to_rgb(stroke_color) if stroke_color is not None else base,
                                      stroke_opacity)
         self.fill_rgba = np.append(color_to_rgb(fill_color) if fill_color is not None else base, fill_opacity)
@@ -1753,8 +1768,9 @@ def _text_width(s, em, font):
 class Text(Mobject):
     drawable = True
 
-    def __init__(self, text, font_size=DEFAULT_FONT_SIZE, color=WHITE, font="", weight=None, **kwargs):
+    def __init__(self, text, font_size=DEFAULT_FONT_SIZE, color=_UNSET, font="", weight=None, **kwargs):
         super().__init__(**kwargs)
+        color = _resolve_text_color(color)
         self.text = str(text)
         self.font = self._font_kind()
         self.fill_rgba = np.append(color_to_rgb(color), 1.0)
@@ -1947,8 +1963,9 @@ class MathTex(Text):
     glyph, as in manim. tex_to_color_map and substrings_to_isolate split strings into more parts."""
     _text_mode = False
 
-    def __init__(self, *tex_strings, font_size=DEFAULT_FONT_SIZE, color=WHITE, arg_separator=" ",
+    def __init__(self, *tex_strings, font_size=DEFAULT_FONT_SIZE, color=_UNSET, arg_separator=" ",
                  substrings_to_isolate=None, tex_to_color_map=None, **kwargs):
+        color = _resolve_text_color(color)
         isolate = list(substrings_to_isolate or []) + list(tex_to_color_map or {})
         self.tex_strings = self._break_up([str(t) for t in tex_strings], isolate)
         self.arg_separator = arg_separator
@@ -3264,8 +3281,10 @@ class Scene:
         frame = sys._getframe(1)
         self._note_names()
         if frame.f_code.co_filename == USER_FILENAME:
+            # Name the lane from construct()'s own variables, not a helper's locals (see play())
+            name_frame = _construct_frame() or frame
             for m in mobs:
-                self._adds.append({**self._lane_info(m, frame), "frame": self._frame_count, "line": frame.f_lineno})
+                self._adds.append({**self._lane_info(m, name_frame), "frame": self._frame_count, "line": frame.f_lineno})
         for m in mobs:
             if m in self.mobjects:
                 self.mobjects.remove(m)
@@ -3359,6 +3378,11 @@ class Scene:
         self._note_names()
         frame = _user_frame()
         line = frame.f_lineno if frame is not None else 0
+        # A lane is named from construct()'s own variables, not a helper's locals: an animation a helper runs on the
+        # caller's object — say(old, …) fading the old caption — belongs on that object's lane (its construct name,
+        # e.g. top), and a helper's private object gets an unnamed lane. Either way the lane never carries a bare
+        # local name (old, new) that the editor would write into construct-scope code, where it isn't defined.
+        name_frame = _construct_frame() or frame
         start = self._frame_count
         clips, seen, groups = [], set(), []
         for top in anims:
@@ -3367,7 +3391,7 @@ class Scene:
                 first = start + int(round(t0 * self.fps))
                 last = max(first + 1, start + int(round(t1 * self.fps)))
                 for m in _targets(a):
-                    info = self._lane_info(m, frame)
+                    info = self._lane_info(m, name_frame)
                     if (info["lane"], id(a)) in seen:
                         continue
                     seen.add((info["lane"], id(a)))
@@ -3562,6 +3586,7 @@ class Scene:
             "names": self._new_named,
             "values": self._values,
             "background": rgb_to_hex(color_to_rgb(self.camera.background_color)),
+            "font": getattr(config, "text_font_css", "") or "",
             "fps": self.fps,
         }
         self._new_strings = []
@@ -3595,9 +3620,9 @@ class ZoomedScene(MovingCameraScene):
 # Entry point used by the worker
 # ---------------------------------------------------------------------------
 
-def _run_user_scene(source, emit, fps=30, scene_name=None, seek=None):
+def _run_user_scene(source, emit, fps=30, scene_name=None, seek=None, style=None):
     try:
-        return _run_user_scene_inner(source, emit, fps, scene_name, seek)
+        return _run_user_scene_inner(source, emit, fps, scene_name, seek, style)
     except NameError as e:
         _hint_name(e)
         raise
@@ -3704,32 +3729,85 @@ def _bare(value):
     return value
 
 
-def _run_user_scene_inner(source, emit, fps, scene_name, seek):
-    config.frame_rate = fps
-    config.background_color = BLACK
-    ns = {"__name__": "__scene__"}
-    ns["_manimator_bare"] = _bare
-    exec(compile(_check_bare(source), USER_FILENAME, "exec"), ns)
-    scenes = [v for v in ns.values() if isinstance(v, type) and issubclass(v, Scene) and v.__module__ == "__scene__"
-              and v is not Scene]
-    if not scenes:
-        # Said plainly (it's shown as text, so no backticks), and matched by the editor, which offers to add one
-        raise RuntimeError("No scene to play: the code needs a class like class MyScene(Scene): with a construct(self) in it")
-    cls = next((s for s in scenes if s.__name__ == scene_name), scenes[-1])
-    scene = cls(emit=emit)
-    if seek is None:
-        scene.render()
-    else:
-        # Only frame `seek` (or the last, if the scene is shorter), sent as the one frame of the bake
-        scene._seek = int(seek)
+# A palette role -> the manim colour names it stands in for, so a style's colours reach code written with BLUE, RED, …
+_STYLE_COLOR_MAP = {
+    "text": ("WHITE",),
+    "muted": ("GREY", "GRAY"),
+    "accent1": ("BLUE", "TEAL"),
+    "accent2": ("GREEN",),
+    "accent3": ("YELLOW", "GOLD", "ORANGE"),
+    "accent4": ("RED", "MAROON", "PINK", "PURPLE"),
+}
+
+
+def _apply_style(style):
+    """Apply a style for one bake: set the background, default ink and body font on config, and remap manim's colour-name
+    globals onto the palette (so `from manim import *` and color_to_rgb("blue") follow it). `style` is a dict of palette
+    roles plus "font", a JSON string of the same, or None. Returns a function that undoes the global remap, to be called
+    in a finally so the next bake starts clean."""
+    if isinstance(style, str):
         try:
-            scene.setup()
-            scene.construct()
-            scene._seek = scene._frame_count
-            scene._capture()
-        except _SeekDone:
-            pass
-    return cls.__name__, [s.__name__ for s in scenes]
+            style = json.loads(style)
+        except Exception:
+            style = None
+    if not isinstance(style, dict):
+        return lambda: None
+    if style.get("background"):
+        config.background_color = style["background"]
+    if style.get("text"):
+        config.default_text_color = style["text"]
+        config.default_stroke_color = style["text"]
+    config.text_font_css = style.get("font") or ""
+    g = globals()
+    saved = {}
+    for role, names in _STYLE_COLOR_MAP.items():
+        hexval = style.get(role)
+        if not hexval:
+            continue
+        for name in names:
+            if name in g:
+                saved.setdefault(name, g[name])
+                g[name] = hexval
+    def restore():
+        for name, val in saved.items():
+            g[name] = val
+    return restore
+
+
+def _run_user_scene_inner(source, emit, fps, scene_name, seek, style=None):
+    config.frame_rate = fps
+    # Start every bake from manim's plain look, then let a style replace what it wants (so no style == no change).
+    config.background_color = BLACK
+    config.default_text_color = WHITE
+    config.default_stroke_color = WHITE
+    config.text_font_css = ""
+    restore = _apply_style(style)
+    try:
+        ns = {"__name__": "__scene__"}
+        ns["_manimator_bare"] = _bare
+        exec(compile(_check_bare(source), USER_FILENAME, "exec"), ns)
+        scenes = [v for v in ns.values() if isinstance(v, type) and issubclass(v, Scene) and v.__module__ == "__scene__"
+                  and v is not Scene]
+        if not scenes:
+            # Said plainly (it's shown as text, so no backticks), and matched by the editor, which offers to add one
+            raise RuntimeError("No scene to play: the code needs a class like class MyScene(Scene): with a construct(self) in it")
+        cls = next((s for s in scenes if s.__name__ == scene_name), scenes[-1])
+        scene = cls(emit=emit)
+        if seek is None:
+            scene.render()
+        else:
+            # Only frame `seek` (or the last, if the scene is shorter), sent as the one frame of the bake
+            scene._seek = int(seek)
+            try:
+                scene.setup()
+                scene.construct()
+                scene._seek = scene._frame_count
+                scene._capture()
+            except _SeekDone:
+                pass
+        return cls.__name__, [s.__name__ for s in scenes]
+    finally:
+        restore()
 
 
 __all__ = [k for k in dir() if not k.startswith("_")]

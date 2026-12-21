@@ -39,8 +39,9 @@ async function boot(manimUrl, texUrl) {
   self.postMessage({ type: "ready", ms: performance.now() - t0 })
 }
 
-// seek: a frame number, to bake only that frame (a value being scrubbed, shown at once); it comes as one chunk
-function run(id, code, fps, scene, seek = null) {
+// seek: a frame number, to bake only that frame (a value being scrubbed, shown at once); it comes as one chunk.
+// style: a JSON string of the look to render in (the editor's Style tab), or null for manim's plain defaults.
+function run(id, code, fps, scene, seek = null, style = null) {
   if (interrupt) Atomics.store(interrupt, 0, 0)
   const t0 = performance.now()
   let frames = 0
@@ -55,7 +56,12 @@ function run(id, code, fps, scene, seek = null) {
     self.postMessage({ type: "chunk", id, data: f32, lengths: i32, meta: JSON.parse(meta) }, [f32.buffer, i32.buffer])
   }
   try {
-    const result = seek == null ? runScene(code, emit, fps, scene) : runScene(code, emit, fps, scene, seek) // null isn't None
+    // seek and style go as keyword args so each can be left off cleanly (JS null isn't Python None); no extra args
+    // means the plain call the editor has always made.
+    const kw = {}
+    if (seek != null) kw.seek = seek
+    if (style != null) kw.style = style
+    const result = Object.keys(kw).length ? runScene.callKwargs(code, emit, fps, scene, kw) : runScene(code, emit, fps, scene)
     const [name, scenes] = result.toJs()
     result.destroy()
     self.postMessage({ type: "done", id, ms: performance.now() - t0, frames, scene: name, scenes })
@@ -94,6 +100,6 @@ self.onmessage = async (e) => {
   }
   if (msg.type === "run") {
     await booted
-    if (runScene) run(msg.id, msg.code, msg.fps, msg.scene, msg.seek ?? null)
+    if (runScene) run(msg.id, msg.code, msg.fps, msg.scene, msg.seek ?? null, msg.style ?? null)
   }
 }

@@ -17,5 +17,8 @@ class EditorsController < ApplicationController
     @scenes = scenes.recent.select(:id, :name, :edited_at, :example, :shipped_at).to_a
     @scene = (scenes.find_by(id: params[:scene]) if params[:scene]) || scenes.recent.first
     @proof = Proof.for(current_user)
+    # The Style tab's looks: their own copies of the built-ins (backfilled for anyone from before styles existed).
+    Style.seed_for!(current_user) unless current_user.styles.where(built_in: true).exists?
+    @styles = current_user.styles.ordered.to_a
   end
 end
