@@ -1676,8 +1676,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   .style__ph-dot { animation: none; }
 }
 /* Scrub bar: its own full-width row, above the controls. */
-.style__timeline { position: relative; height: 10px; border-radius: 5px; background: var(--line); cursor: pointer; }
-.style__playhead { position: absolute; top: -2px; bottom: -2px; width: 2px; border-radius: 1px; background: color-mix(in srgb, var(--blue) 55%, var(--bg-footer)); pointer-events: none; }
+.style__timeline { position: relative; height: 5px; border-radius: 2.5px; background: color-mix(in srgb, var(--ink-muted) 50%, var(--panel)); cursor: pointer; }
+.style__playhead { position: absolute; top: -2px; bottom: -2px; width: 4px; border-radius: 2px; background: var(--blue); box-shadow: 0 0 6px color-mix(in srgb, var(--blue) 70%, transparent); pointer-events: none; }
 /* Controls row: play, time, status, and the source switch pushed to the right. */
 .style__transport { display: flex; align-items: center; gap: 12px; }
 .style__status { flex: none; white-space: nowrap; }
