@@ -2617,24 +2617,34 @@ export default class extends Controller {
     return r && r.width ? r : null
   }
 
-  // Position the category selector horizontally centred on screen (its five categories as one centred row) and vertically
-  // at the object element's row. The open drawer needs no separate placement — it's a child of the category button (its
-  // pill is the drawer's header), so it rides with the selector for free. The centred-left is from the natural five-pill
-  // width (catselW0, captured before any pill widened) so opening a drawer doesn't shove the whole row sideways.
+  // Position the category selector horizontally and vertically at the object element's row. The open drawer needs no separate
+  // placement — it's a child of the category button (its pill is the drawer's header), so it rides with the selector for free.
+  // The base-left is from the natural category-row width (catselW0, captured before any pill widened) so opening a drawer
+  // doesn't shove the whole row sideways. When that row FITS the screen it is centred; when it's too WIDE it starts at the
+  // screen's left edge instead (so the leftmost categories are visible, not split off both sides by centring).
   placePicking() {
     const p = this.picking
     if (!p) return
     const r = this.pickingRowRect()
     if (!r) return
+    const vw = window.innerWidth
     const w0 = p.catselW0 || p.catsel.offsetWidth
-    const centered = Math.round((window.innerWidth - w0) / 2)
-    // The selector is portalled + fixed (it has to clear the timeline's overflow clips and the code pane's stacking
-    // context), so it isn't carried by the timeline's own scroll — we re-glue it here. It opens centred, then rides the
-    // timeline's HORIZONTAL scroll so it stays stuck to the timeline as if part of it. Only the open-time scroll position
-    // is frozen (anchorScroll); `centered` is recomputed live so a window resize still re-centres it while the scroll
-    // offset keeps riding. Vertical stays on the row (vertical scroll is held while picking so it can't leave view).
+    const EDGE = 16 // min gap between the type-selector drawer and the screen edge when the category row overflows
+    const overflow = w0 > vw - EDGE
+    const base = overflow ? EDGE : Math.round((vw - w0) / 2)
+    // The selector is portalled + fixed (it has to clear the timeline's overflow clips and the code pane's stacking context),
+    // so it isn't carried by the timeline's own scroll — we re-glue it here. It opens at `base`, then rides the timeline's
+    // HORIZONTAL scroll so it stays stuck to the timeline as if part of it. Only the open-time scroll position is frozen
+    // (anchorScroll); `base` is recomputed live so a window resize re-aligns it while the scroll offset keeps riding.
     if (p.anchorScroll == null) p.anchorScroll = this.tlBodyTarget.scrollLeft
-    const left = centered - (this.tlBodyTarget.scrollLeft - p.anchorScroll)
+    let left = base - (this.tlBodyTarget.scrollLeft - p.anchorScroll)
+    // Too wide + a drawer open: keep the open type-selector fully on screen. Left-aligning can push a right-side category's
+    // drawer off the right edge — when it would, slide the whole row left just enough that the drawer's right edge sits at
+    // the screen's right edge. (catEl.offsetLeft is relative to the fixed catsel; pillW is the drawer's open width.)
+    if (overflow && p.typesel && p.catEl && p.pillW) {
+      const drawerRight = left + p.catEl.offsetLeft + p.pillW
+      if (drawerRight > vw - EDGE) left -= drawerRight - (vw - EDGE)
+    }
     p.catsel.style.left = `${Math.round(left)}px`
     p.catsel.style.top = `${Math.round(r.top)}px` // vertical: the row (pill is centred in the row by its height)
     if (p.cover) p.cover.style.top = `${Math.round(r.top)}px` // the editor-open band tracks the row's y too
@@ -2794,6 +2804,7 @@ export default class extends Controller {
     }
     // The hovered type's options dock into the inspector (below); its preview runs in the preview pane as you point.
     this.openTypeInspector()
+    this.placePicking() // re-align now the drawer is open (keeps it on screen when the category row overflows)
     sound("soft", s => s.arrive())
   }
 
