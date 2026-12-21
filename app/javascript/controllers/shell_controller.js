@@ -35,6 +35,11 @@ export default class extends Controller {
   set(view) {
     if (!VIEWS.includes(view)) view = "home" // a hidden one (examples) isn't opened by anything left pointing at it
     this.element.dataset.view = view
+    // The views are all laid out in a row (app.css .app__screen); the off-screen ones are inert so the keyboard and
+    // screen readers skip them.
+    for (const screen of this.element.querySelectorAll(".app__screen")) {
+      screen.inert = !screen.classList.contains(`app__screen--${view}`)
+    }
     // Which view is open, said as well as shown (on a phone the other tabs are only icons: their names are aria-labels)
     for (const el of this.element.querySelectorAll(".app__rail-item")) {
       el.classList.toggle("app__rail-item--on", el.dataset.view === view)

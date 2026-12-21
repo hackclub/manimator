@@ -3281,8 +3281,10 @@ class Scene:
         frame = sys._getframe(1)
         self._note_names()
         if frame.f_code.co_filename == USER_FILENAME:
+            # Name the lane from construct()'s own variables, not a helper's locals (see play())
+            name_frame = _construct_frame() or frame
             for m in mobs:
-                self._adds.append({**self._lane_info(m, frame), "frame": self._frame_count, "line": frame.f_lineno})
+                self._adds.append({**self._lane_info(m, name_frame), "frame": self._frame_count, "line": frame.f_lineno})
         for m in mobs:
             if m in self.mobjects:
                 self.mobjects.remove(m)
@@ -3376,6 +3378,11 @@ class Scene:
         self._note_names()
         frame = _user_frame()
         line = frame.f_lineno if frame is not None else 0
+        # A lane is named from construct()'s own variables, not a helper's locals: an animation a helper runs on the
+        # caller's object — say(old, …) fading the old caption — belongs on that object's lane (its construct name,
+        # e.g. top), and a helper's private object gets an unnamed lane. Either way the lane never carries a bare
+        # local name (old, new) that the editor would write into construct-scope code, where it isn't defined.
+        name_frame = _construct_frame() or frame
         start = self._frame_count
         clips, seen, groups = [], set(), []
         for top in anims:
@@ -3384,7 +3391,7 @@ class Scene:
                 first = start + int(round(t0 * self.fps))
                 last = max(first + 1, start + int(round(t1 * self.fps)))
                 for m in _targets(a):
-                    info = self._lane_info(m, frame)
+                    info = self._lane_info(m, name_frame)
                     if (info["lane"], id(a)) in seen:
                         continue
                     seen.add((info["lane"], id(a)))
