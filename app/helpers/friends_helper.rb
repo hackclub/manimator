@@ -33,15 +33,22 @@ module FriendsHelper
   # and to the right with a glint. (x, y) is the middle of the flat bottom, where it sits. The flat bottom only
   # makes sense resting on an edge (π's bar, Σ's top), so eyes floating free (round:) are the whole circle.
   # The tilt sits on an outer group so the blink's CSS transform doesn't replace it.
+  #
+  # The pupil and its glint live in a `.look` group that gaze_controller slides to aim the eye at a point on the
+  # screen. Its data- holds what the controller needs: the eye's centre (ex, ey) and radius (er) in these user
+  # units, and the tilt, so it can undo the rotation when it works out the pupil's offset.
   def pi_eye(x, y, tilt, round: false, r: EYE_R)
     n = ->(v) { v.round(2) }
     cy = y - 0.6 * r
     tag.g(transform: "rotate(#{tilt} #{x} #{y})") do
       tag.g(class: "eye") do
         white = { fill: "#fff", stroke: "#16181b", "stroke-width": n[r * 0.1] }
-        (round ? tag.circle(cx: x, cy: n[cy], r: r, **white) : tag.path(d: "M#{n[x - 0.8 * r]} #{y}A#{r} #{r} 0 1 1 #{n[x + 0.8 * r]} #{y}Z", **white)) +
+        white_shape = round ? tag.circle(cx: x, cy: n[cy], r: r, **white) : tag.path(d: "M#{n[x - 0.8 * r]} #{y}A#{r} #{r} 0 1 1 #{n[x + 0.8 * r]} #{y}Z", **white)
+        look = tag.g(class: "look", data: { ex: n[x], ey: n[cy], er: r, tilt: tilt }) do
           tag.circle(class: "pupil", cx: n[x + 0.44 * r], cy: n[cy - 0.43 * r], r: n[0.4 * r], fill: "#16181b") +
-          tag.circle(cx: n[x + 0.29 * r], cy: n[cy - 0.65 * r], r: n[0.13 * r], fill: "#fff")
+            tag.circle(class: "glint", cx: n[x + 0.29 * r], cy: n[cy - 0.65 * r], r: n[0.13 * r], fill: "#fff")
+        end
+        white_shape + look
       end
     end
   end

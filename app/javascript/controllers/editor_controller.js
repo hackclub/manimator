@@ -1,7 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { EXAMPLES } from "editor/examples"
 import { FrameStore } from "editor/frames"
-import { highlightLine } from "editor/highlight"
 import { Recorder } from "editor/recorder"
 import { auraOn } from "aura"
 import { Renderer } from "editor/renderer"
@@ -670,7 +669,7 @@ function el(tag, className, text) {
 export default class extends Controller {
   static targets = ["shroud", "code", "error", "wrap", "stage", "tooltip", "play", "time", "total", "main", "zoom", "fold", "inspector", "vbar", "hbar", "tlBody", "tlFrame", "corner", "rulerBox", "strip", "rulerHead", "plays", "out", "transport", "controls",
     "scene", "fps", "timeline", "laneNames", "lanes", "ruler", "waits", "playhead",
-    "sceneName", "examples", "resume", "resumeMeta", "thumb", "saved", "others", "exportButton",
+    "sceneName", "examples", "resumeMeta", "thumb", "scrub", "saved", "others", "exportButton",
     "shipButton", "devApprove", "shipDialog", "shipNote", "shipProgress", "shipGo",
     "exportDialog", "exportAbout", "exportProgress", "exportGo", "resolution", "resetCurrent"]
   static values = { worker: String, manim: String, tex: String, scenesUrl: String, scene: Object, scenes: Array, styles: Array }
@@ -703,6 +702,9 @@ export default class extends Controller {
     this.incoming = null // run in progress, swapped in on its first chunk
     this.frame = 0
     this.playing = false
+    this.homeFrame = 0 // the home preview plays on its own clock, independent of the stage
+    this.homeDragging = false
+    this.homeClock = null
     this.playClock = { t: 0, frame: 0 }
     this.playMode = "preview" // or "timeline": see noteMode
     this.folding = load(FOLD_KEY, "on") !== "off" // the timeline's rows folded to what's in view (foldLanes): its toggle
@@ -779,8 +781,9 @@ export default class extends Controller {
       // of the two); else they're a bar along the preview's bottom, and the video fits above that. Stacked, there's no
       // Export (app.css): play and the time, in the gray's lower left, are what need the room.
       const full = Math.min(width, (height * 16) / 9)
-      const need = this.stackedQuery.matches ? Math.max(this.transportTarget.offsetWidth, this.outTarget.offsetWidth) : this.outTarget.offsetWidth
-      const float = (width - full) / 2 >= need + 18 // its 12px from the edge, and some air
+      // Stacked, the controls are always a bar along the preview's bottom (it holds the moved-down top-bar bits too:
+      // bottombar_controller), never floating in the gray, so every narrow screen gets the same bottom bar.
+      const float = !this.stackedQuery.matches && (width - full) / 2 >= this.outTarget.offsetWidth + 18 // 12px from the edge, and some air
       this.wrapTarget.classList.toggle("app__stage--float", float)
       this.wrapTarget.style.setProperty("--gutter", `${Math.max(0, (width - full) / 2)}px`) // (play, in the middle of it)
       const w = float ? full : Math.min(width, ((height - CONTROLS_BAR) * 16) / 9)
@@ -1079,6 +1082,7 @@ export default class extends Controller {
         else this.playClock = { t: now, frame: this.frame } // buffering: wait for the bake to catch up
       } else this.setFrame(f)
     }
+    this.stepHome(now)
     if (this.timelineDirty && !this.renaming) {
       this.renderTimeline() // not under a name being typed: it waits
       this.foldKey = null // new rows: folded again to what's in view
@@ -7248,31 +7252,53 @@ export default class extends Controller {
   }
 
   renderHome() {
-    if (!this.editor) return
-    const n = this.editor.view.state.doc.lines
-    const cursor = Math.min(Math.max(1, this.cursorLine ?? n), n)
-    const from = Math.max(1, Math.min(cursor - 4, n - 6))
-    const lines = []
-    for (let i = from; i <= Math.min(n, from + 6); i++) {
-      const row = el("div", `resume__line${i === cursor ? " resume__line--cursor" : ""}`)
-      const code = el("span", "resume__text")
-      code.append(highlightLine(this.editor.lineText(i)))
-      row.append(el("span", "resume__num", String(i)), code)
-      lines.push(row)
-    }
-    this.resumeTarget.replaceChildren(...lines)
+    // Muted subtext: how long the scene runs, and how long you've spent making it.
+    const runs = this.store?.length ? `${(this.store.length / this.store.fps).toFixed(1)}s long` : null
+    const spent = this.scene?.seconds ? `${duration(this.scene.seconds)} spent` : null
+    const edited = this.editedAt ? `edited ${ago(this.editedAt)}` : null
+    this.resumeMetaTarget.textContent = [runs, spent, edited].filter(Boolean).join(" · ") || "a fresh scene"
 
-    const edited = this.editedAt
-    const length = this.store ? ` · ${(this.store.length / this.store.fps).toFixed(1)}s scene` : ""
-    this.resumeMetaTarget.textContent = `${edited ? `last edit ${ago(edited)} · ` : ""}cursor on line ${cursor}${length}`
-
-    const { width } = this.thumbTarget.getBoundingClientRect()
-    if (width && this.store?.length) {
-      this.thumbRenderer.resize(Math.floor(width), Math.floor((width * 9) / 16))
-      const f = this.frame || Math.floor(this.store.length * 0.45)
-      this.thumbRenderer.draw(this.store.frames[f], this.store.strings, this.store.background, { hoverLine: null, cursorLine: null })
-    }
+    // The scrubber spans the whole scene; the preview advances on its own (stepHome) and the thumb follows it.
+    if (this.hasScrubTarget) this.scrubTarget.max = String(Math.max(0, (this.store?.length ?? 1) - 1))
+    this.homeClock = null // re-anchor the preview clock to wherever the frame is now
+    this.drawHomeThumb()
   }
+
+  // The home preview plays by itself: each frame, advance homeFrame (unless the scrubber's being dragged) and redraw.
+  stepHome(now) {
+    if (this.view !== "home") return
+    const store = this.store
+    if (!store || !store.length || !this.hasThumbTarget) return
+    if (this.homeDragging) { this.homeClock = null; return }
+    if (!this.homeClock) this.homeClock = { t: now, frame: this.homeFrame ?? 0 }
+    let f = this.homeClock.frame + Math.floor((Math.max(0, now - this.homeClock.t) / 1000) * store.fps)
+    if (f >= store.length) {
+      if (store.done) { f = 0; this.homeClock = { t: now, frame: 0 } } // loop from the top
+      else { f = store.length - 1; this.homeClock = { t: now, frame: f } } // hold while the rest bakes
+    }
+    if (f === this.homeFrame) return
+    this.homeFrame = f
+    if (this.hasScrubTarget) this.scrubTarget.value = String(f)
+    this.drawHomeThumb()
+  }
+
+  drawHomeThumb() {
+    if (!this.hasThumbTarget || !this.store?.length) return
+    const { width } = this.thumbTarget.getBoundingClientRect()
+    if (!width) return
+    this.thumbRenderer.resize(Math.floor(width), Math.floor((width * 9) / 16))
+    const f = Math.min(this.store.length - 1, Math.max(0, this.homeFrame ?? 0))
+    const frame = this.store.frames[f]
+    if (frame) this.thumbRenderer.draw(frame, this.store.strings, this.store.background, { hoverLine: null, cursorLine: null })
+  }
+
+  // Dragging the scrubber seeks the preview; letting go, it keeps playing from there (homeClock re-anchors in stepHome).
+  scrubFrame(value) {
+    return Math.min(this.store?.length ? this.store.length - 1 : 0, Math.max(0, parseInt(value, 10) || 0))
+  }
+  homeScrubStart() { this.homeDragging = true }
+  homeScrub({ target }) { this.homeDragging = true; this.homeFrame = this.scrubFrame(target.value); this.drawHomeThumb() }
+  homeScrubEnd({ target }) { this.homeFrame = this.scrubFrame(target.value); this.homeDragging = false; this.homeClock = null; this.drawHomeThumb() }
 
   renderExamples() {
     this.examplesTarget.replaceChildren(...Object.entries(EXAMPLES).map(([name, code]) => {
