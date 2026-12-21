@@ -1,6 +1,12 @@
 /* The app at /editor: home and the editor in one shell (design "3a"). Every stylesheet
    loads on every page, so all of this is scoped under .app. */
 
+/* Dragging a control (a scrubber, a timeline handle, a knob, a resize split) must not smear a text selection across the
+   rest of the UI. While such a drag is live, selection is suppressed everywhere; the body.is-dragging class is set for
+   the pointer's lifetime by a global guard (application.js) and cleared on pointerup, so text stays selectable the rest
+   of the time (unlike a blanket user-select:none, which would make those controls' labels permanently uncopyable). */
+body.is-dragging, body.is-dragging * { -webkit-user-select: none !important; user-select: none !important; }
+
 .app {
   --ink-ghost: #4b5058;
   --panel: #16181b;
@@ -531,25 +537,33 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   background: none; color: var(--ink-muted) !important; font: 12px var(--mono) !important; cursor: pointer;
 }
 .tl__menu-item:hover, .tl__menu-item:focus-visible { background: var(--bg-raised); color: var(--ink) !important; outline: none; }
-/* A new play's play | wait: one pill, its thumb sliding to the one picked */
-.tl__switch {
-  position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; align-self: center; flex: none; padding: 2px;
-  border-radius: 999px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); margin-right: 6px;
+/* Segmented pill switch (editor/segswitch.js): one thumb slides AND resizes to hug the active option. Shared by the
+   editor's play | wait switch (--tl variant, below) and the Style tab's source switch (--light, see .style section).
+   The base owns structure + motion; a variant owns the paint. `is-ready` gates the slide so the first placement of
+   the thumb (once laid out) doesn't animate in from the corner. */
+.segswitch { position: relative; display: inline-flex; flex: none; padding: 3px; border-radius: 999px; }
+.segswitch-thumb {
+  position: absolute; top: 3px; bottom: 3px; left: 0; width: 0; border-radius: 999px; pointer-events: none; opacity: 0;
 }
-.tl__switch-thumb {
-  position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc(50% - 2px); border-radius: 999px; pointer-events: none;
-  background: color-mix(in srgb, var(--blue) 22%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 60%, transparent);
-  transition: transform .22s cubic-bezier(.2, .7, .3, 1);
+.segswitch.is-ready .segswitch-thumb {
+  opacity: 1;
+  transition: transform .24s cubic-bezier(.3, .7, .3, 1), width .24s cubic-bezier(.3, .7, .3, 1), opacity .2s ease;
 }
-.tl__switch[data-on="wait"] .tl__switch-thumb { transform: translateX(100%); }
-.tl__switch-opt {
-  position: relative; z-index: 1; min-width: 52px; padding: 4px 12px; border: 0; border-radius: 999px; background: none; cursor: pointer;
-  font: 12px var(--mono); color: var(--ink-muted); transition: color .15s;
+.segswitch-opt {
+  position: relative; z-index: 1; flex: none; padding: 5px 14px; border: 0; border-radius: 999px; background: transparent;
+  color: var(--ink-muted); font: 12px var(--mono); line-height: 1; text-align: center; white-space: nowrap; cursor: pointer;
+  transition: color .2s ease;
 }
-.tl__switch-opt:hover { color: var(--ink); }
-.tl__switch-opt[aria-checked="true"] { color: var(--ink); cursor: default; }
-.tl__switch-opt:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
-@media (prefers-reduced-motion: reduce) { .tl__switch-thumb { transition: none; } }
+.segswitch-opt:hover { color: var(--ink); }
+.segswitch-opt:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { .segswitch.is-ready .segswitch-thumb { transition: opacity .2s ease; } }
+
+/* --tl: the editor's play | wait switch — a blue-tinted thumb on a sunken track, selected label in full ink. */
+.segswitch--tl { align-self: center; margin-right: 6px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); padding: 2px; }
+.segswitch--tl .segswitch-thumb { top: 2px; bottom: 2px;
+  background: color-mix(in srgb, var(--blue) 22%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 60%, transparent); }
+.segswitch--tl .segswitch-opt { min-width: 48px; padding: 4px 12px; }
+.segswitch--tl .segswitch-opt.is-on { color: var(--ink); cursor: default; }
 /* The add menu's choices, each group one switch (editor_controller choiceTo): a pill thumb sliding to the one picked.
    Muted where it starts (default), bright once picked (on) */
 .tl__menu-items.tl__choice { position: relative; isolation: isolate; }
@@ -1614,10 +1628,10 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .style-card__name { display: flex; align-items: center; gap: 6px; padding: 9px 36px 11px 12px; font: 13px var(--mono); border-top: 1px solid var(--line); }
 .style-card__check { color: var(--green); }
 /* Pencil: opens the editor for this style. Sits over the name row, bottom-right. */
-.style-card__edit { position: absolute; right: 7px; bottom: 7px; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--ink-muted); font-size: 13px; cursor: pointer; opacity: 0; transition: opacity .12s, color .12s, border-color .12s; }
-.style-card:hover .style-card__edit, .style-card__edit:focus-visible { opacity: 1; }
+/* Hidden until you hover the card or the style is the one in use; fades in and out smoothly. */
+.style-card__edit { position: absolute; right: 7px; bottom: 7px; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--ink-muted); font-size: 13px; cursor: pointer; opacity: 0; transition: opacity .22s ease, color .12s, border-color .12s; }
+.style-card:hover .style-card__edit, .style-card--on .style-card__edit, .style-card__edit:focus-visible { opacity: 1; }
 .style-card__edit:hover { color: var(--ink); border-color: var(--line-hover); }
-@media (hover: none) { .style-card__edit { opacity: 1; } }
 .style-card--new { align-items: center; justify-content: center; gap: 8px; min-height: 130px; padding: 0; border-style: dashed; color: var(--ink-muted); background: transparent; cursor: pointer; }
 .style-card--new:hover { color: var(--ink); border-color: var(--line-hover); }
 .style-card--new .style-card__name { padding: 0; border-top: 0; }
@@ -1625,26 +1639,56 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 
 /* Preview pane. Resizes to fit its box — never scrolls. */
 .style__preview { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; padding: 24px 28px; border-left: 1px solid var(--line); }
-/* The reel clips to the pane; it's twice as wide (one cell per source) and slides to show the active cell. */
+/* The reel clips to the pane; it's twice as wide (one cell per source) and slides to show the active cell. Demo is the
+   left cell, your video the right, and the default view is your video — so the strip sits shifted left (-50%) and
+   picking the demo slides it back to 0, i.e. the strip travels the same way the switch knob does. */
 .style__screen { position: relative; flex: 1; min-height: 0; overflow: hidden; }
-.style__reel { position: absolute; inset: 0; width: 200%; display: flex; transition: transform .35s ease; }
-.style__reel.is-demo { transform: translateX(-50%); }
+.style__reel { position: absolute; inset: 0; width: 200%; display: flex; transform: translateX(-50%); transition: transform .35s ease; }
+.style__reel.is-demo { transform: translateX(0); }
 .style__cell { width: 50%; display: flex; align-items: center; justify-content: center; }
 .style__canvas { display: block; border-radius: 10px; background: #000; } /* sized to fit by the controller (fitCanvas) */
-.style__note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; text-align: center; font: 13px var(--mono); line-height: 1.5; color: var(--red); background: rgba(0, 0, 0, .55); border-radius: 10px; }
-@media (prefers-reduced-motion: reduce) { .style__reel { transition: none; } }
+.style__note { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; padding: 20px; text-align: center; font: 13px var(--mono); line-height: 1.5; color: var(--red); background: rgba(0, 0, 0, .55); border-radius: 10px; }
+/* The "still rendering" placeholder: the previewed style's Aa + accent dots (like a style card), shown while a bake is
+   in flight and faded out to reveal the finished render. On a style change it instead rides in on a transient vertical
+   filmstrip (.style__slidereel, built by editor/reel.js slideSwap) alongside the outgoing view. Colours set inline. */
+.style__placeholder, .style__phview { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 10px; }
+.style__placeholder { z-index: 2; background: #000; opacity: 0; pointer-events: none; transition: opacity .35s ease; }
+.style__placeholder.is-shown { opacity: 1; }
+/* The filmstrip for a style change: a transient strip of two frame-sized cells (strip size + the gap between them set
+   inline by slideSwap), slid as one so the old view leaves as the new arrives — the vertical twin of the source reel.
+   The gap shows only mid-slide, so at rest each cell fills the frame edge to edge. */
+/* Opaque pane-coloured backing so the gap between the cells (and each render's letterbox) reads as empty space, not
+   the placeholder sitting behind the strip. */
+.style__slidereel { position: absolute; top: 0; left: 0; z-index: 4; display: flex; pointer-events: none; background: var(--bg); }
+.style__slidereel--y { flex-direction: column; width: 100%; }
+.style__slidereel--x { height: 100%; }
+.style__slidecell { position: relative; flex: 1; }
+.style__ph-stage { display: flex; flex-direction: column; align-items: center; gap: clamp(12px, 3vw, 22px); }
+.style__ph-aa { font-size: clamp(36px, 11vw, 84px); line-height: 1; }
+.style__ph-dots { display: flex; gap: clamp(8px, 2.2vw, 14px); }
+.style__ph-dot { width: clamp(11px, 2.6vw, 16px); height: clamp(11px, 2.6vw, 16px); border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); animation: ph-bounce 1.1s ease-in-out infinite; }
+.style__ph-dot:nth-child(2) { animation-delay: .12s; }
+.style__ph-dot:nth-child(3) { animation-delay: .24s; }
+.style__ph-dot:nth-child(4) { animation-delay: .36s; }
+@keyframes ph-bounce { 0%, 55%, 100% { transform: translateY(0); } 27% { transform: translateY(-13px); } }
+@media (prefers-reduced-motion: reduce) {
+  .style__reel { transition: none; }
+  .style__ph-dot { animation: none; }
+}
 /* Scrub bar: its own full-width row, above the controls. */
-.style__timeline { position: relative; height: 10px; border-radius: 5px; background: var(--bg-footer); cursor: pointer; }
+.style__timeline { position: relative; height: 10px; border-radius: 5px; background: var(--line); cursor: pointer; }
 .style__playhead { position: absolute; top: -2px; bottom: -2px; width: 2px; border-radius: 1px; background: color-mix(in srgb, var(--blue) 55%, var(--bg-footer)); pointer-events: none; }
 /* Controls row: play, time, status, and the source switch pushed to the right. */
 .style__transport { display: flex; align-items: center; gap: 12px; }
 .style__status { flex: none; white-space: nowrap; }
-/* Slider-switch: preview your own scene, or the feature demo. The knob slides between the two. */
-.style__srcswitch { position: relative; display: inline-flex; flex: none; padding: 3px; border-radius: 999px; background: var(--bg-footer); border: 1px solid var(--line); }
-.style__srcswitch-knob { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 999px; background: var(--bg-raised); box-shadow: 0 1px 2px rgba(0, 0, 0, .18); transition: left .22s ease; }
-.style__srcswitch.is-demo .style__srcswitch-knob { left: 50%; }
-.style__srcswitch-opt { position: relative; z-index: 1; padding: 5px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-muted); font: 12px var(--mono); cursor: pointer; transition: color .15s; }
-.style__srcswitch-opt.is-on { color: var(--ink); }
+/* Source switch (segswitch --light): preview your own scene, or the feature demo. A light-grey thumb hugs the active
+   label (so it grows/shrinks between the two widths) and the selected label darkens to read over it.
+   .style__srcswitch is just the mount the controller builds the switch into. */
+.style__srcswitch { flex: none; display: flex; }
+.segswitch--light { background: var(--bg-footer); border: 1px solid var(--line); }
+.segswitch--light .segswitch-thumb { background: #c9ced6; border: 1px solid #e4e8ee; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
+.segswitch--light .segswitch-opt.is-on { color: #17191c; }
+.segswitch--light .segswitch-opt.is-on:hover { color: #17191c; }
 
 /* The editor (slides into the selector's region) */
 .style__editor { display: flex; flex-direction: column; gap: 12px; }
@@ -1670,11 +1714,13 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .style__savenew.is-shown { transform: translateX(0); opacity: 1; pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) { .style__savenew { transition: opacity .2s ease; transform: none; } }
 
-/* Stacked: two panes that fill the screen — selector on top (scrolls), preview below (fits). No page scroll. */
+/* Stacked: selector on top (scrolls), preview below. The preview is content-sized — only as tall as the video
+   needs (full width 16:9), capped at half the area by the controller (fitCanvas); the selector takes the rest. */
 @media (max-width: 960px) {
-  /* Definite track heights (fr, not auto) so the preview fills its share and its canvas has a real box to fit into. */
-  .style__body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 2fr) minmax(0, 1fr); }
+  .style__body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .style__left { grid-row: 1; }
   .style__preview { grid-row: 2; padding: 12px 14px; border-left: 0; border-top: 1px solid var(--line); }
+  /* The screen height is set inline by fitCanvas; don't let flex grow/shrink it away from that. */
+  .style__screen { flex: 0 0 auto; }
   .style__selector, .style__editor { padding: 16px; }
 }

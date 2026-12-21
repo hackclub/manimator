@@ -2,6 +2,8 @@ import { Controller } from "@hotwired/stimulus"
 import { Renderer } from "editor/renderer"
 import { FrameStore } from "editor/frames"
 import { FONTS, ROLES, renderPayload, ensureFontLinks, loadStyleFont } from "editor/style_fonts"
+import { segswitch } from "editor/segswitch"
+import { slideSwap } from "editor/reel"
 
 // The Style tab: pick a font and a palette (a Style) for your video, edit it, or make your own, and see it on a scene
 // you can scrub. Two panes are always in view — the style selector and the preview. Clicking a style applies it to your
@@ -14,13 +16,16 @@ import { FONTS, ROLES, renderPayload, ensureFontLinks, loadStyleFont } from "edi
 // and the font and draw what comes back. Fonts live in editor/style_fonts, shared with the main stage and the export.
 const ROLE_LABELS = { background: "Background", text: "Text & ink", accent1: "Accent 1", accent2: "Accent 2", accent3: "Accent 3", accent4: "Accent 4", muted: "Muted" }
 const NO_HL = { hoverLine: null, focus: null, overLine: null }
+const CELL_INSET = 14   // px of breathing room on each side of a preview, so the two don't touch as the reel slides
+const STYLE_CACHE_MAX = 12   // rendered styles kept per source before the least-recently-used is dropped (see this.cache)
 const HEX6 = /^#[0-9a-fA-F]{6}$/
 const DISCARD_MSG = "Discard your unsaved changes to this style?"
 
 export default class extends Controller {
   static targets = ["cards", "canvasMine", "canvasDemo", "reel", "note", "play", "time", "total", "status", "timeline", "playhead",
                     "name", "font", "roles", "delete", "saveNew", "saved", "editTitle", "editHint",
-                    "sourceMine", "sourceDemo", "srcSwitch", "left", "selector", "editor", "back", "screen"]
+                    "srcSwitch", "left", "selector", "editor", "back", "screen", "previewPane",
+                    "placeholder", "phAa", "phDots"]
   static values = {
     styles: Array, currentId: Number, sceneId: Number, scenesUrl: String, stylesUrl: String,
     mine: String, demo: String, worker: String, manim: String, tex: String,
@@ -32,15 +37,20 @@ export default class extends Controller {
     this.edit = null                               // the open edit session, or null (see openEditor)
     this.source = this.hasMineValue && this.mineValue.trim() ? "mine" : "demo"
     this.playing = false
+    this.wantPlay = true   // the selected preview auto-plays (and loops); the pause button / scrubbing clears this
     this.started = false
     this.renderFontOptions()
     this.renderCards()
+    this.buildSourceSwitch()
     this.syncSource()
 
     this.app = this.element.closest(".app")
     // Opening the Style tab starts the preview the first time, and always re-fits — the pane has no height until it's
     // the shown view, so a fit done while it was hidden measured a zero box.
-    this.onView = e => { if (e.detail?.view === "style") { this.ensureStarted(); this.refit() } }
+    this.onView = e => {
+      if (e.detail?.view === "style") { this.ensureStarted(); this.refit(); this.syncPlay() }
+      else this.pause()   // don't loop the preview on a hidden pane; syncPlay resumes it when the tab's shown again
+    }
     this.app?.addEventListener("shell:changed", this.onView)
     this.onResize = () => this.fitCanvas()
     window.addEventListener("resize", this.onResize)
@@ -60,7 +70,18 @@ export default class extends Controller {
     window.removeEventListener("resize", this.onResize)
     document.removeEventListener("click", this.onNav, true)
     cancelAnimationFrame(this.raf)
+    this.srcSwitch?.dispose()
     this.worker?.terminate()
+  }
+
+  // The source switch ("Your video" | "Feature demo"), built from the shared segswitch so it matches the editor's
+  // switch. Picking a side drives setSource; syncSource() mirrors the model back onto it.
+  buildSourceSwitch() {
+    this.srcSwitch = segswitch(
+      [{ value: "mine", label: "Your video" }, { value: "demo", label: "Feature demo" }],
+      { value: this.source, variant: "light", ariaLabel: "What to preview", onChange: v => this.setSource(v) }
+    )
+    this.srcSwitchTarget.append(this.srcSwitch.el)
   }
 
   // The 2nd worker, the preview renderer and the fonts, set up the first time the tab is opened (not before).
@@ -70,7 +91,11 @@ export default class extends Controller {
     ensureFontLinks()
     // One canvas per source, each in its own reel cell; one renderer and one baked-frame channel per canvas.
     this.rends = { mine: new Renderer(this.canvasMineTarget), demo: new Renderer(this.canvasDemoTarget) }
-    this.chans = { mine: { store: null, frame: 0, key: null, err: null }, demo: { store: null, frame: 0, key: null, err: null } }
+    this.chans = { mine: { store: null, frame: 0, key: null, err: null },
+                   demo: { store: null, frame: 0, key: null, err: null } }
+    // Rendered styles, kept so flipping back to one is instant (no re-bake): per source, styleKey -> FrameStore, bounded
+    // LRU (insertion order; a hit re-inserts to the end, the oldest is evicted past the cap). See serveFromCache/cacheStore.
+    this.cache = { mine: new Map(), demo: new Map() }
     // Same blob-wrapped module worker the editor uses: a plain module worker off the asset URL won't instantiate under
     // the editor's cross-origin isolation, and the worker needs absolute URLs to fetch manim.py and the TeX bundle.
     const src = new URL(this.workerValue, location.href).href
@@ -82,6 +107,7 @@ export default class extends Controller {
       texUrl: this.texValue && new URL(this.texValue, location.href).href })
     this.refit()
     this.bake()
+    this.syncPlaceholder()   // show the stand-in until the first bake lands
   }
 
   // Fit after layout settles (the pane may have just been shown, so its box isn't measurable this tick yet).
@@ -127,7 +153,7 @@ export default class extends Controller {
       </button>
       <button type="button" class="style-card__edit" aria-label="Edit ${escapeHtml(style.name)}" title="Edit this style">✎</button>`
     el.querySelector(".style-card__pick").addEventListener("click", () => this.pick(style.id))
-    el.querySelector(".style-card__edit").addEventListener("click", () => this.openEditor(style.id))
+    el.querySelector(".style-card__edit").addEventListener("click", () => this.editStyle(style.id))
     return el
   }
 
@@ -153,15 +179,37 @@ export default class extends Controller {
   // Clicking a style uses it for your video: persisted on the scene, and the main stage + export follow at once.
   pick(id) { this.applyStyle(id) }
 
-  applyStyle(id) {
+  applyStyle(id, opts = {}) {
     const style = this.styleOf(id)
     if (!style) return
+    // Direction of the preview filmstrip: through the list of styles. A later style (further down) brings its preview
+    // in from the top (the strip travels down); an earlier one comes from the bottom — the vertical twin of the source
+    // switch, where picking the later option (the demo) brings it in from the left.
+    const fromIndex = opts.fromIndex != null ? opts.fromIndex : this.styleIndex(this.appliedId)
+    const toIndex = this.styles.indexOf(style)
+    const changed = this.appliedId !== id
     this.appliedId = id
     this.markCards()
     this.persistSceneStyle(id)
     this.dispatch("changed", { detail: { style, apply: true } })
-    if (!this.edit) this.bake()
+    if (!this.edit) {
+      if (changed) { this.chans.mine.frame = 0; this.chans.demo.frame = 0 }   // each style's preview plays from the start
+      this.serveFromCache(this.source)   // if we've rendered this style before, hydrate the channel now — no re-bake
+      // Slide on every real style change — even to a style that's still warm in the channel. "Already baked" doesn't
+      // mean "already on screen": you might be looking at the previous style's stand-in while this one sits ready, and
+      // snapping straight to it skips the transition. slideStyle rides the ready render in; an unbaked one gets a stand-in.
+      const slide = changed && this.hasPlaceholderTarget && !prefersReducedMotion()
+      this.bake()
+      // slide: a fresh filmstrip (slideStyle drops any previous one). Otherwise we're settling in place — clicking back
+      // to the style that's still on screen mid-slide, say — so cancel any slide still running, or its orphaned strip
+      // keeps gliding to the abandoned style and then snaps back.
+      if (slide) this.slideStyle(toIndex >= fromIndex ? "top" : "bottom")
+      else { this.cancelSlide(); this.syncPlaceholder() }
+      this.syncPlay()   // a cache hit plays at once; an unbaked style pauses now and land() resumes once it's in
+    }
   }
+
+  styleIndex(id) { return this.styles.findIndex(s => s.id === id) }
 
   async persistSceneStyle(styleId) {
     if (!this.sceneIdValue) return
@@ -170,9 +218,16 @@ export default class extends Controller {
 
   // ---- editing (the pencil → the sliding editor) -----------------------------------------------------------------
 
+  // The pencil: if this style isn't the one in use, switch to it first (so the preview animates to it), then edit it.
+  editStyle(id) {
+    if (id !== this.appliedId) this.applyStyle(id)
+    this.openEditor(id)
+  }
+
   openEditor(id) {
     const style = this.styleOf(id)
     if (!style) return
+    this.pause()   // editing holds on a still frame (easier to judge colours); playback resumes when the editor closes
     // A fresh working copy. For your own styles we also write straight back to the real one as you go (auto-save); for a
     // built-in the draft stays separate until you Save as New Style — the built-in isn't touched.
     this.edit = {
@@ -254,6 +309,7 @@ export default class extends Controller {
       if (this.appliedId === e.base.id) this.dispatch("changed", { detail: { style: e.base, apply: false } })
       this.bake()
     }
+    this.syncPlaceholder()   // reflect the edited look while it re-bakes; land() reveals the render
   }
 
   // The lowest free "<base> (Variant N)".
@@ -284,6 +340,7 @@ export default class extends Controller {
     this.saveNewTarget.classList.remove("is-shown")
     if (restore && e?.builtIn) this.dispatch("changed", { detail: { style: e.base, apply: false } })
     this.bake()
+    this.syncPlay()   // back to the selector — resume auto-play (land() alone wouldn't, if nothing re-baked)
   }
 
   // ---- saving (styles CRUD) --------------------------------------------------------------------------------------
@@ -331,12 +388,21 @@ export default class extends Controller {
     const from = this.styleOf(this.appliedId) || this.styles[0]
     const base = from ? { font: from.font, palette: { ...from.palette } } : { font: "inter", palette: defaultPalette() }
     const res = await this.api(this.stylesUrlValue, "POST", { style: { name: this.freshName(), ...base, palette: pick(base.palette, ROLES) } })
-    if (!res?.ok) return
+    if (!res?.ok) { this.flashNewStyleError(); return }   // never fail silently — tell the user it didn't take
     const created = { ...res.body, palette: { ...res.body.palette } }
     this.styles.push(created)
     this.renderCards()
     this.applyStyle(created.id)   // a new style is yours to use…
     this.openEditor(created.id)   // …and drops you straight into editing it
+  }
+
+  // The new-style POST failed (usually an expired session): say so on the "+ New style" card instead of no-op silence.
+  flashNewStyleError() {
+    const label = this.cardsTarget.querySelector(".style-card--new .style-card__name")
+    if (!label) return
+    const was = label.textContent
+    label.textContent = "Couldn't create — try again"
+    setTimeout(() => { if (label.textContent === "Couldn't create — try again") label.textContent = was }, 2500)
   }
 
   async destroy() {
@@ -346,12 +412,15 @@ export default class extends Controller {
     if (!confirm(`Delete “${style.name}”?`)) return
     const res = await this.api(`${this.stylesUrlValue}/${style.id}`, "DELETE")
     if (!res?.ok) return
+    const fromIndex = this.styleIndex(style.id)   // where the deleted style sat — the slide's "from"
     this.styles = this.styles.filter(s => s.id !== style.id)
-    const wasApplied = this.appliedId === style.id
-    if (wasApplied) this.appliedId = null
-    this.closeEditor({ restore: false })
+    if (this.appliedId === style.id) this.appliedId = null   // so applyStyle below counts as a real switch
+    this.closeEditor({ restore: false })   // leave the editor…
     this.renderCards()
-    if (wasApplied) { this.persistSceneStyle(null); this.dispatch("changed", { detail: { style: null, apply: true } }) }
+    // …and switch to a random remaining style, which animates the preview over to it (there are always built-ins).
+    const pool = this.styles
+    if (pool.length) this.applyStyle(pool[Math.floor(Math.random() * pool.length)].id, { fromIndex })
+    else { this.appliedId = null; this.persistSceneStyle(null); this.dispatch("changed", { detail: { style: null, apply: true } }) }
   }
 
   // ---- preview bake + playback ----------------------------------------------------------------------------------
@@ -367,17 +436,19 @@ export default class extends Controller {
   // The active channel: its canvas, baked frames and scrub position drive playback and the transport.
   active() { return this.chans[this.source] }
 
-  showMine() { this.setSource("mine") }
-  showDemo() { this.setSource("demo") }
   setSource(src) {
     if (this.source === src) return
-    this.pause()
+    this.pause()               // stop the source we're leaving — only the selected one plays
     this.source = src
+    this.chans[src].frame = 0  // the newly selected preview plays from the start
+    this.wantPlay = true       // selecting a source plays it (the whole point: the shown preview is the playing one)
     this.syncSource()          // slides the reel (and the switch knob) in the switch's direction
     this.refreshTransport()    // the new source's duration/time, at once
     this.drawChan(src)         // its last frame, if already baked (so the slide carries real content)
     this.showNote(src)         // this source's own render error (or none)
+    this.syncPlaceholder()     // placeholder up if this source has no fresh frame yet
     this.pump()                // (re)bake it if its frames are missing or stale; land() draws when ready
+    this.syncPlay()            // play it now if it's ready; otherwise land() starts it once its bake arrives
   }
 
   // Show the active source's render error, if it failed at the current style; otherwise clear the note.
@@ -387,11 +458,141 @@ export default class extends Controller {
     else this.noteTarget.hidden = true
   }
 
-  // Reflect the current source: the reel slides to its cell, the knob slides to its side, the active label brightens.
+  // ---- the "still rendering" placeholder + the style-change filmstrip --------------------------------------------
+  //
+  // While the active source has no frame for the current style, we don't wait on a black screen: we show a card-like
+  // stand-in (the previewed style's Aa + its accent dots, bouncing) that fades out to reveal the finished render. On a
+  // style change the stand-in instead rides in on a vertical filmstrip (slideStyle) alongside the outgoing view, so
+  // the old look physically leaves as the new one arrives — the same motion as the source switch, vertical.
+
+  // Is the active source already showing the current style (no re-bake, nothing to wait on)?
+  activeFresh() {
+    const c = this.active()
+    const want = this.styleKey()
+    return (c.store && c.key === want && !c.err) || (c.err && c.key === want)
+  }
+
+  // Paint the placeholder with the previewed style and show it (centred, just a fade — the sliding is the filmstrip's
+  // job). Used for a live colour edit, the first load, and to stand behind the filmstrip so it's there once it clears.
+  showPlaceholder() {
+    if (!this.hasPlaceholderTarget) return
+    const s = this.previewStyle()
+    if (!s) return
+    this.paintPlaceholder(this.placeholderTarget, s)
+    this.placeholderTarget.classList.add("is-shown")
+  }
+
+  hidePlaceholder() { if (this.hasPlaceholderTarget) this.placeholderTarget.classList.remove("is-shown") }
+
+  // Show the placeholder when the active source has no fresh frame for the current style; hide it once it does (or when
+  // that source errored — the error note takes over then).
+  syncPlaceholder() {
+    if (!this.hasPlaceholderTarget) return
+    if (this.activeFresh()) this.hidePlaceholder()
+    else this.showPlaceholder()
+  }
+
+  // The style-change transition: a filmstrip carrying the outgoing view (the current render, or the placeholder as it
+  // looks now) out of the frame as the new style's stand-in rides in from `from` ("top" for a later style, "bottom" for
+  // an earlier one). The real placeholder is painted for the new style and shown underneath, so when the strip clears
+  // the stand-in is already there with its dots bouncing, until the render lands and syncPlaceholder reveals it.
+  //
+  // The slide OWNS the reveal while it runs. The new style's render often lands mid-slide (a fast bake), and its reveal
+  // (placeholder → render) would otherwise happen hidden under the opaque strip — so the strip's end would pop straight
+  // to the finished frame instead of settling. So land() holds the reveal back while `sliding`, and we do it here once
+  // the strip has cleared: the slide always settles onto the matching stand-in first, then that cross-fades to the
+  // render. A token guards against a newer slide (rapid clicks) having superseded this one by the time it resolves.
+  // Stop a style-change filmstrip in flight and let whatever's underneath (the render, or the stand-in) stand on its own:
+  // drop the strip, release its hold on the reveal, and invalidate its pending resolve so it can't re-sync once we've
+  // moved on. Used when a click settles in place instead of sliding (e.g. clicking back to the on-screen style mid-slide).
+  cancelSlide() {
+    this.screenTarget.querySelectorAll(".style__slidereel").forEach(el => el.remove())
+    this.sliding = false
+    this.slideToken = (this.slideToken || 0) + 1   // a stale slideSwap .then now finds a newer token and no-ops
+  }
+
+  slideStyle(from) {
+    this.screenTarget.querySelectorAll(".style__slidereel").forEach(el => el.remove())   // no stacking on rapid changes
+    const outgoing = this.currentView()                      // what's on screen now (a render, or the old stand-in)
+    const active = this.active()
+    // If the new style's frame is already baked (you flipped to one still warm in the channel), ride the real render in
+    // so the slide settles onto the finished frame — no stand-in flash. Otherwise the new style's stand-in rides in and
+    // the render cross-fades in once it lands (the .then below, via land()/syncPlaceholder).
+    const freshRender = !!(active.store && active.key === this.styleKey() && !active.err)
+    let incoming
+    if (freshRender) {
+      this.rends[this.source].setBodyFont(active.store.font)   // the cached/warm store may use a different font than the last draw
+      this.drawChan(this.source)         // paint the ready frame into the live canvas (hidden behind the strip)...
+      incoming = this.snapshotView()     // ...and slide a copy of it in, so the strip lands on the real render
+    } else {
+      incoming = this.buildPlaceholderView(this.previewStyle())
+      this.showPlaceholder()             // the real stand-in waits underneath; land() reveals the render later
+    }
+    this.sliding = true
+    const token = (this.slideToken = (this.slideToken || 0) + 1)
+    slideSwap(this.screenTarget, outgoing, incoming, { from, gap: 2 * CELL_INSET }).then(() => {   // same breathing room as the source reel
+      if (this.slideToken !== token) return   // a newer slide took over; let it own the reveal
+      this.sliding = false
+      this.syncPlaceholder()                  // cross-fade to the render if it landed (or was already ready) while we slid
+    })
+  }
+
+  // What the preview shows right now, as a detached element to slide out. If the stand-in is up (we're mid-render on the
+  // old style), a copy of it as it currently looks — that's what's actually on screen, not the stale render beneath it.
+  // Otherwise a snapshot of the live render. Null if there's nothing yet.
+  currentView() {
+    if (this.hasPlaceholderTarget && this.placeholderTarget.classList.contains("is-shown")) {
+      const clone = this.placeholderTarget.cloneNode(true)   // keeps the old style's colours (not yet repainted)
+      clone.classList.add("style__phview", "is-shown")
+      clone.style.opacity = "1"
+      clone.querySelectorAll("[data-style-target]").forEach(n => n.removeAttribute("data-style-target"))
+      clone.removeAttribute("data-style-target")
+      return clone
+    }
+    return this.chans[this.source]?.store ? this.snapshotView() : null
+  }
+
+  // A detached copy of the active source's live canvas (its current frame), as a slide cell. Null if it isn't sized yet.
+  snapshotView() {
+    const canvas = this.source === "mine" ? this.canvasMineTarget : this.canvasDemoTarget
+    if (!canvas.width || !canvas.height) return null
+    const view = document.createElement("div")
+    view.className = "style__phview"
+    const copy = document.createElement("canvas")
+    copy.className = "style__canvas"
+    copy.width = canvas.width; copy.height = canvas.height
+    copy.style.width = canvas.style.width; copy.style.height = canvas.style.height
+    copy.getContext("2d").drawImage(canvas, 0, 0)
+    view.append(copy)
+    return view
+  }
+
+  // A fresh placeholder-looking view (the style's Aa + bouncing accent dots on its background) for a filmstrip cell.
+  buildPlaceholderView(style) {
+    const view = document.createElement("div")
+    view.className = "style__phview"
+    const stage = document.createElement("div"); stage.className = "style__ph-stage"
+    const aa = document.createElement("span"); aa.className = "style__ph-aa"; aa.textContent = "Aa"
+    const dots = document.createElement("span"); dots.className = "style__ph-dots"
+    for (let i = 0; i < 4; i++) dots.append(Object.assign(document.createElement("span"), { className: "style__ph-dot" }))
+    stage.append(aa, dots); view.append(stage)
+    this.paintPlaceholder(view, style, { aa, dots })
+    return view
+  }
+
+  // Colour a placeholder view (the real one or a filmstrip cell) from a style's palette + font.
+  paintPlaceholder(root, style, parts) {
+    const p = style.palette
+    const aa = parts?.aa || root.querySelector(".style__ph-aa")
+    const dots = parts?.dots || root.querySelector(".style__ph-dots")
+    root.style.background = p.background || "#000"
+    if (aa) { aa.style.color = p.text || "#fff"; aa.style.fontFamily = FONTS[style.font]?.css || "inherit" }
+    if (dots) ["accent1", "accent2", "accent3", "accent4"].forEach((r, i) => { if (dots.children[i]) dots.children[i].style.background = p[r] || p.text })
+  }
+
+  // Reflect the current source: the reel slides to its cell and the switch mirrors the model (without re-firing it).
   syncSource() {
-    this.sourceMineTarget.classList.toggle("is-on", this.source === "mine")
-    this.sourceDemoTarget.classList.toggle("is-on", this.source === "demo")
-    this.srcSwitchTarget.classList.toggle("is-demo", this.source === "demo")
+    this.srcSwitch?.set(this.source)
     this.reelTarget.classList.toggle("is-demo", this.source === "demo")
   }
 
@@ -413,13 +614,42 @@ export default class extends Controller {
 
   // Bake one stale channel at a time — the active source first (live feedback), then the other — until both match the
   // current style. One bake in flight; nothing queues behind it, so the single-threaded worker never builds a backlog.
+  // A channel whose frames we've cached is served from there first (no worker), so only the genuinely-new ones bake.
   pump() {
     if (!this.started || !this.worker || this.baking) return
     const want = this.styleKey()
     if (!want) return
     const order = this.source === "mine" ? ["mine", "demo"] : ["demo", "mine"]
+    for (const s of order) if (this.chans[s].key !== want) this.serveFromCache(s)
     const src = order.find(s => this.chans[s].key !== want)
     if (src) this.dispatchBake(src, want)
+  }
+
+  // Serve a source's current-style frames straight from the cache if we've rendered them before: hydrate the channel,
+  // set the font, draw, and (for the active source) refresh the transport. Returns whether it was served. No worker,
+  // so this is instant — the slide then rides the real render in, and pump() skips re-baking it.
+  serveFromCache(src) {
+    const want = this.styleKey()
+    const chan = this.chans[src]
+    if (!want || chan.key === want) return false
+    const store = this.cache?.[src]?.get(want)
+    if (!store) return false
+    this.cache[src].delete(want); this.cache[src].set(want, store)   // LRU: a hit becomes most-recent
+    chan.store = store; chan.key = want; chan.err = null
+    chan.frame = Math.min(chan.frame, Math.max(0, store.length - 1))
+    this.rends[src].setBodyFont(store.font)
+    this.drawChan(src)
+    if (src === this.source) { this.statusTarget.textContent = ""; this.refreshTransport(); this.showNote(src) }
+    return true
+  }
+
+  // Keep a finished render for reuse, newest last; drop the least-recently-used past the cap. Drafts (mid-edit) churn a
+  // new key on every keystroke, so they're not cached — only committed styles are.
+  cacheStore(src, key, store) {
+    const m = this.cache?.[src]
+    if (!m || !key || this.edit) return
+    m.delete(key); m.set(key, store)
+    while (m.size > STYLE_CACHE_MAX) m.delete(m.keys().next().value)
   }
 
   dispatchBake(src, want) {
@@ -441,7 +671,7 @@ export default class extends Controller {
       // scene on a tight loop. It retries only when the style actually changes (a new key), or you re-pick the source.
       chan.key = this.bakingKey
       chan.err = msg.message || "That scene didn't render."
-      if (src === this.source) { this.statusTarget.textContent = ""; this.noteTarget.textContent = chan.err; this.noteTarget.hidden = false }
+      if (src === this.source) { this.statusTarget.textContent = ""; this.noteTarget.textContent = chan.err; this.noteTarget.hidden = false; this.hidePlaceholder() }
       this.baking = false; this.pump()
       return
     }
@@ -454,6 +684,7 @@ export default class extends Controller {
       chan.key = this.bakingKey
       chan.err = null
       chan.frame = Math.min(chan.frame, Math.max(0, this.incoming.length - 1))
+      this.cacheStore(src, chan.key, chan.store)   // keep it, so flipping back to this style later is instant
       this.baking = false
       this.land(src)
       this.pump()   // bake the other source next (or re-bake this one, if the style moved on while it ran)
@@ -467,9 +698,17 @@ export default class extends Controller {
     await loadStyleFont(this.previewStyle())
     if (chan.store !== store) return   // a newer bake landed while the font loaded
     this.rends[src].setBodyFont(store.font)
-    if (src === this.source) { this.statusTarget.textContent = ""; this.refreshTransport() }
+    // Only paint this bake if it's still the current style. A late/stale bake (the style moved on while it ran) is kept
+    // for the cache, but drawing it now would flash the old look behind the stand-in — so leave the canvas be and let the
+    // stand-in hold until the fresh bake lands. fitCanvas resizes both but (fitInto) only repaints channels that match.
+    const fresh = chan.key === this.styleKey()
+    if (fresh && src === this.source) { this.statusTarget.textContent = ""; this.refreshTransport() }
     this.fitCanvas()
-    this.drawChan(src)
+    if (fresh) this.drawChan(src)
+    // Reveal the render only if this landed bake matches the current style (syncPlaceholder checks). Mid-slide we hold the
+    // reveal back — the slide's completion (slideStyle) owns it, so the strip never pops to the render at its end.
+    if (src === this.source && !this.sliding) this.syncPlaceholder()
+    if (fresh && src === this.source) this.syncPlay()   // auto-play the selected preview once its render is in
   }
 
   // The active source's duration on the transport (and 0 before it has baked).
@@ -478,16 +717,47 @@ export default class extends Controller {
     this.totalTarget.textContent = c?.store ? (c.store.length / c.store.fps).toFixed(2) : "0.00"
   }
 
-  // Fit both canvases inside the preview's box — the largest 16:9 that fits its width and height, so it never scrolls.
+  // Size the preview and fit both canvases into it.
+  //   Wide (side-by-side): the preview is a full-height column — fit the largest 16:9 into the screen box.
+  //   Stacked (below the selector): grow the screen to show the video at full width (16:9), but never past
+  //   half the stacked area; the selector keeps the rest. The screen height is content-driven, so set it here.
   fitCanvas() {
     if (!this.rends || !this.hasScreenTarget) return
-    const r = this.screenTarget.getBoundingClientRect()
-    if (r.width < 2 || r.height < 2) return
-    let w = r.width, h = w * 9 / 16
-    if (h > r.height) { h = r.height; w = h * 16 / 9 }
+    const screen = this.screenTarget
+    const sw = screen.getBoundingClientRect().width
+    if (sw < 2) return
+    const stacked = window.matchMedia("(max-width: 960px)").matches
+    if (stacked && this.hasPreviewPaneTarget) {
+      const body = this.element.querySelector(".style__body")
+      const availH = body ? body.getBoundingClientRect().height : 0
+      const paneH = this.previewPaneTarget.getBoundingClientRect().height
+      const chrome = Math.max(0, paneH - screen.getBoundingClientRect().height)   // timeline + transport + padding
+      const availW = Math.max(2, sw - 2 * CELL_INSET)                              // inset leaves a gap between previews
+      const fullH = availW * 9 / 16                                               // the video at (inset) full width
+      const capH = availH ? availH / 2 - chrome : fullH                           // ...but at most half the area
+      const h = Math.max(60, Math.min(fullH, capH))
+      screen.style.height = `${Math.round(h)}px`
+      this.fitInto(availW, h)
+    } else {
+      screen.style.height = ""   // wide: a definite grid-row height drives the flex:1 box
+      const r = screen.getBoundingClientRect()
+      if (r.height < 2) return
+      this.fitInto(Math.max(2, r.width - 2 * CELL_INSET), r.height)
+    }
+  }
+
+  // Resize both canvases to the largest 16:9 that fits w×h, then redraw each — but only a channel whose frames match the
+  // current style. A re-fit mid-switch (e.g. the other source's bake landing) would otherwise repaint a stale channel's
+  // previous-style frame into the live canvas, flashing the old look behind the stand-in. The resize clears it; a stale
+  // channel stays blank until its own bake lands.
+  fitInto(w, h) {
+    let cw = w, ch = cw * 9 / 16
+    if (ch > h) { ch = h; cw = ch * 16 / 9 }
+    const want = this.styleKey()
     for (const src of ["mine", "demo"]) {
-      this.rends[src].resize(Math.round(w), Math.round(h))
-      if (this.chans[src].store) this.drawChan(src)
+      this.rends[src].resize(Math.round(cw), Math.round(ch))
+      const chan = this.chans[src]
+      if (chan.store && chan.key === want) this.drawChan(src)
     }
   }
 
@@ -508,11 +778,24 @@ export default class extends Controller {
   toggle() {
     const c = this.active()
     if (!c.store || c.store.length < 2) return
-    this.playing ? this.pause() : this.play()
+    this.wantPlay = !this.playing   // the button flips the intent: pause what's playing, play what's paused
+    this.syncPlay()
+  }
+
+  // Keep the selected preview playing and everything else paused. Plays the active source when its render is ready (and
+  // the user hasn't paused or scrubbed); otherwise makes sure nothing is running. Called whenever what's on screen can
+  // change — a source switch, a style change, a bake landing — so the shown preview is always the one that's playing.
+  syncPlay() {
+    const c = this.active()
+    const ready = !!(c.store && c.store.length >= 2 && !c.err && c.key === this.styleKey())
+    const should = this.wantPlay && ready && !this.edit
+    if (should && !this.playing) this.play()
+    else if (!should && this.playing) this.pause()
   }
 
   play() {
     const c = this.active()
+    if (!c.store || c.store.length < 2) return
     this.playing = true
     this.playTarget.textContent = "⏸"
     this.playTarget.setAttribute("aria-label", "Pause")
@@ -523,7 +806,7 @@ export default class extends Controller {
       const a = this.active()   // playback pauses on a source switch, so this stays the channel we started on
       a.frame += ((now - this.last) / 1000) * a.store.fps
       this.last = now
-      if (a.frame >= a.store.length - 1) { a.frame = a.store.length - 1; this.draw(); return this.pause() }
+      if (a.frame >= a.store.length - 1) a.frame = 0   // loop the selected preview rather than stopping at the end
       this.draw()
       this.raf = requestAnimationFrame(step)
     }
@@ -540,6 +823,8 @@ export default class extends Controller {
   scrub(e) {
     const c = this.active()
     if (!c.store || c.store.length < 2) return
+    this.wantPlay = false   // scrubbing is manual control — stay paused on the frame they land on
+    e.preventDefault()   // don't let the drag start a text selection (the global guard suppresses it elsewhere)
     this.pause()
     const move = ev => {
       const a = this.active()
@@ -579,6 +864,7 @@ export default class extends Controller {
   }
 }
 
+function prefersReducedMotion() { return window.matchMedia("(prefers-reduced-motion: reduce)").matches }
 function csrf() { return document.querySelector('meta[name="csrf-token"]')?.content || "" }
 function pick(obj, keys) { return Object.fromEntries(keys.filter(k => obj[k] != null).map(k => [k, obj[k]])) }
 function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])) }

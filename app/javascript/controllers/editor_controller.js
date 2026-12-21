@@ -5,6 +5,7 @@ import { Recorder } from "editor/recorder"
 import { auraOn } from "aura"
 import { Renderer } from "editor/renderer"
 import { renderPayload, loadStyleFont } from "editor/style_fonts"
+import { segswitch } from "editor/segswitch"
 import { detent, midiOf, panAt, phrase, play as sound, stepAt, wake as wakeSound } from "editor/sounds"
 import { CALL_ARGS, CALL_POSITIONAL, MAKE_ARGS, MAKE_POSITIONAL, METHOD_ARG, TEXT_ARG, callItem, defaultOf, makeDefaultOf, evaluate, kwargChange, labelOf, scrubValue, summary, turnWords, vectorCode } from "editor/args"
 
@@ -2035,42 +2036,14 @@ export default class extends Controller {
   }
 
   // play | wait, as one pill, its thumb sliding to the one picked (←/→ too). pick(kind) when it changes.
+  // The shared segswitch owns the structure, motion and keyboard; the --tl variant keeps this switch's blue look.
   playWaitSwitch(on, pick) {
-    const sw = el("div", "tl__switch")
-    sw.setAttribute("role", "radiogroup")
-    sw.setAttribute("aria-label", "A play or a wait")
-    const flip = k => {
-      sw.dataset.on = k
-      sw.querySelectorAll(".tl__switch-opt").forEach(b => {
-        const now = b.dataset.kind === k
-        b.setAttribute("aria-checked", String(now))
-        b.tabIndex = now ? 0 : -1
-      })
-    }
-    const go = k => {
-      if (k === sw.dataset.on) return
-      sound("whisper", s => s.tick(k === "wait" ? 0 : 2))
-      flip(k)
-      pick(k)
-      sw.querySelector(`.tl__switch-opt[data-kind="${k}"]`)?.focus({ preventScroll: true })
-    }
-    sw.append(el("span", "tl__switch-thumb"), ...["play", "wait"].map(k => {
-      const b = el("button", "tl__switch-opt", k)
-      b.type = "button"
-      b.dataset.kind = k
-      b.setAttribute("role", "radio")
-      b.title = k === "play" ? "A play: something animates" : "A wait: nothing moves for a while"
-      b.addEventListener("click", () => go(k))
-      return b
-    }))
-    sw.addEventListener("keydown", e => {
-      const k = { ArrowLeft: "play", ArrowUp: "play", ArrowRight: "wait", ArrowDown: "wait" }[e.key]
-      if (!k) return
-      e.preventDefault()
-      go(k)
-    })
-    flip(on)
-    return sw
+    return segswitch(
+      [{ value: "play", label: "play", title: "A play: something animates" },
+       { value: "wait", label: "wait", title: "A wait: nothing moves for a while" }],
+      { value: on, variant: "tl", ariaLabel: "A play or a wait",
+        sound: k => sound("whisper", s => s.tick(k === "wait" ? 0 : 2)), onChange: pick }
+    ).el
   }
 
   // A picked play's +: a new play goes after it (after its whole statement: a loop plays all its turns first), or

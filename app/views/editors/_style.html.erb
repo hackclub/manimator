@@ -51,11 +51,27 @@
 
     <%# Preview pane: always in view (below the selector when stacked). Resizes to fit — never scrolls. %>
     <div class="style__preview" data-style-target="previewPane">
-      <%# The reel: one canvas per source side by side; switching slides it horizontally to the chosen cell. %>
+      <%# The reel: one canvas per source side by side; switching slides it horizontally to the chosen cell. The demo
+          is the left cell and your video the right, so picking a side slides the strip the same way the switch knob
+          moves (knob right → strip right). %>
       <div class="style__screen" data-style-target="screen">
         <div class="style__reel" data-style-target="reel">
-          <div class="style__cell"><canvas class="style__canvas" data-style-target="canvasMine"></canvas></div>
           <div class="style__cell"><canvas class="style__canvas" data-style-target="canvasDemo"></canvas></div>
+          <div class="style__cell"><canvas class="style__canvas" data-style-target="canvasMine"></canvas></div>
+        </div>
+        <%# Shown while a style is (re)baking: the new palette's Aa + bouncing accent dots, revealed when the render
+            lands. On a style change it rides in on a vertical filmstrip (slideSwap); here it just fades. Colours set
+            by the controller from the previewed style. %>
+        <div class="style__placeholder" data-style-target="placeholder" aria-hidden="true">
+          <div class="style__ph-stage">
+            <span class="style__ph-aa" data-style-target="phAa">Aa</span>
+            <span class="style__ph-dots" data-style-target="phDots">
+              <span class="style__ph-dot"></span>
+              <span class="style__ph-dot"></span>
+              <span class="style__ph-dot"></span>
+              <span class="style__ph-dot"></span>
+            </span>
+          </div>
         </div>
         <div class="style__note" data-style-target="note" hidden></div>
       </div>
@@ -69,11 +85,9 @@
         <span class="tl__time"><span data-style-target="time">0.00</span><span class="c-faint"> / <span data-style-target="total">0.00</span>s</span></span>
         <span class="style__status mono-xs c-faint" data-style-target="status"></span>
         <span class="app__spacer"></span>
-        <div class="style__srcswitch" data-style-target="srcSwitch" role="group" aria-label="What to preview">
-          <span class="style__srcswitch-knob" aria-hidden="true"></span>
-          <button type="button" class="style__srcswitch-opt is-on" data-style-target="sourceMine" data-action="style#showMine">Your video</button>
-          <button type="button" class="style__srcswitch-opt" data-style-target="sourceDemo" data-action="style#showDemo">Feature demo</button>
-        </div>
+        <%# The source switch (segswitch --light) is built by the controller into this mount, so it shares the
+            editor's switch component. %>
+        <div class="style__srcswitch" data-style-target="srcSwitch"></div>
       </div>
     </div>
   </div>

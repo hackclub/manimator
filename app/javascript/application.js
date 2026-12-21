@@ -27,3 +27,14 @@ function click(button, kind) {
   if (button.closest(".app")) play("whisper", s => s[kind]())
   else sfx[kind]()
 }
+
+// Dragging a control (a scrubber, a timeline handle, a knob, a resize split) shouldn't smear a text selection across
+// the rest of the UI. While a drag that began on any pointerdown-wired control is live, selection is suppressed
+// everywhere (app.css: body.is-dragging); it's cleared on pointerup/cancel, so text stays selectable the rest of the
+// time. Scoped to the primary button so right/middle clicks and their context menus are untouched.
+addEventListener("pointerdown", e => {
+  if (e.button === 0 && e.target.closest?.('[data-action*="pointerdown->"]')) document.body.classList.add("is-dragging")
+}, true)
+const endDrag = () => document.body.classList.remove("is-dragging")
+addEventListener("pointerup", endDrag, true)
+addEventListener("pointercancel", endDrag, true)
