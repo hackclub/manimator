@@ -1669,7 +1669,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   .app[data-view="style"] .app__left, .app[data-view="style"] .app__stage, .app[data-view="style"] .app__timeline { display: none; }
   .style { position: static; inset: auto; flex: 1 1 auto; }
   /* Definite track heights (fr, not auto) so the preview fills its share and its canvas has a real box to fit into. */
-  .style__body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.1fr) minmax(0, 0.9fr); }
+  .style__body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 2fr) minmax(0, 1fr); }
   .style__left { grid-row: 1; }
   .style__preview { grid-row: 2; padding: 12px 14px; border-left: 0; border-top: 1px solid var(--line); }
   .style__selector, .style__editor { padding: 16px; }
