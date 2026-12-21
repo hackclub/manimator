@@ -101,6 +101,7 @@ export default class extends Controller {
     const src = new URL(this.workerValue, location.href).href
     const blob = URL.createObjectURL(new Blob([`import ${JSON.stringify(src)}`], { type: "text/javascript" }))
     this.worker = new Worker(blob, { type: "module" })
+    URL.revokeObjectURL(blob)   // the worker holds the blob now; don't leak the object URL (as the editor/exporter/docs do)
     this.worker.onmessage = e => this.onMessage(e.data)
     this.worker.postMessage({ type: "init", interrupt: null,
       manimUrl: new URL(this.manimValue, location.href).href,
@@ -662,6 +663,21 @@ export default class extends Controller {
   }
 
   onMessage(msg) {
+    // A Pyodide load failure arrives as id -1, which no bake owns, so the id guard below would drop it
+    // and leave the tab stuck on "rendering…". Surface it instead (as the editor/exporter/docs copies do).
+    if (msg.type === "error" && msg.id === -1) {
+      const src = this.bakeFor || this.source
+      const chan = this.chans[src]
+      if (chan) { chan.key = this.bakingKey; chan.err = msg.message || "Python didn't load." }
+      if (src === this.source) {
+        this.statusTarget.textContent = ""
+        this.noteTarget.textContent = chan?.err || "Python didn't load."
+        this.noteTarget.hidden = false
+        this.hidePlaceholder()
+      }
+      this.baking = false
+      return
+    }
     if (msg.id !== this.bakeId) return
     const src = this.bakeFor
     const chan = this.chans[src]
