@@ -829,6 +829,17 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__catsel .tl__pill { background: color-mix(in srgb, var(--panel) 88%, var(--ink)); color: var(--ink-muted); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
 .tl__catsel-cat:hover .tl__pill, .tl__catsel-cat:focus-visible .tl__pill { color: #fff; }
 .tl__category-label { pointer-events: none; }
+/* Edit flow: the edited element's category pill shows its CURRENT type (icon + type label) instead of the category name,
+   wearing the same chosen-type look as the drawer's collapsed chosen row — so switching away keeps the type visible and the
+   drawer collapses back into it seamlessly. Suppressed while this pill's own drawer is open (it's then an invisible spacer). */
+.tl__catsel-cat--typed .tl__pill { gap: 7px; }
+.tl__catsel .tl__catsel-cat--typed:not(.tl__catsel-cat--open) .tl__pill,
+.tl__catsel .tl__catsel-cat--typed:not(.tl__catsel-cat--open):hover .tl__pill {
+  background: color-mix(in srgb, var(--panel) 92%, var(--ink));
+  color: var(--blue);
+  text-shadow: 0 0 10px rgba(130, 214, 242, .6), 0 0 18px rgba(130, 214, 242, .3);
+}
+.tl__catsel-cat--typed:not(.tl__catsel-cat--open) .tl__type-icon { color: inherit; opacity: 1; }
 
 /* The type drawer is the category button opened: the clicked pill rises up out of the row to become the drawer's top row
    (the category label), the types listed below it. While open the pill is an invisible, widened spacer (it keeps the
@@ -890,10 +901,10 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__typesel-inner .tl__typesel-opt--chosen.tl__typesel-head {
   background: color-mix(in srgb, var(--panel) 92%, var(--ink)); color: #fff; text-shadow: none;
 }
-/* A chosen TYPE: its text (and icon) transition to blue with a soft glow in a lighter shade of blue — the selection look.
-   The transition (on .tl__typesel-opt above) carries it smoothly in on select and back out on deselect. */
+/* A chosen TYPE: a neutral dark chip (the same background as the resting category label) with blue, softly-glowing text —
+   the selection look. The transition (on .tl__typesel-opt above) carries it smoothly in on select and out on deselect. */
 .tl__typesel-inner .tl__typesel-opt--chosen:not(.tl__typesel-head) {
-  background: color-mix(in srgb, var(--blue) 15%, var(--panel)); color: var(--blue);
+  background: color-mix(in srgb, var(--panel) 92%, var(--ink)); color: var(--blue);
   text-shadow: 0 0 10px rgba(130, 214, 242, .6), 0 0 18px rgba(130, 214, 242, .3);
 }
 .tl__typesel-opt--chosen .tl__type-icon, .tl__typesel-opt:hover .tl__type-icon, .tl__typesel-opt:focus-visible .tl__type-icon { opacity: 1; }

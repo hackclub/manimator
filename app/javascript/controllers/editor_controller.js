@@ -150,6 +150,99 @@ const DRAWER_EASE_CLOSE = "cubic-bezier(.64, 0, .78, .39)"
 const ROW_SLIDE_MS = 560
 const ROW_SLIDE_EASE = "cubic-bezier(.4, 0, .2, 1)"
 
+// The drawer reveal's own timing (see AxisReveal). One single motion now, not two beats.
+const REVEAL_OPEN_MS = 400
+const REVEAL_CLOSE_MS = 340
+
+// ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// AxisReveal — a reusable selection-reveal drawer motion. A clip grows from showing one SELECTED item to the full list;
+// every item moves at ONE shared (eased) velocity and PARKS when it reaches its slot — the selected item first, then the
+// base-near items, then the base-far items last (so the far items never change speed → the motion reads as seamless).
+// Close runs it in reverse. Works along either axis in any of the four growth directions. No opacity — pure size +
+// transform. Used by the timeline's type-selector drawer (grows up/down) and reusable for the category selector (left/
+// right). The caller owns the DOM + cross-axis (e.g. pill width); this owns the main-axis size (clip) + item transforms.
+//   clip:     the overflow-hidden element, anchored at its BASE edge (opposite `grow`), sized along the main axis.
+//   items:    the item elements, in their visual DOM order along the axis, laid out in their EXPANDED slots and anchored
+//             at the base edge (so measuring is valid and their rest positions are stable as the clip grows).
+//   selected: index of the item shown while collapsed (rides to its slot; composited on top via z-index).
+//   grow:     "up" | "down" | "left" | "right" — the direction the drawer expands.
+class AxisReveal {
+  constructor({ clip, items, selected, grow, collapsedSize = null, openMs = REVEAL_OPEN_MS, closeMs = REVEAL_CLOSE_MS,
+                openEase = DRAWER_EASE_OPEN, closeEase = DRAWER_EASE_CLOSE }) {
+    Object.assign(this, { clip, items, si: selected, grow, collapsedSize, openMs, closeMs, openEase, closeEase })
+    this.vert = grow === "up" || grow === "down"
+    this.axis = this.vert ? "Y" : "X"
+    this.sizeProp = this.vert ? "height" : "width"
+    this.sign = grow === "up" || grow === "left" ? -1 : 1         // CSS translate sign toward the base edge
+    this.baseAtEnd = grow === "up" || grow === "left"             // is the base-near subset the higher indices?
+    this.measure()
+  }
+  sizeOf(el) { return this.vert ? el.offsetHeight : el.offsetWidth }
+  measure() { this.sizes = this.items.map(el => this.sizeOf(el)); this.full = this.sizes.reduce((a, b) => a + b, 0); this.partition() }
+  setSelected(i) { this.si = i; this.partition() }               // same sizes, new base/far split (used at commit)
+  partition() {
+    const s = this.sizes, si = this.si
+    const near = this.baseAtEnd ? s.slice(si + 1) : s.slice(0, si)  // items between selected and the base edge
+    const far = this.baseAtEnd ? s.slice(0, si) : s.slice(si + 1)   // items between selected and the growth edge
+    this.nearExt = near.reduce((a, b) => a + b, 0)
+    this.farExt = far.reduce((a, b) => a + b, 0)
+    this.selSize = s[si]
+    // collapsed clip size: when the drawer rests as a pill shorter than a row (e.g. 20px pill vs 26px rows),
+    // the selected is centred in it and overflows by `pad` on each side (clipped away in the resting pill).
+    this.cs = Math.min(this.collapsedSize ?? this.selSize, this.selSize)
+    this.pad = Math.max(0, (this.selSize - this.cs) / 2)
+    this.travel = this.items.map((_, i) => {
+      if (i === si) return this.nearExt + this.pad                 // selected: shortest, parks first (centred in collapsed pill)
+      const isNear = this.baseAtEnd ? i > si : i < si
+      return isNear ? this.farExt + this.nearExt : this.full       // near parks next, far (== full) parks last
+    })
+    this.C = Math.max(this.selSize, ...this.travel) || 1           // shared velocity coeff = longest travel
+  }
+  // the clip's main-axis size at master progress t∈[0,1]: tracks the furthest (growth-most) visible edge, so nothing clips.
+  clipSizeAt(t) {
+    const C = this.C
+    const selEdge = this.nearExt + this.selSize - Math.max(0, this.nearExt + this.pad - C * t)
+    const farEdge = this.farExt > 0 ? this.full - Math.max(0, this.full - C * t) : 0
+    const fade = Math.max(0, 1 - t / 0.25)                         // the clipped pad (selected shown as a short pill) blends out as the drawer opens
+    return Math.max(this.cs, selEdge - this.pad * fade, farEdge)
+  }
+  _xf(px) { return `translate${this.axis}(${px}px)` }
+  _raiseSelected() { this.items.forEach(el => { el.style.zIndex = "" }); this.items[this.si].style.zIndex = "5" }
+  setCollapsed() {
+    this.items.forEach((el, i) => { el.style.transform = this._xf(-this.sign * this.travel[i]) })
+    this._raiseSelected()
+    this.clip.style[this.sizeProp] = `${this.clipSizeAt(0)}px`
+  }
+  setExpanded() {
+    this.items.forEach(el => { el.style.transform = this._xf(0); el.style.zIndex = "" })
+    this.clip.style[this.sizeProp] = `${this.full}px`
+  }
+  clear() { this.items.forEach(el => { el.style.transform = ""; el.style.zIndex = "" }); this.clip.style[this.sizeProp] = "" }
+  _run(reverse, done) {
+    const ms = reverse ? this.closeMs : this.openMs, ease = reverse ? this.closeEase : this.openEase
+    this._raiseSelected()
+    const anims = this.items.map((el, i) => {
+      const from = this._xf(-this.sign * this.travel[i]), to = this._xf(0), pk = this.travel[i] / this.C
+      const kf = !reverse
+        ? (pk >= 1 ? [{ transform: from }, { transform: to }]
+                   : [{ transform: from, offset: 0 }, { transform: to, offset: pk }, { transform: to, offset: 1 }])
+        : (pk >= 1 ? [{ transform: to }, { transform: from }]
+                   : [{ transform: to, offset: 0 }, { transform: to, offset: 1 - pk }, { transform: from, offset: 1 }])
+      return el.animate(kf, { duration: ms, easing: ease, fill: "both" })
+    })
+    const n = 24, ck = []
+    for (let j = 0; j <= n; j++) { const o = j / n, t = reverse ? 1 - o : o; ck.push({ [this.sizeProp]: `${this.clipSizeAt(t)}px`, offset: o }) }
+    const clipAnim = this.clip.animate(ck, { duration: ms, easing: ease, fill: "both" })
+    const all = [...anims, clipAnim]
+    clipAnim.onfinish = () => { all.forEach(a => a.cancel()); reverse ? this.setCollapsed() : this.setExpanded(); done && done() }
+    this.anims = all
+    return all
+  }
+  open(done) { return this._run(false, done) }
+  close(done) { return this._run(true, done) }
+  cancel() { this.anims?.forEach(a => a.cancel()); this.anims = null }
+}
+
 // A span holding a type's icon, in currentColor so it takes the colour of whatever it sits in
 function iconEl(fn) {
   const span = el("span", "tl__type-icon")
@@ -2390,6 +2483,17 @@ export default class extends Controller {
     return catsel
   }
 
+  // Edit flow: show a category pill as the edited element's CURRENT type — its icon + type label, wearing the chosen-type look
+  // (CSS .tl__catsel-cat--typed) — instead of the category name. The drawer's collapsed state is the same chip, so collapsing
+  // back to it on close/switch is seamless, and the selection stays visible while another category is open.
+  markCatPillTyped(catEl, fn, label) {
+    const pill = catEl?.querySelector(".tl__pill")
+    if (!pill) return
+    pill.textContent = ""
+    pill.append(iconEl(fn), el("span", "tl__category-label", label))
+    catEl.classList.add("tl__catsel-cat--typed")
+  }
+
   // The selector is a fixed overlay, so it isn't inside the timeline's scroll container — but it should feel attached to the
   // timeline: a wheel or a drag ON it (the categories or the open drawer, which bubble here) scrolls the timeline sideways,
   // and placePicking then re-glues the selector to its spot. Mirrors the ruler's wheel + the names column's drag-to-scroll.
@@ -2457,19 +2561,33 @@ export default class extends Controller {
     })
   }
 
-  // A press anywhere but on the row, its +, the category selector, the drawer, or the docked inspector dismisses — but one
-  // step at a time: if a drawer is open it closes just the drawer (back to the categories); only with no drawer open does
-  // the whole category selector close. (Mirrors Escape, which also steps the drawer off first.)
+  // A press anywhere but on the row, its +, the category selector, the drawer, or the docked inspector dismisses the WHOLE
+  // selector in one go, playing the full closing animation (the reverse of the open) — not stepping the drawer off first.
+  // (Escape still steps: drawer, then the category selector.)
   armPickingOutside() {
     this.pickingOutside = ev => {
       const p = this.picking
       if (!p || p.committing) return
       if (p.rowEl?.contains(ev.target) || p.laneRow?.contains(ev.target) || ev.target === p.anchor) return
       if (p.catsel?.contains(ev.target) || p.typesel?.contains(ev.target) || p.argMenu?.contains(ev.target)) return
-      if (p.typesel) this.closeTypeSelector()
-      else this.closeCategorySelector()
+      this.dismissPicking()
     }
     document.addEventListener("pointerdown", this.pickingOutside, true)
+  }
+
+  // Dismiss the whole selector with its full closing animation. In the edit flow that's the reverse of openObjectEditor:
+  // collapse the open drawer back to its resting selection, fade the other categories (playCommitClose), then slide the band
+  // off to reveal the element — unchanged (no-op edit). Otherwise (new row, or reduced motion) the category selector closes.
+  dismissPicking() {
+    const p = this.picking
+    if (!p || p.committing) return
+    if (p.mode === "edit" && p.typesel && p.cover && !still()) {
+      this.beginCommit(p)
+      const chosen = p.current ?? p.headRow // the drawer's resting selection (the current type on its own category, else the label)
+      this.playCommitClose(p, chosen, () => this.revealEditedRow(p, () => false, p.cover, p.catsel))
+      return
+    }
+    this.closeCategorySelector()
   }
 
   // Keep the portalled category selector (and the open drawer) glued to the row's live position as the timeline scrolls
@@ -2532,6 +2650,9 @@ export default class extends Controller {
   openTypeSelector(category, catEl, { park = null } = {}) {
     const p = this.picking
     if (!p || p.committing) return
+    // Edit flow: (re)opening the edited element's OWN category re-parks to its current type, so switching away and back shows
+    // the selection again (its pill keeps showing the type too — see markCatPillTyped) instead of the bare category label.
+    if (park == null && p.mode === "edit" && category === p.editCategory) park = p.editBase
     if (p.catEl === catEl && p.typesel) return this.closeTypeSelector() // its pill again: close the drawer
     // Opening a category while another drawer is already open: animate that one shut (it rides its own deferred restore) so
     // the close transition actually plays as the new drawer opens, instead of the old instant teardown. With nothing open,
@@ -2590,7 +2711,7 @@ export default class extends Controller {
     p.openSettled = false
     body.classList.add("tl__typesel-body--calm")
     if (still()) p.openSettled = true
-    else p.calmTimer = setTimeout(() => { if (this.picking === p) p.openSettled = true }, DRAWER_TOTAL)
+    else p.calmTimer = setTimeout(() => { if (this.picking === p) p.openSettled = true }, REVEAL_OPEN_MS)
     body.addEventListener("pointermove", e => {
       if (e.pointerType && e.pointerType !== "mouse") return
       if (!p.openSettled || !p.calm) return
@@ -2627,10 +2748,8 @@ export default class extends Controller {
     const W = Math.max(w0, 184, Math.ceil(inner.offsetWidth)) // 184 keeps a slim category from looking cramped
     inner.style.width = ""
     const H = inner.offsetHeight
-    const headH = head.offsetHeight // the drawer collapses to just this (the label row) — the start/end height of the grow
+    const headH = head.offsetHeight
     p.headH = headH
-    body.style.height = `${H}px`
-    catPill.style.width = `${W}px`
 
     // Which way does the drawer pull? It should rise UP so the label ends at the top — and the timeline sits in a fixed
     // bottom band (vertical scroll locked, .app fixed, no window scroll) so there's room above (the drawer floats over the
@@ -2642,24 +2761,31 @@ export default class extends Controller {
     p.drawerUp = !down
     body.classList.toggle("tl__typesel-body--down", down)
 
-    // The drawer pulls open in two staggered beats. First the pill widens (the spacer, pushing the categories to its right
-    // aside; the body is left:0/right:0 so it widens with it) — through this phase the body is only the label's height, so
-    // you see the category chip stretch horizontally. Then, halfway through that, the body grows from the label's height up
-    // to the full slab: the clip is anchored at the row (bottom:0 up / top:0 down) so the extra height opens AWAY from the
-    // row, the label riding to the top as the types are revealed below it. (closeTypeSelector plays this reversed.)
-    if (chosenOpt && !still()) {
-      // Edit flow: don't play the normal open. Leave the drawer COLLAPSED to the chosen type parked in the pill (the end
-      // state of a commit-close), ready for playCommitOpen to reverse the close and expand it. The pill is already at W (as a
-      // close leaves it), so no width beat — just the collapsed, parked slab.
-      p.fullH = H
+    // Base-anchor the slab inside the clip (so each row's rest position is stable as the clip grows), then drive the open as
+    // ONE AxisReveal motion: the collapsed drawer shows just the SELECTED row — the element's current type in the edit flow,
+    // else the category label (head) — and every row rides up at a single speed, parking when it reaches its slot (selected
+    // first, then the rows below it, then the rows above it last). No opacity. The pill's WIDTH is the cross-axis beat,
+    // animated alongside. (playCommitClose runs the reveal in reverse to the chosen type; playCommitOpen reverses the close.)
+    inner.style.position = "absolute"
+    inner.style.left = inner.style.right = "0"
+    inner.style.top = down ? "0" : ""
+    inner.style.bottom = down ? "" : "0"
+    const selRow = chosenOpt ?? head
+    // collapse to the pill height (20px) so the resting drawer matches the sibling category pills exactly, not the 26px rows
+    p.reveal = new AxisReveal({ clip: body, items: [head, ...opts], selected: [head, ...opts].indexOf(selRow), grow: down ? "down" : "up", collapsedSize: catPill.offsetHeight })
+    catPill.style.width = `${W}px`
+    if (still()) {
+      p.reveal.setExpanded()
+    } else if (chosenOpt) {
+      // Edit flow: leave the drawer COLLAPSED to the element's current type, parked at the row, for playCommitOpen to
+      // reverse-expand. The pill is already at full width (as a close leaves it), so no width beat.
       p.parked = chosenOpt
-      const rowH = chosenOpt.offsetHeight || headH
-      body.style.height = `${rowH}px`
-      inner.style.transform = `translateY(${-chosenOpt.offsetTop}px)`
-      ;[head, ...opts].forEach(o => { if (o !== chosenOpt) [...o.children].forEach(c => { c.style.opacity = "0" }) }) // hide content only; row fills stay
-    } else if (!still()) {
-      catPill.animate([{ width: `${w0}px` }, { width: `${W}px` }], { duration: DRAWER_MS, easing: DRAWER_EASE_OPEN })
-      body.animate([{ height: `${headH}px` }, { height: `${H}px` }], { duration: DRAWER_MS, delay: DRAWER_STAGGER, easing: DRAWER_EASE_OPEN, fill: "backwards" })
+      p.reveal.setCollapsed()
+    } else {
+      // New row: grow the pill to width and reveal the list in one motion.
+      catPill.animate([{ width: `${w0}px` }, { width: `${W}px` }], { duration: REVEAL_OPEN_MS, easing: DRAWER_EASE_OPEN })
+      p.reveal.setCollapsed()
+      p.reveal.open()
     }
     // The hovered type's options dock into the inspector (below); its preview runs in the preview pane as you point.
     this.openTypeInspector()
@@ -2797,40 +2923,19 @@ export default class extends Controller {
     if (p.argMenu) { this.undockMenu(p.argMenu); p.argMenu = null }
   }
 
-  // The shared closing choreography for a commit (new row OR existing element), in sequence/overlap:
-  //   1. the non-chosen DRAWER rows cascade-fade to 0 (staggered, top to bottom);
-  //   2. the drawer collapses, the chosen type riding DOWN to the category-selector row and held there;
-  //   and, OVERLAPPING the whole close (offset by CROSS_LEAD so the two read as related-but-distinct beats), the rest of the
-  //   category selector — the non-open category pills — fades out as its own staggered group.
+  // The shared closing choreography for a commit (new row OR existing element): run the drawer's AxisReveal in REVERSE to the
+  // CHOSEN type (collapse to one row, the chosen type riding down to the category-selector row and held there — selected-first,
+  // base-near, base-far parking in reverse); and, OVERLAPPING that close by 50% (offset by CROSS_LEAD so the two read as
+  // related-but-distinct beats), fade the rest of the category selector — the non-open pills — out as its own staggered group.
   // Calls done() once the slowest of these finishes (then the caller slides the band off to reveal the row).
   playCommitClose(p, chosen, done) {
-    const body = p.typesel, inner = p.typeselBody, catPill = p.catPill
-    // Step 1: cascade every non-chosen DRAWER row (the category label head + the other types), top to bottom, to 0 opacity.
-    // Fade only each row's CONTENT (its icon + label), never the row's own background: the darker row fills stay solid as the
-    // slab collapses over them, so the cascade reads as the text/icons clearing from a wall of rows, not the rows dissolving.
-    const fading = [p.headRow, ...(p.opts || [])].filter(el => el && el !== chosen)
-    const FADE_MS = 150, FADE_STAGGER = 45
-    fading.forEach((el, i) => [...el.children].forEach(c => c.animate(
-      [{ opacity: 1 }, { opacity: 0 }],
-      { duration: FADE_MS, delay: i * FADE_STAGGER, easing: "ease", fill: "forwards" })))
-    const step1 = FADE_MS + Math.max(0, fading.length - 1) * FADE_STAGGER
+    const items = [p.headRow, ...(p.opts || [])]
+    p.reveal?.setSelected(items.indexOf(chosen)) // collapse toward the clicked type, whatever the drawer opened on
+    p.reveal?.close()
+    const closeEnd = REVEAL_CLOSE_MS
 
-    // Step 2: collapse the body to one row and slide the slab up by the chosen row's offset so the chosen row lands in the
-    // (bottom-anchored) window — it rides down to the category-selector row and is held there. The pill keeps its open width
-    // so the chosen label stays readable.
-    const H = body.offsetHeight
-    const rowH = chosen.offsetHeight || p.headH || 26
-    const parkY = chosen.offsetTop // chosen row's top within the slab — translate the slab up by this to bring it to the window
-    body.getAnimations().forEach(a => a.cancel()) // the open height anim, if still mid-flight (the fades are on descendants)
-    if (catPill) catPill.getAnimations().forEach(a => a.cancel())
-    body.style.height = `${H}px`
-    body.animate([{ height: `${H}px` }, { height: `${rowH}px` }], { duration: DRAWER_MS, delay: step1, easing: DRAWER_EASE_CLOSE, fill: "forwards" })
-    inner.animate([{ transform: "translateY(0)" }, { transform: `translateY(${-parkY}px)` }], { duration: DRAWER_MS, delay: step1, easing: DRAWER_EASE_CLOSE, fill: "forwards" })
-    const closeEnd = step1 + DRAWER_MS
-
-    // The other category-selector content fades out as its OWN staggered group, OVERLAPPING the drawer close (the type
-    // selector drawer) above by 50%: the group begins at the drawer close's midpoint, so the two share their back/front halves.
-    // The open category (holding the chosen type) is left alone; it rides off in the slide.
+    // The non-open category pills fade out as their OWN staggered group, OVERLAPPING the drawer close by 50% (begins at its
+    // midpoint). The open category (holding the chosen type) is left alone; it rides off in the slide.
     const others = (p.cats || []).filter(c => !c.classList.contains("tl__catsel-cat--open"))
     const CROSS_LEAD = Math.round(closeEnd * 0.5), CAT_FADE_MS = 160, CAT_STAGGER = 55
     others.forEach((c, i) => c.animate(
@@ -2841,30 +2946,15 @@ export default class extends Controller {
     setTimeout(() => { if (this.picking === p) done() }, Math.max(closeEnd, catEnd))
   }
 
-  // The REVERSE of playCommitClose: expand a drawer that openTypeSelector left parked (collapsed to the element's current
-  // type sitting in the pill — see the `park` branch). The slab grows back out of the parked row, the chosen type riding UP to
-  // its slot; the other drawer rows fade back in (reverse cascade) once the slab is open; and the other category pills fade
-  // back in as their own group, overlapping the slab open by 50% (mirroring the close). Used by the edit-open choreography.
+  // The REVERSE of playCommitClose: expand a drawer that openTypeSelector left parked (collapsed to the element's current type —
+  // see the edit branch, which built the AxisReveal with that type as the selection and left it collapsed). Run the reveal
+  // forward (the chosen type rides up to its slot, the rest of the list assembling around it), and fade the other category
+  // pills back in as their own group, overlapping the open by 50% (mirroring the close). Used by the edit-open choreography.
   playCommitOpen(p) {
-    const body = p.typesel, inner = p.typeselBody, chosen = p.parked
-    if (!body || !inner || !chosen) return
-    const H = p.fullH ?? body.offsetHeight
-    const rowH = chosen.offsetHeight || p.headH || 26
-    const parkY = chosen.offsetTop
-    const fading = [p.headRow, ...(p.opts || [])].filter(el => el && el !== chosen)
-    const FADE_MS = 150, FADE_STAGGER = 45
-    // Clear the parked inline state → the final open state, then animate from the parked geometry up to it.
-    body.style.height = `${H}px`
-    inner.style.transform = ""
-    fading.forEach(el => [...el.children].forEach(c => { c.style.opacity = "" }))
-    body.animate([{ height: `${rowH}px` }, { height: `${H}px` }], { duration: DRAWER_MS, easing: DRAWER_EASE_OPEN })
-    inner.animate([{ transform: `translateY(${-parkY}px)` }, { transform: "translateY(0)" }], { duration: DRAWER_MS, easing: DRAWER_EASE_OPEN })
-    // The other rows fade back in after the slab has opened — only their content (icon + label), mirroring the close's cascade,
-    // which clears each row's text/icons while the row's own background stays solid.
-    fading.forEach((el, i) => [...el.children].forEach(c => c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, delay: DRAWER_MS + i * FADE_STAGGER, easing: "ease", fill: "backwards" })))
-    // The other category pills fade back in as their own group, overlapping the slab open by 50% (the close's mirror).
+    if (!p.reveal || !p.parked) return
+    p.reveal.open()
     const others = (p.cats || []).filter(c => !c.classList.contains("tl__catsel-cat--open"))
-    const CROSS_LEAD = Math.round(DRAWER_MS * 0.5), CAT_FADE_MS = 160, CAT_STAGGER = 55
+    const CROSS_LEAD = Math.round(REVEAL_OPEN_MS * 0.5), CAT_FADE_MS = 160, CAT_STAGGER = 55
     others.forEach((c, i) => {
       c.style.opacity = ""
       c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: CAT_FADE_MS, delay: CROSS_LEAD + i * CAT_STAGGER, easing: "ease", fill: "backwards" })
@@ -3004,7 +3094,7 @@ export default class extends Controller {
     // committing or switching again) would overwrite the slots and orphan the first timer, which later fires on a
     // since-reopened pill — cancelling its open animation and clearing its width, collapsing a visibly-open drawer.
     this.flushTypeselClose()
-    const body = p.typesel, catPill = p.catPill, catEl = p.head, w0 = p.pillW0, headH = p.headH ?? 26, cats = p.cats
+    const body = p.typesel, catPill = p.catPill, catEl = p.head, w0 = p.pillW0, cats = p.cats, reveal = p.reveal
     const hadFocus = body.contains(document.activeElement) // the focused type row is about to be removed
     this.restoreCategories()
     if (p.argMenu) { this.undockMenu(p.argMenu); p.argMenu = null } // the type's options leave the inspector
@@ -3012,7 +3102,7 @@ export default class extends Controller {
     catEl?.removeAttribute("aria-expanded")
     if (p.calmTimer) { clearTimeout(p.calmTimer); p.calmTimer = null } // the "wait for the open to settle" timer, if still pending
     p.calm = p.openSettled = false
-    p.typesel = p.typeselBody = p.opts = p.head = p.headRow = p.catEl = p.category = p.hovered = p.catPill = p.pillW0 = p.current = p.drawerUp = p.headH = p.parked = p.fullH = null
+    p.typesel = p.typeselBody = p.opts = p.head = p.headRow = p.catEl = p.category = p.hovered = p.catPill = p.pillW0 = p.current = p.drawerUp = p.headH = p.parked = p.fullH = p.reveal = null
     p.argValues = {}
     // (the placement listeners belong to the whole picking session — startPickingPlacement — not the drawer; they stay)
     const restore = () => {
@@ -3023,18 +3113,18 @@ export default class extends Controller {
       // next arrow/escape keeps working, instead of letting it fall to document.body (where arrows step the video frame).
       if (hadFocus && catEl?.isConnected) catEl.focus({ preventScroll: true })
     }
-    if (instant || still()) return restore()
-    // The open pull-out, run in reverse with the two beats' order flipped: the drawer retracts FIRST (height collapses back
-    // to the label row), and the pill only starts narrowing halfway through — so the drawer is already sliding back in before
-    // the horizontal contraction begins. Same per-beat duration, time-mirrored easing. Start from the current geometry (in
-    // case a close interrupts a still-running open) and cancel the open animations so they don't compose with these.
-    const curH = body.offsetHeight, curW = catPill ? catPill.offsetWidth : w0
-    body.getAnimations().forEach(a => a.cancel())
-    if (catPill) catPill.getAnimations().forEach(a => a.cancel())
-    body.animate([{ height: `${curH}px` }, { height: `${headH}px` }], { duration: DRAWER_MS, easing: DRAWER_EASE_CLOSE, fill: "forwards" })
-    if (catPill) catPill.animate([{ width: `${curW}px` }, { width: `${w0}px` }], { duration: DRAWER_MS, delay: DRAWER_STAGGER, easing: DRAWER_EASE_CLOSE, fill: "both" })
+    if (instant || still()) { reveal?.cancel(); return restore() }
+    // Run the drawer's AxisReveal in reverse — collapse back to the current selection (the element's current type in the edit
+    // flow, else the category label) — and narrow the pill back to its resting width alongside. The reveal holds the collapsed
+    // state on finish; the deferred restore then removes the body and clears the pill width.
+    reveal?.close()
+    if (catPill) {
+      const curW = catPill.offsetWidth
+      catPill.getAnimations().forEach(a => a.cancel())
+      catPill.animate([{ width: `${curW}px` }, { width: `${w0}px` }], { duration: REVEAL_CLOSE_MS, easing: DRAWER_EASE_CLOSE, fill: "both" })
+    }
     this.typeselCloseRestore = restore
-    this.typeselCloseTimer = setTimeout(() => { this.typeselCloseTimer = null; this.typeselCloseRestore = null; restore() }, DRAWER_TOTAL)
+    this.typeselCloseTimer = setTimeout(() => { this.typeselCloseTimer = null; this.typeselCloseRestore = null; restore() }, REVEAL_CLOSE_MS)
   }
 
   closeCategorySelector(instant = false) {
@@ -3042,7 +3132,10 @@ export default class extends Controller {
     const p = this.picking
     if (!p) return
     this.flushTypeselClose() // settle any deferred drawer close first, so its timer can't fire on the removed catsel
-    this.closeTypeSelector(true) // any open drawer goes instantly; the catsel's own close animation plays below
+    // The open drawer, if any, plays its reverse-reveal collapse as part of the closing motion (not an instant drop); it's
+    // torn out when the catsel is removed below. (Instant/reduced-motion still drops it at once.)
+    const animated = !instant && !still() && !!p.typesel && !!p.reveal
+    this.closeTypeSelector(animated ? false : true)
     this.editor?.showPreview(null)
     this.editor?.showRange(null)
     this.picking = null
@@ -3074,14 +3167,15 @@ export default class extends Controller {
     const cats = catsel?._cats ?? []
     const CAT_FADE_MS = 150, CAT_STAGGER = 45
     const fadeEnd = CAT_FADE_MS + Math.max(0, cats.length - 1) * CAT_STAGGER
+    const end = Math.max(fadeEnd, animated ? REVEAL_CLOSE_MS : 0) // hold the teardown until the drawer's reverse-reveal finishes too
     cats.forEach((c, i) => c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CAT_FADE_MS, delay: i * CAT_STAGGER, easing: "ease", fill: "forwards" }))
-    cover?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fadeEnd, easing: "ease", fill: "forwards" })
+    cover?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: end, easing: "ease", fill: "forwards" })
     if (p.mode !== "edit") {
       smoothHeight(p.nameRow, null)
       smoothHeight(p.laneRow, null)
     }
     this.pickingCloseFlush = finish
-    timer = setTimeout(finish, fadeEnd)
+    timer = setTimeout(finish, end)
   }
 
   // Run a pending animated category-selector close teardown immediately (before a new open measures layout, so a
@@ -3098,7 +3192,8 @@ export default class extends Controller {
     if (this.picking?.committing) return false // a new-row commit is playing — don't tear it down
     const name = nameBtn.dataset.editorNameParam
     const line = Number(nameBtn.dataset.editorLineParam)
-    const info = typeInfo(this.madeOf({ name, line })?.fn)
+    const fn = this.madeOf({ name, line })?.fn
+    const info = typeInfo(fn)
     if (!info) return false // an unknown constructor: nothing to turn into
     const reopen = this.picking?.mode === "edit" && this.picking.anchorRow === nameBtn
     this.closeCategorySelector(true)
@@ -3108,8 +3203,13 @@ export default class extends Controller {
     const order = [INSERTABLE.find(([c]) => c === info.category), ...INSERTABLE.filter(([c]) => c !== info.category)]
     const catsel = this.buildCatsel(order)
     this.element.append(catsel)
+    // The edited element's own category pill shows its CURRENT type (icon + type label), not the category name — so switching
+    // to another category leaves the current type visible there, and switching back re-parks to it (openTypeSelector). Done
+    // before catselW0 is measured so the natural width that placePicking centres on accounts for the type pill.
+    const catEl = catsel._cats.find(c => c.dataset.category === info.category)
+    this.markCatPillTyped(catEl, fn, info.label)
     // catselW0 (natural five-pill width) captured now, before openTypeSelector widens a pill, so placePicking can centre it.
-    this.picking = { mode: "edit", anchorRow: nameBtn, rowEl: nameBtn, editName: name, editLine: line, catsel, cats: catsel._cats, catselW0: catsel.offsetWidth }
+    this.picking = { mode: "edit", anchorRow: nameBtn, rowEl: nameBtn, editName: name, editLine: line, editCategory: info.category, editBase: info.base, catsel, cats: catsel._cats, catselW0: catsel.offsetWidth }
     nameBtn.classList.add("tl__name--editing") // inert while editing, and hidden under the band the selector rides in on
     this.element.classList.add("app--picking")
     this.startPickingPlacement()
@@ -3119,7 +3219,6 @@ export default class extends Controller {
     // Build its own category's drawer right now, PARKED to its current type (the end state of a commit-close): the drawer is
     // collapsed to that type sitting in the pill, so the category selector rides in showing the selected type (not the category
     // label). openTypeSelector(park) sets this up; playCommitOpen (below) then reverses the close to expand it.
-    const catEl = catsel._cats.find(c => c.dataset.category === info.category)
     this.openTypeSelector(info.category, catEl, { park: info.base })
 
     const r = this.pickingRowRect()
