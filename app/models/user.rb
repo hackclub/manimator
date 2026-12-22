@@ -56,12 +56,13 @@ class User < ApplicationRecord
   end
 
   # What a visitor did before signing in (keyed by ApplicationController#visitor_id) becomes theirs: their pledge,
-  # their scenes and their time in the editor.
+  # their scenes and their time in the editor. Every Owned model hands its visitor rows over (Owned#adopt_to!, which
+  # Activity overrides to merge a day already worked), so a new owned model is adopted the moment it includes Owned —
+  # no edit here to remember, which is how pre-sign-in rows used to orphan. In dev/test the registry isn't complete
+  # until the models load, so load them before iterating; production eager-loads, so they're already all present.
   def adopt!(visitor_id)
-    Pledge.where(visitor_id:, user_id: nil).update_all(user_id: id)
-    Scene.where(visitor_id:, user_id: nil).update_all(user_id: id)
-    OnboardingVisit.where(visitor_id:, user_id: nil).update_all(user_id: id)
-    adopt_activities!(visitor_id)
+    Rails.application.eager_load! unless Rails.application.config.eager_load
+    Owned.models.each { |model| model.adopt_to!(self, visitor_id) }
     # A first session finished before signing in earns its sticker now that we know who they are
     Sticker.earn(self)
   end
@@ -135,20 +136,5 @@ class User < ApplicationRecord
     # they make and the editor never opens it in place of their own work.
     def add_feature_demo
       scenes.create!(code: Scene::FEATURE_DEMO, example: "feature_demo", edited_at: created_at - 1.second)
-    end
-
-    # A visitor's days become yours. A day you already have time on (you'd worked signed in too) gets theirs added.
-    def adopt_activities!(visitor_id)
-      transaction do
-        Activity.where(visitor_id:, user_id: nil).lock.each do |theirs|
-          if (mine = activities.lock.find_by(activity_date: theirs.activity_date))
-            mine.update!(seconds: mine.seconds + theirs.seconds, last_beat_at: [ mine.last_beat_at, theirs.last_beat_at ].compact.max)
-            theirs.destroy!
-          else
-            theirs.update!(user_id: id)
-          end
-        end
-      end
-      recalculate_streak!
     end
 end

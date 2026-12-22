@@ -6,7 +6,7 @@
 # shipped with its MP4 and a line about it (#ship!). Shipped, it's locked: the code stays as shipped, no more time
 # goes on it, and it waits for review. Approved, its shipped time counts toward your prize.
 class Scene < ApplicationRecord
-  belongs_to :user, optional: true
+  include Owned # user_id/visitor_id ownership, the has_owner validation, and adopt_to!
   # The question card it was started from, and which of its what-ifs (its mode), if it came from one.
   belongs_to :idea, optional: true
   # The look it renders in (Style); nil is manim's plain defaults.
@@ -34,7 +34,6 @@ class Scene < ApplicationRecord
   validates :code, length: { maximum: MAX_CODE }
   validates :ship_note, length: { maximum: MAX_NOTE }
   validate :stays_as_shipped, if: -> { shipped_at_was.present? }
-  validate :has_owner
   validate :frame_is_a_small_jpeg, if: :frame_changed?
   validate :whatif_is_the_ideas, if: :whatif?
   validate :style_is_the_owners, if: :style_id?
@@ -144,9 +143,5 @@ class Scene < ApplicationRecord
     # A scene can only wear one of its owner's styles, not someone else's.
     def style_is_the_owners
       errors.add(:style, "isn't yours") unless style && style.user_id == user_id
-    end
-
-    def has_owner
-      errors.add(:base, "needs an owner") if user_id.blank? && visitor_id.blank?
     end
 end

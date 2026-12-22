@@ -23,11 +23,13 @@ class Pledge < ApplicationRecord
   # About how long a good video takes, for picturing how far off a prize is. Never what a prize costs: that's in hours.
   HOURS_A_VIDEO = (3..5)
 
-  belongs_to :user, optional: true
+  include Owned # user_id/visitor_id ownership, the has_owner validation, and adopt_to!
 
   # How many pledges took each question (config/demo_questions.yml), by its slug. Your own idea has no question.
   def self.taken = where.not(question: nil).group(:question).count
 
+  # Stricter than Owned's has_owner: a pledge is always made as a visitor first, so visitor_id
+  # stays set even after sign-in adopts it to a user.
   validates :visitor_id, :idea, :signed_at, presence: true
   validates :for_whom, inclusion: { in: FOR.keys }, allow_nil: true
   validates :build_time, inclusion: { in: SLOTS.keys }

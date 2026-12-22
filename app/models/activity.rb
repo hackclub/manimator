@@ -20,11 +20,10 @@ class Activity < ApplicationRecord
   MAX_GAP = 60.seconds
   STOPPED_AFTER = 2.minutes
 
-  belongs_to :user, optional: true
+  include Owned # user_id/visitor_id ownership, the has_owner validation, and `of`
 
   validates :activity_date, presence: true
   validates :seconds, numericality: { greater_than_or_equal_to: 0 }
-  validate :has_owner
 
   scope :for_range, ->(range) { where(activity_date: range) }
 
@@ -41,9 +40,21 @@ class Activity < ApplicationRecord
   end
 
   class << self
-    # The days that are one person's: by account once they've signed in, by visitor id until then.
-    def of(user: nil, visitor_id: nil)
-      user ? where(user_id: user.id) : where(user_id: nil, visitor_id: visitor_id.presence || raise(ArgumentError, "whose?"))
+    # A visitor's days become the user's when they sign in. A day they'd already worked on signed
+    # in gets the visitor day's time added, not a second row (the unique index forbids it). This
+    # is Owned#adopt_to! with a merge instead of a plain update_all.
+    def adopt_to!(user, visitor_id)
+      transaction do
+        where(visitor_id:, user_id: nil).lock.each do |theirs|
+          if (mine = user.activities.lock.find_by(activity_date: theirs.activity_date))
+            mine.update!(seconds: mine.seconds + theirs.seconds, last_beat_at: [ mine.last_beat_at, theirs.last_beat_at ].compact.max)
+            theirs.destroy!
+          else
+            theirs.update!(user_id: user.id)
+          end
+        end
+      end
+      user.recalculate_streak!
     end
 
     # A real timezone for whatever is stored, always a TimeZone (never a bare string), so every
@@ -127,9 +138,5 @@ class Activity < ApplicationRecord
   private
     def person_days
       user_id ? Activity.where(user_id:) : Activity.where(user_id: nil, visitor_id:)
-    end
-
-    def has_owner
-      errors.add(:base, "needs an owner") if user_id.blank? && visitor_id.blank?
     end
 end

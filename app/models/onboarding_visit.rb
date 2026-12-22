@@ -2,7 +2,7 @@
 # saw, their answers so far, and where they came from. One per visitor (ApplicationController#visitor_id). This is
 # the funnel in our own database, next to PostHog's, and what lets someone who leaves come back to where they were.
 class OnboardingVisit < ApplicationRecord
-  belongs_to :user, optional: true
+  include Owned # user_id/visitor_id ownership, the has_owner validation, and adopt_to!
 
   # Answers are the story's own (idea, when, days, minutes, prize, shipBy…); anything bigger than this isn't.
   MAX_ANSWERS_BYTES = 4.kilobytes
