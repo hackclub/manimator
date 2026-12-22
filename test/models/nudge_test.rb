@@ -303,6 +303,19 @@ class NudgeTest < ActiveSupport::TestCase
     assert_equal Nudge::OPT_OUT_PENALTY, nudge.reload.reward
   end
 
+  test "a cheer's reward window starts at the same 2am boundary Activity measures the day against" do
+    # The window a cheer rewards and the day date_for scores against must be the same moment,
+    # or cheer scoring desyncs from the activity day. Both now read Activity::DAY_BOUNDARY_HOUR
+    # through Activity.day_start, so this pins that they can't drift apart.
+    cheer = sent!("cheer", at: at(9, hour: 20), built_on: Date.new(2026, 11, 9))
+    expected_start = Activity.day_start(Date.new(2026, 11, 10), @user.timezone)
+
+    assert_equal expected_start, cheer.window.begin
+    assert_equal expected_start + 1.day, cheer.window.end
+    # The boundary is genuinely 2am local, not midnight or UTC.
+    assert_equal 2, cheer.window.begin.in_time_zone(@user.timezone).hour
+  end
+
   test "a cheer worked if they reached the next day's goal" do
     work(9, first_day_minutes)
     came_back = sent!("cheer", at: at(9, hour: 20), built_on: Date.new(2026, 11, 9))

@@ -122,9 +122,7 @@ class Nudge < ApplicationRecord
   def window
     return sent_at..sent_at + REWARD_WINDOW unless cheer?
 
-    next_day = built_on + 1
-    zone = ActiveSupport::TimeZone[user.timezone.to_s] || ActiveSupport::TimeZone["UTC"]
-    from = zone.local(next_day.year, next_day.month, next_day.day, 2)
+    from = Activity.day_start(built_on + 1, user.timezone)
     from..from + 1.day
   end
 

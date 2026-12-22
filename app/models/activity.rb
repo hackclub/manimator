@@ -9,6 +9,12 @@ class Activity < ApplicationRecord
   # An hour in the editor is the first prize, a postcard.
   POSTCARD_SECONDS = 60 * 60
 
+  # Days run 2am to 2am in their timezone, so working past midnight still counts for the night
+  # before. This single constant is the day boundary everything measures against — date_for,
+  # day_start, and a cheer's reward window all read it, so the boundary can only move in one
+  # place (ADR-0007). Don't re-encode the literal 2 elsewhere.
+  DAY_BOUNDARY_HOUR = 2
+
   # The editor beats every 30 seconds while you're working. The time between two beats counts, up to MAX_GAP (so a
   # dropped beat isn't lost time); after STOPPED_AFTER without one you'd stopped, and the gap counts for nothing.
   MAX_GAP = 60.seconds
@@ -40,10 +46,23 @@ class Activity < ApplicationRecord
       user ? where(user_id: user.id) : where(user_id: nil, visitor_id: visitor_id.presence || raise(ArgumentError, "whose?"))
     end
 
-    # Which day a moment belongs to. Anything that isn't a real timezone counts as UTC.
+    # A real timezone for whatever is stored, always a TimeZone (never a bare string), so every
+    # caller can rely on zone methods like #local. Anything that isn't a real timezone is UTC.
+    def zone_for(timezone)
+      ActiveSupport::TimeZone[timezone.to_s] || ActiveSupport::TimeZone["UTC"]
+    end
+
+    # Which day a moment belongs to. Days run DAY_BOUNDARY_HOUR to DAY_BOUNDARY_HOUR (2am-2am).
     def date_for(time, timezone)
-      zone = ActiveSupport::TimeZone[timezone.to_s] || ActiveSupport::TimeZone["UTC"]
-      (time.in_time_zone(zone) - 2.hours).to_date
+      (time.in_time_zone(zone_for(timezone)) - DAY_BOUNDARY_HOUR.hours).to_date
+    end
+
+    # The instant a given local day begins: that date at the day boundary (2am) in their
+    # timezone. The boundary date_for measures against and the start of a cheer's reward
+    # window are by construction the same moment, so cheer scoring can't desync from the
+    # activity day it scores against.
+    def day_start(date, timezone)
+      zone_for(timezone).local(date.year, date.month, date.day, DAY_BOUNDARY_HOUR)
     end
 
     # One heartbeat from the editor: adds the time since their last one to today (see MAX_GAP and STOPPED_AFTER) and

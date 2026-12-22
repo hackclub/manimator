@@ -55,8 +55,7 @@ class Pledge < ApplicationRecord
     def set_ship_by
       return unless DAYS.include?(days_per_week) && SESSIONS.key?(session_minutes)
 
-      zone = ActiveSupport::TimeZone[timezone.to_s] || ActiveSupport::TimeZone["UTC"]
-      from = (signed_at || Time.current).in_time_zone(zone).to_date
+      from = (signed_at || Time.current).in_time_zone(Activity.zone_for(timezone)).to_date
       self.ship_by = self.class.ship_by(hours: hours_to_ship, days_per_week:, session_minutes:, from:)
     end
 end
