@@ -87,6 +87,42 @@ seasoning on top of it — the two are in tension on purpose, and good UI holds 
 → [0048](decisions/0048-layered-editor-sound.md),
 [0049](decisions/0049-soundtrack-pipeline.md)
 
+### 5. One continuous space
+The app is a single coherent space the user *moves through* — not a stack of pages
+that replace each other. Where a conventional app would unmount one screen and mount
+the next, this one keeps the world standing and **travels** across it: the editor
+shell is one sliding filmstrip of side-by-side panes, and the onboarding→editor
+handoff is engineered so that *nothing moves* at the seam — the pledge dissolves into
+the editor rather than cutting to it. Never tear the world down and rebuild it when
+you could move within it. The practical payoff is continuity of state and attention:
+because the space persists, so does what the user was looking at, what was baked, and
+where they were.
+
+This is the spatial counterpart to principle 3 — physicality says elements have a
+*where*; this says the app itself is a *place*. (It is also why the "nothing moves"
+handoff rests on two files agreeing, an invariant the
+[engineering guidelines](engineering-principles.md) guard.)
+→ [0042](decisions/0042-sliding-filmstrip-shell.md),
+[0045](decisions/0045-style-tab-two-pane-auto-apply.md)
+
+### 6. Direct manipulation — act on the thing, in its place
+You edit the thing itself, where it lives, not a proxy of it in a dialog across the
+screen. Selecting an object edits it **in place**; the object/type selector opens
+**from the object** rather than from a detached menu; you scrub by dragging the
+playhead on the timeline directly; a style change **auto-applies** with no separate
+"use it" step. The gap between intent and effect is kept as small as the medium
+allows — ideally you are touching the result, and it responds under your finger.
+
+This is the on-screen face of the engineering truth that
+[the code is the single source of truth](engineering-principles.md): every direct
+manipulation rewrites the user's source and re-bakes, so manipulating the view and
+editing the "real" thing are the same act. When adding an interaction, prefer the
+in-place, on-the-object form over a remote control for it.
+→ [0040](decisions/0040-direct-manipulation-rewrites-source.md),
+[0041](decisions/0041-in-place-object-selector.md),
+[0039](decisions/0039-pointer-capture-scrubbing.md),
+[0045](decisions/0045-style-tab-two-pane-auto-apply.md)
+
 ---
 
 ## Guidelines for contributors
