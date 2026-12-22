@@ -6,10 +6,12 @@ importmap rule (ADR-0024): the suite imports the same source files the browser d
 covers modules that don't need the importmap or the DOM.
 
 ```sh
-node --test test/js
+node --import ./test/js/register.mjs --test 'test/js/**/*_test.mjs'
 ```
 
-(wired into CI as the `Tests: JavaScript` step in `config/ci.rb`.)
+(wired into CI as the `Tests: JavaScript` step in `config/ci.rb`.) `register.mjs` installs
+`loader.mjs`, a resolver hook mirroring `config/importmap.rb` so a test can `import … from
+"editor/frames"` — the same bare name the browser uses — instead of a brittle relative path.
 
 ## Scope
 

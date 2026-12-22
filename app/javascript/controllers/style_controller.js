@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { Renderer } from "editor/renderer"
-import { FrameStore } from "editor/frames"
+import { spawnPythonWorker, PythonWorkerHost } from "editor/python_worker_host"
 import { FONTS, ROLES, renderPayload, ensureFontLinks, loadStyleFont } from "editor/style_fonts"
 
 // The Style tab: pick a font and a palette (a Style) for your video, edit it, or make your own, and see it on a scene
@@ -44,7 +44,7 @@ export default class extends Controller {
     this.app?.removeEventListener("shell:changed", this.onView)
     window.removeEventListener("resize", this.onResize)
     cancelAnimationFrame(this.raf)
-    this.worker?.terminate()
+    this.host?.terminate()
   }
 
   // The 2nd worker, the preview renderer and the fonts, set up the first time the tab is opened (not before).
@@ -53,15 +53,11 @@ export default class extends Controller {
     this.started = true
     ensureFontLinks()
     this.renderer = new Renderer(this.canvasTarget)
-    // Same blob-wrapped module worker the editor uses: a plain module worker off the asset URL won't instantiate under
-    // the editor's cross-origin isolation, and the worker needs absolute URLs to fetch manim.py and the TeX bundle.
-    const src = new URL(this.workerValue, location.href).href
-    const blob = URL.createObjectURL(new Blob([`import ${JSON.stringify(src)}`], { type: "text/javascript" }))
-    this.worker = new Worker(blob, { type: "module" })
-    this.worker.onmessage = e => this.onMessage(e.data)
-    this.worker.postMessage({ type: "init", interrupt: null,
-      manimUrl: new URL(this.manimValue, location.href).href,
-      texUrl: this.texValue && new URL(this.texValue, location.href).href })
+    // The shared worker host (editor/python_worker_host): it owns the blob-wrap + revoke + the
+    // reply protocol, so a Pyodide load failure surfaces as a note instead of leaving the preview
+    // stuck on "rendering…", and no object URL leaks.
+    const worker = spawnPythonWorker({ workerUrl: this.workerValue, manimUrl: this.manimValue, texUrl: this.texValue })
+    this.host = new PythonWorkerHost(worker, { onLoadFailure: msg => this.showBakeError(msg) })
     this.fitCanvas()
     this.bake()
   }
@@ -272,7 +268,7 @@ export default class extends Controller {
   }
 
   bake() {
-    if (!this.started || !this.worker) return
+    if (!this.started || !this.host) return
     clearTimeout(this.bakeTimer)
     this.bakeTimer = setTimeout(() => this.dispatchBake(), 250)
   }
@@ -280,33 +276,24 @@ export default class extends Controller {
   dispatchBake() {
     const style = this.selected
     if (!style) return
-    this.bakeId = (this.bakeId || 0) + 1
-    this.incoming = new FrameStore(this.bakeId)
     this.statusTarget.textContent = "rendering…"
     this.noteTarget.hidden = true
-    this.worker.postMessage({
-      type: "run", id: this.bakeId, code: this.previewCode(), fps: 30, scene: null,
-      style: JSON.stringify(renderPayload(style)),
-    })
+    // The host supersedes an in-flight preview on the next call and rejects the old one; a load
+    // failure or a scene that won't render rejects too, so it shows instead of hanging.
+    this.host.run(this.previewCode(), { fps: 30, style: JSON.stringify(renderPayload(style)) })
+      .then(store => {
+        this.store = store
+        this.statusTarget.textContent = ""
+        this.frame = Math.min(this.frame, Math.max(0, store.length - 1))
+        this.land()
+      })
+      .catch(err => { if (!err?.superseded) this.showBakeError(err?.summary || err?.message) })
   }
 
-  onMessage(msg) {
-    if (msg.type === "error" && msg.id === this.bakeId) {
-      this.statusTarget.textContent = ""
-      this.noteTarget.textContent = msg.message || "That scene didn't render."
-      this.noteTarget.hidden = false
-      return
-    }
-    if (msg.id !== this.bakeId) return
-    if (msg.type === "chunk") {
-      this.incoming.append(msg.data, msg.lengths, msg.meta)
-    } else if (msg.type === "done") {
-      this.incoming.done = true
-      this.store = this.incoming
-      this.statusTarget.textContent = ""
-      this.frame = Math.min(this.frame, Math.max(0, this.store.length - 1))
-      this.land()
-    }
+  showBakeError(message) {
+    this.statusTarget.textContent = ""
+    this.noteTarget.textContent = message || "That scene didn't render."
+    this.noteTarget.hidden = false
   }
 
   // A finished bake: load its font (so the canvas draws the real letters, not a fallback), then show it.
