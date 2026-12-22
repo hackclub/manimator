@@ -31,6 +31,35 @@ html, body { margin: 0; }
 .kb__link.is-current { background: #ffffff14; color: var(--ink); }
 .kb__link--adr { font: 12.5px var(--mono); color: var(--ink-faint); }
 .kb__link--adr.is-current, .kb__link--adr:hover { color: var(--ink); }
+
+/* ── Interface guides: a nested, collapsible tree ───────────────────────────── */
+.kb__dir { display: flex; flex-direction: column; gap: 1px; }
+.kb__dir-head { cursor: pointer; list-style: none; user-select: none; display: flex; align-items: center; gap: 6px;
+  margin: 6px 10px 2px; padding-left: calc(var(--d, 0) * 12px); text-transform: none; letter-spacing: 0;
+  font: 600 12px var(--mono); color: var(--ink-muted); }
+.kb__dir-head::-webkit-details-marker { display: none; }
+.kb__dir-head::before { content: "▸"; font-size: 9px; opacity: .55; transition: transform .12s ease; }
+.kb__dir[open] > .kb__dir-head::before { transform: rotate(90deg); }
+.kb__dir-head:hover { color: var(--ink); }
+.kb__dir-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kb__link--guide { padding-left: calc(10px + var(--d, 0) * 12px); font-size: 13.5px; }
+.kb__link--index { color: var(--ink-faint); font-style: italic; }
+.kb__link--guide.is-current { color: var(--ink); }
+
+/* ── Breadcrumbs ────────────────────────────────────────────────────────────── */
+.kb__crumbs { width: 100%; max-width: 760px; margin: 0 auto 10px; display: flex; flex-wrap: wrap; align-items: center;
+  gap: 6px; font: 12px var(--mono); color: var(--ink-faint); }
+.kb__crumbs a { color: var(--ink-faint); text-decoration: none; }
+.kb__crumbs a:hover { color: var(--ink); }
+.kb__crumb-sep { opacity: .4; }
+
+/* ── Figures (captioned screenshots) ────────────────────────────────────────── */
+.kb-figure { margin: 28px 0; display: flex; flex-direction: column; gap: 8px; }
+.kb-figure img { width: 100%; height: auto; display: block; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--bg-raised); }
+.kb-figure figcaption { font: 13px var(--mono); color: var(--ink-faint); line-height: 1.5; text-align: center;
+  padding: 0 8px; }
+.prose img { max-width: 100%; height: auto; border-radius: 8px; }
 .kb__badge { flex: none; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
   background: var(--yellow); color: #0e0f11; font: 600 11px var(--mono); display: inline-flex; align-items: center; justify-content: center; }
 

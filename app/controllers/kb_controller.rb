@@ -24,6 +24,18 @@ class KbController < ApplicationController
     render :show
   end
 
+  # Images referenced by the docs (screenshots in docs/**/images/…), served inline. Dev-only, path-traversal-safe,
+  # images only — the docs link to these via /kb/asset/<relative path under docs/>.
+  IMAGE_TYPES = { ".png" => "image/png", ".jpg" => "image/jpeg", ".jpeg" => "image/jpeg",
+                  ".gif" => "image/gif", ".svg" => "image/svg+xml", ".webp" => "image/webp" }.freeze
+  def asset
+    full = File.expand_path(params[:path].to_s, ROOT)
+    ext  = File.extname(full).downcase
+    ok   = full.start_with?("#{ROOT}/") && File.file?(full) && IMAGE_TYPES.key?(ext)
+    return head(:not_found) unless ok
+    send_file full, type: IMAGE_TYPES[ext], disposition: "inline"
+  end
+
   # Every comment, or just one document's (?path=), newest first — for the panel and for Claude to curl.
   def comments_index
     list = comments
@@ -63,8 +75,36 @@ class KbController < ApplicationController
     top = %w[README.md design-principles.md refactoring-notes.md].select { |f| ROOT.join(f).file? }
     decisions = Dir.glob(ROOT.join("decisions", "*.md")).map { |p| "decisions/#{File.basename(p)}" }
                    .reject { |p| p.end_with?("template.md") }.sort
-    { top: top, decisions: decisions, open_counts: open_counts }
+    guides = ROOT.join("ui").directory? ? build_tree(ROOT.join("ui"), "ui")&.fetch(:children, []) : []
+    { top: top, guides: guides, decisions: decisions, open_counts: open_counts }
   end
+
+  # Recursively turn a docs/ subdirectory into a nav tree. Each node is either a folder (with its README.md as the
+  # folder's own page, and nested children) or a leaf .md file. Non-markdown files (images) are ignored here; they're
+  # served by #asset. Folders sort before files, both alphabetically — so numeric prefixes (01-, 02-) order beats.
+  def build_tree(dir, rel)
+    dirs  = dir.children.select(&:directory?).sort_by { |p| p.basename.to_s }
+    files = dir.children.select { |p| p.file? && p.extname == ".md" && p.basename.to_s != "README.md" }
+               .sort_by { |p| p.basename.to_s }
+    children = dirs.filter_map { |d| build_tree(d, "#{rel}/#{d.basename}") }
+    children += files.map { |f| { kind: :file, name: f.basename(".md").to_s, path: "#{rel}/#{f.basename('.md')}" } }
+    readme = dir.join("README.md").file? ? "#{rel}/README" : nil
+    return nil if children.empty? && readme.nil?
+    { kind: :dir, name: dir.basename.to_s, path: rel, index: readme, children: children }
+  end
+
+  # Crumbs for the current doc: [["ui", "/kb/ui"], ["editor", "/kb/ui/editor"], …], each pointing at that level's
+  # README where one exists (otherwise the raw path, which 404s gracefully). Nil for top-level docs.
+  def breadcrumbs(path)
+    return [] unless path&.include?("/")
+    parts = path.delete_suffix(".md").split("/")
+    parts[0...-1].each_index.map do |i|
+      seg  = parts[0..i]
+      href = ROOT.join(*seg, "README.md").file? ? "/kb/#{seg.join('/')}/README" : "/kb/#{seg.join('/')}"
+      [seg.last, href]
+    end
+  end
+  helper_method :breadcrumbs
 
   def open_counts
     comments.each_with_object(Hash.new(0)) { |c, h| h[c["path"]] += 1 if c["status"] == "open" }
@@ -83,13 +123,16 @@ class KbController < ApplicationController
   # knowledge base browses as one site.
   def render_doc(path)
     html = Kramdown::Document.new(ROOT.join(path).read, input: "GFM", hard_wrap: false, auto_ids: true).to_html
-    rewrite_links(html, File.dirname(path))
+    rewrite_refs(html, File.dirname(path))
   rescue => e
     "<p class='kb-error'>Couldn't render #{ERB::Util.html_escape(path)}: #{ERB::Util.html_escape(e.message)}</p>"
   end
 
-  # Relative .md links (ADRs cross-link each other and ../design-principles.md) → absolute /kb/… paths.
-  def rewrite_links(html, dir)
+  # Rewrite relative references so the knowledge base browses as one site:
+  #   • .md links (ADRs cross-link each other; guides link up/down the tree) → absolute /kb/… routes
+  #   • <img> src (screenshots co-located in images/ folders)               → /kb/asset/… routes
+  # "dir" is the folder of the document being rendered, so relative paths resolve from the right place at any depth.
+  def rewrite_refs(html, dir)
     doc = Nokogiri::HTML::DocumentFragment.parse(html)
     doc.css("a[href]").each do |a|
       href = a["href"]
@@ -98,6 +141,19 @@ class KbController < ApplicationController
       next unless file&.end_with?(".md")
       rel = File.expand_path(file, File.join("/", dir)).delete_prefix("/").delete_suffix(".md")
       a["href"] = frag ? "/kb/#{rel}##{frag}" : "/kb/#{rel}"
+    end
+    doc.css("img[src]").each do |img|
+      src = img["src"]
+      next if src.start_with?("http://", "https://", "data:", "/")
+      rel = File.expand_path(src, File.join("/", dir)).delete_prefix("/")
+      img["src"] = "/kb/asset/#{rel}"
+      img["loading"] ||= "lazy"
+      # Wrap in a figure with the alt text as a caption when the image stands alone in its paragraph.
+      parent = img.parent
+      if parent&.name == "p" && parent.children.reject { |n| n.text? && n.text.strip.empty? } == [img] && img["alt"].to_s.strip.present?
+        fig = "<figure class=\"kb-figure\">#{img.to_html}<figcaption>#{ERB::Util.html_escape(img['alt'])}</figcaption></figure>"
+        parent.replace(fig)
+      end
     end
     doc.to_html
   end

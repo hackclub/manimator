@@ -17,6 +17,13 @@
           <% if (n = @tree[:open_counts][p]).to_i > 0 %><span class="kb__badge"><%= n %></span><% end %>
         </a>
       <% end %>
+      <% if @tree[:guides].present? %>
+        <div class="kb__group">Interface guides</div>
+        <% @tree[:guides].each do |node| %>
+          <%= render "node", node: node, current: @path, open_counts: @tree[:open_counts], label: label, depth: 0 %>
+        <% end %>
+      <% end %>
+
       <details class="kb__dgroup"<%= " open".html_safe if @path.to_s.start_with?("decisions/") %>>
         <summary class="kb__group kb__dgroup-head">Decisions <span class="kb__group-n"><%= @tree[:decisions].size %></span></summary>
         <% @tree[:decisions].each do |p| %>
@@ -30,6 +37,13 @@
   </aside>
 
   <main class="kb__main">
+    <% crumbs = breadcrumbs(@path) %>
+    <% if crumbs.any? %>
+      <nav class="kb__crumbs" aria-label="Breadcrumb">
+        <a href="<%= kb_path %>">KB</a>
+        <% crumbs.each do |name, href| %><span class="kb__crumb-sep">/</span><a href="<%= href %>"><%= name.tr("-", " ") %></a><% end %>
+      </nav>
+    <% end %>
     <article class="kb__content prose" data-kb-comments-target="content"><%= raw @doc %></article>
   </main>
 

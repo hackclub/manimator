@@ -1,0 +1,26 @@
+<%# One node of the interface-guides tree: a folder (<details>, its README as the folder's page) or a leaf doc.
+    Recursive — renders itself for each child. Locals: node, current (the active @path), open_counts, label, depth. %>
+<% if node[:kind] == :dir %>
+  <% inside = current.to_s == "#{node[:index]}.md" || current.to_s.start_with?("#{node[:path]}/") %>
+  <details class="kb__dir"<%= " open".html_safe if inside %>>
+    <summary class="kb__group kb__dir-head" style="--d: <%= depth %>">
+      <span class="kb__dir-name"><%= node[:name].tr("-", " ") %></span>
+    </summary>
+    <% if node[:index] %>
+      <a class="kb__link kb__link--guide kb__link--index <%= "is-current" if current.to_s == "#{node[:index]}.md" %>"
+         href="/kb/<%= node[:index] %>" style="--d: <%= depth + 1 %>">
+        <span>Overview</span>
+        <% if (n = open_counts["#{node[:index]}.md"].to_i) > 0 %><span class="kb__badge"><%= n %></span><% end %>
+      </a>
+    <% end %>
+    <% node[:children].each do |child| %>
+      <%= render "node", node: child, current: current, open_counts: open_counts, label: label, depth: depth + 1 %>
+    <% end %>
+  </details>
+<% else %>
+  <a class="kb__link kb__link--guide <%= "is-current" if current.to_s == "#{node[:path]}.md" %>"
+     href="/kb/<%= node[:path] %>" style="--d: <%= depth %>">
+    <span><%= label.call(node[:name]) %></span>
+    <% if (n = open_counts["#{node[:path]}.md"].to_i) > 0 %><span class="kb__badge"><%= n %></span><% end %>
+  </a>
+<% end %>

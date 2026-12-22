@@ -65,6 +65,7 @@ Rails.application.routes.draw do
     get  "kb/comments.json" => "kb#comments_index", as: :kb_comments
     post "kb/comments" => "kb#create_comment"
     post "kb/comments/:id/resolve" => "kb#resolve_comment", as: :kb_resolve_comment
+    get  "kb/asset/*path" => "kb#asset", as: :kb_asset, format: false
     get  "kb/*path" => "kb#show", as: :kb_doc, format: false
   end
 end
