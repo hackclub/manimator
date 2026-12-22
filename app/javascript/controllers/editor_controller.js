@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { EXAMPLES } from "editor/examples"
 import { FrameStore } from "editor/frames"
+import { OutsideDock } from "editor/menu_dock"
 import { advance, projectFrame } from "editor/playback"
 import { spawnPythonWorker } from "editor/python_worker_host"
 import { Recorder } from "editor/recorder"
@@ -687,6 +688,9 @@ export default class extends Controller {
   static values = { worker: String, manim: String, tex: String, scenesUrl: String, scene: Object, scenes: Array, styles: Array }
 
   async connect() {
+    // Each menu's "pointerdown outside" listener lives in one slot here, so re-opening a menu can't leak the old
+    // listener onto the document (editor/menu_dock).
+    this.dock = new OutsideDock(document)
     // Which control focus came to with a press of the pointer (not Tab): Space there still plays (key)
     // and which of the two ways of playing it's in now (noteMode)
     this.notePointer = e => { this.pointerAt = performance.now(); this.loopAtPress = !!this.loopShown && this.playTarget.contains(e.target); this.noteMode(e.target); this.noteAnchor(e.target, e); this.deselectOnPress(e) }
@@ -1743,8 +1747,7 @@ export default class extends Controller {
     const r = ran()
     if (r) this.glideTo(r.start)
     this.dirty = true
-    this.makeMenuOutside = ev => { if (!menu.contains(ev.target) && !ev.target.closest?.(".tl__rulerbox, .tl__group-tab")) this.closeMakeMenu() }
-    document.addEventListener("pointerdown", this.makeMenuOutside, true)
+    this.dock.show("make", ev => { if (!menu.contains(ev.target) && !ev.target.closest?.(".tl__rulerbox, .tl__group-tab")) this.closeMakeMenu() })
     this.cascadeGroup(line, index)
   }
 
@@ -2027,8 +2030,7 @@ export default class extends Controller {
     this.dockMenu(menu, () => this.closeInsertMenu())
     this.menuAnchor = anchorEl
     anchorEl.classList.add("tl__gap--open")
-    this.menuOutside = ev => { if (!menu.contains(ev.target) && ev.target !== anchorEl && !ev.target.closest?.(".tl__rulerbox")) this.closeInsertMenu() }
-    document.addEventListener("pointerdown", this.menuOutside, true)
+    this.dock.show("insert", ev => { if (!menu.contains(ev.target) && ev.target !== anchorEl && !ev.target.closest?.(".tl__rulerbox")) this.closeInsertMenu() })
   }
 
   // A pip between two plays (under the plays bar): kept from the press that would scrub; the click opens the new-play
@@ -2213,15 +2215,14 @@ export default class extends Controller {
     if (gap) this.glideTo(Math.max(0, gap.after.at - 1))
     // (a press on the lanes is pickSpot's, read with the gap still open: a row's cell in it picks that row for the new
     // play, one past it what's drawn there, anything else closes the bar)
-    this.menuOutside = ev => { if (!menu.contains(ev.target) && ev.target !== anchorEl && !ev.target.closest?.(".tl__rulerbox") && !(ev.target.closest?.(".tl__lanes") && !ev.target.closest(".clip"))) this.closeInsertMenu() }
-    document.addEventListener("pointerdown", this.menuOutside, true)
+    this.dock.show("insert", ev => { if (!menu.contains(ev.target) && ev.target !== anchorEl && !ev.target.closest?.(".tl__rulerbox") && !(ev.target.closest?.(".tl__lanes") && !ev.target.closest(".clip"))) this.closeInsertMenu() })
   }
 
   closeInsertMenu(instant = false) {
     this.newPlayKey = null
     this.stripTarget?.querySelectorAll(".tl__pip--on").forEach(p => p.classList.remove("tl__pip--on"))
     if (!this.insertMenu) return
-    document.removeEventListener("pointerdown", this.menuOutside, true)
+    this.dock.hide("insert")
     const menu = this.insertMenu
     menu.unshowArgs?.()
     this.insertMenu = null
@@ -2833,13 +2834,12 @@ export default class extends Controller {
     this.keepLaneInView(n)
     // A press anywhere else closes it, but not one on the lanes: that picks the spot (and the menu follows it) or a clip
     // (and what it would add goes with it: nothing picked, nothing added)
-    this.addMenuOutside = ev => { if (!menu.contains(ev.target) && !ev.target.closest?.(".tl__lanes, .tl__rulerbox")) this.clearPick() }
-    document.addEventListener("pointerdown", this.addMenuOutside, true)
+    this.dock.show("add", ev => { if (!menu.contains(ev.target) && !ev.target.closest?.(".tl__lanes, .tl__rulerbox")) this.clearPick() })
   }
 
   closeAddMenu(instant = false, handOn = false) {
     if (!this.addMenu) return
-    document.removeEventListener("pointerdown", this.addMenuOutside, true)
+    this.dock.hide("add")
     const menu = this.addMenu
     menu.unshowArgs?.()
     this.addMenu = null
@@ -3308,8 +3308,7 @@ export default class extends Controller {
     this.dockMenu(menu, () => this.closeEditMenu())
     this.loopEdited()
     this.keepLaneInView(clip.lane)
-    this.editMenuOutside = ev => { if (!menu.contains(ev.target) && !ev.target.closest?.(".tl__lanes, .tl__rulerbox")) this.closeEditMenu() }
-    document.addEventListener("pointerdown", this.editMenuOutside, true)
+    this.dock.show("edit", ev => { if (!menu.contains(ev.target) && !ev.target.closest?.(".tl__lanes, .tl__rulerbox")) this.closeEditMenu() })
   }
 
   // A run_time being scrubbed in the edit bar: the timeline changes as it does (as dragging the play's edge in the
@@ -3780,8 +3779,7 @@ export default class extends Controller {
     this.dockMenu(menu, () => this.closeMakeMenu())
     this.keepLaneInView(name)
     // A press anywhere else closes it, but not one on the names (the rename field is there), the lanes or the ruler
-    this.makeMenuOutside = ev => { if (!menu.contains(ev.target) && !ev.target.closest?.(".tl__names, .tl__lanes, .tl__rulerbox")) this.closeMakeMenu() }
-    document.addEventListener("pointerdown", this.makeMenuOutside, true)
+    this.dock.show("make", ev => { if (!menu.contains(ev.target) && !ev.target.closest?.(".tl__names, .tl__lanes, .tl__rulerbox")) this.closeMakeMenu() })
   }
 
   // A play() or wait() picked in the plays bar: a bar to change how long it takes, or take it out. (Whether a new one
@@ -3905,15 +3903,14 @@ export default class extends Controller {
     this.glideTo(this.store.sections[section()]?.start ?? this.frame)
     this.dirty = true
     // A press anywhere else closes it, but not one on the plays bar (another block there opens its own)
-    this.makeMenuOutside = ev => { if (!menu.contains(ev.target) && !ev.target.closest?.(".tl__rulerbox")) this.closeMakeMenu() }
-    document.addEventListener("pointerdown", this.makeMenuOutside, true)
+    this.dock.show("make", ev => { if (!menu.contains(ev.target) && !ev.target.closest?.(".tl__rulerbox")) this.closeMakeMenu() })
   }
 
   closeMakeMenu(instant = false) {
     this.stopCascade()
     if (!this.makeMenu) return
     this.letGoRetime() // (closed mid-scrub: its stretch isn't held for a let-go that won't come)
-    document.removeEventListener("pointerdown", this.makeMenuOutside, true)
+    this.dock.hide("make")
     const menu = this.makeMenu
     menu.unshowArgs?.()
     this.makeMenu = null
@@ -4066,7 +4063,7 @@ export default class extends Controller {
   closeEditMenu(instant = false) {
     if (!this.editMenu) return
     this.letGoRetime() // (closed mid-scrub: its stretch isn't held for a let-go that won't come)
-    document.removeEventListener("pointerdown", this.editMenuOutside, true)
+    this.dock.hide("edit")
     const menu = this.editMenu
     menu.unshowArgs?.()
     this.editMenu = null
