@@ -6849,12 +6849,6 @@ export default class extends Controller {
     }, 350)
   }
 
-  // The Style tab saved this scene's style (its own PATCH, which moves edited_at on). Take the new base so our next
-  // code save carries it, rather than conflicting against the style we just applied.
-  stylePersisted({ detail }) {
-    if (detail?.edited_at && this.scene) this.scene.base = detail.edited_at
-  }
-
   requestRun(code, preview = false) {
     if (this.rec?.on) this.rec.note("requestRun", { preview, busy: !!this.busy, ready: !!this.ready, seek: this.runSeek != null, chars: code?.length ?? null, same: code === this.store?.code })
     this.pendingCode = code

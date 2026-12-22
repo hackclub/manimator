@@ -212,10 +212,7 @@ export default class extends Controller {
 
   async persistSceneStyle(styleId) {
     if (!this.sceneIdValue) return
-    const res = await this.api(`${this.scenesUrlValue}/${this.sceneIdValue}`, "PATCH", { scene: { style_id: styleId } })
-    // A style change now moves the scene's edited_at on (server-side), so hand the new base to the editor: its own
-    // code saves carry that base, and without this they'd 409 against our own just-applied style.
-    if (res.ok && res.body?.edited_at) this.dispatch("persisted", { detail: { edited_at: res.body.edited_at } })
+    await this.api(`${this.scenesUrlValue}/${this.sceneIdValue}`, "PATCH", { scene: { style_id: styleId } })
   }
 
   // ---- editing (the pencil → the sliding editor) -----------------------------------------------------------------

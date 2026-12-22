@@ -20,7 +20,7 @@
      data-editor-scenes-url-value="<%= scenes_path %>" data-editor-scene-value="<%= @scene&.to_json || "{}" %>"
      data-editor-scenes-value="<%= @scenes.map { |s| { id: s.id, name: s.name, edited_at: s.edited_at.iso8601, example: s.resettable? } }.to_json %>"
      data-editor-styles-value="<%= @styles.map(&:as_json).to_json %>"
-     data-action="keydown@window->editor#key shell:changed->editor#viewChanged editor:switched->heartbeat#ask shell:changed->heartbeat#ask shell:changed->bottombar#relayout docs-live:insert->editor#addRecipe style:changed->editor#styleChanged style:persisted->editor#stylePersisted">
+     data-action="keydown@window->editor#key shell:changed->editor#viewChanged editor:switched->heartbeat#ask shell:changed->heartbeat#ask shell:changed->bottombar#relayout docs-live:insert->editor#addRecipe style:changed->editor#styleChanged">
   <%# Over the editor until its first bake is in and drawn (editor_controller reveal): nothing underneath moves meanwhile %>
   <% unless own_view %>
     <%= render "shroud" %>
