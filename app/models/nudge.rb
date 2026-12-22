@@ -62,7 +62,7 @@ class Nudge < ApplicationRecord
 
   # Whether this person never hears from π: a tenth of everyone, the same tenth every time.
   def self.holdout?(user)
-    Digest::SHA256.hexdigest("manimator-holdout-#{user.id}").to_i(16) % 100 < HOLDOUT_SHARE * 100
+    Experiment.holdout?("manimator-holdout", user.id, share: HOLDOUT_SHARE)
   end
 
   # Everyone π might message now (pledged, on Slack, and not muted), one at a time so one person's trouble doesn't

@@ -118,7 +118,7 @@ class User < ApplicationRecord
   end
 
   def avatar_color
-    AVATAR_COLORS[Digest::SHA256.hexdigest(hca_id).first(8).to_i(16) % AVATAR_COLORS.size]
+    Experiment.bucket("avatar-color", hca_id, into: AVATAR_COLORS)
   end
 
   # Your timezone (IANA, like "America/New_York"), from your browser whenever it says something different, so it

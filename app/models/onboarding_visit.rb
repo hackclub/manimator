@@ -56,8 +56,10 @@ class OnboardingVisit < ApplicationRecord
     retry
   end
 
+  # Which onboarding email a visitor gets, decided once and stored (see .for). Namespaced so a
+  # future per-visitor experiment on the same visitor_id can't correlate with this arm.
   def self.email_arm_for(visitor_id)
-    EMAIL_ARMS[Digest::SHA256.hexdigest(visitor_id.to_s).first(8).to_i(16) % EMAIL_ARMS.size]
+    Experiment.bucket("onboarding-email", visitor_id, into: EMAIL_ARMS)
   end
 
   # Where the story is now, and where they came from.
@@ -102,7 +104,7 @@ class OnboardingVisit < ApplicationRecord
   end
 
   # Decide this visit's arm, once. "sent" is emailed by Loops once the sync carries it over.
-  def follow_up!(holdout: rand < FOLLOWUP_HOLDOUT)
+  def follow_up!(holdout: Experiment.holdout?("onboarding-followup", visitor_id, share: FOLLOWUP_HOLDOUT))
     with_lock do
       next if followup_at || pledged_at
       arm = already_reached? ? "duplicate" : holdout ? "holdout" : "sent"
