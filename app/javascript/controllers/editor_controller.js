@@ -29,6 +29,15 @@ const FIRST_EXAMPLE = EXAMPLES[Object.keys(EXAMPLES)[0]]
 // in the meantime means it never shows.
 const ERROR_QUIET_MS = 1200
 const STUCK_MS = 5000 // a bake with no new frame this long is said to be still running, with a way to stop it
+// Wall-clock windows that were inline magic numbers scattered through the body. Named here so the one that matters
+// reads as one thing and moves in one place, not as a bare literal next to a setTimeout.
+const BAKE_DEBOUNCE_MS = 120 // typing settles this long before the code is re-baked
+const BLOCK_TIP_MS = 5000 // the "why is this blocked" tip hides itself after this
+const AURA_WAIT_MS = 950 // the panes settle this long before the aura shows (not on the shroud)
+const SHROUD_MAX_MS = 30000 // the shroud never stays up longer than this
+const NEW_CLIP_MS = 15000 // a just-made clip stays "new" (its undo affordance) this long
+const VALUE_REST_MS = 700 // a value/range light stays this long after letting go
+const VALUE_HOLD_MS = 900 // a value light held a touch longer after a scrub
 // The timeline's zoom: pixels per second of scene, set with its slider (log scale) and remembered
 // Where the slider sits, 0 to 100 (not a scale: that depends on the video), kept for each scene: zoomed in close on
 // one long video, the next one opened (or a new one, seconds long) starts with the whole of itself in view
@@ -738,7 +747,7 @@ export default class extends Controller {
     if (this.shrouded()) {
       // (nothing under it to be reached meanwhile: no keys, no focus, no clicks)
       for (const part of this.element.querySelectorAll(".app__bar, .app__main")) part.inert = true
-      this.shroudTimer = setTimeout(() => this.liftShroud(), 30000) // (never kept out for good)
+      this.after("shroud", SHROUD_MAX_MS, () => this.liftShroud()) // (never kept out for good)
       this.muse(true) // (a random one from the first: a quick load never gets as far as the second)
       this.musing = setInterval(() => this.muse(), 1700)
     }
@@ -849,14 +858,14 @@ export default class extends Controller {
         // (an undo), it's as it was drawn, anything taken out meanwhile back too
         if (code === this.drawnCode) this.backToDrawn()
         else this.followEdit(u)
-        clearTimeout(this.errorTimer)
+        this.clearTimer("error")
         // An error's fix button holds places in the code as it was: once that changes they'd land in the wrong place,
         // so it goes, and the next bake's error brings one back for the code as it is
         this.errorTarget.querySelector(".app__error-fix")?.remove()
         if (!this.undoing) this.dropUndo() // the code's moved on: an undo now would take that back, not the delete
         if (!this.opening) this.edited()
         clearTimeout(this.debounce)
-        this.debounce = setTimeout(() => this.requestRun(code), 120)
+        this.debounce = setTimeout(() => this.requestRun(code), BAKE_DEBOUNCE_MS)
       },
       onPlayKey: () => this.userToggle(),
       onScrub: () => {
@@ -932,10 +941,32 @@ export default class extends Controller {
     setTimeout(() => poster.remove(), 700)
   }
 
+  // Named one-shot timers in one map, so disconnect() clears every one by draining it (clearTimers) instead of a
+  // hand-kept cascade a newly-added timer can be forgotten from — which is how a timer ends up firing on detached DOM
+  // or a terminated worker. after(key, ms, fn) replaces any pending timer under that key; clearTimer cancels one. The
+  // hot typing-debounce, the sentinel codeAwayTimer and the two intervals (auraTimer, musing) stay explicit for now;
+  // these are the one-shots whose whole life is to fire once or be cleared.
+  after(key, ms, fn) {
+    this._timers ||= new Map()
+    clearTimeout(this._timers.get(key))
+    this._timers.set(key, setTimeout(() => { this._timers.delete(key); fn() }, ms))
+  }
+
+  clearTimer(key) {
+    clearTimeout(this._timers?.get(key))
+    this._timers?.delete(key)
+  }
+
+  clearTimers() {
+    this._timers?.forEach(id => clearTimeout(id))
+    this._timers?.clear()
+  }
+
   disconnect() {
     this.stopCascade()
-    clearTimeout(this.blockTipTimer); this.blockTip?.remove()
-    clearTimeout(this.auraWait); clearInterval(this.auraTimer); clearTimeout(this.shroudTimer); clearInterval(this.musing); clearTimeout(this.codeAwayTimer)
+    this.clearTimers() // every one-shot routed through after(): see the note on after()
+    this.blockTip?.remove()
+    clearInterval(this.auraTimer); clearInterval(this.musing); clearTimeout(this.codeAwayTimer)
     if (this.touchElsewhere) document.removeEventListener("pointerdown", this.touchElsewhere, true)
     this.insSizer?.disconnect()
     cancelAnimationFrame(this.keepPickRaf)
@@ -951,10 +982,7 @@ export default class extends Controller {
     this.rec?.stop()
     if (window.tlRecord?.rec === this.rec) delete window.tlRecord
     cancelAnimationFrame(this.raf)
-    clearTimeout(this.debounce)
-    clearTimeout(this.errorTimer)
-    clearTimeout(this.peekTimer)
-    clearTimeout(this.valueTimer)
+    clearTimeout(this.debounce) // the typing-bake debounce stays explicit (hot path, many clear sites)
     this.resizeObserver.disconnect()
     this.zoomObserver?.disconnect()
     this.groupRowsObserver?.disconnect()
@@ -964,11 +992,9 @@ export default class extends Controller {
     this.closeInsertMenu()
     this.closeAddMenu()
     this.closeEditMenu()
-    clearTimeout(this.newClipTimer)
     window.removeEventListener("pagehide", this.onPageHide)
     window.removeEventListener("online", this.onOnline)
     window.removeEventListener("beforeunload", this.onBeforeUnload)
-    clearTimeout(this.retryTimer)
     window.removeEventListener("heartbeat:tick", this.onTick)
     this.save({ keepalive: true })
     this.worker?.terminate()
@@ -1055,7 +1081,7 @@ export default class extends Controller {
     if (p) this.glide = null
     if (p && store && store.done && this.frame >= store.length - 1) this.setFrame(0)
     this.playing = p
-    if (p && this.playMode !== "timeline" && !this.auraDone && !this.shrouded()) { this.auraDone = true; clearTimeout(this.auraWait); this.auraOut() }
+    if (p && this.playMode !== "timeline" && !this.auraDone && !this.shrouded()) { this.auraDone = true; this.clearTimer("auraWait"); this.auraOut() }
     this.loopShown = null // (showLoop draws the button afresh)
     this.playClock = { t: performance.now(), frame: this.frame }
     this.element.classList.toggle("app--playing", !!p) // (app.css: what moves only while it plays)
@@ -2144,8 +2170,7 @@ export default class extends Controller {
       if (!line) return
       sound("soft", s => s.arrive()) // a new thing in the scene, and a play for it
       this.newClip = this.editNewClip = { lane: name, line: line + 1 }
-      clearTimeout(this.newClipTimer)
-      this.newClipTimer = setTimeout(() => { this.newClip = this.editNewClip = null }, 15000)
+      this.after("newClip", NEW_CLIP_MS, () => { this.newClip = this.editNewClip = null })
       this.timelineDirty = true
       this.unpeek(false)
       this.editor.placeCursor(line + 1)
@@ -2717,8 +2742,7 @@ export default class extends Controller {
     tip.style.left = tip.style.top = "0px" // (measured where it has all its room: not squeezed by where it was last)
     tip.hidden = false
     // (it goes with the pointer leaving the cell; shown by a tap, with no pointer to leave, after a while)
-    clearTimeout(this.blockTipTimer)
-    this.blockTipTimer = setTimeout(() => this.hideBlockedWhy(), 5000)
+    this.after("blockTip", BLOCK_TIP_MS, () => this.hideBlockedWhy())
     const w = tip.offsetWidth, h = tip.offsetHeight
     tip.style.left = `${Math.max(8, x + 14 + w > innerWidth - 8 ? x - 14 - w : x + 14)}px`
     tip.style.top = `${Math.max(8, y + 18 + h > innerHeight - 8 ? y - 12 - h : y + 18)}px`
@@ -3041,7 +3065,7 @@ export default class extends Controller {
     }
     this.unpeek(false)
     this.editor.placeCursor(line)
-    clearTimeout(this.valueTimer)
+    this.clearTimer("value")
     const f0 = frameAt(e.clientX), x0 = e.clientX, y0 = e.clientY
     let moved = false, broke = !!held?.broke
     let last = Math.round(d0 * 10) / 10
@@ -3094,7 +3118,7 @@ export default class extends Controller {
       this.markTimed()
       this.endRetime()
       this.editor.releaseWidth()
-      this.valueTimer = setTimeout(() => this.editor?.showRange(null), 700)
+      this.after("value", VALUE_REST_MS, () => this.editor?.showRange(null))
       if (ev?.type === "pointerup") sound("whisper", s => s.release())
     }
     window.addEventListener("pointermove", move)
@@ -4695,8 +4719,7 @@ export default class extends Controller {
     }
     this.newClip = { lane: spot.name, line }
     if (this.editNewClip) this.editNewClip = { lane: spot.name, line } // its own copy: newClip goes once it's drawn
-    clearTimeout(this.newClipTimer)
-    this.newClipTimer = setTimeout(() => { this.newClip = this.editNewClip = null }, 15000)
+    this.after("newClip", NEW_CLIP_MS, () => { this.newClip = this.editNewClip = null })
     this.closeAddMenu()
     this.clearPick()
     this.drawGhost(null, true)
@@ -5522,17 +5545,16 @@ export default class extends Controller {
     this.element.classList.add("app--loading")
     for (const part of this.element.querySelectorAll(".app__bar, .app__main")) part.inert = true
     if (this.aura) { this.aura.remove(); this.aura = null; clearInterval(this.auraTimer) } // (the last scene's: a new one at the lifting)
-    clearTimeout(this.auraWait)
-    clearTimeout(this.shroudTimer)
+    this.clearTimer("auraWait")
     clearInterval(this.musing)
-    this.shroudTimer = setTimeout(() => this.liftShroud(), 30000)
+    this.after("shroud", SHROUD_MAX_MS, () => this.liftShroud())
     this.muse(true)
     this.musing = setInterval(() => this.muse(), 1700)
   }
 
   liftShroud() {
     if (!this.shrouded()) return
-    clearTimeout(this.shroudTimer)
+    this.clearTimer("shroud")
     clearInterval(this.musing)
     for (const part of this.element.querySelectorAll(".app__bar, .app__main")) part.inert = false
     const intro = this.element.querySelector(".app-intro")
@@ -5540,8 +5562,7 @@ export default class extends Controller {
     this.startProofAura()
     if (!intro || still()) { intro?.remove(); return this.startAura() }
     intro.setAttribute("aria-busy", "false")
-    clearTimeout(this.auraWait)
-    this.auraWait = setTimeout(() => this.startAura(), 950) // (as the panes settle: over the page, it'd show on the shroud)
+    this.after("auraWait", AURA_WAIT_MS, () => this.startAura()) // (as the panes settle: over the page, it'd show on the shroud)
     this.element.classList.add("app--revealing")
     intro.classList.add("app-intro--open")
     // Lifting on a scene you opened (not the page's first): a harp running up as it washes away
@@ -6585,7 +6606,7 @@ export default class extends Controller {
     // Grabbing the handle selects the clip, as clicking it does: the cursor goes to its line, and the code stays there
     this.unpeek(false)
     this.editor.placeCursor(sec.line)
-    clearTimeout(this.valueTimer)
+    this.clearTimer("value")
     this.editor.showValue(sec.line) // its run_time, lit up and in view while it changes
     const f0 = frameAt(e.clientX), line = sec.line, x0 = e.clientX
     let moved = false
@@ -6629,7 +6650,7 @@ export default class extends Controller {
       this.markTimed()
       this.endRetime()
       this.editor.releaseWidth()
-      this.valueTimer = setTimeout(() => this.editor?.showValue(null), 700) // the light stays a moment after letting go
+      this.after("value", VALUE_REST_MS, () => this.editor?.showValue(null)) // the light stays a moment after letting go
       // Let go of a drag: the pluck that ends a press (picked up, the press: one each, none on the way)
       if (moved && ev?.type === "pointerup") sound("whisper", s => s.release())
       // Clicked, not dragged: its play picked, as a click on the block is
@@ -6684,9 +6705,9 @@ export default class extends Controller {
     h.setAttribute("aria-valuenow", String(next))
     h.setAttribute("aria-valuetext", `${next} second${next === 1 ? "" : "s"}`)
     h.closest(".tl__playblock")?.querySelector(".tl__playblock-dur")?.replaceChildren(seconds(next))
-    clearTimeout(this.valueTimer)
+    this.clearTimer("value")
     this.editor.showValue(sec.line)
-    this.valueTimer = setTimeout(() => this.editor?.showValue(null), 900)
+    this.after("value", VALUE_HOLD_MS, () => this.editor?.showValue(null))
     clearTimeout(this.debounce)
     this.requestRun(this.editor.code)
   }
@@ -6779,11 +6800,11 @@ export default class extends Controller {
   // and its highlights wait until the pointer rests on the thing, so sweeping across them leaves the code alone.
   // Over nothing, the peek there is ends (unpeekSoon). Over the thing already peeked, it simply holds.
   peekWhenStill(line) {
-    clearTimeout(this.peekTimer)
+    this.clearTimer("peek")
     if (!line) return this.unpeekSoon()
     this.stopUnpeek()
     if (line === this.peekedLine) return
-    this.peekTimer = setTimeout(() => this.peek(line), PEEK_REST_MS)
+    this.after("peek", PEEK_REST_MS, () => this.peek(line))
   }
 
   peek(line) {
@@ -6800,7 +6821,7 @@ export default class extends Controller {
   unpeekSoon() {
     if (this.overLine != null && !this.tlBodyTarget.matches(":hover") && !this.laneNamesTarget.matches(":hover")) { this.overLine = null; this.dirty = true }
     clearTimeout(this.unpeekTimer)
-    clearTimeout(this.peekTimer) // left before resting: that peek never happens
+    this.clearTimer("peek") // left before resting: that peek never happens
     if (this.peekedLine == null || this.retiming || this.scrubbing) return // they hold the pointer, which reads as leaving
     const now = performance.now()
     this.unpeekBy ??= now + UNPEEK_MAX_MS
@@ -6820,7 +6841,7 @@ export default class extends Controller {
 
   unpeek(scrollBack = true) {
     this.stopUnpeek()
-    clearTimeout(this.peekTimer)
+    this.clearTimer("peek")
     if (this.peekedLine == null) return
     // Back as it was; or, for a click that goes to the line, unfolded around it where it is
     this.editor?.unpeekFold(scrollBack ? { restore: this.peekFrom } : { keep: "target" })
@@ -6926,7 +6947,7 @@ export default class extends Controller {
 
   // A whole bake landed (msg: the worker's "done"), the incoming store now the one shown
   landBake(msg) {
-    clearTimeout(this.errorTimer)
+    this.clearTimer("error")
     this.incoming.done = true
     this.store = this.incoming
     if (this.rec?.on) this.rec.note("bake-landed", { id: this.store.runId, length: this.store.length, plays: this.store.sections?.length ?? null, isNow: this.store.code === this.editor?.code, retiming: !!this.retiming })
@@ -7083,7 +7104,7 @@ export default class extends Controller {
     clearTimeout(this.stuckTimer)
     this.stuckTimer = setTimeout(() => {
       if (!this.busy || this.runSeq !== id || this.runSeek) return
-      clearTimeout(this.errorTimer)
+      this.clearTimer("error")
       this.showError("Still running, with nothing new for 5 seconds. A loop that never ends?", null, "")
       this.errorTarget.classList.add("app__error--stuck")
       const stop = el("button", "app__error-stop", "Stop")
@@ -7110,7 +7131,7 @@ export default class extends Controller {
   }
 
   showErrorWhenQuiet({ message, line, traceback }) {
-    clearTimeout(this.errorTimer)
+    this.clearTimer("error")
     const show = () => {
       // An error your edit made, as it shows (not one already showing, nor one on opening a scene): two bells
       // stepping down, quiet. Heard, so its going away can be heard too (the bake done)
@@ -7123,7 +7144,7 @@ export default class extends Controller {
       this.dispatch("failed", { detail: { message, line } })
     }
     const wait = ERROR_QUIET_MS - (Date.now() - (this.editedAt ?? 0))
-    if (wait > 0) this.errorTimer = setTimeout(show, wait)
+    if (wait > 0) this.after("error", wait, show)
     else show()
   }
 
@@ -7664,7 +7685,7 @@ export default class extends Controller {
   // Sends what's unsaved, after any save already on its way (so a scene's first save, which makes it, comes first).
   save({ keepalive = false } = {}) {
     clearTimeout(this.saveTimer)
-    clearTimeout(this.retryTimer)
+    this.clearTimer("retry")
     if (!this.editor || !(this.unsaved || (this.cursorMoved && this.scene.id))) return this.saving
     // A shipped video stays as it shipped
     if (this.scene.status !== "making") { this.unsaved = this.cursorMoved = false; return this.saving }
@@ -7707,8 +7728,7 @@ export default class extends Controller {
       if (!this.saveFailed && !keepalive) sound("soft", s => s.chime([3, 1], .12)) // (once, as it starts failing: not each retry)
       this.saveFailed = true
       this.retryIn = Math.min(60, (this.retryIn || 2.5) * 2)
-      clearTimeout(this.retryTimer)
-      this.retryTimer = setTimeout(() => this.save(), this.retryIn * 1000)
+      this.after("retry", this.retryIn * 1000, () => this.save())
       this.setSaved(navigator.onLine === false ? "offline · your changes will save when you’re back online" : "couldn’t save · trying again", "red")
     })
     return this.saving
@@ -7782,7 +7802,7 @@ export default class extends Controller {
     // bake landing on this code would play it from there, or open a bar on it)
     this.showAdded = null
     this.newClip = this.editNewClip = null
-    clearTimeout(this.newClipTimer)
+    this.clearTimer("newClip")
     // Its name from its class at once, not when (if) it first bakes: else the last scene's stays, or "scene"
     const name = /^class\s+(\w+)\s*\(/m.exec(code)?.[1]
     if (name) {
@@ -8169,8 +8189,7 @@ export default class extends Controller {
     // Where it landed now: lines fewer if the play it left, above it, went
     if (out.empty && from.line < landed) landed -= leftLast - from.line + 1
     this.editNewClip = { lane: clip.lane, line: landed }
-    clearTimeout(this.newClipTimer)
-    this.newClipTimer = setTimeout(() => { this.newClip = this.editNewClip = null }, 15000)
+    this.after("newClip", NEW_CLIP_MS, () => { this.newClip = this.editNewClip = null })
     return true
   }
 
