@@ -41,9 +41,7 @@ module SlackBot
     request = Net::HTTP::Post.new(POST_MESSAGE, "Content-Type" => "application/json; charset=utf-8",
                                                 "Authorization" => "Bearer #{Rails.configuration.x.slack_bot_token}")
     request.body = payload.to_json
-    response = Net::HTTP.start(POST_MESSAGE.host, POST_MESSAGE.port, use_ssl: true, open_timeout: 5, read_timeout: 10) do |http|
-      http.request(request)
-    end
+    response = Http.run(POST_MESSAGE, request, open_timeout: 5, read_timeout: 10)
     return { "ok" => false, "error" => "ratelimited" } if response.code == "429"
 
     JSON.parse(response.body)
