@@ -28,6 +28,11 @@ import numpy as np
 # Constants
 # ---------------------------------------------------------------------------
 
+# Float32 header fields emitted per drawable item (the layout at the top of this file). This is one contract with the
+# browser: frames.js HEADER and its field map F must match, or every frame mis-strides silently. _emit asserts the
+# header it builds is this long, so adding a field here without updating the count (and frames.js) fails at bake.
+HEADER = 15
+
 ORIGIN = np.array([0.0, 0.0, 0.0])
 UP = np.array([0.0, 1.0, 0.0])
 DOWN = np.array([0.0, -1.0, 0.0])
@@ -3540,6 +3545,7 @@ class Scene:
             pts = (m.points[:, :2] - center) * zoom if moved else m.points[:, :2]
             hdr = np.array([kind, m._src, len(pts), *m.stroke_rgba, m.stroke_width * (zoom if moved else 1), *m.fill_rgba,
                             sidx, m.reveal, m.font], dtype=np.float32)
+            assert len(hdr) == HEADER, f"header is {len(hdr)} floats, not {HEADER} — update frames.js HEADER/F too"
             parts.append(hdr)
             parts.append(pts.astype(np.float32).ravel())
         self._frames.append(np.concatenate(parts) if parts else np.zeros(0, dtype=np.float32))
