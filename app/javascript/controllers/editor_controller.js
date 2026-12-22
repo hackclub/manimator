@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { el } from "editor/el"
 import { EXAMPLES } from "editor/examples"
 import { FrameStore } from "editor/frames"
 import { OutsideDock } from "editor/menu_dock"
@@ -668,13 +669,6 @@ function splitArgs(text) {
   }
   out.push(text.slice(start))
   return out.filter(t => t.trim())
-}
-
-function el(tag, className, text) {
-  const e = document.createElement(tag)
-  if (className) e.className = className
-  if (text != null) e.textContent = text
-  return e
 }
 
 // The live Manim editor: CodeMirror, a canvas, a lane timeline, and a Pyodide

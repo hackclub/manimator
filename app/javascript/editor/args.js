@@ -2,6 +2,7 @@
 // and writing manim's way of writing those values (PI / 2, 2 * RIGHT + UP, YELLOW), and a small control for each kind.
 // Values are kept as the code that's written (null: not written, manim's own default).
 
+import { el } from "editor/el"
 import { detent, play as sound } from "editor/sounds"
 
 const VECTORS = {
@@ -259,13 +260,6 @@ export function kwargChange(list, name, code) {
 // scrubValue(name, code, start, { set(code, live), done() }): code is what's written (null: nothing), start what's
 // shown and scrubbed from when nothing is (manim's default, greyed). live: mid-drag. done: put it back as it was.
 // ---------------------------------------------------------------------------
-
-function el(tag, className, text) {
-  const e = document.createElement(tag)
-  if (className) e.className = className
-  if (text != null) e.textContent = text
-  return e
-}
 
 const NAMES = Object.keys(COLORS)
 
