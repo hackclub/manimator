@@ -99,3 +99,7 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0065](0065-port-from-sibling-repos.md) — Port-and-trim from named sibling Hack Club repos · accepted
 - [0066](0066-fat-model-no-service-layer.md) — Fat-model / PORO structure, no service layer · accepted
 - [0067](0067-english-only-i18n-unused.md) — English-only; i18n scaffolding retained but unused · accepted
+
+## Developer tooling
+- [0068](0068-dev-onboarding-step-control.md) — Dev-only ⋯ step/skip control for the onboarding story · accepted
+- [0069](0069-kb-viewer-file-inbox.md) — Dev-only /kb docs viewer with a file-inbox for comments · accepted
