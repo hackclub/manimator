@@ -5,7 +5,6 @@ class PledgesController < ApplicationController
 
   def create
     pledge = Pledge.new(pledge_params.merge(visitor_id:, user: current_user, signed_at: Time.current))
-    pledge.days_per_week = 2 if pledge.build_time == "weekends"
     return render(json: pledge.errors, status: :unprocessable_content) unless pledge.save
     OnboardingVisit.find_by(visitor_id:)&.pledged!
     head :created
