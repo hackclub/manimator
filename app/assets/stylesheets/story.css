@@ -295,8 +295,8 @@ html:has(.story), body:has(.story) { overflow: hidden; overscroll-behavior: none
 .story__fine a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .story__fine a:hover { color: var(--ink-muted); }
 
-/* Choosing your idea (onboarding/sketches.js, with the idea step's cards from ideas_demo.css): the cast steps out of the
-   way of π's sketch, and the dialogue keeps one height so the stage above it keeps its size. */
+/* Choosing your idea (onboarding/sketches.js): the cast steps out of the way of π's sketch, and the dialogue keeps one
+   height so the stage above it keeps its size. The picker's card styles are below (.pick__card and on). */
 .story__cast { transition: opacity .5s; }
 .story[data-choosing] .story__cast { opacity: 0; }
 .story[data-choosing] .story__dialog { max-height: calc(100% - var(--bar) - var(--tl) - 120px); overflow-y: auto; }
@@ -335,6 +335,20 @@ html:has(.story), body:has(.story) { overflow: hidden; overscroll-behavior: none
   left: calc(var(--rail) + 20px); right: 20px; top: calc(var(--bar) + 16px); z-index: 5; max-width: none; max-height: none;
   background: #16181b; cursor: default; scroll-padding: 16px;
 }
+/* The card box itself. The production onboarding picker (this file) and the dev-only idea-step gallery
+   (ideas_demo.css) both render .pick__card; its base lives here so onboarding stays styled even if the dev gallery
+   stylesheet is ever retired. The gallery adds only its own card bits (thumbnail aspect, sub-label) in ideas_demo.css. */
+.pick__card {
+  border: 1px solid var(--line-hover); border-radius: 10px; background: var(--bg); color: var(--ink); font: 16px var(--serif);
+  text-align: left; cursor: pointer; transition: border-color .15s, background-color .15s, transform .15s;
+  display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 10px;
+  animation: pick-in .3s ease-out backwards; animation-delay: calc(var(--i, 0) * .05s);
+}
+@keyframes pick-in { from { opacity: 0; transform: translateY(6px); } }
+.pick__card:hover, .pick__card:focus-visible { border-color: var(--yellow); background: color-mix(in srgb, var(--yellow) 8%, var(--bg)); outline: none; }
+.pick__card:hover { transform: translateY(-2px); }
+.pick__card-title { font-size: 16px; line-height: 1.25; padding: 0 4px; }
+
 .pick__picker { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
 /* Every card one size: rows as tall as the tallest card, and each card filling its row. With a card chosen, only the
    cards in a row match. */

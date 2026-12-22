@@ -40,19 +40,18 @@
 .pick__choices:empty { display: none; }
 .pick__row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
-.pick__card, .pick__chip {
+/* The card box base (.pick__card, its hover, .pick__card-title, the pick-in keyframe) is shared with the production
+   onboarding picker and now lives in story.css so onboarding doesn't depend on this dev-only sheet. Here: the chip
+   variant, and the gallery card's own thumbnail and sub-label. */
+.pick__chip {
   border: 1px solid var(--line-hover); border-radius: 10px; background: var(--bg); color: var(--ink); font: 16px var(--serif);
   text-align: left; cursor: pointer; transition: border-color .15s, background-color .15s, transform .15s;
   animation: pick-in .3s ease-out backwards; animation-delay: calc(var(--i, 0) * .05s);
 }
-@keyframes pick-in { from { opacity: 0; transform: translateY(6px); } }
-.pick__card:hover, .pick__card:focus-visible, .pick__chip:hover, .pick__chip:focus-visible {
+.pick__chip:hover, .pick__chip:focus-visible {
   border-color: var(--yellow); background: color-mix(in srgb, var(--yellow) 8%, var(--bg)); outline: none;
 }
-.pick__card { display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 10px; }
-.pick__card:hover { transform: translateY(-2px); }
 .pick__card canvas { display: block; width: 100%; aspect-ratio: 14.2 / 8; border-radius: 6px; background: #08090a; margin-bottom: 4px; }
-.pick__card-title { font-size: 16px; line-height: 1.25; padding: 0 4px; }
 .pick__card-sub { font: 12px/1.4 var(--mono); color: var(--ink-faint); padding: 0 4px; }
 .pick__chip { padding: 8px 14px; }
 .pick__chip--quiet { border-color: transparent; background: none; color: var(--ink-faint); font: 13px var(--mono); }
