@@ -8,6 +8,7 @@ import { spawnPythonWorker } from "editor/python_worker_host"
 import { Recorder } from "editor/recorder"
 import { auraOn } from "aura"
 import { Renderer } from "editor/renderer"
+import { frameFromX } from "editor/scrub"
 import { renderPayload, loadStyleFont } from "editor/style_fonts"
 import { segswitch } from "editor/segswitch"
 import { detent, midiOf, panAt, phrase, play as sound, stepAt, wake as wakeSound } from "editor/sounds"
@@ -2333,7 +2334,7 @@ export default class extends Controller {
   spotAt(row, clientX) {
     const lane = this.laneData?.[row]
     if (!lane || lane.unnamed || !this.store || !this.editor) return null
-    let f = ((clientX - this.timelineTarget.getBoundingClientRect().left) / this.pps) * this.store.fps
+    let f = frameFromX(clientX, this.timelineTarget.getBoundingClientRect().left, this.pps, this.store.fps)
     // The new play's gap open: a cell in it is that row in the new play; past it, everything's drawn a second later
     const gap = this.gapOf()
     if (gap && f >= gap.at) {
@@ -2361,7 +2362,7 @@ export default class extends Controller {
   inGap(clientX) {
     const gap = this.gapOf()
     if (!gap) return false
-    const f = ((clientX - this.timelineTarget.getBoundingClientRect().left) / this.pps) * this.store.fps
+    const f = frameFromX(clientX, this.timelineTarget.getBoundingClientRect().left, this.pps, this.store.fps)
     return f >= gap.at && f < gap.at + gap.len
   }
 
@@ -7931,8 +7932,8 @@ export default class extends Controller {
   // (glide: springs there, playing through the frames on the way, as for a click; a drag follows the pointer exactly)
   frameAtX(clientX) {
     if (!this.store) return null
-    const x = clientX - this.timelineTarget.getBoundingClientRect().left
-    return Math.max(0, Math.min(this.store.length - 1, Math.floor((x / this.pps) * this.store.fps)))
+    const f = frameFromX(clientX, this.timelineTarget.getBoundingClientRect().left, this.pps, this.store.fps)
+    return Math.max(0, Math.min(this.store.length - 1, Math.floor(f)))
   }
 
   scrubTo(clientX, glide = false) {
