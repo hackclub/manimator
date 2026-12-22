@@ -123,6 +123,37 @@ in-place, on-the-object form over a remote control for it.
 [0039](decisions/0039-pointer-capture-scrubbing.md),
 [0045](decisions/0045-style-tab-two-pane-auto-apply.md)
 
+### 7. Protect the newcomer; never intimidate
+The audience is teenagers who may never have coded, so the interface optimises for
+*not* intimidating or annoying them. Feedback is **immediate and legible** — a
+WYSIWYG preview, auto-apply with no separate "use it" step — so the person always
+sees the result of what they just did, and never has to wonder whether it worked.
+Nothing demands attention it hasn't earned: the screen stays uncluttered, what's
+advanced is shown only when it's reached for, interruptions are rare and calm, and
+sound is gentle and gesture-gated. A newcomer should never feel the tool is judging
+them, testing them, or asking too much — the default posture is *encouraging*. The
+felt result is that it is safe to try things.
+
+(The server-side machinery that keeps interruptions rare — fixed nudge rules, quiet
+hours, caps — is [engineering principle 6](engineering-principles.md); this principle
+is how the restraint *reads* on screen.)
+→ [0045](decisions/0045-style-tab-two-pane-auto-apply.md),
+[0048](decisions/0048-layered-editor-sound.md)
+
+### 8. Never lose the user's work
+Whatever the user has made is **always still there**. Work started before signing in
+is kept and carried into their account; switching tabs, dropping connection, or
+coming back days later finds the scene as they left it; nothing they began silently
+disappears, and no concurrent save clobbers another. The point is felt, not
+technical: because the tool will not punish them by dropping what they did, it is
+always safe to experiment — which is the ground every other principle here stands on.
+
+(The optimistic-concurrency, adopt-on-sign-in, and soft-delete machinery that
+delivers this promise is [engineering principle 8](engineering-principles.md).)
+→ [0005](decisions/0005-scene-saves-json-optimistic-concurrency.md),
+[0012](decisions/0012-visitor-id-adopt-on-sign-in.md),
+[0054](decisions/0054-idea-content-pipeline.md)
+
 ---
 
 ## Guidelines for contributors

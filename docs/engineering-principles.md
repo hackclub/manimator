@@ -68,16 +68,19 @@ is always behind a `configured?` gate with a sensible degraded path.
 [0061](decisions/0061-slackbot-raw-nethttp.md),
 [0064](decisions/0064-email-via-loops-airtable.md)
 
-### 6. Protect the newcomer's experience and respect their attention
-The audience is teenagers who may never have coded. Feedback is immediate
-(WYSIWYG preview, auto-apply with no "use it" step); interruptions are restrained
-("no message is better than one with nothing to say", quiet hours, caps); sound is
-calm and gesture-gated. The product optimizes for *not* annoying or intimidating
-the person. (Its on-screen expression is the subject of the [UI/UX principles](ui-ux-principles.md).)
-→ [0045](decisions/0045-style-tab-two-pane-auto-apply.md),
-[0048](decisions/0048-layered-editor-sound.md),
-[0056](decisions/0056-fixed-nudge-rules.md),
-[0060](decisions/0060-nudge-quiet-hours-caps.md)
+### 6. Interrupt rarely, and only by fixed rule
+Anything that reaches for the user's attention — a nudge, a prompt, an email — is
+governed by **fixed, deterministic rules enforced server-side**: quiet hours,
+frequency caps, and the standing bar that *"no message is better than one with
+nothing to say."* Every nudge carries a holdout so its lift is proven, never assumed
+(Principle 4), and the schedule is computed on the server, not trusted to the client
+(Principle 7). The audience — teenagers new to code — is why the bar for interrupting
+is set high. The *on-screen* expression of this restraint — immediate calm feedback,
+an uncluttered screen, never intimidating the newcomer — is
+[UI/UX principle 7](ui-ux-principles.md).
+→ [0056](decisions/0056-fixed-nudge-rules.md),
+[0060](decisions/0060-nudge-quiet-hours-caps.md),
+[0057](decisions/0057-deterministic-nudge-holdout.md)
 
 ### 7. Be tamper-resistant and keep integrity at the trust boundary
 Anything that gates a reward or crosses a trust line is enforced server-side:
