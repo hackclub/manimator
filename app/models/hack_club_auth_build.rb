@@ -10,9 +10,7 @@ class HackClubAuthBuild
 
   def self.fetch
     uri = URI.join(Rails.configuration.x.hack_club_auth_url, "/oauth/welcome")
-    response = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https", open_timeout: 2, read_timeout: 3) do |http|
-      http.get(uri.request_uri)
-    end
+    response = Http.run(uri, Net::HTTP::Get.new(uri), open_timeout: 2, read_timeout: 3)
     return unless response.is_a?(Net::HTTPSuccess)
     sha, ago = response.body.match(LINE)&.captures
     { sha: CGI.unescapeHTML(sha), ago: CGI.unescapeHTML(ago) } if sha
