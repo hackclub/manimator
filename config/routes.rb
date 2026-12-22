@@ -58,5 +58,13 @@ Rails.application.routes.draw do
     # Hack Club Auth's stand-in for onboarding's sign-in (Rails.configuration.x.dev_auth)
     post "dev/auth" => "dev#auth", as: :dev_auth
     post "dev/approve/:id" => "dev#approve", as: :dev_approve
+
+    # The in-repo knowledge base (docs/), browsable and commentable (KbController). Comments land in an inbox
+    # file Claude reads directly. Specific routes before the catch-all so they aren't swallowed by kb/*path.
+    get  "kb" => "kb#index", as: :kb
+    get  "kb/comments.json" => "kb#comments_index", as: :kb_comments
+    post "kb/comments" => "kb#create_comment"
+    post "kb/comments/:id/resolve" => "kb#resolve_comment", as: :kb_resolve_comment
+    get  "kb/*path" => "kb#show", as: :kb_doc, format: false
   end
 end
