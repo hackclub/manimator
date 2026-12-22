@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { EXAMPLES } from "editor/examples"
 import { FrameStore } from "editor/frames"
+import { advance, projectFrame } from "editor/playback"
 import { spawnPythonWorker } from "editor/python_worker_host"
 import { Recorder } from "editor/recorder"
 import { auraOn } from "aura"
@@ -1096,19 +1097,13 @@ export default class extends Controller {
     const { store } = this
     if (this.glide && !this.playing) this.stepGlide(now)
     if (this.playing && store) {
-      // (the clock may have been started after this frame's timestamp was taken, by a press or by the glide just
-      // above: never back a frame for it, which at a play's first frame was the play before's last, and its loop)
-      const f = this.playClock.frame + Math.floor((Math.max(0, now - this.playClock.t) / 1000) * store.fps)
-      const loop = this.loop
-      if (loop && f >= loop[1]) {
-        this.headJump() // no sweep back: it fades out where it was and in at the start
-        this.setFrame(loop[0]) // a previewed moment, over again
-        this.playClock = { t: now, frame: loop[0] }
-      } else if (f >= store.length) {
-        this.setFrame(store.length - 1)
-        if (store.done) this.setPlaying(false)
-        else this.playClock = { t: now, frame: this.frame } // buffering: wait for the bake to catch up
-      } else this.setFrame(f)
+      // advance() (editor/playback, golden-tested) decides what this tick means at the video's edges — its loop, its
+      // end, a bake still catching up; the side effects (the sweep, pausing, reseeding the clock) are applied here.
+      const step = advance({ now, playClock: this.playClock, store, loop: this.loop })
+      if (step.loopReset) this.headJump() // no sweep back: it fades out where it was and in at the start
+      this.setFrame(step.frame)
+      if (step.stop) this.setPlaying(false) // the end of a finished video
+      if (step.playClock) this.playClock = step.playClock // a loop reset, or buffering: wait for the bake to catch up
     }
     this.stepHome(now)
     if (this.timelineDirty && !this.renaming) {
@@ -5055,7 +5050,7 @@ export default class extends Controller {
     const f = this.frame, store = this.store
     if (!store) return f
     if (this.playing && this.playClock) {
-      const at = this.playClock.frame + ((performance.now() - this.playClock.t) / 1000) * store.fps
+      const at = projectFrame(this.playClock, performance.now(), store.fps)
       return Math.max(f, Math.min(f + 0.999, at))
     }
     if (this.glide) return Math.max(0, Math.min(store.length - 1, this.glide.x))
