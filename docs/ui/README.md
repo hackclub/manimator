@@ -31,6 +31,10 @@ Everything at `/editor`: a code pane, a live preview, a timeline, and the full-s
 - [Export & ship](editor/export-and-ship/README.md) — the proof view, export MP4, and ship-for-review
 - [Sound](editor/sound/README.md) — the layered audio and the soundtrack
 
+## Across all three — [the reusable components](components/README.md)
+
+Cutting across every surface above is a small set of custom UI primitives — the segmented switch, the sliding filmstrip, the docked menu, the drawer selector, the dialog, and the motion helpers that make Principle 11 real. The [components section](components/README.md) documents the ones complex or cross-coupled enough that a file-top comment can't carry the story: what's already shared, what's still trapped in the editor god-object and slated for extraction, and what's specced but net-new.
+
 ## How these guides stay honest
 
 Two mechanisms keep this from drifting out of sync with the app as it changes — explained in full in [MAINTAINING](MAINTAINING.md):
