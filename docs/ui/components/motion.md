@@ -23,7 +23,7 @@ Per Q2 (*low-risk extracts first*), the motion helpers are in the **first batch*
 motion.js — criticalSpring, glideStep, dragScrub, reducedMotion(), still(), revealOnce()
 ```
 
-- `still()` is the single source of truth for the reduced-motion decision — every other primitive ([segswitch](segswitch-and-pill-thumb.md), [filmstrip](filmstrip.md), [menu](docked-menu.md), [dialog](dialog.md), [flip](scene-picker.md)) calls it instead of re-reading the media query. This is what makes Principle 11's "honour the instant path as carefully as the eased one" enforceable from one place.
+- `still()` is the single source of truth for the reduced-motion decision — every other primitive ([segswitch](segswitch-and-pill-thumb.md), [filmstrip](filmstrip.md), [menu](docked-menu.md), [dialog](dialog.md)) calls it instead of re-reading the media query. The onboarding picker's [FLIP](question-picker.md) still hand-rolls its own `matchMedia` check — exactly the duplication `still()` exists to end, and the reason that check should move here if the FLIP is ever extracted. This is what makes Principle 11's "honour the instant path as carefully as the eased one" enforceable from one place.
 - `criticalSpring` / `glideStep` run on the frame loop's own clock (ADR-0051), not CSS transitions, so they compose with the bake/record loop.
 - `dragScrub` carries the pointer-capture fix (ADR-0039) — the one noted in memory where buttons inside `.tl__track` lose their click unless scrub bails; centralising it means that fix lives in one place.
 
