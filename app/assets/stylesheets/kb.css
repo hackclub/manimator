@@ -18,6 +18,12 @@ html, body { margin: 0; }
 .kb__tree { display: flex; flex-direction: column; gap: 1px; }
 .kb__group { margin: 16px 10px 6px; color: var(--ink-faint); font: 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; }
 .kb__group-n { opacity: .6; }
+.kb__dgroup { display: flex; flex-direction: column; gap: 1px; }
+.kb__dgroup-head { cursor: pointer; list-style: none; user-select: none; display: flex; align-items: center; gap: 6px; }
+.kb__dgroup-head::-webkit-details-marker { display: none; }
+.kb__dgroup-head::before { content: "▸"; font-size: 9px; opacity: .5; transition: transform .12s ease; }
+.kb__dgroup[open] > .kb__dgroup-head::before { transform: rotate(90deg); }
+.kb__dgroup-head:hover { color: var(--ink-muted); }
 .kb__link { display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 5px 10px; border-radius: 7px; color: var(--ink-muted); font-size: 14px; text-decoration: none; }
 .kb__link span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

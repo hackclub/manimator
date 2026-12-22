@@ -17,13 +17,15 @@
           <% if (n = @tree[:open_counts][p]).to_i > 0 %><span class="kb__badge"><%= n %></span><% end %>
         </a>
       <% end %>
-      <div class="kb__group">Decisions <span class="kb__group-n"><%= @tree[:decisions].size %></span></div>
-      <% @tree[:decisions].each do |p| %>
-        <a class="kb__link kb__link--adr <%= "is-current" if p == @path %>" href="/kb/<%= p.delete_suffix('.md') %>">
-          <span><%= label.call(p) %></span>
-          <% if (n = @tree[:open_counts][p]).to_i > 0 %><span class="kb__badge"><%= n %></span><% end %>
-        </a>
-      <% end %>
+      <details class="kb__dgroup"<%= " open".html_safe if @path.to_s.start_with?("decisions/") %>>
+        <summary class="kb__group kb__dgroup-head">Decisions <span class="kb__group-n"><%= @tree[:decisions].size %></span></summary>
+        <% @tree[:decisions].each do |p| %>
+          <a class="kb__link kb__link--adr <%= "is-current" if p == @path %>" href="/kb/<%= p.delete_suffix('.md') %>">
+            <span><%= label.call(p) %></span>
+            <% if (n = @tree[:open_counts][p]).to_i > 0 %><span class="kb__badge"><%= n %></span><% end %>
+          </a>
+        <% end %>
+      </details>
     </nav>
   </aside>
 
