@@ -108,6 +108,25 @@ is a latent trap for the next reader (human or AI).
 → [0001](decisions/0001-record-architecture-decisions.md), and the headers
 throughout `app/models` and `app/javascript/editor`.
 
+### 11. Nothing appears, moves, or changes without a transition
+On screen, state changes are animated, never cut. Views slide between side-by-side
+panes rather than swapping in place; drawers grow in place from the element that
+opened them; menus slide past each other instead of blinking away; the playhead
+glides to where you pressed on a critically damped spring; styles cross-fade and a
+stand-in is never allowed to pop to a finished frame mid-transition; even audio
+glides rather than clicks. Position, size, opacity, and colour all ease, on the
+frame loop's own clock. The point is a product that never startles: feedback is
+immediate but calm, and layout stays still when nothing asked it to move. The one
+exception is deliberate — `prefers-reduced-motion` collapses every reveal to an
+instant appearance, and a story fast-forward skips the entrance it would otherwise
+play — so honour the instant path as carefully as the eased one.
+→ [0042](decisions/0042-sliding-filmstrip-shell.md),
+[0051](decisions/0051-frame-clock-easing-and-recorder.md),
+[0039](decisions/0039-pointer-capture-scrubbing.md),
+[0041](decisions/0041-in-place-object-selector.md),
+[0047](decisions/0047-shared-ui-primitives.md),
+[0049](decisions/0049-soundtrack-pipeline.md)
+
 ---
 
 ## Guidelines for contributors
@@ -190,6 +209,11 @@ never created — it has already produced two live bugs and one broken invariant
   partial. (Refactoring findings 5–7, 10, 11.)
 - **A CSS duration a JS timer depends on belongs in one place** (a `--custom-prop`
   parsed in JS, or a JS constant driving `animation-duration`). (Refactoring 11.)
+- **Animate state changes; never cut them in.** A new or changed on-screen element
+  eases in by position/size/opacity/colour rather than popping; a thing that leaves
+  eases out. And every such animation ships with a `@media (prefers-reduced-motion:
+  reduce)` instant path — the eased path is the default, the instant path is the
+  accessible fallback, and both are first-class. (Principle 11.)
 
 ### Decisions & docs
 - **Add an ADR in the same PR** as any consequential architectural or design
