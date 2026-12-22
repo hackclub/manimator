@@ -4,6 +4,7 @@ import { audio } from "audio"
 import { sfx } from "sfx"
 import { auraOn } from "aura"
 import { Pen } from "onboarding/sketches"
+import { spread } from "onboarding/question_order"
 import { Renderer } from "editor/renderer"
 import { bake } from "docs/engine"
 import { parse, source } from "docs/code"
@@ -100,18 +101,6 @@ const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`
 // manim, baked once in the page's Python worker (docs/engine) and drawn by the editor's renderer onto a canvas of its
 // own, which the clip copies to wherever it's playing. `fast` plays it that many times faster (the cards), and it
 // holds on its last frame, the question, before it loops.
-// Questions in a random order where any four in a row come from different areas when they can.
-function spread(questions) {
-  const piles = new Map(), order = []
-  for (const q of [...questions].sort(() => Math.random() - .5)) piles.set(q.area, [...(piles.get(q.area) ?? []), q])
-  while (piles.size) {
-    for (const area of [...piles.keys()].sort((a, b) => piles.get(b).length - piles.get(a).length).slice(0, 4)) {
-      order.push(piles.get(area).pop())
-      if (!piles.get(area).length) piles.delete(area)
-    }
-  }
-  return order
-}
 const CARD_SPEED = 3, LEAD_SPEED = 1.5, HELD = 2.5 // the small cards, and the big one in the picker
 function proofClip(q, fast = 1) {
   if (!q.baked || q.baked.failed) { // a scene that failed (Python didn't load) is tried again when it's dealt again
