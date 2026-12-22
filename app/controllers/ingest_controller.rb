@@ -14,9 +14,7 @@ class IngestController < ActionController::API
     upstream = self.class.upstream(params[:path], request.query_string)
     return head(:not_found) unless upstream
 
-    response = Net::HTTP.start(upstream.host, upstream.port, use_ssl: upstream.scheme == "https", open_timeout: 5, read_timeout: 15) do |http|
-      http.request(upstream_request(upstream))
-    end
+    response = Http.run(upstream, upstream_request(upstream), open_timeout: 5, read_timeout: 15)
     RETURNED_HEADERS.each { |name| headers[name] = response[name] if response[name] }
     render body: response.body, status: response.code.to_i
   rescue Net::OpenTimeout, Net::ReadTimeout, SocketError, SystemCallError, OpenSSL::SSL::SSLError
