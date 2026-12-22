@@ -1,4 +1,5 @@
 import { FrameStore } from "editor/frames"
+import { spawnPythonWorker } from "editor/python_worker_host"
 
 // One Python worker for the whole docs page (the editor's, workers/python_worker.js), shared by every live example.
 // It bakes one scene at a time. Each example only ever has one bake waiting: asking again replaces it, so dragging a
@@ -18,12 +19,9 @@ function urls() {
 
 function start() {
   const { worker: src, manim, tex } = urls()
-  // The same way the editor starts it: a blob that imports the worker, so it loads wherever assets are served from
-  const blob = URL.createObjectURL(new Blob([`import ${JSON.stringify(new URL(src, location.href).href)}`], { type: "text/javascript" }))
-  worker = new Worker(blob, { type: "module" })
-  URL.revokeObjectURL(blob)
-  worker.onmessage = e => heard(e.data)
-  worker.postMessage({ type: "init", interrupt: null, manimUrl: new URL(manim, location.href).href, texUrl: tex && new URL(tex, location.href).href })
+  // The shared host owns the blob-wrap + init; docs keeps its own message loop (the per-example
+  // queue and the restart-on-load-failure below) via onMessage.
+  worker = spawnPythonWorker({ workerUrl: src, manimUrl: manim, texUrl: tex, onMessage: heard })
 }
 
 function next() {

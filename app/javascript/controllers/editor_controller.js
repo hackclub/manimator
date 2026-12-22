@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { EXAMPLES } from "editor/examples"
 import { FrameStore } from "editor/frames"
+import { spawnPythonWorker } from "editor/python_worker_host"
 import { Recorder } from "editor/recorder"
 import { auraOn } from "aura"
 import { Renderer } from "editor/renderer"
@@ -6836,14 +6837,13 @@ export default class extends Controller {
   startWorker() {
     this.ready = false
     this.busy = false
-    // A worker script needs its own COEP header on a cross-origin isolated page, and
-    // asset responses don't carry one. A blob: worker inherits the page's policy instead.
-    const src = new URL(this.workerValue, location.href).href
-    const blob = URL.createObjectURL(new Blob([`import ${JSON.stringify(src)}`], { type: "text/javascript" }))
-    this.worker = new Worker(blob, { type: "module" })
-    URL.revokeObjectURL(blob)
-    this.worker.onmessage = e => this.onWorkerMessage(e.data)
-    this.worker.postMessage({ type: "init", interrupt: this.interrupt?.buffer ?? null, manimUrl: new URL(this.manimValue, location.href).href, texUrl: this.texValue && new URL(this.texValue, location.href).href })
+    // The shared host owns the blob-wrap + revoke + init (the COEP workaround: an asset-served
+    // module worker won't instantiate on this cross-origin-isolated page). The editor keeps its
+    // own bespoke message loop — interrupt, progressive swap, stuck watch — via onMessage.
+    this.worker = spawnPythonWorker({
+      workerUrl: this.workerValue, manimUrl: this.manimValue, texUrl: this.texValue,
+      interrupt: this.interrupt, onMessage: msg => this.onWorkerMessage(msg),
+    })
   }
 
   // A preview run (a menu choice pointed at) shows like any other, but isn't the scene's: nothing hears it rendered

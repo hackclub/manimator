@@ -14,6 +14,17 @@ class OnboardingFollowupTest < ActionDispatch::IntegrationTest
     assert_equal "sent", visit.followup_arm
   end
 
+  test "the follow-up holdout is a deterministic function of the visitor, not a per-call coin flip" do
+    # Was `holdout: rand < FOLLOWUP_HOLDOUT` — unreproducible and able to re-roll on retry. Now
+    # it is Experiment.holdout?, so the arm a visitor would get is fixed by their visitor_id.
+    visit = left
+    expected = Experiment.holdout?("onboarding-followup", visit.visitor_id, share: OnboardingVisit::FOLLOWUP_HOLDOUT)
+    assert_equal expected, Experiment.holdout?("onboarding-followup", visit.visitor_id, share: OnboardingVisit::FOLLOWUP_HOLDOUT)
+
+    arm = visit.follow_up!
+    assert_equal(expected ? "holdout" : "sent", arm)
+  end
+
   test "the Loops fields carry the way back and the idea, and only for the sent arm" do
     sent = left.tap { |visit| visit.follow_up!(holdout: false) }
     held = left(email: "held@example.com").tap { |visit| visit.follow_up!(holdout: true) }

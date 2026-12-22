@@ -62,7 +62,7 @@ sources = Dir.children(SRC)
   .reject { |base, _| SKIP.include?(base.downcase) }
   .transform_values do |paths|
     paths.min_by do |p|
-      [File.basename(p, ".*").include?(" - ") ? 1 : 0, EXT_RANK.fetch(p.extname.downcase, 9), p.to_s]
+      [ File.basename(p, ".*").include?(" - ") ? 1 : 0, EXT_RANK.fetch(p.extname.downcase, 9), p.to_s ]
     end
   end
 
@@ -76,7 +76,7 @@ sources.sort_by { |base, _| base.downcase }.each do |base, src|
   slug = slug_of(base)
   out = OUT.join("#{slug}.mp3")
   unless out.exist?
-    cmd = ["ffmpeg", "-y", "-i", src.to_s, *FFMPEG_ARGS, out.to_s]
+    cmd = [ "ffmpeg", "-y", "-i", src.to_s, *FFMPEG_ARGS, out.to_s ]
     puts "compressing #{base}  (#{src.extname[1..]}, #{(src.size / 1e6).round(1)} MB)…"
     abort "ffmpeg failed on #{base}" unless system(*cmd, out: File::NULL, err: File::NULL)
     puts "  → #{out.basename} (#{(out.size / 1e6).round(2)} MB)"

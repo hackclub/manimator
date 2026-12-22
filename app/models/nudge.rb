@@ -62,7 +62,7 @@ class Nudge < ApplicationRecord
 
   # Whether this person never hears from π: a tenth of everyone, the same tenth every time.
   def self.holdout?(user)
-    Digest::SHA256.hexdigest("manimator-holdout-#{user.id}").to_i(16) % 100 < HOLDOUT_SHARE * 100
+    Experiment.holdout?("manimator-holdout", user.id, share: HOLDOUT_SHARE)
   end
 
   # Everyone π might message now (pledged, on Slack, and not muted), one at a time so one person's trouble doesn't
@@ -122,9 +122,7 @@ class Nudge < ApplicationRecord
   def window
     return sent_at..sent_at + REWARD_WINDOW unless cheer?
 
-    next_day = built_on + 1
-    zone = ActiveSupport::TimeZone[user.timezone.to_s] || ActiveSupport::TimeZone["UTC"]
-    from = zone.local(next_day.year, next_day.month, next_day.day, 2)
+    from = Activity.day_start(built_on + 1, user.timezone)
     from..from + 1.day
   end
 

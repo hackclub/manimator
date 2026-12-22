@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_120100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -53,6 +53,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_120100) do
     t.index ["user_id", "activity_date"], name: "index_activities_on_user_id_and_activity_date", unique: true, where: "(user_id IS NOT NULL)"
     t.index ["user_id"], name: "index_activities_on_user_id"
     t.index ["visitor_id", "activity_date"], name: "index_activities_on_visitor_id_and_activity_date", unique: true, where: "(user_id IS NULL)"
+    t.check_constraint "user_id IS NOT NULL OR visitor_id IS NOT NULL", name: "activities_owner_present"
   end
 
   create_table "heartbeats", force: :cascade do |t|
@@ -182,6 +183,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_120100) do
     t.index ["user_id", "edited_at"], name: "index_scenes_on_user_id_and_edited_at"
     t.index ["user_id"], name: "index_scenes_on_user_id"
     t.index ["visitor_id"], name: "index_scenes_on_visitor_id"
+    t.check_constraint "user_id IS NOT NULL OR visitor_id IS NOT NULL", name: "scenes_owner_present"
   end
 
   create_table "solid_cache_entries", force: :cascade do |t|
