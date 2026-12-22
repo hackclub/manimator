@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { Renderer } from "editor/renderer"
 import { FrameStore } from "editor/frames"
+import { spawnPythonWorker } from "editor/python_worker_host"
 import { FONTS, ROLES, renderPayload, ensureFontLinks, loadStyleFont } from "editor/style_fonts"
 import { segswitch } from "editor/segswitch"
 import { slideSwap } from "editor/reel"
@@ -96,16 +97,14 @@ export default class extends Controller {
     // Rendered styles, kept so flipping back to one is instant (no re-bake): per source, styleKey -> FrameStore, bounded
     // LRU (insertion order; a hit re-inserts to the end, the oldest is evicted past the cap). See serveFromCache/cacheStore.
     this.cache = { mine: new Map(), demo: new Map() }
-    // Same blob-wrapped module worker the editor uses: a plain module worker off the asset URL won't instantiate under
-    // the editor's cross-origin isolation, and the worker needs absolute URLs to fetch manim.py and the TeX bundle.
-    const src = new URL(this.workerValue, location.href).href
-    const blob = URL.createObjectURL(new Blob([`import ${JSON.stringify(src)}`], { type: "text/javascript" }))
-    this.worker = new Worker(blob, { type: "module" })
-    URL.revokeObjectURL(blob)   // the worker holds the blob now; don't leak the object URL (as the editor/exporter/docs do)
-    this.worker.onmessage = e => this.onMessage(e.data)
-    this.worker.postMessage({ type: "init", interrupt: null,
-      manimUrl: new URL(this.manimValue, location.href).href,
-      texUrl: this.texValue && new URL(this.texValue, location.href).href })
+    // Spawn through the shared host — it owns the COEP blob-wrap, the revoke, and the init, in one
+    // place for all four worker consumers. We keep our own message loop (onMessage) for the two
+    // per-source channels, so we take spawnPythonWorker's `onMessage` rather than PythonWorkerHost
+    // (which is for single-bake consumers). See editor/python_worker_host.
+    this.worker = spawnPythonWorker({
+      workerUrl: this.workerValue, manimUrl: this.manimValue, texUrl: this.texValue,
+      onMessage: data => this.onMessage(data),
+    })
     this.refit()
     this.bake()
     this.syncPlaceholder()   // show the stand-in until the first bake lands

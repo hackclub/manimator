@@ -11,7 +11,7 @@ class Nudge::Context
     @pledge = user.pledges.order(:signed_at, :id).last
     @now = now
     @timezone = user.timezone.presence || pledge&.timezone.presence
-    @local_now = now.in_time_zone(ActiveSupport::TimeZone[@timezone.to_s] || "UTC")
+    @local_now = now.in_time_zone(Activity.zone_for(@timezone))
     @built_on = built_on
   end
 
