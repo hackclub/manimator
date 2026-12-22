@@ -17,15 +17,19 @@ class ScenesController < ApplicationController
 
   def update
     scene = current_user.scenes.find(params[:id])
-    # base: the edit this one was made on. Code edited since in another tab isn't written over without asking: the
-    # editor gets it back (409) and says so. No base (the editor asked to keep its own), it goes in.
+    # base: the edit this one was made on. A substantive change since, made in another tab, isn't written over without
+    # asking: the editor gets it back (409) and says so. No base (the editor asked to keep its own), it goes in.
     base = params[:base].presence
     scene.assign_attributes(scene_params)
-    if base && scene.code_changed? && scene.edited_at_was.iso8601(6) != base
+    # Substantive = anything that changes the rendered video: its code or its style. (The style is written by its own
+    # tab without a base, so it never conflicts itself, but it moves edited_at on — so a code save made against a base
+    # from before the style changed is caught, not silently clobbering the newer style back.) Moving the cursor saves
+    # where it is but isn't an edit; the postcard frame is a cosmetic thumbnail and is left out on purpose.
+    substantive = scene.code_changed? || scene.style_id_changed?
+    if base && substantive && scene.edited_at_was.iso8601(6) != base
       return render(json: scene.reload.as_json, status: :conflict)
     end
-    # Moving the cursor saves where it is, but isn't an edit
-    scene.edited_at = Time.current if scene.code_changed?
+    scene.edited_at = Time.current if substantive
     scene.save ? render(json: scene.as_json.except(:code)) : render(json: scene.errors, status: :unprocessable_content)
   end
 

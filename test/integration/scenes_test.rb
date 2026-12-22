@@ -67,6 +67,25 @@ class ScenesTest < ActionDispatch::IntegrationTest
     assert_includes Scene.find(id).code, "wait(4)"
   end
 
+  test "applying a style moves the scene's edit on, so a code save made before it is refused" do
+    user = sign_in
+    post scenes_path, params: { scene: { code: CODE } }, as: :json
+    id = response.parsed_body["id"]
+    base = response.parsed_body["edited_at"]
+    style = user.styles.first
+
+    # The Style tab writes the style with no base of its own — it goes in, and moves edited_at on.
+    patch scene_path(id), params: { scene: { style_id: style.id } }, as: :json
+    assert_response :ok
+    assert_equal style.id, Scene.find(id).style_id
+    assert_not_equal base, response.parsed_body["edited_at"]
+
+    # A code save still carrying the pre-style base is now caught, not silently clobbering the style back.
+    patch scene_path(id), params: { scene: { code: CODE.sub("wait", "wait(2)") }, base: }, as: :json
+    assert_response :conflict
+    assert_equal style.id, Scene.find(id).style_id
+  end
+
   test "moving the cursor doesn't count as an edit" do
     sign_in
     post scenes_path, params: { scene: { code: CODE } }, as: :json
