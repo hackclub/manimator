@@ -20,11 +20,14 @@ export function projectFrame(playClock, now, fps) {
 //
 // `loop` is [start, end] or null. `store` is the frame store: { fps, length, done }.
 export function advance({ now, playClock, store, loop }) {
-  // Never before the seeded frame: the RAF timestamp can predate a clock just seeded by a press or a glide, and the
-  // play's first frame was the play before's last — stepping back onto it would re-trigger its loop. (Clamping the
-  // time is equivalent to the old Math.max(0, now - t), and floors the same since playClock.frame is an integer.)
-  const f = Math.floor(projectFrame(playClock, Math.max(now, playClock.t), store.fps))
-  const last = store.length - 1
+  // The original tick math, bit-for-bit: frame + floor(whole frames of elapsed time), never before the seeded frame
+  // (the RAF timestamp can predate a clock just seeded by a press or a glide, and the play's first frame was the play
+  // before's last — stepping back onto it would re-trigger its loop). Written frame + floor(delta), not
+  // floor(frame + delta), so a half-ULP sum can't round across an integer differently than it used to.
+  const f = playClock.frame + Math.floor((Math.max(0, now - playClock.t) / 1000) * store.fps)
+  // The last frame as setFrame clamps it: length - 1, but 0 for an empty store (max(0, -1)) — matching the original,
+  // which reseeded from this.frame read after setFrame(length - 1) clamped it.
+  const last = Math.max(0, store.length - 1)
   if (loop && f >= loop[1]) return { frame: loop[0], loopReset: true, playClock: { t: now, frame: loop[0] } }
   if (f >= store.length) return store.done ? { frame: last, stop: true } : { frame: last, playClock: { t: now, frame: last } }
   return { frame: f }

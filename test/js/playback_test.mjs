@@ -57,6 +57,13 @@ test("advance holds and reseeds at the end of a video still baking (no stop)", (
   assert.equal(step.stop, undefined)
 })
 
+test("an empty store buffering reseeds to frame 0, as setFrame clamps it — not to -1", () => {
+  // A bake that's begun but produced no frames yet, played: length 0, not done. The reseed frame must match what
+  // setFrame clamps the last frame to (0), not store.length - 1 (which would be -1).
+  const step = advance({ now: 1e6, playClock: { t: 1000, frame: 0 }, store: store({ length: 0, done: false }), loop: null })
+  assert.deepEqual(step, { frame: 0, playClock: { t: 1e6, frame: 0 } })
+})
+
 test("the last frame itself is a normal advance, not the end branch", () => {
   // f === length - 1 is in-bounds; only f >= length is the end.
   const step = advance({ now: 1000 + (99 / 30) * 1000, playClock: { t: 1000, frame: 0 }, store: store({ length: 100 }), loop: null })
