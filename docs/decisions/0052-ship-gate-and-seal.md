@@ -1,0 +1,40 @@
+# ADR-0052: Gate shipping on 3 hours of heartbeat time and seal the scene immutably
+
+- **Status:** accepted
+- **Date:** 2026-12-21
+- **Deciders:** manimator maintainers
+
+## Context
+
+A `Scene` accumulates working time as the sum of its heartbeats while being made
+([ADR-0007](0007-server-side-heartbeat-time.md)). The pledge requires real effort before a video
+is submitted, and once submitted for human review the submission must be trustworthy — the
+reviewer and prize accounting must see exactly what was shipped, not a later edit.
+
+## Decision
+
+`ship!(video:, note:)` runs inside `with_lock`, re-reads total seconds, and **refuses via a
+`NotShippable` exception** unless the scene has `MIN_SHIP_SECONDS` (= `Pledge::MIN_HOURS_TO_SHIP`
+= **3 h**) and a valid MP4 (`video/mp4`, ≤ 500 MB). On success it attaches the MP4, stamps
+`shipped_at`, and **freezes `shipped_seconds`** so time stops accruing. A `stays_as_shipped`
+validation then makes the record **permanently immutable**: once shipped, any change to code,
+frame, `shipped_at`, or `shipped_seconds` is rejected. `ShipsController` maps `NotShippable` to
+422.
+
+## Alternatives considered
+
+- **Allow re-shipping / editing after submission** — rejected so the review queue and prize
+  accounting see a fixed artifact.
+- **Store a pointer to live heartbeats** rather than freezing `shipped_seconds` — rejected: the
+  shipped figure must be stable.
+
+## Consequences
+
+A shipped scene is a sealed record + immutable MP4; mistakes can't be corrected by editing (they
+need a new scene). The 3 h gate couples to the pledge constant, so changing ship effort is a
+one-constant change. Feeds the review lifecycle in [ADR-0053](0053-stubbed-video-approval.md).
+
+## Evidence
+
+- `app/models/scene.rb` (`MIN_SHIP_SECONDS`, `ship!` with_lock + `NotShippable`, freeze `shipped_seconds`, `stays_as_shipped`, `seconds = shipped_seconds || heartbeats.sum`)
+- `app/models/pledge.rb` (`MIN_HOURS_TO_SHIP = 3`); `app/controllers/ships_controller.rb` (`NotShippable` → 422)

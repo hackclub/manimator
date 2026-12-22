@@ -36,6 +36,9 @@ const SIGNING_KEY = "manimator:signing"
 const JUMP_KEY = "manimator:story-jump"
 const HELD_MS = 600 // (a held Shift+→ or Shift+S: how long each step stays before the next)
 const DEV_EMAIL = "dev@manimator.test" // (what Shift+→ and Shift+S give as your email)
+const AUTOPILOT_KEY = "manimator:story-autopilot" // ⏭ skip-all: set while it drives, so it carries on after the sign-in reload
+const AUTOPILOT_MS = 420 // how often skip-all answers the next thing (a hair over HELD_MS's throttle on each step)
+const AUTOPILOT_MAX = 300 // a backstop: steps skip-all will take before it gives up, so a stall can't loop forever
 // The story's chapters, for the development bar (devBar): each a name and the steps (step()) it starts at or holds.
 // A step in none (your email, which comes wherever the email test puts it) is part of the chapter it comes in.
 const CHAPTERS = [
@@ -307,6 +310,8 @@ export default class extends Controller {
     if (this.emailArmValue) window.posthog?.register?.({ email_arm: this.emailArmValue })
     const progress = !signing && this.hasProgressValue && this.progressValue?.answers ? this.progressValue : null
     this.drawDevBar()
+    // ⏭ skip-all was driving when the sign-in navigated away: pick it back up once the resumed story is on its feet.
+    if (this.jumpValue && this.readAutopilot()) { this.autopilot = true; this.autoTicks = 0; this.jumpUI(); this.driveAutopilot() }
     Promise.race([decoded, wait(800)]).then(() => jump?.from?.visit ? this.resumeVisit(jump.from.visit) : jump ? this.run() : signing ? this.resume(signing) : progress ? this.resumeVisit(progress) : this.run())
   }
 
@@ -322,6 +327,8 @@ export default class extends Controller {
     this.choicesTarget.removeEventListener("click", this.onEarly, true)
     this.abandoned()
     cancelAnimationFrame(this.holdRaf)
+    if (this.autoTimer) clearTimeout(this.autoTimer)
+    if (this.onJumpOutside) removeEventListener("pointerdown", this.onJumpOutside, true)
   }
 
   // ── The editor, piece by piece ───────────────────────────────────────────────────────────────────────────────
@@ -719,8 +726,9 @@ export default class extends Controller {
       if (this.held(event)) return
       return this.fill()
     }
+    if (event.key === "Escape" && this.jumpOpen) { event.preventDefault(); return this.closeJumpMenu() }
     if (event.key === "Escape" && this.goBack) return this.back(event)
-    if (event.target.closest?.(".story__dev")) return // (a chapter button: Enter and Space are its own)
+    if (event.target.closest?.(".story__dev, .story__jump")) return // (a chapter or jump button: Enter and Space are its own)
     if (event.key !== " " && event.key !== "Enter") return
     if (event.target.closest?.("input, textarea, select")) return
     // A choice you moved to with the keyboard is yours to press. Anything else that kept focus after a click (the
@@ -967,6 +975,7 @@ export default class extends Controller {
   // each a button that takes you there (toChapter); under them the step you're on and the keys. Racing, it says where to.
   drawDevBar() {
     if (!this.jumpValue || this.gone) return
+    this.jumpUI() // the unobtrusive top-right step control; shares this dev-only gate and these call sites
     if (!this.devBar) {
       this.devBar = document.createElement("nav")
       this.devBar.className = "story__dev"
@@ -1028,6 +1037,113 @@ export default class extends Controller {
     this.said.push(remember(a))
     return a
   }
+
+  // ── The top-right step control (development only, jumpValue) ──────────────────────────────────────────────────
+  // A muted ⋯ in the corner that opens a little row of icons: ◂ back a step, ▸ on a step, ⏭ skip the whole thing.
+  // The keys (⇧←/→/S) and the bottom chapter bar do the same; this is the unobtrusive, touch-friendly way in. It
+  // lives inside .story, so it's gone the moment the story hands over to the editor (CSS hides it on [data-final],
+  // and the page navigates away right after).
+
+  jumpUI() {
+    if (!this.jumpValue || this.gone) return
+    if (!this.jumpBox) {
+      const box = this.jumpBox = document.createElement("div")
+      box.className = "story__jump"
+      // Icons only, each with a label for screen readers and a title naming its keyboard twin.
+      box.innerHTML = `
+        <button type="button" class="story__jump-toggle" aria-haspopup="true" aria-expanded="false" aria-label="Developer step controls" title="Developer: step through the onboarding">⋯</button>
+        <div class="story__jump-menu" role="group" aria-label="Step through the onboarding" hidden>
+          <button type="button" class="story__jump-btn" data-jump="back" aria-label="Back a step" title="Back a step (⇧←)">◂</button>
+          <button type="button" class="story__jump-btn" data-jump="fwd" aria-label="Forward a step" title="Forward a step (⇧→ / ⇧S)">▸</button>
+          <button type="button" class="story__jump-btn" data-jump="skip" aria-label="Skip the whole onboarding" title="Skip to the editor, answering everything">⏭</button>
+        </div>`
+      box.addEventListener("click", e => {
+        e.stopPropagation() // (a bare click on the story moves the dialogue on — not this)
+        const t = e.target.closest(".story__jump-toggle, [data-jump]")
+        if (!t) return
+        t.blur(); audio.unlock()
+        if (t.classList.contains("story__jump-toggle")) return this.toggleJumpMenu()
+        const a = t.dataset.jump
+        if (a === "skip") { this.skipAll(); return } // (leaves the menu open so the toggle keeps showing it runs)
+        this.closeJumpMenu()
+        if (a === "back") this.jump(-1)
+        else if (a === "fwd") this.stepForward()
+      })
+      this.element.append(box)
+    }
+    // Back is a reload-and-replay: pointless at the very start, barred past a resumed/pledge-signing entry (jump
+    // guards the same), and held still while skip-all drives. Forward is skip-all's own move, so it's held too.
+    this.jumpBox.querySelector('[data-jump="back"]').disabled = !!this.entry?.resume || this.stepNo <= 0 || !!this.autopilot
+    this.jumpBox.querySelector('[data-jump="fwd"]').disabled = !!this.autopilot
+    this.jumpBox.toggleAttribute("data-running", !!this.autopilot)
+    this.jumpBox.querySelector(".story__jump-toggle").title = this.autopilot
+      ? "Skipping the onboarding… click to stop" : "Developer: step through the onboarding"
+  }
+
+  toggleJumpMenu() { this.jumpOpen ? this.closeJumpMenu() : this.openJumpMenu() }
+
+  openJumpMenu() {
+    if (!this.jumpBox) return
+    this.jumpOpen = true
+    this.jumpBox.querySelector(".story__jump-menu").hidden = false
+    this.jumpBox.querySelector(".story__jump-toggle").setAttribute("aria-expanded", "true")
+    // Click (or tap) anywhere that isn't the control closes it. Capture, so it runs before the story's own click.
+    this.onJumpOutside ??= e => { if (!e.target.closest?.(".story__jump")) this.closeJumpMenu() }
+    addEventListener("pointerdown", this.onJumpOutside, true)
+  }
+
+  closeJumpMenu() {
+    this.jumpOpen = false
+    if (this.onJumpOutside) removeEventListener("pointerdown", this.onJumpOutside, true)
+    if (!this.jumpBox) return
+    this.jumpBox.querySelector(".story__jump-menu").hidden = true
+    this.jumpBox.querySelector(".story__jump-toggle").setAttribute("aria-expanded", "false")
+  }
+
+  // Forward one step that always makes progress: a question on screen (a name, a choice, the slider, the sign hold)
+  // is answered and left behind with fill (which, unlike jump, fills the name and holds the hold); otherwise the
+  // talk steps on with jump.
+  stepForward() {
+    if (this.asking || this.fillNow || this.fillPending) return this.fill()
+    this.jump(1)
+  }
+
+  // ⏭ Skip the whole onboarding, answering everything on the way (fill's stand-ins: first choice, "Dev" for a name,
+  // the dev email, the slider where it is, and the hold held). It auto-advances on a timer — essentially holding ⇧S —
+  // and carries itself across the sign-in reload via sessionStorage, until the editor. Clicking it again stops it.
+  skipAll() {
+    if (this.autopilot) return this.stopAutopilot()
+    this.writeAutopilot(true)
+    this.autopilot = true
+    this.autoTicks = 0
+    capture("onboarding_skipped", { variant: "story", step: this.beat, seconds: this.seconds, all: true })
+    this.drawDevBar() // (reflect the running state in the corner control and the bottom bar)
+    this.driveAutopilot()
+  }
+
+  driveAutopilot() {
+    if (this.autoTimer || !this.autopilot) return
+    const tick = () => {
+      this.autoTimer = null
+      // Mid-reload (a step back, or the sign-in navigating out): stop ticking but keep the flag, so connect() resumes.
+      if (!this.autopilot || this.gone || this.restarting || this.signingIn) return
+      if (this.final) return this.stopAutopilot() // arrived
+      if (++this.autoTicks > AUTOPILOT_MAX) return this.stopAutopilot() // a stall: don't loop forever
+      this.stepForward()
+      this.autoTimer = setTimeout(tick, AUTOPILOT_MS)
+    }
+    this.autoTimer = setTimeout(tick, AUTOPILOT_MS)
+  }
+
+  stopAutopilot() {
+    this.autopilot = false
+    if (this.autoTimer) { clearTimeout(this.autoTimer); this.autoTimer = null }
+    this.writeAutopilot(false)
+    if (!this.gone) this.drawDevBar()
+  }
+
+  readAutopilot() { try { return !!sessionStorage.getItem(AUTOPILOT_KEY) } catch { return false } }
+  writeAutopilot(on) { try { on ? sessionStorage.setItem(AUTOPILOT_KEY, "1") : sessionStorage.removeItem(AUTOPILOT_KEY) } catch { /* storage off */ } }
 
   // ── The story ────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -1905,6 +2021,7 @@ export default class extends Controller {
   // The dialogue goes, the timeline opens to its full height, everyone hops home into their rail slot and the music
   // fades; then a snapshot of the stage for the editor to show while Python wakes up, and over we go.
   async handOff() {
+    this.stopAutopilot() // arrived: clear the skip-all flag so a later visit this session doesn't auto-skip again
     this.step("editor")
     this.final = true
     this.light(null)

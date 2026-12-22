@@ -1,0 +1,420 @@
+{
+  "shots": [
+    {
+      "surface": "homepage",
+      "img": "homepage/images/hero.png",
+      "caption": "The hero on load: the Hack Club × 3Blue1Brown lockup, the dates line, the Manimator wordmark formed from drifting strokes, two CTAs, and π in the corner.",
+      "url": "/",
+      "setup": "Load / on desktop. Wait ~1s for the particle field to settle into the word 'Manimator' (fonts must load first). Do not move the pointer over the title before capturing, so the wordmark is intact. Capture the full viewport showing the top nav, the centered lockup/dates/title/lede/CTAs, and π with its speech bubble in the lower area.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "homepage",
+      "img": "homepage/images/how-it-works.png",
+      "caption": "The 'How it works' section: four beats linked by a single inked line that π walks down as you scroll, starting with the fanned question cards.",
+      "url": "/",
+      "setup": "Load / on desktop, then scroll down to the '#how-it-works' section until the 'How it works' heading and the first beat ('Pick a question', with the fanned .deck of three question cards) are in view. Pause after scrolling so the walk line (.walk__ink) has drawn in and π (.walk__pi) is standing on the first picture. Capture the heading plus the first beat, including the inked line.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "homepage",
+      "img": "homepage/images/prizes.png",
+      "caption": "The prizes grid rising into view, each tile a tilted card showing the item and the hours it takes, colour-coded green/yellow/red.",
+      "url": "/",
+      "setup": "Load / on desktop and scroll to the '#prizes' section ('All the prizes'). Scroll so the grid is fully in view and let the rise animation finish (tiles settle from .is-waiting to .is-risen). Capture the 'All the prizes' heading plus the full grid of tilted .prize cards, showing the 'N h' hour labels in green/yellow/red.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "homepage",
+      "img": "homepage/images/hero-mobile.png",
+      "caption": "The hero on a phone: the lockup stays on one line, the inline nav collapses to a single 'menu' pill, and the CTAs stack.",
+      "url": "/",
+      "setup": "Load / at 390px wide (mobile). Wait for the wordmark to settle. Capture the hero: the top row should show only the 'sound on' and 'menu' pills (wide-only links hidden), the lockup on a single line, the dates line, the 'Manimator' title, the lede, and the two stacked CTA buttons.",
+      "viewport": "mobile",
+      "captured": true
+    },
+    {
+      "surface": "onboarding",
+      "img": "onboarding/images/drop.png",
+      "caption": "π drops into the vector field on the opening \"drop\" beat",
+      "url": "/start",
+      "setup": "Load /start fresh in development. Capture the very first beat: π is mid-fall or has just landed in the center of the vector field, before any dialogue choice appears. If it advances too fast, reload and screenshot within the first ~1.5s, or use the bottom dev chapter bar / top-right ⋯ to return to the first 'hello' chapter and capture π centered on the field with the field arrows visible.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "onboarding",
+      "img": "onboarding/images/dev-control.png",
+      "caption": "The ⋯ dev control open, showing back / forward / skip-all",
+      "url": "/start",
+      "setup": "Load /start in development. Click the muted ⋯ button in the top-right corner (.story__jump-toggle). The popover (.story__jump-menu) opens showing three icon buttons: ◂ (back a step), ▸ (forward a step), ⏭ (skip the whole onboarding). Capture the top-right corner with the popover open.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "onboarding",
+      "img": "onboarding/images/mobile-dialogue.png",
+      "caption": "On a phone the code pane drops away and the dialogue spans the width",
+      "url": "/start",
+      "setup": "Load /start at mobile width (390px). Advance past the drop beat to any dialogue line (e.g. π's 'Whoa! Hi, I'm π.'). Confirm the code pane (.story__code) is absent and the dialogue (.story__dialog) spans the full width with π's portrait and speech. Capture the full phone viewport.",
+      "viewport": "mobile",
+      "captured": true
+    },
+    {
+      "surface": "onboarding",
+      "img": "onboarding/images/hello.png",
+      "caption": "π has landed and greets you; the first click is a choice, not a continue",
+      "url": "/start",
+      "setup": "Load /start in development. Let the drop finish so π's first line types out: 'Whoa! Hi, I'm π. Wave your cursor around. The field tickles.' with the two choice buttons 'Hi π!' and 'Where am I?' showing in .story__choices. Capture the stage with π, the field, and the choice buttons.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "onboarding",
+      "img": "onboarding/images/examples.png",
+      "caption": "∫ traces the π glyph with Fourier epicycles while the editor frame appears",
+      "url": "/start",
+      "setup": "Load /start in development. Click the '∫ examples' button on the bottom dev chapter bar (.story__dev-chapter) to jump to the examples beat. Let ∫'s line play so the epicycles are mid-trace of the π glyph on the stage, with the editor frame (rounded border) now visible around the stage. Capture while circles-on-circles are drawing.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "onboarding",
+      "img": "onboarding/images/slider.png",
+      "caption": "{ } hands you the k slider; dragging it changes the field and the code at once",
+      "url": "/start",
+      "setup": "Load /start in development. Click the '{ } code' button on the bottom dev chapter bar to reach the code beat, then advance (▸ / click) until π's line 'Your turn. Drag it!' with the k slider (.story__slider) in .story__choices. The code pane (.story__code) is open on the left with the k = line lit. Drag the slider off its start so the field visibly changes, then capture the stage, code pane, and slider together.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "onboarding",
+      "img": "onboarding/images/idea-picker.png",
+      "caption": "The idea picker deals three question cards, each playing its own baked scene",
+      "url": "/start",
+      "setup": "Load /start in development. Click the 'your idea' button on the bottom dev chapter bar to reach the idea beat. Wait for the picker (.pick__picker) to deal three question cards (.pick__card) in the grid, each with a canvas playing/holding its scene and a title; the 'Show me 3 more' and 'I have my own idea' buttons are below. Capture the full picker over the editor.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "onboarding",
+      "img": "onboarding/images/prize.png",
+      "caption": "The prize shelf: featured prizes plus a \"more\" card, over the hours curve",
+      "url": "/start",
+      "setup": "Load /start in development. Click the 'Σ prize' button on the bottom dev chapter bar to reach the prize beat. The hours curve is drawn on the stage and .story__choices shows featured prize image cards (.story__choice--card) with 'N hours' sub-labels, plus a trailing 'N more' card with a peek of three prize thumbnails. Hover a prize so the area fills up to it, then capture the stage curve and the prize cards together.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "onboarding",
+      "img": "onboarding/images/sign-hold.png",
+      "caption": "The cast is caged; holding the button opens the portal to Hack Club",
+      "url": "/start",
+      "setup": "Load /start in development. Click the 'sign' button on the bottom dev chapter bar to reach the sign beat. The golden bar cage (drawn on .story__front) falls around the whole cast and the hold button appears in .story__choices ('Hold to free them' if already signed in, or the red 'Hold to open the portal' .story__hold--hc otherwise). Begin holding so the fill (.story__hold-fill) is partway across and the bars bow apart, then capture the caged cast and the half-filled hold button.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "editor-shell",
+      "img": "editor/images/editor-code.png",
+      "caption": "The editor on load, code view: code on the left, the live preview top-right, the timeline across the bottom.",
+      "url": "/editor?view=code&scene=27",
+      "setup": "Load the URL. Wait for the first-bake shroud to lift and the panes to settle (about 2-5s), so the preview shows a baked frame and the timeline shows lanes. Capture the full editor window.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "editor-shell",
+      "img": "editor/images/rail.png",
+      "caption": "The rail: five friend glyphs, the open view marked with a blue edge; the signed-in avatar sits at the bottom.",
+      "url": "/editor?view=code&scene=27",
+      "setup": "After the editor loads, crop to the left navigation rail only (CSS selector .app__rail) — the vertical column of five glyph buttons (home, code, docs, proof, style) with the avatar at the bottom. The 'code' item should show its blue left edge (app__rail-item--on).",
+      "viewport": "desktop",
+      "captured": false
+    },
+    {
+      "surface": "editor-shell",
+      "img": "editor/images/shroud.png",
+      "caption": "The first-bake shroud: the Manimator mark over a drifting aurora with a random status line, shown until the scene's first frames are baked and drawn.",
+      "url": "/editor?view=code&scene=27",
+      "setup": "Capture immediately on load, before the scene finishes its first bake, while the full-screen .app-intro shroud is still up (the Manimator mark, aurora, and a random status line under it). If it lifts too fast, throttle the network or reload and capture within the first second.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "editor-shell",
+      "img": "editor/images/mobile.png",
+      "caption": "The editor on a phone: the rail becomes top tabs and the code view stacks vertically.",
+      "url": "/editor?view=code&scene=27",
+      "setup": "Load at mobile width (390). Wait for the shroud to lift. The rail should now be a row of tabs across the top, the code / timeline / preview stacked down the screen, and a bottom control bar at the foot. Capture the full viewport.",
+      "viewport": "mobile",
+      "captured": true
+    },
+    {
+      "surface": "editor-shell",
+      "img": "editor/images/filmstrip-home.png",
+      "caption": "The home view: the filmstrip's leftmost screen, one slide left of the code view — the whole row shifts rather than swapping content.",
+      "url": "/editor?view=home&scene=27",
+      "setup": "Load the URL (view=home). Wait for content; the home view shows the 'Pick up where you left off' resume card with a preview and the streak panel on the right. Capture the full window.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "editor-shell",
+      "img": "editor/images/mobile-bottombar.png",
+      "caption": "Narrow editor: the bottom control bar carries the scene name, centred play/time, and the sound button plus goal dial moved down from the vanished top bar.",
+      "url": "/editor?view=code&scene=27",
+      "setup": "Load at mobile width (390), wait for the shroud to lift. Crop to the bottom control bar (CSS selector .app__controls) at the foot of the preview: scene name at the left, play button and time centred, sound button and the small goal dial at the right. The Ship button should be hidden (off the right edge).",
+      "viewport": "mobile",
+      "captured": false
+    },
+    {
+      "surface": "editor-shell",
+      "img": "editor/images/mobile-ship.png",
+      "caption": "Tapping the goal dial slides the Ship button in from the right edge; the bar packs to make room.",
+      "url": "/editor?view=code&scene=27",
+      "setup": "Load at mobile width (390), wait for the shroud to lift. Tap the small goal dial (CSS selector .goal__dial) at the right of the bottom control bar. The Ship button slides in to the left of the dial (.app__controls--ship added). Crop to the bottom control bar showing the now-visible Ship button.",
+      "viewport": "mobile",
+      "captured": false
+    },
+    {
+      "surface": "timeline",
+      "img": "editor/timeline/images/full-timeline.png",
+      "caption": "The full timeline under the preview: the fixed inspector bar on top, then the seconds ruler with its play blocks, the lane-name column at the left, and the lanes with clips. The yellow playhead stands at the moment on screen.",
+      "url": "/editor?view=code&scene=27",
+      "setup": "Load the editor and wait for the scene to finish baking (clips and play blocks appear in the timeline). Do not scrub. Capture the whole bottom timeline region — the .app__timeline section — showing the inspector bar, the ruler/.tl__plays row, the .tl__names column and the .tl__lanes with the yellow .tl__head playhead near the start.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "timeline",
+      "img": "editor/timeline/images/track-controls.png",
+      "caption": "A close-up of one play block and the clips on a lane. Hovering a play block reveals the grip handle at its right edge that drags run_time; a wait block is shown with its dashed hatch.",
+      "url": "/editor?view=code&scene=27",
+      "setup": "After the scene bakes, hover the pointer over one .tl__playblock in the ruler's .tl__plays row so its right-edge grip handle (.tl__playblock-handle) becomes visible. Capture a cropped region around that play block and the clips directly below it on the lane, including a dashed .tl__playblock--wait block if one is in view.",
+      "viewport": "desktop",
+      "captured": false
+    },
+    {
+      "surface": "timeline",
+      "img": "editor/timeline/images/mid-scrub.png",
+      "caption": "The playhead mid-scrub: pressed on the ruler and dragged, the yellow line with its knob tracks the pointer while the preview above shows that exact frame.",
+      "url": "/editor?view=code&scene=27",
+      "setup": "After the scene bakes, press and hold on the .tl__rulerbox roughly a third of the way across and drag a little to the right without releasing. Capture while the button is still held so the yellow playhead (.tl__head with its knob on .tl__head--ruler) sits under the pointer mid-track and the preview above shows that frame.",
+      "viewport": "desktop",
+      "captured": false
+    },
+    {
+      "surface": "timeline",
+      "img": "editor/timeline/images/clip-inspector.png",
+      "caption": "A clip clicked open: its values dock into the inspector bar, each one a number you can scrub, with a reset-timing control. Clicking the clip is a reconstructed click from scrub().",
+      "url": "/editor?view=code&scene=27",
+      "setup": "After the scene bakes, click (press and release without dragging) on a .clip in the lanes so editClipAt docks its controls into the inspector bar (.tl__inspector). Capture the inspector bar showing the clip's scrubable values and the reset-timing control.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "objects",
+      "img": "editor/objects/images/column.png",
+      "caption": "The object column: one row per mobject, each a type-icon plus a name, down the left edge of the timeline.",
+      "url": "/editor?view=code&scene=27",
+      "setup": "Open the editor and let the scene bake (the preview and timeline fill in). The object column is the far-left label column of the timeline band at the bottom of the screen (CSS selector .tl__names). Crop to that column, showing the stacked rows, each with a small line-drawn type-icon to the left of its variable name. Do not hover any row (leave all labels at their muted resting color).",
+      "viewport": "desktop",
+      "captured": false
+    },
+    {
+      "surface": "objects",
+      "img": "editor/objects/images/gap.png",
+      "caption": "Pointing at a row fades in a \"+\" in the gaps above and below it, centred in the column as an overlay.",
+      "url": "/editor?view=code&scene=27",
+      "setup": "In the timeline's left object column (.tl__names), hover the mouse steadily over one of the middle row labels (a .tl__name) without clicking. Two faint \"+\" buttons (.tl__gap) fade in, one in the gap just above the row and one just below. Crop to the column around that row so both pluses are visible.",
+      "viewport": "desktop",
+      "captured": false
+    },
+    {
+      "surface": "objects",
+      "img": "editor/objects/images/catsel.png",
+      "caption": "The in-place selector: the object element has become a row of category pills — Shapes, Lines, Text & math, Graphs, Groups & values — anchored where the label was.",
+      "url": "/editor?view=code&scene=27",
+      "setup": "Hover a row in the object column to reveal the \"+\" gaps, then click the \"+\" in a gap between two labels. The row expands in place into a horizontal strip of five category pills (.tl__catsel-cat): Shapes, Lines, Text & math, Graphs, Groups & values, laid across from the column's left edge. Do NOT yet click a category. Capture the full timeline band so the category strip and its anchor are both visible.",
+      "viewport": "desktop",
+      "captured": false
+    },
+    {
+      "surface": "objects",
+      "img": "editor/objects/images/drawer.png",
+      "caption": "A type drawer open from a category pill: the category label sits at the top, each type listed below with its icon; the pointed-at type lights blue, and its options dock into the inspector.",
+      "url": "/editor?view=code&scene=27",
+      "setup": "From the open category selector (after clicking a \"+\"), click the \"Shapes\" category pill. Its drawer (.tl__typesel-body) opens upward: the word \"Shapes\" sits at the top, with Circle, Square, Rectangle, Triangle, etc. listed below, each with a line-drawn icon. Then move the pointer onto one type row (e.g. \"Square\") so it highlights blue. The inspector bar above the timeline shows that type's options. Capture the drawer, the highlighted row, and the inspector together.",
+      "viewport": "desktop",
+      "captured": false
+    },
+    {
+      "surface": "objects",
+      "img": "editor/objects/images/edit.png",
+      "caption": "Editing an existing object: clicking its type-icon slides a band over the row and re-opens the selector on that element's own category, its current type shown selected.",
+      "url": "/editor?view=code&scene=27",
+      "setup": "In the object column, click directly on the small type-icon to the LEFT of an existing row's name (not the name itself). A band sweeps in over the row and the category selector re-opens with that element's own category first; its drawer opens parked on the element's current type, shown selected (its pill carries the type icon + label rather than the bare category name). Capture mid/after the open so the selected current type is visible.",
+      "viewport": "desktop",
+      "captured": false
+    },
+    {
+      "surface": "style",
+      "img": "editor/style/images/overview.png",
+      "caption": "The Style tab: the selector grid on the left, the live preview that resizes to fit on the right.",
+      "url": "/editor?view=style&scene=27",
+      "setup": "Load the URL (sign in first via /dev/sign_in if prompted). Wait for the Style tab's preview to finish its first bake so the right pane shows a rendered frame (the bouncing Aa stand-in has faded out). Capture the full editor window at desktop width.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "style",
+      "img": "editor/style/images/selector-grid.png",
+      "caption": "The style catalogue: ten built-in templates plus a dashed “New style” card; the in-use style is ringed and checked.",
+      "url": "/editor?view=style&scene=27",
+      "setup": "On the Style tab, click any style card other than the one currently in use so a card shows the blue ring and the green check (the .style-card--on state). Crop to the left selector pane (the .style__cards grid), including the dashed “+ New style” card at the end.",
+      "viewport": "desktop",
+      "captured": false
+    },
+    {
+      "surface": "style",
+      "img": "editor/style/images/editor-drawer.png",
+      "caption": "Editing a built-in: the editor drawer slid in over the selector, with a per-role colour picker and the “Save as New Style” button.",
+      "url": "/editor?view=style&scene=27",
+      "setup": "On the Style tab, hover a built-in style card and click its pencil (.style-card__edit) to slide the editor drawer in from the right. Change one accent colour via its hex input so the name auto-updates to “… (Variant 1)” and the “Save as New Style” button slides in. Crop to the left pane showing the drawer with the role swatches.",
+      "viewport": "desktop",
+      "captured": false
+    },
+    {
+      "surface": "inspector",
+      "img": "editor/inspector/images/empty.png",
+      "caption": "The inspector collapsed to a hairline when nothing is selected",
+      "url": "/editor?view=code&scene=27",
+      "setup": "Load the editor and wait for the scene to bake. Do not select anything in the timeline. The inspector bar sits at the top edge of the bottom timeline panel, collapsed to a thin divider line (the `.tl__inspector.tl__inspector--empty` element above `.tl__frame`). Capture the full timeline panel so the collapsed, empty bar region is visible just under the preview/code split.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "inspector",
+      "img": "editor/inspector/images/edit.png",
+      "caption": "The inspector populated with a clip's edit bar — its values on the left, Delete and Done on the right",
+      "url": "/editor?view=code&scene=27",
+      "setup": "After the scene bakes, single-click one of the colored animation clips inside a lane row in the timeline (a `.clip` element in `.tl__lanes`). This opens its edit menu (`openEditMenu`) docked into the inspector. The bar expands to show the trail/values of the clip on the left and the red-on-hover Delete plus the blue Done button on the right. Crop to the inspector bar (`.tl__inspector`).",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "inspector",
+      "img": "editor/inspector/images/animate.png",
+      "caption": "The Animate add menu open for a picked spot, offering the animations that can go there",
+      "url": "/editor?view=code&scene=27",
+      "setup": "After the scene bakes, click an empty cell in a lane row (an open spot on an object's track, not an existing clip) to pick a spot and open the add menu (`openAddMenu`). The inspector heading reads 'Animate ‹object name›' and the stage shows the animation choices (e.g. the fade/write/grow options). Crop to the inspector bar so the heading `.tl__menu-words` and the choice buttons `.tl__menu-item` are both legible.",
+      "viewport": "desktop",
+      "captured": false
+    },
+    {
+      "surface": "code-and-docs",
+      "img": "editor/code-and-docs/images/code-pane.png",
+      "caption": "The code pane: Python with 3Blue1Brown syntax colours, line numbers, and a baking video beside it.",
+      "url": "/editor?view=code&scene=27",
+      "setup": "Load the code view. Capture the left half of the editor: the CodeMirror code pane (`.app__code`) showing syntax-highlighted Python with line numbers, and the playing canvas to its right. Default state, no selection needed.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "code-and-docs",
+      "img": "editor/code-and-docs/images/code-folded.png",
+      "caption": "A part folded to a \"N lines\" placeholder; the other `# ──` headings read as a table of contents.",
+      "url": "/editor?view=code&scene=27",
+      "setup": "In the code pane, hover the gutter beside a `# ── ...` heading line until the fold arrow (triangle) appears, then click it to collapse that part. The folded span becomes a grey \"N lines\" placeholder reading \"Open this part\" on hover. Capture the code pane with at least one part folded and the remaining `# ──` headings visible.",
+      "viewport": "desktop",
+      "captured": false
+    },
+    {
+      "surface": "code-and-docs",
+      "img": "editor/code-and-docs/images/docs-pane.png",
+      "caption": "The Docs pane: recipe groups (Shapes, Text and numbers, …), each recipe a collapsible row with the API it uses.",
+      "url": "/editor?view=docs&scene=27",
+      "setup": "Load the docs view. Capture the full left-column Docs pane (`.docs--pane`): the \"Docs\" title and filter box at the top, then the group headings (Shapes, Text and numbers, …) with closed recipe rows, each showing its title and the grey API list beneath it.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "code-and-docs",
+      "img": "editor/code-and-docs/images/docs-recipe-open.png",
+      "caption": "A recipe opened: the scene playing beside its code, a yellow radius knob and colour word, version chips, and \"Add to my scene\".",
+      "url": "/editor?view=docs&scene=27",
+      "setup": "In the Docs pane, click the \"Draw a circle\" recipe summary to expand it. Wait for Python to load and the scene to bake and begin playing. Capture the expanded recipe (`.live--pane`): the playing canvas, the frozen code with a yellow draggable `radius` number and a yellow clickable colour word, the version chips (filled, Dot, Ellipse…), and the \"Add to my scene\" button.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "code-and-docs",
+      "img": "editor/code-and-docs/images/docs-didyoumean.png",
+      "caption": "The filter showing a \"Did you mean circle?\" suggestion after a misspelling.",
+      "url": "/editor?view=docs&scene=27",
+      "setup": "In the Docs pane filter box (`.docs__filter`), type the misspelling `circel`. All recipes hide and the \"No recipe matches. Did you mean circle?\" line appears with `circle` as an underlined clickable suggestion. Capture the filter box with the suggestion shown.",
+      "viewport": "desktop",
+      "captured": false
+    },
+    {
+      "surface": "export-and-ship",
+      "img": "editor/export-and-ship/images/export-dialog.png",
+      "caption": "The export dialog: a Size dropdown, a Frame rate dropdown, and a blue Export MP4 button",
+      "url": "/editor?view=code&scene=27",
+      "setup": "Wait for the editor's first bake to finish (the preview shows a frame). In the transport row directly under the preview, click the small 'Export' button (`.tl__export`, bottom-right of the stage). The `.export` dialog opens centered over a dimmed backdrop. Capture the whole dialog showing both the Size and Frame rate selects and the blue 'Export MP4' button. Do not press Export.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "export-and-ship",
+      "img": "editor/export-and-ship/images/ship-dialog.png",
+      "caption": "The ship dialog: a rule explaining the lock, a one-line 'What's your video about?' field, and an Export and ship button",
+      "url": "/editor?view=code&scene=27",
+      "setup": "Wait for the first bake. Click the green 'Ship' button in the top bar (`.app__ship`, left group, after the breadcrumbs). If it is disabled with a 'to go' label, open the dialog directly from the devtools console instead: `document.querySelector('[data-editor-target=shipDialog]').showModal()`. Capture the full `.ship` dialog showing the 'Shipping exports every scene...' rule text, the 'What's your video about? One line.' input, and the green 'Export and ship' button.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "export-and-ship",
+      "img": "editor/export-and-ship/images/proof-view.png",
+      "caption": "The Proof tab: a greeting from the proof friend, 'The question' in serif, and a numbered list of proof steps",
+      "url": "/editor?view=proof&scene=27",
+      "setup": "Load the editor on the Proof tab. Capture the `.proof` pane top to bottom: the proof friend's greeting bubble, the serif 'The question' heading and text, and the numbered '.proof__steps' list with its orange step counters. If the pane shows the fallback single-bubble empty state instead, this scene has no pledged question — pick a scene that does before capturing.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "sound",
+      "img": "editor/sound/images/dialog.png",
+      "caption": "The Sound dialog open over the editor: an All-sound switch, Interface / Music / Your video rows each with a volume slider and a Mute button, and a Track picker",
+      "url": "/editor?view=code&scene=27",
+      "setup": "Click the speaker icon button (.app__sound) at the top-right of the editor bar to open the Sound dialog (dialog.ship.sound). Capture the whole dialog showing the head switch, the three channel rows, and the Track row at the bottom.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "sound",
+      "img": "editor/sound/images/button-off.png",
+      "caption": "The editor top bar with the speaker control at the right; its icon shows the crossed-out state when sound is off",
+      "url": "/editor?view=code&scene=27",
+      "setup": "Open the Sound dialog via the speaker button, click the All-sound switch (.sound__all) so it reads Off, then press Done to close. The speaker button (.app__sound) now carries .app__sound--off and shows the crossed-out ✕ icon. Crop to the top-right group of the editor bar (.app__group--right) around the speaker button.",
+      "viewport": "desktop",
+      "captured": false
+    },
+    {
+      "surface": "sound",
+      "img": "editor/sound/images/track-picker.png",
+      "caption": "The Track picker in the Sound dialog, listing soundtrack tracks by name and length",
+      "url": "/editor?view=code&scene=27",
+      "setup": "Open the Sound dialog, then open the Track select (#sound-track, .sound__select) in the .sound__row--track row so the list of soundtrack options is visible, each labelled with a track name and m:ss length. Capture the open dropdown.",
+      "viewport": "desktop",
+      "captured": false
+    }
+  ],
+  "captured_count": 29,
+  "total_count": 46
+}

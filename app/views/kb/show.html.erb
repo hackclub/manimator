@@ -1,0 +1,63 @@
+<% content_for :title, "#{@path || "Knowledge base"} · Manimator KB" %>
+<%# label a doc path for the nav: "decisions/0042-foo-bar.md" → "0042 · foo bar" %>
+<% label = ->(p) { File.basename(p, ".md").sub(/\A(\d+)-/, '\1 · ').tr("-", " ") } %>
+
+<div class="kb" data-controller="kb-comments"
+     data-kb-comments-path-value="<%= @path %>"
+     data-kb-comments-list-url-value="<%= kb_comments_path %>"
+     data-kb-comments-post-url-value="/kb/comments">
+
+  <aside class="kb__nav">
+    <a class="kb__brand" href="<%= kb_path %>">◆ Knowledge base</a>
+    <nav class="kb__tree" aria-label="Documents">
+      <div class="kb__group">Overview</div>
+      <% @tree[:top].each do |p| %>
+        <a class="kb__link <%= "is-current" if p == @path %>" href="<%= p == "README.md" ? kb_path : "/kb/#{p.delete_suffix('.md')}" %>">
+          <span><%= p == "README.md" ? "README" : label.call(p) %></span>
+          <% if (n = @tree[:open_counts][p]).to_i > 0 %><span class="kb__badge"><%= n %></span><% end %>
+        </a>
+      <% end %>
+      <% if @tree[:guides].present? %>
+        <% if @tree[:guides_index] %>
+          <a class="kb__group kb__group--link <%= "is-current" if @tree[:guides_index] == @path %>" href="/kb/<%= @tree[:guides_index].delete_suffix('.md') %>">Interface guides</a>
+        <% else %>
+          <div class="kb__group">Interface guides</div>
+        <% end %>
+        <% @tree[:guides].each do |node| %>
+          <%= render "node", node: node, current: @path, open_counts: @tree[:open_counts], label: label, depth: 0 %>
+        <% end %>
+      <% end %>
+
+      <details class="kb__dgroup"<%= " open".html_safe if @path.to_s.start_with?("decisions/") %>>
+        <summary class="kb__group kb__dgroup-head">Decisions <span class="kb__group-n"><%= @tree[:decisions].size %></span></summary>
+        <% @tree[:decisions].each do |p| %>
+          <a class="kb__link kb__link--adr <%= "is-current" if p == @path %>" href="/kb/<%= p.delete_suffix('.md') %>">
+            <span><%= label.call(p) %></span>
+            <% if (n = @tree[:open_counts][p]).to_i > 0 %><span class="kb__badge"><%= n %></span><% end %>
+          </a>
+        <% end %>
+      </details>
+    </nav>
+  </aside>
+
+  <main class="kb__main">
+    <% crumbs = breadcrumbs(@path) %>
+    <% if crumbs.any? %>
+      <nav class="kb__crumbs" aria-label="Breadcrumb">
+        <a href="<%= kb_path %>">KB</a>
+        <% crumbs.each do |name, href| %><span class="kb__crumb-sep">/</span><a href="<%= href %>"><%= name.tr("-", " ") %></a><% end %>
+      </nav>
+    <% end %>
+    <article class="kb__content prose" data-kb-comments-target="content"><%= raw @doc %></article>
+  </main>
+
+  <aside class="kb__comments" data-kb-comments-target="panel">
+    <div class="kb__comments-head">
+      <span>Comments</span>
+      <span class="kb__comments-hint">select text to add one</span>
+    </div>
+    <div class="kb__comments-list" data-kb-comments-target="list">
+      <p class="kb__comments-empty">No comments on this page yet.</p>
+    </div>
+  </aside>
+</div>

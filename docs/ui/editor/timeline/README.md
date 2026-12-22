@@ -1,0 +1,145 @@
+<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/reel.js, app/javascript/editor/frames.js -->
+# The timeline
+
+The timeline is the bottom third of the **code** view — the band under the preview where the
+scene is laid out in time. It shows one **lane per mobject** and one **clip per animation**,
+a **ruler** of seconds across the top, and a **playhead** that you drag to scrub. It is a
+read-and-trigger view: nothing here is the source of truth. The lanes, clips and section
+blocks are all **derived from the last bake** of the scene, and editing a clip rewrites the
+Python and re-bakes rather than mutating a private model
+([ADR-0037](/kb/decisions/0037-baked-frames-source-of-truth), [ADR-0040](/kb/decisions/0040-direct-manipulation-rewrites-source)).
+
+> This page covers the **layout, the playhead and how baked frames drive it**. The scrubbing
+> gesture — pointer capture, the glide spring, and why buttons inside a track still click — is
+> its own page: [scrubbing](scrubbing.md).
+
+![The full timeline under the preview: the fixed inspector bar on top, then the seconds ruler with its play blocks, the lane-name column at the left, and the lanes with clips. The yellow playhead stands at the moment on screen.](images/full-timeline.png)
+
+## The parts, top to bottom
+
+The whole surface is one `.app__timeline` section. Its markup (in
+`app/views/editors/show.html.erb`) stacks four things:
+
+- **The inspector bar** (`.tl__inspector`, target `inspector`). One fixed-height bar, always
+  present. Whatever you pick in the timeline docks its controls here; with nothing picked it
+  shows a hint. It never resizes, so the timeline below it never jumps
+  ([ADR-0043](/kb/decisions/0043-docked-inspector-bar)).
+- **The ruler row** (`.tl__rulerbox` → `.tl__strip`). Always in sight, it holds the seconds
+  ticks (`.tl__ruler`), a **play block per `play()`/`wait()`** (`.tl__plays`, each a
+  `.tl__playblock`), and the ruler's own piece of the playhead (`.tl__head--ruler`, the piece
+  that carries the round knob).
+- **The lanes** — a pinned name column (`.tl__names`, target `laneNames`) beside a scrolling
+  body (`.tl__body` → `.tl__track`). The track holds the wait shading (`.tl__waits`), the
+  lanes themselves (`.tl__lanes`, one row per mobject with its `.clip`s), and the body's piece
+  of the playhead (`.tl__head`).
+- **The corner** (`.tl__corner`), level with the ruler above the names: the zoom slider
+  (`.tl__zoom`) and the fold toggle (`.tl__fold`).
+
+The ruler stays put vertically while the lanes scroll under it, and the name column and the
+lane body scroll together — the body follows the names and the names follow the body
+(`namesScrolled`, `timelineScrolled`) so each name always sits beside its row.
+
+## Custom scrollbars, always there
+
+The timeline draws its **own** scrollbars (`.tl__scroll--y` at the far left by the names,
+`.tl__scroll--x` along the bottom under the lanes), not the system's. They are always visible
+rather than appearing and vanishing, so the layout never reflows when a scrollbar comes and
+goes, and so the timeline can fade out cleanly at its bottom edge. Each is a track with a
+`.tl__thumb`, dragged through `editor#barDown`.
+
+## One lane per mobject, one clip per animation
+
+Every mobject your `construct()` names gets a lane, **even if nothing ever animates it** —
+the bake reports named mobjects (`FrameStore.names`) precisely so the lane is there to drag
+onto. Each `play(...)` animation becomes a `.clip` on its target's lane, coloured by its
+kind. A `ValueTracker` plots its value as a curve along its own lane. This metadata all comes
+out of the Pyodide engine at bake time ([ADR-0040](/kb/decisions/0040-direct-manipulation-rewrites-source)); the
+timeline is rebuilt from it, never hand-maintained.
+
+Because the bake is the source of truth, a structural edit is a **round-trip**: dragging a
+clip's edge rewrites `run_time=` on that exact source line and re-bakes, and the timeline
+redraws from the new bake. Until the bake lands the UI shows a provisional state (a stretched
+clip, a new clip, a retiming band), then "draws from the bake again" when the real frames
+arrive. The `timelineDirty` flag marks when the on-screen timeline must be re-derived;
+`tick()` calls `renderTimeline()` on the next frame.
+
+![A close-up of one play block and the clips on a lane. Hovering a play block reveals the grip handle at its right edge that drags run_time; a wait block is shown with its dashed hatch.](images/track-controls.png)
+
+## Play blocks and their handles
+
+The `.tl__plays` row is a block per `play()` and per `wait()`, always in sight even when its
+lane has scrolled away. A real `play()` block is solid; a `wait()` is dashed and hatched
+(`.tl__playblock--wait`). Each block carries a **grip handle** at its right edge
+(`.tl__playblock-handle`) that drags the play's length and rewrites its `run_time`. The grip
+is hidden at rest and revealed on hover, focus, or when the block is picked (`--grip`); on
+touch it is always shown. A block too narrow to hold its duration keeps just the handle
+(`--tiny`).
+
+Clicking a block opens its menu in the inspector bar (`openPlayMenu`); dragging a clip
+sideways onto another block moves the animation to that play. These are clicks on elements
+**inside** the scrub track, which is only possible because `scrub()` reconstructs them — see
+[scrubbing](scrubbing.md).
+
+## Zoom and fold
+
+The zoom slider (`.tl__zoom` → `editor#zoom`) sets **pixels-per-second** (`this.pps`); `px()`
+and `frameAtX()` convert between frames and track pixels through it. Zoom is read out as *how
+many seconds the view shows across* (`sayZoom`), the same wording at any width, and it zooms
+**about the playhead** when the playhead is in view, else about the centre of the view, so
+the thing you are looking at stays put. The slider position is remembered per scene in
+`localStorage`.
+
+The fold toggle (`.tl__fold`) folds away rows that have nothing in the visible slice of the
+timeline — like a code peek — and opens them again as their clips scroll into view, the
+scroll itself driving how open each row is (`foldLanes`, `laneOpenness`). A row being worked
+on stays open. Pointing at the toggle previews what a click would do (`foldEnter`/`foldLeave`,
+the dashed `.tl__fold--preview` state).
+
+## The playhead
+
+The playhead is the yellow 2px line (`.tl__head`, z-index above the clips), drawn as two
+pieces that move as one: the body piece over the lanes and the ruler piece (`.tl__head--ruler`)
+that carries the round knob (`::before`). `placeHead()` positions both from a single source,
+`headAt()`, each frame.
+
+`headAt()` returns a **sub-frame** position so the playhead glides smoothly rather than
+stepping whole frames:
+
+- **playing** → interpolated from the play clock (`playClock.frame` plus elapsed time × fps),
+  clamped within the current frame;
+- **gliding** → the spring's current position (`glide.x`);
+- **pushed by a scroll** → where the push put it (`pushAt`);
+- **otherwise** → the frame itself.
+
+The clip and play the playhead is inside fill like a progress bar as it passes
+(`passOver`, the `--pass` custom property). The fill is computed in **pixels** — its leading
+edge sits just left of the playhead line — so the fill front never drifts behind the
+playhead as a clip's inner padding would make a time-based fill do.
+
+## How baked frames drive it
+
+The current moment is an integer **frame index** (`this.frame`) into the `FrameStore`;
+`setFrame()` clamps it to `0 … length-1`. The preview canvas renders that frame, and the
+playhead's pixel position is `px(frame) = frame / fps × pps`. There is no separate clock for
+the timeline and the preview — both read the same frame.
+
+Playback advances the frame from the **frame clock** in `tick(now)`, never from an ad-hoc
+`performance.now()` read mixed with a frame timestamp — that mix is exactly the class of bug
+that ran easing backwards under a real mouse ([ADR-0051](/kb/decisions/0051-frame-clock-easing-and-recorder)). If
+playback reaches the end of the baked frames while the scene is **still baking**, the clock
+holds on the last frame and waits for the bake to catch up (`store.done`) rather than
+stopping — the timeline buffers.
+
+For verifying drag and scrub behaviour that only misbehaves under a real hand, `recorder.js`
+(off unless the page is opened with `?rec=1` or you call `tlRecord()` in the console) logs
+every pointer event, what the editor did, and what the timeline drew each frame. It only
+watches; it changes nothing.
+
+## Related
+
+- [Scrubbing, the glide, and clicks inside the track](scrubbing.md)
+- [ADR-0037 — baked frames are the source of truth](/kb/decisions/0037-baked-frames-source-of-truth)
+- [ADR-0038 — frames rendered in Manim coordinates](/kb/decisions/0038-canvas2d-manim-coordinates)
+- [ADR-0040 — direct manipulation rewrites the source](/kb/decisions/0040-direct-manipulation-rewrites-source)
+- [ADR-0043 — the docked inspector bar](/kb/decisions/0043-docked-inspector-bar)
+- [ADR-0051 — frame-clock easing and the recorder](/kb/decisions/0051-frame-clock-easing-and-recorder)
