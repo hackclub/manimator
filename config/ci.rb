@@ -3,6 +3,13 @@
 CI.run do
   step "Setup", "bin/setup --skip-server"
 
+  step "Tests: Rails", "bin/rails test"
+
+  # Pure-ESM characterization tests for the editor's shared modules (FrameStore, renderPayload,
+  # and — as they're extracted — the worker reply protocol and playback clock). No bundler, no
+  # node_modules, consistent with the buildless importmap (ADR-0024). See test/js/README.md.
+  step "Tests: JavaScript", "node --test 'test/js/**/*_test.mjs'"
+
   step "Style: Ruby", "bin/rubocop"
 
   step "Security: Gem audit", "bin/bundler-audit"
