@@ -8,10 +8,18 @@ export default class extends Controller {
   static values = { path: String, listUrl: String, postUrl: String }
 
   connect() {
-    this.onUp = e => this.onSelect(e)
+    this.onUp = () => this.onSelect()
     this.contentTarget.addEventListener("mouseup", this.onUp)
     this.contentTarget.addEventListener("keyup", this.onUp)
-    document.addEventListener("selectionchange", this.onChange = () => { if (!this.hasSelectionInside()) this.hideButton() })
+    // selectionchange is the only selection signal touch devices emit — there is no `mouseup` for a long-press
+    // text selection on mobile, so the button must be driven from here too. Hide it the instant the selection
+    // collapses; show it once the selection settles (debounced), which covers both desktop drag and touch handles.
+    this.onChange = () => {
+      if (!this.hasSelectionInside()) return this.hideButton()
+      clearTimeout(this.selTimer)
+      this.selTimer = setTimeout(() => this.onSelect(), 220)
+    }
+    document.addEventListener("selectionchange", this.onChange)
     this.load()
   }
 
@@ -19,6 +27,7 @@ export default class extends Controller {
     this.contentTarget.removeEventListener("mouseup", this.onUp)
     this.contentTarget.removeEventListener("keyup", this.onUp)
     document.removeEventListener("selectionchange", this.onChange)
+    clearTimeout(this.selTimer)
     this.button?.remove()
     this.composer?.remove()
   }
@@ -83,8 +92,12 @@ export default class extends Controller {
 
   onSelect() {
     if (!this.hasSelectionInside()) return this.hideButton()
-    const rect = getSelection().getRangeAt(0).getBoundingClientRect()
-    this.showButton(rect)
+    const sel = getSelection(), range = sel.getRangeAt(0)
+    const { anchor, heading } = nearestHeading(range.startContainer, this.contentTarget)
+    // Snapshot everything the composer needs while the selection is still live: tapping the button (especially on
+    // a touch screen) can collapse the selection before the composer gets to read it.
+    this.selection = { quote: sel.toString().trim(), anchor, heading, rect: range.getBoundingClientRect() }
+    this.showButton(this.selection.rect)
   }
 
   showButton(rect) {
@@ -93,12 +106,16 @@ export default class extends Controller {
       this.button.type = "button"
       this.button.className = "kb__add"
       this.button.textContent = "💬 Comment"
-      this.button.addEventListener("mousedown", e => e.preventDefault()) // keep the selection
+      this.button.addEventListener("mousedown", e => e.preventDefault()) // keep the selection on desktop
       this.button.addEventListener("click", () => this.openComposer())
       document.body.append(this.button)
     }
-    this.button.style.top = `${scrollY + rect.top - 40}px`
-    this.button.style.left = `${scrollX + rect.left + rect.width / 2}px`
+    // The button is centred on its left edge (CSS translateX(-50%)); keep that centre on screen, and drop it
+    // below the selection when there's no room above (a selection near the top of a phone viewport).
+    const cx = Math.min(Math.max(rect.left + rect.width / 2, 52), innerWidth - 52)
+    const top = rect.top > 44 ? rect.top - 40 : rect.bottom + 8
+    this.button.style.top = `${scrollY + top}px`
+    this.button.style.left = `${scrollX + cx}px`
     this.button.hidden = false
   }
 
@@ -106,10 +123,9 @@ export default class extends Controller {
 
   // ── The composer ────────────────────────────────────────────────────────────────────────────────────────────
   openComposer() {
-    const sel = getSelection()
-    const quote = sel.toString().trim()
-    const { anchor, heading } = nearestHeading(sel.getRangeAt(0).startContainer, this.contentTarget)
-    const rect = sel.getRangeAt(0).getBoundingClientRect()
+    const snap = this.selection
+    if (!snap || !snap.quote) return
+    const { quote, anchor, heading, rect } = snap
     this.hideButton()
     this.composer?.remove()
 
@@ -127,7 +143,7 @@ export default class extends Controller {
       </div>`
     box.querySelector(".kb__composer-quote").textContent = quote.length > 220 ? quote.slice(0, 220) + "…" : quote
     box.style.top = `${scrollY + rect.bottom + 8}px`
-    box.style.left = `${scrollX + Math.max(12, rect.left)}px`
+    box.style.left = `${scrollX + Math.max(12, Math.min(rect.left, innerWidth - 332))}px`
     document.body.append(box)
     const text = box.querySelector("textarea")
     text.focus()
@@ -139,7 +155,7 @@ export default class extends Controller {
     })
   }
 
-  closeComposer() { this.composer?.remove(); this.composer = null; getSelection()?.removeAllRanges() }
+  closeComposer() { this.composer?.remove(); this.composer = null; this.selection = null; getSelection()?.removeAllRanges() }
 
   async submit({ quote, anchor, heading, body }) {
     body = (body || "").trim()
