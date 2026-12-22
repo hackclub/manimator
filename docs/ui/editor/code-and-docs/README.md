@@ -1,0 +1,47 @@
+<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/code_editor.js, app/javascript/editor/highlight.js, app/javascript/editor/parts.js -->
+# The code view
+
+The **code** view is the editor proper: a Python code pane on the left, the playing video in the middle, the timeline below. This page is about the code pane itself and the section-comment convention that gives a scene its shape. Its companion, [the Docs pane](docs.md), is the reference you pull recipes from; together they are how you get Python into a scene.
+
+The code pane is a CodeMirror 6 editor mounted into `.app__code` (`data-editor-target="code"`) and built by `createEditor` in `editor/code_editor.js`. Because there is no bundler, CodeMirror's ~500 KB tree is preloaded only on the editor page — see [ADR-0026](/kb/decisions/0026-editor-preload-scoping). The editor itself runs on Stimulus ([ADR-0028](/kb/decisions/0028-editor-on-stimulus)); the `editor` controller owns the view and wires it to the baking worker and the timeline.
+
+![The code pane: Python with 3Blue1Brown syntax colours, line numbers, and a baking video beside it.](images/code-pane.png)
+
+## It looks like the landing page
+
+The theme (`EditorView.theme` at the top of `code_editor.js`) is deliberate, not default: a raised panel (`--bg-raised`), Computer Modern Typewriter for the mono font, a yellow caret, and 3Blue1Brown token colours (keywords yellow, strings green, numbers/functions blue, classes teal, `self` purple italic). The same palette colours the frozen code in the docs examples, so a recipe reads the same whether you are looking at it in Docs or after you have pasted it in.
+
+Long lines **wrap** rather than scroll off a hidden right edge: `wrapIndented` turns on `EditorView.lineWrapping` and hangs the wrapped rows four columns in, so a wrapped statement still reads as one line at its own depth.
+
+## The gutter pips tie code to the timeline
+
+Every line number keeps room for a small pip to its right (`.cm-tl-line`, driven by the `timelineLinesField` state field). A line that makes or animates something shown in the timeline gets a coloured dot — the clip's own colour, grey for a `wait`, white where a row's object is first created. Pointing at a pip enlarges it and, on click, selects that thing in the timeline. The room is always reserved so the numbers never shift as pips come and go. This is the quiet link between the two halves of the editor: the code is the source of truth, and the timeline is a view onto it.
+
+## Section comments give a scene its shape
+
+A scene is not meant to read as a wall of Python. A line of the exact form
+
+```python
+# ── The court and the hoop
+```
+
+names the **part** below it, down to the next such comment. The marker is an ordinary comment — `PART` is `/^\s*# ── (.+?)\s*$/` in `editor/parts.js`, and `partsOf()` turns a list of lines into `{name, heading, start, end, lines}` spans. Because headings are plain comments they read fine anywhere and survive copy/paste; there is no sidecar structure file and no custom syntax. The same convention feeds the onboarding story's folded code pane, the timeline's section grouping, and the editor's folding. See [ADR-0050](/kb/decisions/0050-section-comment-folding).
+
+The code editor folds on these headings. `partFolding` registers a `foldService` that, on a `# ──` line, returns the range from the end of the heading down to the part's last non-blank line; `codeFolding` collapses it to a `N lines` placeholder whose tooltip reads "Open this part". Heading lines also carry a `.cm-part` line decoration so they stand out. A newcomer can therefore collapse a scene to a short list of named parts and open one at a time.
+
+![A part folded to a "N lines" placeholder; the other `# ──` headings read as a table of contents.](images/code-folded.png)
+
+## Two kinds of fold, one pane
+
+Don't confuse part folding with the timeline's **row folding**. The part folds above are yours, made from the gutter. Separately, when the timeline's fold toggle is on (`.tl__fold`, "Fold rows with nothing in view", on by default), the code lines that are *only* about rows scrolled out of the timeline collapse on their own into `⋯ N lines` strips (`setRowFolds` in `code_editor.js`), whole statements at a time, so the code you see tracks what the timeline is showing. The cursor's own statement never folds. Both mechanisms produce the same kind of grey strip; the difference is who folded it and why.
+
+## How recipes arrive here
+
+You rarely type a whole shape from memory — you add it from [the Docs pane](docs.md). "Add to my scene" dispatches `docs-live:insert`, which the `editor` controller catches as `addRecipe`. It appends the recipe's lines to the end of `construct()` under a fresh `# ── <recipe title>` heading, renames any variable that would clash (a second `circle` becomes `circle2`, but never inside a string), focuses the editor, then — once the new part has baked — moves the playhead to its first `play`, scrolls the timeline to it, and plays, so you see what you just added instead of it landing silently off-screen (`showAddedPart`). Recipes only insert while the scene is still editable (`scene.status === "making"`).
+
+The code the editor runs is pure-Python Manim-compatible source: the baking engine is a hand-written subset of the Manim CE API that produces vector frames rather than rasterizing — see [ADR-0030](/kb/decisions/0030-manim-compatible-engine) and [ADR-0031](/kb/decisions/0031-vector-frame-baking). What you can write in the pane is bounded by what that engine implements.
+
+## See also
+
+- [The Docs pane](docs.md) — the recipe reference this pane pulls from.
+- [The timeline](../timeline/README.md) — the view the gutter pips and section grouping feed into.

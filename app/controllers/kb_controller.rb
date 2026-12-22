@@ -2,6 +2,8 @@
 # commentable. Development only (routed only in development). Comments are appended to a JSONL inbox that Claude reads
 # directly — that's the whole point: leave a note on a decision in the browser, and it's waiting on disk for the next
 # session to act on. Nothing here ships to production.
+require "open3"
+
 class KbController < ApplicationController
   ROOT  = Rails.root.join("docs")
   INBOX = Rails.root.join("tmp/kb_comments.jsonl")
@@ -75,8 +77,10 @@ class KbController < ApplicationController
     top = %w[README.md design-principles.md refactoring-notes.md].select { |f| ROOT.join(f).file? }
     decisions = Dir.glob(ROOT.join("decisions", "*.md")).map { |p| "decisions/#{File.basename(p)}" }
                    .reject { |p| p.end_with?("template.md") }.sort
-    guides = ROOT.join("ui").directory? ? build_tree(ROOT.join("ui"), "ui")&.fetch(:children, []) : []
-    { top: top, guides: guides, decisions: decisions, open_counts: open_counts }
+    ui = ROOT.join("ui").directory? ? build_tree(ROOT.join("ui"), "ui") : nil
+    guides_index = ui && ROOT.join("ui/README.md").file? ? "ui/README.md" : nil
+    { top: top, guides: ui&.fetch(:children, []) || [], guides_index: guides_index,
+      decisions: decisions, open_counts: open_counts }
   end
 
   # Recursively turn a docs/ subdirectory into a nav tree. Each node is either a folder (with its README.md as the
@@ -122,10 +126,45 @@ class KbController < ApplicationController
   # Markdown → HTML (kramdown GFM, auto heading ids), with links to other docs rewritten to /kb/ routes so the
   # knowledge base browses as one site.
   def render_doc(path)
-    html = Kramdown::Document.new(ROOT.join(path).read, input: "GFM", hard_wrap: false, auto_ids: true).to_html
-    rewrite_refs(html, File.dirname(path))
+    raw  = ROOT.join(path).read
+    html = Kramdown::Document.new(raw, input: "GFM", hard_wrap: false, auto_ids: true).to_html
+    rewrite_refs(html, File.dirname(path)) + sources_footer(raw)
   rescue => e
     "<p class='kb-error'>Couldn't render #{ERB::Util.html_escape(path)}: #{ERB::Util.html_escape(e.message)}</p>"
+  end
+
+  # A guide can declare the code it documents with a `<!-- sources: a.rb, b.js -->` comment. We render a freshness
+  # footer under the page: each source file with its last commit (short SHA) and date, read live from git — so a guide
+  # lagging behind its code shows it. Self-updating: nothing to hand-maintain. See docs/ui/MAINTAINING.md.
+  def sources_footer(raw)
+    m = raw.match(/<!--\s*sources:\s*(.+?)\s*-->/m)
+    return "" unless m
+    files = m[1].split(",").map(&:strip).reject(&:empty?)
+    rows = files.map do |f|
+      # Repo-relative path only — no traversal, no shell metacharacters reach git.
+      safe = f.start_with?("/") || f.include?("..") || f.match?(/[^\w.\-\/]/) ? nil : f
+      stamp =
+        if safe && Rails.root.join(safe).exist?
+          out, ok = git_last_commit(safe)
+          ok && out.present? ? out : "uncommitted"
+        else
+          "missing"
+        end
+      cls = %w[uncommitted missing].include?(stamp) ? " kb-src__stamp--warn" : ""
+      "<li><code class=\"kb-src__file\">#{ERB::Util.html_escape(f)}</code>" \
+        "<span class=\"kb-src__stamp#{cls}\">#{ERB::Util.html_escape(stamp)}</span></li>"
+    end
+    "<footer class=\"kb-src\"><div class=\"kb-src__head\">Sources — last changed</div>" \
+      "<ul class=\"kb-src__list\">#{rows.join}</ul></footer>"
+  end
+
+  # `git log -1` for one repo-relative path → "abc1234 · 2026-12-21", or [nil,false] on failure. Array args, no shell.
+  def git_last_commit(relpath)
+    out, status = Open3.capture2("git", "-C", Rails.root.to_s, "log", "-1", "--format=%h · %cd",
+                                 "--date=format:%Y-%m-%d", "--", relpath)
+    [out.strip, status.success?]
+  rescue
+    [nil, false]
   end
 
   # Rewrite relative references so the knowledge base browses as one site:
@@ -146,13 +185,32 @@ class KbController < ApplicationController
       src = img["src"]
       next if src.start_with?("http://", "https://", "data:", "/")
       rel = File.expand_path(src, File.join("/", dir)).delete_prefix("/")
-      img["src"] = "/kb/asset/#{rel}"
-      img["loading"] ||= "lazy"
-      # Wrap in a figure with the alt text as a caption when the image stands alone in its paragraph.
+      alt = img["alt"].to_s.strip
       parent = img.parent
-      if parent&.name == "p" && parent.children.reject { |n| n.text? && n.text.strip.empty? } == [img] && img["alt"].to_s.strip.present?
-        fig = "<figure class=\"kb-figure\">#{img.to_html}<figcaption>#{ERB::Util.html_escape(img['alt'])}</figcaption></figure>"
-        parent.replace(fig)
+      # The image stands alone in its own paragraph → promote it to a captioned <figure>.
+      standalone = parent&.name == "p" && parent.children.reject { |n| n.text? && n.text.strip.empty? } == [img]
+
+      if ROOT.join(rel).file?
+        img["src"] = "/kb/asset/#{rel}"
+        img["loading"] ||= "lazy"
+        if standalone && alt.present?
+          fig = "<figure class=\"kb-figure\">#{img.to_html}<figcaption>#{ERB::Util.html_escape(alt)}</figcaption></figure>"
+          parent.replace(fig)
+        end
+      else
+        # Screenshot not captured yet: render a labelled placeholder instead of a broken image, so the page
+        # stays clean. It auto-resolves to the real screenshot the moment that PNG lands in docs/**/images/.
+        caption = alt.presence || File.basename(rel, ".*").tr("-", " ")
+        placeholder = <<~HTML.strip
+          <figure class="kb-figure kb-figure--pending">
+            <div class="kb-shot-pending">
+              <span class="kb-shot-pending__tag">Screenshot pending</span>
+              <span class="kb-shot-pending__name">#{ERB::Util.html_escape(File.basename(rel))}</span>
+            </div>
+            <figcaption>#{ERB::Util.html_escape(caption)}</figcaption>
+          </figure>
+        HTML
+        (standalone ? parent : img).replace(placeholder)
       end
     end
     doc.to_html

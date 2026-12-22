@@ -18,6 +18,9 @@ html, body { margin: 0; }
 .kb__tree { display: flex; flex-direction: column; gap: 1px; }
 .kb__group { margin: 16px 10px 6px; color: var(--ink-faint); font: 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; }
 .kb__group-n { opacity: .6; }
+a.kb__group--link { display: block; text-decoration: none; }
+a.kb__group--link:hover { color: var(--ink); }
+a.kb__group--link.is-current { color: var(--yellow); }
 .kb__dgroup { display: flex; flex-direction: column; gap: 1px; }
 .kb__dgroup-head { cursor: pointer; list-style: none; user-select: none; display: flex; align-items: center; gap: 6px; }
 .kb__dgroup-head::-webkit-details-marker { display: none; }
@@ -59,6 +62,23 @@ html, body { margin: 0; }
   border-radius: 10px; background: var(--bg-raised); }
 .kb-figure figcaption { font: 13px var(--mono); color: var(--ink-faint); line-height: 1.5; text-align: center;
   padding: 0 8px; }
+/* Not-yet-captured screenshot: a labelled placeholder that reads as deliberate, not broken. */
+.kb-shot-pending { aspect-ratio: 16 / 10; border: 1px dashed var(--line); border-radius: 10px;
+  background: repeating-linear-gradient(135deg, var(--bg-raised), var(--bg-raised) 10px, transparent 10px, transparent 20px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.kb-shot-pending__tag { font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase;
+  color: #0e0f11; background: var(--yellow); padding: 3px 9px; border-radius: 999px; }
+.kb-shot-pending__name { font: 12px var(--mono); color: var(--ink-faint); }
+/* Freshness footer: the code files a guide documents, with each one's last commit. */
+.kb-src { margin: 48px 0 8px; padding-top: 20px; border-top: 1px solid var(--line); }
+.kb-src__head { font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase;
+  color: var(--ink-faint); margin-bottom: 10px; }
+.kb-src__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.kb-src__list li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 8px 16px; padding: 4px 0; }
+.kb-src__file { font: 12px var(--mono); color: var(--ink); background: none; padding: 0; }
+.kb-src__stamp { font: 12px var(--mono); color: var(--ink-faint); white-space: nowrap; }
+.kb-src__stamp--warn { color: var(--yellow); }
 .prose img { max-width: 100%; height: auto; border-radius: 8px; }
 .kb__badge { flex: none; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
   background: var(--yellow); color: #0e0f11; font: 600 11px var(--mono); display: inline-flex; align-items: center; justify-content: center; }

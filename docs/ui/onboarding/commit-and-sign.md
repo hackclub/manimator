@@ -1,0 +1,49 @@
+<!-- sources: app/javascript/controllers/story_controller.js, app/controllers/onboarding_controller.rb -->
+# Commit and sign — buddy, prize, sign, signed, proof, editor
+
+The closing phase turns an idea into a commitment: a pace you can keep, a prize to work toward, and a signed pledge — then it dissolves into the editor.
+
+## buddy
+
+∞ arrives to keep you company — "Nobody ships alone" — and asks three questions in a row, each its own beat so `◂ back` can step between them:
+
+- `askWhen()` — when you usually have time, from `Pledge::SLOTS` (*after school*, *evening*, *late night*, *weekends*).
+- `askDays()` — how many days a week (skipped for *weekends*, which is fixed at two).
+- `askMinutes()` — how long each session.
+
+From those, ∞ works out a ship date — a video takes `Pledge::HOURS_A_VIDEO`, and `shipBy()` turns your pace into a calendar date — and promises to check in at the local time of your slot. For a newcomer, ∞ first `explain()`s what "shipping" even means, once.
+
+These three share the `buddy` chapter; the choices are plain `.story__choice` buttons with `back: true`, and `questions()` is the small state machine that lets `◂ back` walk you back up the chain (weekends correctly skips the days question on the way back).
+
+## prize
+
+Σ arrives — "I add up your hours" — and ∫ draws **the one prize you're working toward**. The stage shows a logarithmic axis of hours with each prize standing at the hours it takes; the area under an `e^x` curve is literally the hours, so the first hours spread out and the big prizes stay in sight. Hovering a prize fills the area up to it (`preview`); picking one replays it an hour at a time, then pours into the prize.
+
+![The prize shelf: featured prizes plus a "more" card, over the hours curve](images/prize.png)
+
+The choices come from `prizesValue`: featured prizes as image cards (`.story__choice--card` with `hours()` as the sub-label), plus a `MORE` card — "N more · shirts, a tie, a notebook…" with a peek of three — that expands the whole shelf (`.story__choices--shelf` scrolls sideways). The opening focus is the first prize past `Pledge::MIN_HOURS_TO_SHIP` — close, and more than the minimum. A newcomer gets Hack Club's deal explained here: "you ship, we ship."
+
+## sign
+
+`askSign()` restates the whole pledge in one line — "So: '<your idea>'. <hours> on it gets you the <prize>, and at your pace that's <date>." — then springs the gesture. `trap()` drops a cage of golden bars around the entire cast (drawn on the `.story__front` canvas by `drawCage`), and the only way out is to **hold a button**.
+
+Holding is `holdToSign()`: a `.story__hold` button whose `.story__hold-fill` fills over `HOLD_MS`, bowing the cage bars apart as if someone inside is pushing, shaking as it's about to give, and flying off when it does (`breakFree`). A hold — not a click — is the deliberate, physical act of signing.
+
+![The cast is caged; holding the button opens the portal to Hack Club](images/sign-hold.png)
+
+What the hold does depends on whether you're already signed in:
+
+- **Signed in** — holding just frees everyone, and `sign()` POSTs the `Pledge` and your scene right here.
+- **Not signed in** — the way out is a **portal to Hack Club** (`throughPortal`). Before sending you off, π shows what Hack Club is (real photos, #treasure-cove prize polaroids, and exactly what signing in will ask — email, a 6-digit code, name and birthday if you're new), because most newcomers sent to Hack Club Auth never come back, and nobody should land there wondering if any of this is real. The hold (`.story__hold--hc`, in Hack Club red) opens the portal; `dive()` grows it over the screen, `signIn()` submits the sign-in form, and your answers wait in the tab for `resume()` to finish on your return.
+
+Signing in *is* signing the pledge. The pledge requires real effort before you can ship — three heartbeat hours, enforced server-side ([ADR-0052](/kb/decisions/0052-ship-gate-and-seal)) — so this gesture is the start of a real commitment, which is also why there is no ship-skipping shortcut in production.
+
+## signed, proof
+
+Back and signed, `finish()` runs: everyone cheers, confetti bursts, the top bar reveals, and "We're free, and it's official!" One last friend, **Δ**, walks on in `meetProof()`. Δ keeps your *proof* — your question and how your video gets from it to the answer, step by step — and its rail Proof tab lights with the play button's aura (`PROOF_AURA_KEY`), which the editor's Proof tab keeps until you first open it. If you brought your own idea instead of a dealt question, Δ says it has no proof for it yet.
+
+## editor — the handoff
+
+`handOff()` is the dissolve. The dialogue closes, the timeline opens to its full `data-final` height, the music fades, and every friend **hops home** into their rail slot (`goHome()` animates each actor to its slot's rect and drops it in with a blip). Then `savePoster()` snapshots the framed stage to `sessionStorage`, and `location.assign` navigates to `/editor` — a full page load, because Python needs a fresh page.
+
+Because the stage has matched the editor's canvas geometry the whole time ([ADR-0042](/kb/decisions/0042-sliding-filmstrip-shell)), the hand-over changes nothing on screen: the editor shows your poster frame until Pyodide bakes the first real one, and you're already in the editor with your scene open, your pledge signed, and seven friends in the rail.

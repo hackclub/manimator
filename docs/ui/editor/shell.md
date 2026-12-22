@@ -1,0 +1,50 @@
+<!-- sources: app/javascript/controllers/shell_controller.js, app/javascript/controllers/bottombar_controller.js, app/javascript/controllers/editor_controller.js -->
+# The shell: filmstrip, relocation, bottom bar
+
+The editor frame is a single shell shared by all five views. This page covers how it is built: the sliding "3a" filmstrip, how individual nodes move to new homes as the layout changes, and the bottom control bar that collects them on narrow screens. For what each view *is*, see [the editor overview](README.md).
+
+## The sliding filmstrip
+
+The five views are not swapped in and out — they are all present at once, laid out in a row and translated horizontally into view. `.app__stack` holds five `.app__screen` elements; each carries a fixed `--idx` (0–4), and the active one is chosen by `--active`, set from `.app[data-view]`:
+
+```
+transform: translateX(calc((var(--idx) - var(--active, 1)) * 100%));
+```
+
+So the active screen sits centred and the rest wait exactly one screen-width to either side. Changing `data-view` moves `--active`, and the whole row glides over a `.4s` ease. Only the rail is shared across views; everything else belongs to its own screen. The off-screen screens are `inert` (set in `shell#set`), so they cost nothing to the keyboard or a screen reader even though they stay in the DOM. [ADR-0042](/kb/decisions/0042-sliding-filmstrip-shell) records why a persistent filmstrip beats mount/unmount here: the code view keeps its editor, baked frames, and playback state alive while you visit docs or style.
+
+`prefers-reduced-motion` drops the slide to an instant cut (`@media (prefers-reduced-motion: reduce)`).
+
+![The home view: the filmstrip's leftmost screen, one slide left of the code view — the whole row shifts rather than swapping content.](images/filmstrip-home.png)
+
+## The code view is its own grid
+
+Within the filmstrip, `.app__screen--code` is itself a grid: code column (`--left`) beside the preview, timeline across the bottom (`--tl`). Two thin handles (`.app__split--left`, `.app__split--tl`) let you drag those borders; `editor#resizeDown` writes `--left` / `--tl` onto `.app__main`, which the code grid inherits. Sizes are clamped (`clampSize`: code 280px to all-but-320px of the preview; timeline 110px to all-but-160px) and kept as a *fraction* of the space so a timeline dragged tall on a big window isn't squeezed to nothing on a small one. A double-click or Enter resets a handle; the dividers are keyboard-operable `role="separator"`s that announce their position (`sayDivider` sets `aria-valuetext`). Typing in the code triggers "writing mode" (`app--writing`), which hands the code pane most of the width and shrinks the timeline until focus leaves.
+
+## Node relocation across layouts
+
+The shell does not duplicate controls per layout. A single DOM node is physically moved to wherever it belongs for the current screen, then moved back — [ADR-0044](/kb/decisions/0044-node-relocation-across-layouts). `bottombar_controller.js` owns this for the top-bar pieces.
+
+On `connect`, each movable element gets a **stable anchor comment** left at its home spot in the top bar, so it always returns in the right order no matter what else moved. A `dest(narrow, home)` function names the slot it belongs in for the current state:
+
+- the **scene name** (`.app__crumb--scene`) → the bottom bar's left slot when editing narrow;
+- the **sound box** (`.app__sound-box`) → the bottom bar's right when editing, the home content (`homeSound`) on home, the top bar when wide;
+- the **goal dial** (`.goal`) and **Ship button** (`.app__ship`) → the bottom bar's right when editing narrow.
+
+`relayout()` runs on a `matchMedia("(max-width: 960px)")` change and on each `shell:changed`; it appends each node to its slot target, or `anchor.after(node)` to send it home. `disconnect()` restores every node and removes the anchors, so the DOM ends exactly as it started.
+
+## The bottom bar
+
+On a wide screen the preview's controls (`.app__controls`) are a quiet row under the video — play, time, and Export — and the top bar carries the scene crumb, sound, goal dial, streak, and totals. The `--float` variant lets the controls sit in the grey gutter beside the video when there's room (`fitStage`).
+
+Narrow, there is no top bar at all (`.app__bar { display: none }`) and no "Manimator" label. Its pieces drop into the bottom control bar: scene name at the left (`.app__cbar--left`), play + time centred (`.tl__transport`), sound and the goal dial at the right (`.app__cbar--right`). Export is dropped entirely — no one exports from a phone. Every narrow screen therefore gets the same bottom bar, and the preview fits above it rather than beside it.
+
+**Ship** is the one piece that stays hidden until asked for. It's tucked off the right edge (`max-width: 0`, `opacity: 0`); tapping the goal dial calls `bottombar#toggleShip`, which adds `.app__controls--ship` and slides Ship in from the right while the bar packs to fit it. Any other interaction (`pointerdown` capture on the document, `onElsewhere`) slides it back out. This keeps the always-visible bar uncluttered while shipping stays one tap away.
+
+![Narrow editor: the bottom control bar carries the scene name, centred play/time, and the sound button plus goal dial moved down from the vanished top bar.](images/mobile-bottombar.png)
+
+![Tapping the goal dial slides the Ship button in from the right edge; the bar packs to make room.](images/mobile-ship.png)
+
+## Timeline menus dock, never float
+
+One more relocation lives in `editor_controller.js`: timeline menus never overlay the preview. Wide, a menu docks into the always-present [inspector bar](inspector/README.md) (`dockMenu`; [ADR-0043](/kb/decisions/0043-docked-inspector-bar)). Stacked, it drops down from the preview's top and the video shrinks to the room left under it (`fitStage` watches the menu's height). The shell's structural primitives — the segmented switch, the dialogs, the bars — are shared across these surfaces rather than reinvented per feature, per [ADR-0047](/kb/decisions/0047-shared-ui-primitives).

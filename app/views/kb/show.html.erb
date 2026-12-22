@@ -18,7 +18,11 @@
         </a>
       <% end %>
       <% if @tree[:guides].present? %>
-        <div class="kb__group">Interface guides</div>
+        <% if @tree[:guides_index] %>
+          <a class="kb__group kb__group--link <%= "is-current" if @tree[:guides_index] == @path %>" href="/kb/<%= @tree[:guides_index].delete_suffix('.md') %>">Interface guides</a>
+        <% else %>
+          <div class="kb__group">Interface guides</div>
+        <% end %>
         <% @tree[:guides].each do |node| %>
           <%= render "node", node: node, current: @path, open_counts: @tree[:open_counts], label: label, depth: 0 %>
         <% end %>
