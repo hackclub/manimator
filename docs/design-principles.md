@@ -115,11 +115,15 @@ opened them; menus slide past each other instead of blinking away; the playhead
 glides to where you pressed on a critically damped spring; styles cross-fade and a
 stand-in is never allowed to pop to a finished frame mid-transition; even audio
 glides rather than clicks. Position, size, opacity, and colour all ease, on the
-frame loop's own clock. The point is a product that never startles: feedback is
-immediate but calm, and layout stays still when nothing asked it to move. The one
-exception is deliberate — `prefers-reduced-motion` collapses every reveal to an
-instant appearance, and a story fast-forward skips the entrance it would otherwise
-play — so honour the instant path as carefully as the eased one.
+frame loop's own clock. This is deliberate mimicry: the interface is meant to feel
+like the thing it makes. Manim's own animations are smooth, calm, and pleasing to
+watch — shapes easing continuously from one state to the next, nothing ever cutting
+— so the editor wrapped around them moves the same way, and using the tool should
+feel like watching one of its videos. The result is a product that never startles:
+feedback is immediate but calm, and layout stays still when nothing asked it to
+move. The one exception is deliberate — `prefers-reduced-motion` collapses every
+reveal to an instant appearance, and a story fast-forward skips the entrance it
+would otherwise play — so honour the instant path as carefully as the eased one.
 → [0042](decisions/0042-sliding-filmstrip-shell.md),
 [0051](decisions/0051-frame-clock-easing-and-recorder.md),
 [0039](decisions/0039-pointer-capture-scrubbing.md),
