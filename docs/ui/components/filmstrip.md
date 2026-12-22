@@ -3,7 +3,7 @@
 
 ## What it is
 
-`app/javascript/editor/reel.js` is the **sliding-track primitive** behind the editor's shell: a strip of panes laid side by side, with exactly one in view, that *slides* between them instead of swapping in place. It is the mechanism that makes Principle 11's "views slide between side-by-side panes" literally true.
+`app/javascript/editor/reel.js` is the **sliding-track primitive** behind the editor's shell: a strip of panes laid side by side, with exactly one in view, that *slides* between them instead of swapping in place. It is the mechanism that makes the [“transition everything” principle](../../ui-ux-principles.md)'s "views slide between side-by-side panes" literally true.
 
 ```
 reel(panes, { index, onSettle, variant }) → { el, to(i, {instant}), index(), add(pane), dispose() }

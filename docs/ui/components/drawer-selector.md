@@ -5,7 +5,7 @@
 
 The **drawer selector** is the component you called out first, and it is the only one on this page that is genuinely *net-new* — specified but not yet built. ADR-0041 ("in-place object selector") describes the behaviour; no implementation of the generalised component exists yet. Today the timeline's object/type picker opens in place from the left-column object element (category label on top, types below, selection handoff), but that logic is hand-wired, not a reusable primitive.
 
-The abstraction you asked for is a **drawer**: a panel that grows in place from the element that opened it (Principle 11 — "drawers grow in place from the element that opened them"), presents a two-level choice (category → type), and hands the selection back to the opener. It should serve three shapes from one core:
+The abstraction you asked for is a **drawer**: a panel that grows in place from the element that opened it (the [“transition everything” principle](../../ui-ux-principles.md) — "drawers grow in place from the element that opened them", and the [“bias for physicality” principle](../../ui-ux-principles.md)), presents a two-level choice (category → type), and hands the selection back to the opener. It should serve three shapes from one core:
 
 1. **In-place type selector** (today's object/type picker) — opens from the object row.
 2. **Horizontal category compaction** — a row of category pills that *slides and compacts into a single pill* when one is chosen, and expands back out. This is the case that needs the [`pillThumb`](segswitch-and-pill-thumb.md) core (thumb hugging a shrinking set of cells) and the horizontal-slide of the [filmstrip](filmstrip.md).

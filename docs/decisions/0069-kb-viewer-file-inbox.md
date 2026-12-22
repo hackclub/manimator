@@ -6,7 +6,7 @@
 
 ## Context
 
-The architecture knowledge base is plain markdown under `docs/` — ADRs, `design-principles.md`,
+The architecture knowledge base is plain markdown under `docs/` — ADRs, `engineering-principles.md`, `ui-ux-principles.md`,
 `refactoring-notes.md` ([0001](0001-record-architecture-decisions.md)). It is good to write but hard to
 read: cross-links are raw `.md` paths, there is no browsable index, and there is no in-place way to
 leave feedback that an AI agent can act on. We looked at adopting a docs/wiki framework and decided

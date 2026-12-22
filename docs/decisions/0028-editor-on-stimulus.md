@@ -30,7 +30,7 @@ store.
 No build step; modules load as native ESM; server-rendered markup stays authoritative and
 Turbo-friendly. **Cost:** one enormous controller file concentrates most complexity, and all
 DOM updates are hand-written imperative code (an `el()` helper). This god-object is the top
-refactoring target — see the design-principles note and the refactoring report.
+refactoring target — see the engineering-principles note and the refactoring report.
 
 **Testing note:** the app has Minitest integration/model/job tests with OmniAuth test-mode and
 inline record creation (no fixtures), but **zero system/browser tests** — the riskiest surface

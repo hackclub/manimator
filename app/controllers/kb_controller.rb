@@ -74,7 +74,7 @@ class KbController < ApplicationController
   private
 
   def doc_tree
-    top = %w[README.md design-principles.md refactoring-notes.md].select { |f| ROOT.join(f).file? }
+    top = %w[README.md engineering-principles.md ui-ux-principles.md refactoring-notes.md].select { |f| ROOT.join(f).file? }
     decisions = Dir.glob(ROOT.join("decisions", "*.md")).map { |p| "decisions/#{File.basename(p)}" }
                    .reject { |p| p.end_with?("template.md") }.sort
     ui = ROOT.join("ui").directory? ? build_tree(ROOT.join("ui"), "ui") : nil

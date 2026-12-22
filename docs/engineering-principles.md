@@ -1,10 +1,14 @@
-# Design principles & guidelines
+# Engineering principles & guidelines
 
 These principles are not aspirations written up front — they are the throughlines
 **read back out of the decisions the codebase has already made**
 ([the ADR log](decisions/README.md)). Each links to the ADRs that evidence it.
 The guidelines at the end turn them into concrete do/don't rules for contributors,
 and fold in the lessons from the [refactoring notes](refactoring-notes.md).
+
+For how the interface should *look, move, and feel*, see the companion
+[UI/UX principles](ui-ux-principles.md). This document is about how the system is
+built; that one is about how it behaves on screen.
 
 ---
 
@@ -69,7 +73,7 @@ The audience is teenagers who may never have coded. Feedback is immediate
 (WYSIWYG preview, auto-apply with no "use it" step); interruptions are restrained
 ("no message is better than one with nothing to say", quiet hours, caps); sound is
 calm and gesture-gated. The product optimizes for *not* annoying or intimidating
-the person.
+the person. (Its on-screen expression is the subject of the [UI/UX principles](ui-ux-principles.md).)
 → [0045](decisions/0045-style-tab-two-pane-auto-apply.md),
 [0048](decisions/0048-layered-editor-sound.md),
 [0056](decisions/0056-fixed-nudge-rules.md),
@@ -107,29 +111,6 @@ module — and now in this ADR log. A non-obvious choice without a recorded reas
 is a latent trap for the next reader (human or AI).
 → [0001](decisions/0001-record-architecture-decisions.md), and the headers
 throughout `app/models` and `app/javascript/editor`.
-
-### 11. Nothing appears, moves, or changes without a transition
-On screen, state changes are animated, never cut. Views slide between side-by-side
-panes rather than swapping in place; drawers grow in place from the element that
-opened them; menus slide past each other instead of blinking away; the playhead
-glides to where you pressed on a critically damped spring; styles cross-fade and a
-stand-in is never allowed to pop to a finished frame mid-transition; even audio
-glides rather than clicks. Position, size, opacity, and colour all ease, on the
-frame loop's own clock. This is deliberate mimicry: the interface is meant to feel
-like the thing it makes. Manim's own animations are smooth, calm, and pleasing to
-watch — shapes easing continuously from one state to the next, nothing ever cutting
-— so the editor wrapped around them moves the same way, and using the tool should
-feel like watching one of its videos. The result is a product that never startles:
-feedback is immediate but calm, and layout stays still when nothing asked it to
-move. The one exception is deliberate — `prefers-reduced-motion` collapses every
-reveal to an instant appearance, and a story fast-forward skips the entrance it
-would otherwise play — so honour the instant path as carefully as the eased one.
-→ [0042](decisions/0042-sliding-filmstrip-shell.md),
-[0051](decisions/0051-frame-clock-easing-and-recorder.md),
-[0039](decisions/0039-pointer-capture-scrubbing.md),
-[0041](decisions/0041-in-place-object-selector.md),
-[0047](decisions/0047-shared-ui-primitives.md),
-[0049](decisions/0049-soundtrack-pipeline.md)
 
 ---
 
@@ -205,7 +186,7 @@ never created — it has already produced two live bugs and one broken invariant
   → [0009](decisions/0009-authored-content-in-files.md),
   [0054](decisions/0054-idea-content-pipeline.md)
 
-### Design system (CSS/views)
+### Design system (shared values)
 - **Define a shared value once.** Chrome dimensions, syntax-token palettes, slider
   recipes, dialogue components, and animation durations are each duplicated 2–4×
   today and synced by hand — the "nothing moves" onboarding→editor handoff already
@@ -213,11 +194,10 @@ never created — it has already produced two live bugs and one broken invariant
   partial. (Refactoring findings 5–7, 10, 11.)
 - **A CSS duration a JS timer depends on belongs in one place** (a `--custom-prop`
   parsed in JS, or a JS constant driving `animation-duration`). (Refactoring 11.)
-- **Animate state changes; never cut them in.** A new or changed on-screen element
-  eases in by position/size/opacity/colour rather than popping; a thing that leaves
-  eases out. And every such animation ships with a `@media (prefers-reduced-motion:
-  reduce)` instant path — the eased path is the default, the instant path is the
-  accessible fallback, and both are first-class. (Principle 11.)
+
+(For the *motion and feel* rules — animate state changes, honour the instant path,
+sound on interaction — see the [UI/UX principles](ui-ux-principles.md) and their
+guidelines.)
 
 ### Decisions & docs
 - **Add an ADR in the same PR** as any consequential architectural or design

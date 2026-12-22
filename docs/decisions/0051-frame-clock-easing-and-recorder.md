@@ -30,7 +30,7 @@ a "live" pointer from a synthetic one.
 New time-based animation must take its clock from the frame loop, not ad-hoc `now()` reads. UI
 changes to drag/scrub should be verified with a real pointer (or the recorder). This reinforces
 why the app has no reliable automated coverage of these interactions
-([ADR-0028](0028-editor-on-stimulus.md)'s testing note) — a gap the design-principles note calls
+([ADR-0028](0028-editor-on-stimulus.md)'s testing note) — a gap the engineering-principles note calls
 out.
 
 ## Evidence

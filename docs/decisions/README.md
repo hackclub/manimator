@@ -7,7 +7,8 @@ of choices already made (reconstructed from code and git history), so most are
 documented here for the first time.
 
 For the patterns that run *across* these decisions, see
-[../design-principles.md](../design-principles.md); for duplication and cleanup
+[../engineering-principles.md](../engineering-principles.md) and the companion
+[../ui-ux-principles.md](../ui-ux-principles.md); for duplication and cleanup
 work they surface, see [../refactoring-notes.md](../refactoring-notes.md).
 
 Status legend: **accepted** · **evolving** (accepted but actively changing) ·
