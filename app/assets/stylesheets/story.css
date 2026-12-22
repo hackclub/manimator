@@ -14,7 +14,10 @@
 .story[data-timeline] { --tl: var(--ed-rail); }   /* the pre-final timeline is a thin strip, the rail's width */
 .story[data-final] { --tl: var(--ed-tl); }          /* once the story's done, the full timeline height (wins over the strip) */
 @media (max-width: 1240px) { .story[data-code] { --code: var(--ed-code-narrow); } }
-@media (max-width: 760px) { .story[data-code] { --code: 0px; } }   /* code pane hidden on a phone */
+/* Code pane hidden on a phone. The JS this replaced zeroed --code at innerWidth < 760 (strict), while the pane's own
+   display:none rule below is max-width:760px (≤760); keep --code's zero at 759.98px so exactly-760 still reserves the
+   pane's width, matching the old behaviour to the pixel. */
+@media (max-width: 759.98px) { .story[data-code] { --code: 0px; } }
 /* The story is the whole screen: nothing underneath should scroll it. */
 html:has(.story), body:has(.story) { overflow: hidden; overscroll-behavior: none; }
 .story__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
