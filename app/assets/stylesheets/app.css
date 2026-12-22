@@ -7,13 +7,23 @@
    of the time (unlike a blanket user-select:none, which would make those controls' labels permanently uncopyable). */
 body.is-dragging, body.is-dragging * { -webkit-user-select: none !important; user-select: none !important; }
 
+/* The editor's chrome dimensions, single-sourced. The story onboarding (story.css, story_controller.js) arrives into
+   these exact sizes so the hand-off to /editor doesn't jump — both read these tokens, so a change here moves in step. */
+:root {
+  --ed-bar: 60px;          /* top bar height */
+  --ed-rail: 64px;         /* left rail width */
+  --ed-code: 520px;        /* code pane width (wide) */
+  --ed-code-narrow: 420px; /* code pane width (≤1240px) */
+  --ed-tl: 250px;          /* timeline height */
+}
+
 .app {
   --ink-ghost: #4b5058;
   --panel: #16181b;
-  --rail: 64px;
-  --left: 520px;
-  --bar: 60px;
-  --tl: 250px;
+  --rail: var(--ed-rail);
+  --left: var(--ed-code);
+  --bar: var(--ed-bar);
+  --tl: var(--ed-tl);
   position: fixed; inset: 0; display: flex; flex-direction: column;
   background: var(--bg); color: var(--ink); font-family: var(--serif);
 }
@@ -114,7 +124,7 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 @media (min-width: 961px) {
   .app__screen--code { transition: transform .4s cubic-bezier(.4, 0, .2, 1), grid-template-columns .3s ease, grid-template-rows .3s ease; }
   @media (prefers-reduced-motion: reduce) { .app__screen--code { transition: none; } }
-  .app--writing { --left: clamp(520px, 58vw, 960px); --tl: 150px; }
+  .app--writing { --left: clamp(var(--ed-code), 58vw, 960px); --tl: 150px; }
 }
 /* Resize handles: thin strips on the borders between the panes (editor_controller resizeDown). A drag sets --left or
    --tl on .app__main, inherited by the code grid, which then outranks writing mode's sizes until a double-click
@@ -1133,7 +1143,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 
 /* Narrower screens: a smaller code column, then everything stacked */
 @media (max-width: 1240px) {
-  .app { --left: 420px; }
+  .app { --left: var(--ed-code-narrow); }
   .resume { grid-template-columns: minmax(0, 1fr) 320px; }
   .home { grid-template-columns: minmax(0, 1fr) 320px; }
 }

@@ -340,11 +340,9 @@ export default class extends Controller {
 
   // Each piece of the editor is a CSS variable the others lay out around; the stage's frame follows in frame().
   layout() {
-    const narrow = innerWidth < 760, s = this.show, st = this.element.style
-    st.setProperty("--bar", s.bar ? "60px" : "0px")
-    st.setProperty("--rail", s.rail ? "64px" : "0px")
-    st.setProperty("--code", s.code && !narrow ? (innerWidth <= 1240 ? "420px" : "520px") : "0px")
-    st.setProperty("--tl", this.final ? "250px" : s.timeline ? "64px" : "0px")
+    const s = this.show
+    // The chrome sizes (--bar/--rail/--code/--tl) are driven from these data-attributes in story.css, off the shared
+    // --ed-* tokens, so the story's pieces match the editor's exactly. We only toggle the attributes here.
     for (const part of ["bar", "rail", "code", "timeline", "dialog"]) this.element.toggleAttribute(`data-${part}`, s[part])
     this.element.toggleAttribute("data-frame", s.frame)
     this.element.toggleAttribute("data-final", !!this.final)
