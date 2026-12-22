@@ -36,6 +36,9 @@ class Pledge < ApplicationRecord
   validates :days_per_week, inclusion: { in: DAYS }
   validates :session_minutes, inclusion: { in: SESSIONS.keys }
 
+  # Weekends are two days, so a weekends pledge is capped at two sessions a week whatever was posted. Here, not in the
+  # controller, so every create path keeps the rule and ship_by (below) is computed from the capped value.
+  before_validation :weekends_are_two_days
   before_validation :set_ship_by, on: :create
 
   # The day this many hours are done at a pace: a session of session_minutes on days_per_week days a week, the first
@@ -53,6 +56,10 @@ class Pledge < ApplicationRecord
   end
 
   private
+    def weekends_are_two_days
+      self.days_per_week = 2 if build_time == "weekends"
+    end
+
     # From the prize's hours and the schedule they picked, counted from today where they are.
     def set_ship_by
       return unless DAYS.include?(days_per_week) && SESSIONS.key?(session_minutes)

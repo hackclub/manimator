@@ -52,6 +52,16 @@ class PledgeTest < ActiveSupport::TestCase
     end
   end
 
+  test "a weekends pledge is capped at two days a week whatever was posted, and ship-by follows" do
+    travel_to Time.utc(2026, 12, 1) do
+      weekends = pledge(build_time: "weekends", days_per_week: 5, session_minutes: 60, prize: "hoodie", timezone: "UTC")
+      weekends.save!
+      assert_equal 2, weekends.days_per_week
+      # 10 sessions at 2 a week — the same as an explicit 2-day pledge, not the posted 5.
+      assert_equal Date.new(2026, 12, 1) + 35, weekends.ship_by
+    end
+  end
+
   test "only the choices the page offers" do
     assert_not pledge(for_whom: "my cat").valid?
     assert_not pledge(build_time: "3am").valid?
