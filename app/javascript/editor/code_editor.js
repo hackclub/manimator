@@ -2164,7 +2164,7 @@ export function createEditor(parent, doc, hooks) {
       const end = value?.to, methods = []
       while (value?.name === "CallExpression") {
         const head = value.firstChild, args = value.getChild("ArgList")
-        if (head?.name === "VariableName" && args) return { fn: state.sliceDoc(head.from, head.to), args: argListOf(state, args), methods: methods.reverse(), end }
+        if (head?.name === "VariableName" && args) return { fn: state.sliceDoc(head.from, head.to), args: argListOf(state, args), methods: methods.reverse(), end, base: { from: value.from, to: value.to } }
         if (head?.name === "MemberExpression" && args) {
           const prop = head.getChild("PropertyName")
           methods.push({ name: prop ? state.sliceDoc(prop.from, prop.to) : "", args: argListOf(state, args), from: head.firstChild.to, to: value.to })
