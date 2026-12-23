@@ -2960,10 +2960,11 @@ export default class extends Controller {
   commitEditType(item) {
     const p = this.picking
     if (!p || p.committing) return
+    const keep = INSERT_ARGS[p.category] ?? [] // (read now: closing the drawer forgets its category)
     const edit = () => {
       const { lead } = p.menu, made = this.editor?.madeAt(lead.line, lead.name), kept = {}
       if (!made?.base || made.fn === item[2].match(/^\s*([A-Za-z_]\w*)/)?.[1]) return false
-      for (const a of made.args.items) if (a.name && INSERT_ARGS[p.category]?.includes(a.name)) kept[a.name] = a.text
+      for (const a of made.args.items) if (a.name && keep.includes(a.name)) kept[a.name] = a.text
       this.editor.change({ from: made.base.from, to: made.base.to, insert: this.typeCode(item, kept) })
       this.timelineDirty = true
       return true

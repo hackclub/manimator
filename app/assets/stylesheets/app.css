@@ -634,8 +634,9 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .segswitch--tl { align-self: center; flex: none; height: 20px; box-sizing: border-box; background: var(--pill); box-shadow: var(--pill-line); padding: 2px; }
 .segswitch--tl .segswitch-thumb { top: 2px; bottom: 2px;
   background: color-mix(in srgb, var(--blue) 22%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 60%, transparent); }
-.segswitch--tl .segswitch-opt { min-width: 48px; padding: 2px 12px; }
-.segswitch--tl .segswitch-opt.is-on { color: var(--ink); cursor: default; }
+.app .segswitch--tl .segswitch-opt { min-width: 48px; padding: 2px 12px; color: var(--ink-muted); font: 12px/1 var(--mono); }
+.app .segswitch--tl .segswitch-opt:hover { color: #fff; }
+.app .segswitch--tl .segswitch-opt.is-on { color: var(--blue); cursor: default; }
 /* The add menu's choices, each group one switch (editor_controller choiceTo): a long pill, a thumb sliding in it to the one
    picked. Muted where it starts (default), blue and glowing once picked (on) */
 .tl__menu-group { flex: none; display: flex; align-items: center; gap: 7px; }
@@ -703,13 +704,13 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   .tl__inspector, .tl__menu { min-height: 44px; }
   .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__name-input), .tl__menu-chip, .tl__arg, .segswitch--tl { height: 36px; padding: 0 14px; font-size: 14px; }
   .segswitch--tl { padding: 2px; }
-  .segswitch--tl .segswitch-opt { padding: 9px 14px; font-size: 14px; }
+  .app .segswitch--tl .segswitch-opt { padding: 9px 14px; font-size: 14px; }
   .tl__menu-chip-x { width: 30px; height: 30px; }
   .tl__menu-chip { padding-right: 3px; }
   .tl__menu-chip--fixed { padding-right: 14px; }
   .tl__arg-x.tl__menu-chip-x { margin-right: -11px; }
   .tl__arg-val { gap: 2px; }
-  .tl__arg-num { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; box-sizing: border-box; padding: 0 6px; }
+  .tl__arg-num { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; box-sizing: border-box; padding: 0 6px; border: 0; text-decoration: underline dotted; text-underline-offset: 4px; }
   .tl__arg .tl__arg-input { height: 30px; font-size: 14px; } /* over .tl__arg-input's own, further down */
 }
 .scrubbing-value, .scrubbing-value * { cursor: ew-resize !important; }
@@ -1317,8 +1318,10 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   .app--error-open .app__stage { max-height: calc((100% - 34px) / 6); } /* 34px: the tabs */
   /* The inspector's words and buttons on a line of their own, under what the row is and its choices */
   .tl__menu { flex-wrap: wrap; gap: 6px 8px; padding-right: 14px; padding-block: 4px; }
-  .tl__menu-title { flex: 1 0 100%; }
-  .tl__menu-words, .tl__menu--edit .tl__menu-words { display: block; flex: 1; min-width: 0; max-width: none; }
+  .tl__menu-title { flex: 1 1 100%; min-width: 0; }
+  .tl__menu-words, .tl__menu--edit .tl__menu-words { /* (two lines of it, if it takes them) */
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; flex: 1; min-width: 0; max-width: none; white-space: normal;
+  }
   .app__left { border-right: 0; border-bottom: 1px solid var(--line); }
   /* Stacked, the timeline sits between the code and the preview, so the clips are right under what you're editing */
   /* The preview is just the video, edge to edge: as tall as the width makes it, up to a third of the height */
