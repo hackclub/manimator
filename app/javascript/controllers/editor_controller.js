@@ -165,6 +165,8 @@ const DRAWER_EASE_CLOSE = "cubic-bezier(.64, 0, .78, .39)"
 const REVEAL_OPEN_MS = 400
 const REVEAL_CLOSE_MS = 340
 
+const TAP_PX = 10 // a finger that's moved less than this has tapped, not dragged
+
 // Min gap kept between the type-selector drawer (or the overflowing category row) and the screen edge — used both to
 // left-align the row when it's wider than the viewport and to decide/size the scroll that brings an opening drawer on screen.
 const PICK_EDGE = 16
@@ -1886,7 +1888,7 @@ export default class extends Controller {
     const r = ran()
     if (r) this.glideTo(r.start)
     this.dirty = true
-    this.dock.show("make", ev => { if (this.pressedAway(ev, ".tl__rulerbox, .tl__group-tab")) this.closeMakeMenu() })
+    this.dock.show("make", ev => this.pressedAway(ev, ".tl__rulerbox, .tl__group-tab", () => this.closeMakeMenu()))
     this.cascadeGroup(line, index)
   }
 
@@ -2316,7 +2318,7 @@ export default class extends Controller {
     if (gap) this.glideTo(Math.max(0, gap.after.at - 1))
     // (a press on the lanes is pickSpot's, read with the gap still open: a row's cell in it picks that row for the new
     // play, one past it what's drawn there, anything else closes the bar)
-    this.dock.show("insert", ev => { if (this.pressedAway(ev, ".tl__rulerbox") && ev.target !== anchorEl && !(ev.target.closest?.(".tl__lanes") && !ev.target.closest(".clip"))) this.closeInsertMenu() })
+    this.dock.show("insert", ev => { if (ev.target !== anchorEl && !(ev.target.closest?.(".tl__lanes") && !ev.target.closest(".clip"))) this.pressedAway(ev, ".tl__rulerbox", () => this.closeInsertMenu()) })
   }
 
   closeInsertMenu(instant = false) {
@@ -2498,9 +2500,38 @@ export default class extends Controller {
       if (!p || p.committing) return
       if (p.rowEl?.contains(ev.target) || p.laneRow?.contains(ev.target) || ev.target === p.anchor) return
       if (p.catsel?.contains(ev.target)) return // (the drawer's in it)
-      this.dismissPicking()
+      this.unlessScrolling(ev, () => { if (this.picking === p) this.dismissPicking() }, (dx, dy) => {
+        if (dy) this.userScrolledRows()
+        this.scrollTimelineBy(dx, dy)
+      })
     }
     document.addEventListener("pointerdown", this.pickingOutside, true)
+  }
+
+  // A press that puts something away, unless it's how you scroll the timeline: on a scrollbar, or a finger on the rows, which
+  // is a press only once it's let go where it landed. drag: for a finger moving that the browser isn't scrolling by itself
+  // (up and down while the category selector's open: app.css .app--picking).
+  unlessScrolling(ev, away, drag = null) {
+    if (ev.target.closest?.(".tl__scroll")) return
+    if (ev.pointerType !== "touch" || !this.tlBodyTarget.contains(ev.target)) return away()
+    // (not stacked, a finger on the track scrubs, as the mouse does; on a clip's handle it retimes)
+    if (ev.target.closest(this.stacked ? ".clip__handle" : ".tl__track")) return away()
+    let { clientX: x, clientY: y } = ev, moved = false
+    const on = e => {
+      if (e.pointerId !== ev.pointerId) return
+      if (e.type === "pointermove") {
+        if (!moved && Math.hypot(e.clientX - ev.clientX, e.clientY - ev.clientY) < TAP_PX) return
+        moved = true
+        if (drag && this.stacked) drag(x - e.clientX, y - e.clientY)
+        x = e.clientX
+        y = e.clientY
+        return
+      }
+      for (const t of types) window.removeEventListener(t, on, true)
+      if (e.type === "pointerup" && !moved) away() // (cancelled: the browser took it to scroll with)
+    }
+    const types = ["pointermove", "pointerup", "pointercancel"]
+    for (const t of types) window.addEventListener(t, on, true)
   }
 
   // Click-out dismissal. Changing a thing's type: nothing's changed, and the inspector goes as it would have without the
@@ -3764,7 +3795,7 @@ export default class extends Controller {
     this.keepLaneInView(n)
     // A press anywhere else closes it, but not one on the lanes: that picks the spot (and the menu follows it) or a clip
     // (and what it would add goes with it: nothing picked, nothing added)
-    this.dock.show("add", ev => { if (this.pressedAway(ev, ".tl__lanes, .tl__rulerbox")) this.clearPick() })
+    this.dock.show("add", ev => this.pressedAway(ev, ".tl__lanes, .tl__rulerbox", () => this.clearPick()))
     // Renamed while it's open: every choice writes the name it has by then, and what says it now says the new one. The
     // choices themselves stay: pressing one is what ended the typing, often, and its click is still to come.
     menu.renamed = to => {
@@ -4257,7 +4288,7 @@ export default class extends Controller {
     this.dockMenu(menu, () => this.closeEditMenu(), { at: "under", name: clip.lane }, { enter })
     this.loopEdited()
     this.keepLaneInView(clip.lane)
-    this.dock.show("edit", ev => { if (this.pressedAway(ev, ".tl__lanes, .tl__rulerbox")) this.closeEditMenu() })
+    this.dock.show("edit", ev => this.pressedAway(ev, ".tl__lanes, .tl__rulerbox", () => this.closeEditMenu()))
     return menu
   }
 
@@ -4738,7 +4769,7 @@ export default class extends Controller {
     this.dockMenu(menu, () => this.closeMakeMenu(), { at: addLine != null ? "under" : "over", name }, { enter })
     this.keepLaneInView(name)
     // A press anywhere else closes it, but not one on the labels (another row's opens it there), the lanes or the ruler
-    this.dock.show("make", ev => { if (this.pressedAway(ev, ".tl__names, .tl__lanes, .tl__rulerbox")) this.closeMakeMenu() })
+    this.dock.show("make", ev => this.pressedAway(ev, ".tl__names, .tl__lanes, .tl__rulerbox", () => this.closeMakeMenu()))
     return menu
   }
 
@@ -4863,7 +4894,7 @@ export default class extends Controller {
     this.glideTo(this.store.sections[section()]?.start ?? this.frame)
     this.dirty = true
     // A press anywhere else closes it, but not one on the plays bar (another block there opens its own)
-    this.dock.show("make", ev => { if (this.pressedAway(ev, ".tl__rulerbox")) this.closeMakeMenu() })
+    this.dock.show("make", ev => this.pressedAway(ev, ".tl__rulerbox", () => this.closeMakeMenu()))
   }
 
   closeMakeMenu(instant = false) {
@@ -5449,8 +5480,10 @@ export default class extends Controller {
   // A press that lets go of what's open: not on the inspector (or the category selector on it), nor on what's given
   // (besides), whose presses go on from it. Nor on a + between the labels: its click closes this and opens its own, and the
   // rows moving under the press would take the + from under the pointer. The category selector up, its own way out has it (armPickingOutside).
-  pressedAway(ev, besides) {
-    return !this.picking && !ev.target.closest?.(`.tl__inspector, .tl__catsel, .tl__gap, ${besides}`)
+  pressedAway(ev, besides, close) {
+    if (this.picking || ev.target.closest?.(`.tl__inspector, .tl__catsel, .tl__gap, ${besides}`)) return
+    const { menu } = this.band.now ?? {}
+    this.unlessScrolling(ev, () => { if (this.band.now?.menu === menu) close() })
   }
 
   // Where the inspector's row is now, and the part of the page its rows show in (InspectorBand's rect). Null: that row

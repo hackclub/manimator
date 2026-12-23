@@ -69,7 +69,7 @@ Press something else while it's open and the inspector goes there:
   (`InspectorBand.swap`, `noteAnchor`);
 - **another place**: the old one leaves the way it came as the new one comes in.
 
-Done, Escape, or a press on anything bare closes it. Escape goes back to what opened it, or to the row's label if
+Done, Escape, or a press on anything bare closes it (a finger scrolling the rows doesn't: `unlessScrolling`). Escape goes back to what opened it, or to the row's label if
 that's gone, so the keyboard keeps its place. Tab past either end of the inspector goes there too, and leaves it open.
 Going to another view closes it at once, and so does its row going from the code (`closeRowless`).
 

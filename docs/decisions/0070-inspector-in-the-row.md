@@ -55,6 +55,11 @@ inspector carries the same type and name. A covered label focused with Tab light
   scrubbed would otherwise slide away.
 - *Touch:* the type's name always shows where nothing can hover. The row is no taller: each pill takes a finger over the
   row's whole height. A swipe on a property's name scrolls the timeline; only its number scrubs.
+- *A finger scrolling the timeline* closes neither the inspector nor the category selector. A press outside closes them, but a
+  finger on the rows is only a press once it lifts where it landed; one that travels is scrolling (`unlessScrolling`). The
+  scrollbars never close them. (Any touch used to; the maintainer, on a phone, asked for this.) With the selector open the
+  rows scroll up and down only as far as keeps it in view, so there the editor does that scrolling, not the browser: it has no
+  momentum.
 - *A row near an edge:* opening scrolls the timeline until the row and the inspector are both in view. Scrolled away after that,
   the inspector goes with its row, cut off at the edge as the row is.
 - *A row nothing names* (a copy made inside an animation) has no name or type to edit. Its label opens its first animation.

@@ -52,6 +52,9 @@ scrub. So on touch, over the lanes, `scrub()` treats only a **tap** (a press tha
 travel) as moving the playhead and picking what's under it; a travelling finger scrolls.
 Over the **ruler**, a finger scrubs exactly as the mouse does.
 
+What's open over the rows (the inspector, the category selector) goes by the same rule: a tap outside
+it closes it, a finger scrolling the rows doesn't (`unlessScrolling`).
+
 ## Press glides, drag tracks
 
 Scrubbing distinguishes a **press** from a **drag**:

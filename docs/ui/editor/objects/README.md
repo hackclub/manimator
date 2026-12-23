@@ -160,5 +160,5 @@ are the main hazard. `beginCommit` locks out further interaction for the commit'
 `flushTypeselClose()` runs any pending deferred close before a pill is reused (so a stale timer can't collapse a reopened drawer);
 opening a category while another drawer is open animates the old one shut rather than
 tearing it down instantly; and a press anywhere outside the row, its "+", the catsel
-or the drawer dismisses the whole selector (`dismissPicking`), the inspector it was on going with it. The ADR flags this choreography as **evolving** —
+or the drawer dismisses the whole selector (`dismissPicking`), the inspector it was on going with it. A finger scrolling the rows isn't such a press; a tap on them is (`unlessScrolling`). The ADR flags this choreography as **evolving** —
 [ADR-0041](/kb/decisions/0041-in-place-object-selector).

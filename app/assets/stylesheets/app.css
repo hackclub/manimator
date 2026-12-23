@@ -1320,6 +1320,9 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   .tl__frame { --names: 84px; }
   .tl__names { padding-left: 14px; }
   .tl__track { touch-action: pan-x pan-y; }
+  /* (the category selector up: the rows go only as far as keeps it in view, so up and down is the editor's: unlessScrolling) */
+  .app--picking :is(.tl__body, .tl__track) { touch-action: pan-x; }
+  .app--picking .clip__handle { pointer-events: none; } /* (a finger landing on one scrolls too) */
   .home { position: static; padding: 20px 16px; gap: 20px; grid-template-columns: 1fr; }
   .home__title { font-size: 32px; }
   .home__top { flex-wrap: wrap; }
