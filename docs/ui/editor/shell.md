@@ -38,7 +38,7 @@ On a wide screen the preview's controls (`.app__controls`) are a quiet row under
 
 Narrow, there is no top bar at all (`.app__bar { display: none }`) and no "Manimator" label. Its pieces drop into the bottom control bar: sound at the left (`.app__cbar--left`), play + time centred (`.tl__transport`), the goal dial at the right (`.app__cbar--right`). The scene's name isn't shown. Export is dropped entirely — no one exports from a phone. Every narrow screen therefore gets the same bottom bar, and the preview fits above it rather than beside it.
 
-**Ship** is the one piece that stays hidden until asked for. It's tucked off the right edge (`max-width: 0`, `opacity: 0`); tapping the goal dial calls `bottombar#toggleShip`, which adds `.app__controls--ship` and slides Ship in from the right while the bar packs to fit it. Any other interaction (`pointerdown` capture on the document, `onElsewhere`) slides it back out. This keeps the always-visible bar uncluttered while shipping stays one tap away.
+**Ship** is the one piece that stays hidden until asked for. It's tucked off the right edge (`max-width: 0`, `opacity: 0`); tapping the goal dial calls `bottombar#toggleShip`, which adds `.app__controls--ship` and slides Ship in from the right while the bar packs to fit it, its label always whole (on a phone the video's length goes while it's out, and on the narrowest the time too). Any other interaction (`pointerdown` capture on the document, `onElsewhere`) slides it back out. This keeps the always-visible bar uncluttered while shipping stays one tap away.
 
 ![Narrow editor: the bottom control bar carries the sound button, centred play/time, and the goal dial, moved down from the vanished top bar.](images/mobile-bottombar.png)
 

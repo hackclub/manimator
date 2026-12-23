@@ -1278,7 +1278,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 
   /* The bottom control bar, filled out: sound at the left, play/time centred, the progress dial at the right
      (and Ship, which slides in from the right edge when the dial is tapped). */
-  .app:not([data-view="home"]) .app__cbar { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .app:not([data-view="home"]) .app__cbar { display: flex; align-items: center; gap: 8px; min-width: max-content; } /* (never less than what's in it: the other side gives way) */
   .app:not([data-view="home"]) .app__cbar--left { flex: 1 1 0; justify-content: flex-start; }
   .app:not([data-view="home"]) .app__cbar--right { flex: 1 1 0; justify-content: flex-end; }
   .app:not([data-view="home"]) .app__controls > .tl__transport { flex: 0 0 auto; } /* stays centred between the two even sides */
@@ -1293,9 +1293,15 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
     transition: max-width .3s cubic-bezier(.2, .7, .2, 1), opacity .25s ease, transform .3s ease, padding .3s ease, margin .3s ease;
   }
   .app__controls--ship .app__cbar--right .app__ship {
-    max-width: 120px; padding: 0 10px; margin-left: 8px; opacity: 1; transform: none; pointer-events: auto;
+    max-width: 200px; padding: 0 10px; opacity: 1; /* (past its longest, "Ship · 2h 59m to go": never cut short) */ transform: none; pointer-events: auto;
   }
-  @media (prefers-reduced-motion: reduce) { .app__controls .app__cbar--right .app__ship { transition: none; } }
+  /* Its room on a phone: the video's length goes while it's out, and on the narrowest the time with it */
+  .app__controls .tl__time, .app__controls .tl__wide { overflow: hidden; transition: max-width .3s cubic-bezier(.2, .7, .2, 1), opacity .25s ease, margin .3s ease; }
+  .app__controls .tl__time { max-width: 24ch; }
+  .app__controls .tl__wide { display: inline-block; vertical-align: bottom; white-space: pre; max-width: 12ch; }
+  @media (max-width: 520px) { .app__controls--ship .tl__wide { max-width: 0; opacity: 0; } }
+  @media (max-width: 350px) { .app__controls--ship .tl__time { max-width: 0; margin-left: -8px; opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .app__controls :is(.tl__time, .tl__wide), .app__controls .app__cbar--right .app__ship { transition: none; } }
 
   /* Goal and sound, sized to sit in the 38px bar: a small dial, no goal text, and the start bubble opens upward */
   .app__cbar .goal { gap: 0; }
