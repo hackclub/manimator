@@ -665,7 +665,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* An existing animation's, or a thing's: the sentence about it is its values' tooltip, shown only when it warns (a delete
    that would break a line) */
 .tl__menu--edit .tl__menu-words { display: none; }
-.tl__menu--edit.tl__menu--warn .tl__menu-words { display: block; color: color-mix(in srgb, var(--red) 55%, var(--bg)); font-weight: 600; }
+.tl__menu--edit.tl__menu--warn .tl__menu-words { display: block; max-width: none; color: color-mix(in srgb, var(--red) 55%, var(--bg)); font-weight: 600; }
 /* The steps: what's chosen (each a pill with an x), then the next step's choices, which fade out and in */
 .tl__menu-trail { flex: none; display: flex; align-items: center; gap: 6px; }
 .tl__menu-trail:empty { display: none; }
@@ -1322,6 +1322,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   .tl__menu-words, .tl__menu--edit .tl__menu-words { /* (two lines of it, if it takes them) */
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; flex: 1; min-width: 0; max-width: none; white-space: normal;
   }
+  .tl__menu--edit.tl__menu--warn .tl__menu-words { display: block; } /* (a refusal is read whole: it says what to do) */
   .app__left { border-right: 0; border-bottom: 1px solid var(--line); }
   /* Stacked, the timeline sits between the code and the preview, so the clips are right under what you're editing */
   /* The preview is just the video, edge to edge: as tall as the width makes it, up to a third of the height */

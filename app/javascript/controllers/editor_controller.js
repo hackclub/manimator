@@ -1459,7 +1459,7 @@ export default class extends Controller {
 
   // A row's label: its type's icon and its name, one button behind the lanes that opens the inspector on the row
   // (nameClick). A thing no variable holds (a copy TransformFromCopy makes) has no name to rename or animate, nor an
-  // icon: its name in italic, and a click shows its line.
+  // icon: its name in italic, and a click opens the inspector on its first animation, all there is of it to change.
   nameButton({ name, line, unnamed, clips }) {
     const b = el("button", `tl__name${unnamed ? " tl__name--unnamed" : ""}`)
     const fn = unnamed ? null : this.madeOf({ name, line })?.fn
@@ -1472,7 +1472,7 @@ export default class extends Controller {
       b.classList.add("tl__name--unseen")
       b.title = `${name} · line ${line}. Made, but nothing puts it on screen: animate it in with the + in its row, or self.add(${name}).`
     }
-    b.dataset.action = `${unnamed ? "editor#pickLine" : "editor#nameClick"} pointerenter->editor#nameHover pointerleave->editor#nameUnhover`
+    b.dataset.action = `editor#nameClick pointerenter->editor#nameHover pointerleave->editor#nameUnhover`
     // (a band of folded rows now: clicked, every row shows, not this row picked: openStrip)
     b.addEventListener("click", e => { if (this.openStrip(b)) { e.stopImmediatePropagation(); e.preventDefault() } }, true)
     b.dataset.editorLineParam = line
@@ -5285,7 +5285,7 @@ export default class extends Controller {
     menu.addEventListener("keydown", e => {
       menu.pointer = "key"
       // (←/→ walk them all, values too, in the order they sit; ↑/↓ on a value change it, so there they don't walk)
-      const items = [...menu.querySelectorAll(".tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-chip-x, .tl__arg-num, .tl__arg-code[tabindex], .tl__menu-delete, .tl__menu-confirm:not([hidden])")]
+      const items = [...menu.querySelectorAll(".tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-chip-x, .tl__arg-num, .tl__arg-code[tabindex], .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm:not([hidden])")]
         .filter(x => x.offsetParent)
       const i = items.indexOf(document.activeElement)
       const step = { ArrowDown: 1, ArrowUp: -1, ArrowRight: 1, ArrowLeft: -1 }[e.key]
@@ -5294,8 +5294,9 @@ export default class extends Controller {
         sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
         close()
         // (unless the close put focus somewhere itself; the bar, fading, may still hold it)
-        const now = document.activeElement, back = menu.opener ?? opener
-        if (back?.isConnected && !back.closest(".tl__menu") && (!now || now === document.body || menu.contains(now))) back.focus({ preventScroll: true })
+        // (opened by a press that focused nothing, a clip's, or on a clip drawn again since: its row's label)
+        const now = document.activeElement, back = [menu.opener, opener, this.labelOf(menu.lead?.name)].find(x => x?.isConnected)
+        if (back && !back.closest(".tl__menu") && (!now || now === document.body || menu.contains(now))) back.focus({ preventScroll: true })
       } else if (e.key === "Enter" && menu.commit && !e.target.closest("button")) { e.preventDefault(); menu.commit() }
       else if (step) { e.preventDefault(); items[i < 0 ? 0 : Math.min(items.length - 1, Math.max(0, i + step))]?.focus() }
     })
@@ -5315,6 +5316,33 @@ export default class extends Controller {
     const was = this.band.now?.menu.pressX
     this.band.show(menu, anchor, { enter, toward: was != null && menu.pressX != null ? Math.sign(menu.pressX - was) : 0 })
     menu.focus({ preventScroll: true }) // the arrow keys reach it; nothing's previewed until a choice is pointed at
+    this.seeBand()
+  }
+
+  // The row the inspector's on (and the inspector under it) brought into view, up or down, if it's past an edge: over the
+  // edge, the inspector would cover the very thing it's about. Worked out each frame, as rows are still making room.
+  // Sideways is left alone, or to a glide already going there (glideTimeline), which this only gives its height.
+  seeBand() {
+    const menu = this.band.now?.menu, body = this.tlBodyTarget
+    const past = () => { // how far to scroll
+      const { anchor, el: band } = this.band.now, r = anchor.name && this.bandRect(anchor)
+      if (!r?.row) return 0
+      const room = anchor.at === "under" ? 4 + band.offsetHeight : 0
+      return Math.min(r.row.top - r.view.top, Math.max(0, r.row.bottom + room - r.view.bottom))
+    }
+    const ms = still() ? 0 : 340, t0 = performance.now(), from = body.scrollTop
+    const step = () => {
+      if (this.band.now?.menu !== menu || !this.element.isConnected) return
+      const by = past(), t = ms ? Math.min(1, (performance.now() - t0) / ms) : 1
+      if (Math.abs(by) >= 1) {
+        const to = body.scrollTop + by, e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
+        this.laneTween = null
+        if (this.tlGlide) this.tlGlide.top = to
+        else body.scrollTop = t < 1 ? from + (to - from) * e : to
+      }
+      if (t < 1) requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
   }
 
   // A press that lets go of what's open: not on the inspector (or the category selector on it), nor on what's given
@@ -5671,11 +5699,18 @@ export default class extends Controller {
   // A row's label pressed: the inspector slides in over the row, with what it's made with (and where it starts) after its
   // type and its name
   nameClick(e) {
-    const { line, name } = e.params, voice = this.voice(e.currentTarget)
+    const { line, name } = e.params, voice = this.voice(e.currentTarget), label = e.currentTarget
+    if (label.classList.contains("tl__name--unnamed")) {
+      const first = this.clipEls?.filter(c => c.lane === name && c.line === line).sort((x, y) => x.start - y.start)[0]
+      this.pickLine({ params: { line } })
+      if (first) this.pickSound(first.el, () => this.openEditMenu(first))
+      if (this.editMenu) this.editMenu.opener = label
+      return
+    }
     if (this.pickedLane === name) return this.makeMenu.focus({ preventScroll: true })
     this.pickLine({ params: { line } })
     this.openMakeMenu(name, line)
-    this.makeMenu.opener = e.currentTarget // (picking the row put the cursor in the code: Esc comes back here, not there)
+    this.makeMenu.opener = label // (picking the row put the cursor in the code: Esc comes back here, not there)
     sound("whisper", s => s.tick(voice.step, voice.pan), { key: "pick", gap: 150 })
     this.dirty = true
   }
@@ -6676,12 +6711,12 @@ export default class extends Controller {
     }
     const t0 = performance.now(), ms = 340
     const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
-    const glide = this.tlGlide = { raf: 0 }
+    const glide = this.tlGlide = { raf: 0, top } // (top: moved by seeBand, making sure of the inspector's row)
     const step = () => {
       if (this.tlGlide !== glide) return
       const t = Math.min(1, (performance.now() - t0) / ms), e = ease(t)
       this.scrollTimelineTo(from.left + (left - from.left) * e)
-      body.scrollTop = from.top + (top - from.top) * e
+      body.scrollTop = from.top + (glide.top - from.top) * e
       if (t < 1) glide.raf = requestAnimationFrame(step)
       else { this.tlGlide = null; done?.() }
     }
@@ -8059,9 +8094,11 @@ export default class extends Controller {
 
   viewChanged({ detail: { view } }) {
     this.view = view
-    this.closeInsertMenu()
-    this.closeAddMenu() // the timeline's add menu belongs to the code view
-    this.closeEditMenu()
+    // The inspector belongs to the code view's timeline: it goes with it, at once (there's nothing left to slide over)
+    this.closeInsertMenu(true)
+    this.closeAddMenu(true)
+    this.closeEditMenu(true)
+    this.closeMakeMenu(true)
     if (view === "code") requestAnimationFrame(() => this.placePluses()) // laid out again now the timeline shows
     if (view === "proof") this.endProofAura()
     // Home hides the video: it stops there, so going back into the scene doesn't find it playing on by itself
