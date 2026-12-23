@@ -75,7 +75,7 @@ const FOLD_RAMP_PX = 160 // a row folds over this far, its nearest thing going p
 // What a press does something on: a press anywhere else lets go of what's selected in the timeline (deselectOnPress)
 const PRESSABLE = "button, a[href], input, select, textarea, summary, label, [contenteditable=true], [role=button], " +
   "[role=slider], [role=checkbox], [role=menu], [role=dialog], [role=listbox], [role=option], canvas, video, " +
-  ".clip, .tl__lanes, .tl__rulerbox, .tl__name, .tl__inspector, .tl__catsel, .app__split, .app__error, .tl__ghost, .tl__scroll"
+  ".clip, .tl__lanes, .tl__strip, .tl__name, .tl__inspector, .tl__catsel, .app__split, .app__error, .tl__ghost, .tl__scroll"
 // Scrolling the timeline sideways pushes the playhead along (pushBy, pushShare): all of the scroll within PUSH_FULL of
 // the edge it's heading for (a share of the view); paused, none where it was when the scroll began, rising evenly from
 // there; playing, none further than PUSH_PLAYING from that edge. A scroll begins after PUSH_GESTURE_MS without one, or
@@ -841,7 +841,7 @@ function splitArgs(text) {
 // The live Manim editor: CodeMirror, a canvas, a lane timeline, and a Pyodide
 // worker in between that re-bakes the scene on every edit.
 export default class extends Controller {
-  static targets = ["shroud", "code", "error", "wrap", "stage", "tooltip", "play", "time", "total", "main", "zoom", "fold", "vbar", "hbar", "tlBody", "tlFrame", "corner", "rulerBox", "strip", "rulerHead", "plays", "out", "transport", "controls",
+  static targets = ["shroud", "code", "error", "wrap", "stage", "tooltip", "play", "time", "total", "main", "zoom", "fold", "vbar", "hbar", "tlBody", "tlFrame", "rulerBox", "strip", "rulerHead", "plays", "out", "transport", "controls",
     "scene", "fps", "timeline", "laneNames", "lanes", "ruler", "waits", "playhead",
     "sceneName", "examples", "resumeMeta", "thumb", "scrub", "saved", "others", "exportButton",
     "shipButton", "devApprove", "shipDialog", "shipNote", "shipProgress", "shipGo",
@@ -1889,7 +1889,7 @@ export default class extends Controller {
     const r = ran()
     if (r) this.glideTo(r.start)
     this.dirty = true
-    this.dock.show("make", ev => this.pressedAway(ev, ".tl__rulerbox, .tl__group-tab", () => this.closeMakeMenu()))
+    this.dock.show("make", ev => this.pressedAway(ev, ".tl__strip, .tl__group-tab", () => this.closeMakeMenu()))
     this.cascadeGroup(line, index)
   }
 
@@ -2319,7 +2319,7 @@ export default class extends Controller {
     if (gap) this.glideTo(Math.max(0, gap.after.at - 1))
     // (a press on the lanes is pickSpot's, read with the gap still open: a row's cell in it picks that row for the new
     // play, one past it what's drawn there, anything else closes the bar)
-    this.dock.show("insert", ev => { if (ev.target !== anchorEl && !(ev.target.closest?.(".tl__lanes") && !ev.target.closest(".clip"))) this.pressedAway(ev, ".tl__rulerbox", () => this.closeInsertMenu()) })
+    this.dock.show("insert", ev => { if (ev.target !== anchorEl && !(ev.target.closest?.(".tl__lanes") && !ev.target.closest(".clip"))) this.pressedAway(ev, ".tl__strip", () => this.closeInsertMenu()) })
   }
 
   closeInsertMenu(instant = false) {
@@ -3831,7 +3831,7 @@ export default class extends Controller {
     this.keepLaneInView(n)
     // A press anywhere else closes it, but not one on the lanes: that picks the spot (and the menu follows it) or a clip
     // (and what it would add goes with it: nothing picked, nothing added)
-    this.dock.show("add", ev => this.pressedAway(ev, ".tl__lanes, .tl__rulerbox", () => this.clearPick()))
+    this.dock.show("add", ev => this.pressedAway(ev, ".tl__lanes, .tl__strip", () => this.clearPick()))
     // Renamed while it's open: every choice writes the name it has by then, and what says it now says the new one. The
     // choices themselves stay: pressing one is what ended the typing, often, and its click is still to come.
     menu.renamed = to => {
@@ -4039,7 +4039,7 @@ export default class extends Controller {
       return true
     }
     this.unpeek(false)
-    this.editor.placeCursor(line)
+    this.cursorToHeld(line)
     this.clearTimer("value")
     const f0 = frameAt(e.clientX), x0 = e.clientX, y0 = e.clientY
     let moved = false, broke = !!held?.broke
@@ -4047,7 +4047,7 @@ export default class extends Controller {
     document.body.classList.add("scrubbing")
     const move = ev => {
       const box = body.getBoundingClientRect()
-      const x = Math.min(Math.max(ev.clientX, this.viewLeft), box.left + body.clientWidth - 1)
+      const x = Math.min(Math.max(ev.clientX, box.left), box.left + body.clientWidth - 1) // (over the labels too, where it can be grabbed)
       // Not a drag yet (let go here, it's a click), or more up and down than sideways (a finger scrolling the rows)
       if (!moved && (Math.abs(ev.clientX - x0) < 4 || Math.abs(ev.clientX - x0) <= Math.abs(ev.clientY - y0))) return
       const first = !moved
@@ -4324,7 +4324,7 @@ export default class extends Controller {
     this.dockMenu(menu, () => this.closeEditMenu(), { at: "under", name: clip.lane }, { enter })
     this.loopEdited()
     this.keepLaneInView(clip.lane)
-    this.dock.show("edit", ev => this.pressedAway(ev, ".tl__lanes, .tl__rulerbox", () => this.closeEditMenu()))
+    this.dock.show("edit", ev => this.pressedAway(ev, ".tl__lanes, .tl__strip", () => this.closeEditMenu()))
     return menu
   }
 
@@ -4805,7 +4805,7 @@ export default class extends Controller {
     this.dockMenu(menu, () => this.closeMakeMenu(), { at: addLine != null ? "under" : "over", name }, { enter })
     this.keepLaneInView(name)
     // A press anywhere else closes it, but not one on the labels (another row's opens it there), the lanes or the ruler
-    this.dock.show("make", ev => this.pressedAway(ev, ".tl__names, .tl__lanes, .tl__rulerbox", () => this.closeMakeMenu()))
+    this.dock.show("make", ev => this.pressedAway(ev, ".tl__names, .tl__lanes, .tl__strip", () => this.closeMakeMenu()))
     return menu
   }
 
@@ -4930,7 +4930,7 @@ export default class extends Controller {
     this.glideTo(this.store.sections[section()]?.start ?? this.frame)
     this.dirty = true
     // A press anywhere else closes it, but not one on the plays bar (another block there opens its own)
-    this.dock.show("make", ev => this.pressedAway(ev, ".tl__rulerbox", () => this.closeMakeMenu()))
+    this.dock.show("make", ev => this.pressedAway(ev, ".tl__strip", () => this.closeMakeMenu()))
   }
 
   closeMakeMenu(instant = false) {
@@ -5746,10 +5746,10 @@ export default class extends Controller {
   // say nothing. (On a row's empty space, the pointer's place, not the whole row's middle.)
   noteAnchor(t, e = null) {
     if (!(t instanceof Element) || t.closest(".tl__inspector")) return
-    const el = t.closest(".clip, .tl__playblock, .tl__group-tab, .tl__pip, .tl__ghost, .tl__name, .tl__lane, .tl__rulerbox")
+    const el = t.closest(".clip, .tl__playblock, .tl__group-tab, .tl__pip, .tl__ghost, .tl__name, .tl__lane, .tl__strip")
     if (!el) return void (this.pressAnchor = null)
     const r = el.getBoundingClientRect()
-    this.pressAnchor = { x: el.classList.contains("tl__lane") && e?.clientX != null ? e.clientX : r.left + r.width / 2, at: performance.now() }
+    this.pressAnchor = { x: el.matches(".tl__lane, .tl__strip") && e?.clientX != null ? e.clientX : r.left + r.width / 2, at: performance.now() }
   }
 
   // Shows a planned edit in the code and, once the pointer rests on it, runs the scene with it
@@ -5879,7 +5879,7 @@ export default class extends Controller {
     const frame = this.tlFrameTarget
     if (text == null) return frame.style.removeProperty("--names")
     const col = getComputedStyle(this.laneNamesTarget), px = s => parseFloat(s) || 0
-    const icon = shownIn.querySelector(".tl__type-icon") ? 20 : 0 // (and its gap)
+    const icon = shownIn.querySelector(".tl__type-icon") ? 19 : 0 // (and its gap)
     const need = textWidth(text, getComputedStyle(shownIn).font) + icon + 14 + px(col.paddingLeft) - 6 + px(col.paddingRight) + 2 // (14: a label's own padding, pointed at; 6 of it out past the column's)
     if (need > this.namesBase) frame.style.setProperty("--names", `${Math.ceil(need)}px`)
     else frame.style.removeProperty("--names")
@@ -7061,7 +7061,7 @@ export default class extends Controller {
     this.foldScrollTop = body0.scrollTop
     if (this.folding) this.foldLanes()
     const body = this.tlBodyTarget
-    this.rulerBoxTarget.scrollLeft = body.scrollLeft
+    this.levelRuler()
     if (body.scrollLeft + this.viewWidth > (this.trackWidth ?? 0) - 40) this.sizeTrack()
     // Scrolled by you (not by the view's own moves, which set ownScrollLeft): any slide or spring of the view stops,
     // and the playhead's pushed along by how far the view went (pushBy). Not while you drag it (it stays under your
@@ -7082,6 +7082,7 @@ export default class extends Controller {
     if (prev != null) this.scrolledByYou = (this.scrolledByYou ?? 0) + body.scrollLeft - prev // (carryBand)
     this.headLeft = body.scrollLeft
     this.ownScrollLeft = null
+    this.cornerHeld = false
     this.pageSlide = null
     this.viewSpring = null
     this.scrolledAt = performance.now()
@@ -7094,6 +7095,44 @@ export default class extends Controller {
   // Focus going into the timeline: the browser may scroll it to bring what's focused into view (timelineScrolled)
   timelineFocused() {
     this.focusedAt = performance.now()
+  }
+
+  // Focus going from the keyboard to something in the ruler's row: to the zoom or the fold, the timeline goes back to the
+  // start, where they are, and stays there, playing on, till focus leaves them (or you scroll). To a play's handle, the
+  // browser scrolls the row to it (rulerScrolled). Paused, the view stays where that puts it till the playhead moves.
+  rulerFocused({ target }) {
+    if (!target.matches(":focus-visible")) return
+    this.stopView()
+    if (!this.playing) this.headHeld = this.frame
+    if (!target.closest(".tl__corner")) return
+    this.cornerHeld = !!this.playing
+    if (this.tlBodyTarget.scrollLeft) this.showFrom(0)
+  }
+
+  rulerBlurred() {
+    this.cornerHeld = false
+  }
+
+  // The ruler's row scrolled by the browser, to show what's focused (nothing else scrolls it but levelRuler): the lanes
+  // go along. In Safari that's some time after the focus.
+  rulerScrolled() {
+    const at = this.rulerBoxTarget.scrollLeft
+    if (Math.abs(at - (this.rulerAt ?? 0)) < 1) return
+    if (!this.playing) this.headHeld = this.frame
+    this.showFrom(at)
+  }
+
+  // The view moved by the app, everything that goes by it with it
+  showFrom(left) {
+    this.scrollTimelineTo(left)
+    this.timelineScrolled()
+    this.placeBand()
+  }
+
+  // The ruler's row scrolled to where the lanes are
+  levelRuler() {
+    this.rulerBoxTarget.scrollLeft = this.tlBodyTarget.scrollLeft
+    this.rulerAt = this.rulerBoxTarget.scrollLeft
   }
 
   // A scroll of the view from `from` to `to` (scrollLeft) pushes the playhead along the same way, by a share of it that
@@ -7293,7 +7332,7 @@ export default class extends Controller {
     if (this.rec?.on && Math.abs(body.scrollLeft - (this.ownScrollLeft ?? NaN)) >= 1) this.rec.note("own-scrolled", { left: body.scrollLeft, was: this.ownScrollLeft ?? null })
     this.ownScrollLeft = body.scrollLeft
     this.headLeft = body.scrollLeft
-    this.rulerBoxTarget.scrollLeft = body.scrollLeft
+    this.levelRuler()
   }
 
   // The view set from here (keepHead, a recipe's reveal): kept, so the scroll it makes isn't taken for yours
@@ -7303,7 +7342,7 @@ export default class extends Controller {
     body.scrollLeft = Math.max(0, Math.min(left, body.scrollWidth - body.clientWidth))
     this.ownScrollLeft = body.scrollLeft
     this.headLeft = body.scrollLeft
-    this.rulerBoxTarget.scrollLeft = body.scrollLeft
+    this.levelRuler()
   }
 
   // Each frame: the playhead kept in the view by moving the view. Playing, as the playhead comes to within the left
@@ -7325,7 +7364,8 @@ export default class extends Controller {
     // (the view taken elsewhere on purpose: glideTimeline, pipHover; or left where a pip's press put it, till the
     // playhead moves)
     if (this.headHeld != null && (this.playing || this.headHeld !== this.frame)) this.headHeld = null
-    if (this.tlGlide || this.pipFrom || this.headHeld != null) { this.pageSlide = null; this.viewSpring = null; this.headX = this.px(this.frame) - body.scrollLeft; return }
+    if (!this.playing) this.cornerHeld = false
+    if (this.tlGlide || this.pipFrom || this.zoomHeld || this.cornerHeld || this.headHeld != null) { this.pageSlide = null; this.viewSpring = null; this.headX = this.px(this.frame) - body.scrollLeft; return }
     if (this.viewSpring) return this.stepViewSpring(now)
     // (the playhead held under your pointer: the view's moved by the drag, dragPush, not slid from here)
     // (so too a play's edge held, retime: its drag reads the pointer against the track, and a view slid under it by
@@ -7426,8 +7466,8 @@ export default class extends Controller {
   }
 
   // The lanes run under the row labels, which stay pinned at their left (app.css .tl__names), so the timeline's body is
-  // wider than its view: time 0 starts leadWidth in from its left. Scrolled along, clips slide over the labels, still to
-  // be seen there, but the view that the playhead's kept in, the ruler shows and the zoom measures is the part past
+  // wider than its view: time 0 starts leadWidth in from its left. Scrolled along, the clips and the ruler run on
+  // over the labels' width, still to be seen there, but the view that the playhead's kept in and the zoom measures is the part past
   // them: at scrollLeft n, what's drawn n px along the track is at the view's left edge (viewLeft, on screen).
   get leadWidth() {
     return this.hasLaneNamesTarget ? this.laneNamesTarget.clientWidth : 0
@@ -7474,13 +7514,16 @@ export default class extends Controller {
     this.zoomTarget.setAttribute("aria-valuetext", `Shows ${shown} second${shown === 1 ? "" : "s"} across`)
   }
 
-  // The slider: zooms about the playhead when it's in view, else about the middle of the view. Scrolled all the way to
-  // the start, it stays there: the start is what's being looked at.
+  // The slider: it's on the timeline itself, just before 0s, so while it's in sight the view stays where it is and the
+  // rest grows or shrinks to the right of 0s. (Zooming about anything else would scroll the slider out from under the
+  // pointer.) Out of sight, worked from the keyboard: about the playhead when that's in view, else the middle of the view.
   zoom() {
     const body = this.tlBodyTarget
     const view = this.viewWidth
+    const inSight = body.scrollLeft < this.leadWidth
+    if (inSight && !this.zoomHeld) this.holdForZoom()
     const head = this.px(this.frame) - body.scrollLeft
-    const anchor = body.scrollLeft < 1 ? 0 : head >= 0 && head <= view ? head : view / 2
+    const anchor = inSight ? -body.scrollLeft : head >= 0 && head <= view ? head : view / 2
     const at = (body.scrollLeft + anchor) / this.pps
     this.pps = ppsFromSlider(Number(this.zoomTarget.value), this.zoomWidth())
     this.sayZoom()
@@ -7493,13 +7536,43 @@ export default class extends Controller {
     this.draw()
   }
 
+  // The view held where it is (keepHead) while the slider's held, playing or not: following the playhead would take the
+  // slider away from the pointer. From the press (e), before it's moved, to that pointer's letting go; changed any other
+  // way (a key), till that's done. Then it stays there till the playhead moves.
+  holdForZoom(e = null) {
+    if (e && e.button !== 0) return
+    this.zoomHeld?.abort() // (a key's, and now it's pressed)
+    const hold = this.zoomHeld = new AbortController()
+    this.stopView()
+    const letGo = ev => {
+      if (e && ev.pointerId !== e.pointerId) return
+      hold.abort()
+      this.zoomHeld = null
+      if (!this.playing) this.headHeld = this.frame
+    }
+    // (a drag that ends where it began makes no change)
+    for (const type of e ? ["pointerup", "pointercancel"] : ["change", "pointerup", "pointercancel", "keyup"]) window.addEventListener(type, letGo, { capture: true, signal: hold.signal })
+  }
+
+  // The view's own moves stopped where they are: a glide, a slide, a spring
+  stopView() {
+    this.tlGlide = this.pageSlide = this.viewSpring = this.pipHome = null
+  }
+
+  // The cursor to the line of what's just been grabbed in the timeline (a play's or a clip's handle). It's in sight
+  // already, over the labels maybe, which isn't in view as revealCursorClips has it: a glide would move it under the drag.
+  cursorToHeld(line) {
+    this.holding = true
+    try { this.editor.placeCursor(line) } finally { this.holding = false }
+  }
+
   // The cursor moved to a line the timeline has clips for, all of them out of sight: bring the first into view
   // Code -> timeline: the cursor's line brings what it made into view, gliding sideways and up or down as needed: the
   // clips its play() made, or, on the line that makes a mobject, that mobject's lane (empty or not). Left alone if
   // one of them is already in view.
   revealCursorClips({ instant = false } = {}) {
     const line = this.cursorLine
-    if (!line || !this.clipEls) return
+    if (!line || !this.clipEls || this.holding) return
     const body = this.tlBodyTarget
     const clips = this.clipEls.filter(c => c.line === line)
     const rows = clips.length
@@ -7677,7 +7750,7 @@ export default class extends Controller {
       : { dragging: true, section: e.params.section, preview: null, mix: 0 }
     // Grabbing the handle selects the clip, as clicking it does: the cursor goes to its line, and the code stays there
     this.unpeek(false)
-    this.editor.placeCursor(sec.line)
+    this.cursorToHeld(sec.line)
     this.clearTimer("value")
     this.editor.showValue(sec.line) // its run_time, lit up and in view while it changes
     const f0 = frameAt(e.clientX), line = sec.line, x0 = e.clientX
@@ -7690,7 +7763,7 @@ export default class extends Controller {
     const body = this.tlBodyTarget
     const move = ev => {
       const box = body.getBoundingClientRect()
-      const x = Math.min(Math.max(ev.clientX, this.viewLeft), box.left + body.clientWidth - 1)
+      const x = Math.min(Math.max(ev.clientX, box.left), box.left + body.clientWidth - 1) // (over the labels too, where it can be grabbed)
       if (!moved && Math.abs(ev.clientX - x0) < 4) return // not a drag yet: let go here, it's a click
       if (!moved) sound("whisper", s => s.grab()) // (picked up: one sound, and one on letting go; none on the way)
       moved = true
@@ -9125,7 +9198,7 @@ export default class extends Controller {
     }
     // Stacked, a finger dragging over the track scrolls the lanes (up and down, or sideways), so only a tap moves the
     // playhead there and picks the clip under it. On the ruler, a finger scrubs, as the mouse does.
-    if (e.pointerType === "touch" && this.stacked && !e.target.closest(".tl__rulerbox")) {
+    if (e.pointerType === "touch" && this.stacked && !e.target.closest(".tl__strip")) {
       let went = false // (there and back is no tap)
       const far = ev => Math.hypot(ev.clientX - x0, ev.clientY - y0) >= TAP_PX
       const move = ev => { went ||= ev.pointerId === e.pointerId && far(ev) }
@@ -9152,7 +9225,7 @@ export default class extends Controller {
     try { track.setPointerCapture(e.pointerId) } catch { /* not a live pointer */ }
     this.scrubTo(e.clientX, true)
     // The ruler pressed: a tiny pluck where the playhead went (a lane, a clip or a play says so by what it opens)
-    if (e.target.closest(".tl__rulerbox") && !e.target.closest(".tl__playblock, .tl__pip")) sound("whisper", s => s.tick(this.timeStep(this.frame), panAt(e.clientX)), { key: "ruler", gap: 80 })
+    if (e.target.closest(".tl__strip") && !e.target.closest(".tl__playblock, .tl__pip")) sound("whisper", s => s.tick(this.timeStep(this.frame), panAt(e.clientX)), { key: "ruler", gap: 80 })
     let dragged = false
     // A clip dragged sideways goes to another play: it follows the pointer, the play it would join lit up above
     const held = e.target.closest(".clip") ? this.clipEls?.find(c => c.el === e.target.closest(".clip") && !c.add) : null
@@ -9215,7 +9288,7 @@ export default class extends Controller {
         return
       }
       // On the ruler, only the playhead moves: whatever's picked or open stays as it is
-      const click = ev.type === "pointerup" && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5 && !e.target.closest(".tl__rulerbox")
+      const click = ev.type === "pointerup" && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5 && !e.target.closest(".tl__strip")
       // a lane's empty space picks a spot to add to; a clip lets it go (the one being added, clicked again, adds it)
       if (click && this.pickSpot(e.target, ev.clientX)) return
       if (click && line) this.pickLine({ params: { line } })

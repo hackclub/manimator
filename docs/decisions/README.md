@@ -80,6 +80,7 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0050](0050-section-comment-folding.md) — Section-heading comment convention that drives folding · accepted
 - [0051](0051-frame-clock-easing-and-recorder.md) — Frame-clock easing + a pointer-event recorder · accepted
 - [0070](0070-inspector-in-the-row.md) — The inspector is a light band in the timeline's rows, on what it's about · accepted
+- [0079](0079-zoom-and-fold-on-the-timeline.md) — The zoom and the fold are on the timeline, before 0s, and scroll with it · accepted
 
 ## Product domain lifecycles
 - [0052](0052-ship-gate-and-seal.md) — Ship gate (3h) that seals the scene immutably · accepted

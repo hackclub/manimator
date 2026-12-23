@@ -2,8 +2,8 @@
 # Scrubbing, the glide, and clicks inside the track
 
 The timeline's core gesture is **press-and-drag to move the playhead**. One handler,
-`editor#scrub`, is wired to both the ruler box (`.tl__rulerbox`) and the lane track
-(`.tl__track`) by `pointerdown`. This page is about how that one gesture coexists with the
+`editor#scrub`, is wired to both the ruler's strip (`.tl__strip`: the seconds and the plays, not the zoom and the
+fold beside them) and the lane track (`.tl__track`) by `pointerdown`. This page is about how that one gesture coexists with the
 buttons, clips and play blocks that live *inside* the same track — a tension resolved in
 [ADR-0039](/kb/decisions/0039-pointer-capture-scrubbing) — and about the spring that makes the playhead glide
 to where you press.

@@ -18,9 +18,11 @@ Python and re-bakes rather than mutating a private model
 ## The parts, top to bottom
 
 The whole surface is one `.app__timeline` section. Its markup (in
-`app/views/editors/show.html.erb`) stacks three things:
+`app/views/editors/show.html.erb`) stacks two things, each in two columns (what's before 0s, as wide as the labels, and what's after):
 
-- **The ruler row** (`.tl__rulerbox` → `.tl__strip`). Always in sight, it holds the seconds
+- **The ruler row** (`.tl__rulerbox`). Always in sight as the rows scroll up and down; sideways it goes with them.
+  First **the corner** (`.tl__corner`): the zoom slider (`.tl__zoom`) and the fold toggle (`.tl__fold`), which go off to the
+  left with the seconds ([ADR-0079](/kb/decisions/0079-zoom-and-fold-on-the-timeline)). Then `.tl__strip`, which holds the seconds
   ticks (`.tl__ruler`), a **play block per `play()`/`wait()`** (`.tl__plays`, each a
   `.tl__playblock`), and the ruler's own piece of the playhead (`.tl__head--ruler`, the piece
   that carries the round knob).
@@ -28,12 +30,11 @@ The whole surface is one `.app__timeline` section. Its markup (in
   body (`.tl__body` → `.tl__track`): a clip that reaches the left passes over the labels. The track holds the wait shading (`.tl__waits`), the
   lanes themselves (`.tl__lanes`, one row per mobject with its `.clip`s), and the body's piece
   of the playhead (`.tl__head`).
-- **The corner** (`.tl__corner`), level with the ruler above the names: the zoom slider
-  (`.tl__zoom`) and the fold toggle (`.tl__fold`).
 
-The ruler stays put vertically while the lanes scroll under it, and the name column and the
-lane body scroll together — the body follows the names and the names follow the body
-(`namesScrolled`, `timelineScrolled`) so each name always sits beside its row.
+The ruler stays put vertically while the lanes scroll under it. The labels are in the lanes' own scroller, stuck to its left, so
+each is always beside its row. The ruler row is a second scroller, brought level sideways by `timelineScrolled` (`levelRuler`).
+
+![Scrolled a little along: the zoom slider and the fold toggle have gone off to the left with the ruler, the plays and the clips, which pass over the row labels.](images/scrolled.png)
 
 ## The inspector, in the rows
 
@@ -87,10 +88,12 @@ sideways onto another block moves the animation to that play. These are clicks o
 
 The zoom slider (`.tl__zoom` → `editor#zoom`) sets **pixels-per-second** (`this.pps`); `px()`
 and `frameAtX()` convert between frames and track pixels through it. Zoom is read out as *how
-many seconds the view shows across* (`sayZoom`), the same wording at any width, and it zooms
-**about the playhead** when the playhead is in view, else about the centre of the view, so
-the thing you are looking at stays put. The slider position is remembered per scene in
-`localStorage`.
+many seconds the view shows across* (`sayZoom`), the same wording at any width. The slider is on the
+timeline, so while it's in sight the view **stays where it is** and everything grows or shrinks to the right of 0s:
+zooming about anything else would scroll the slider out from under the pointer. The view doesn't follow the playhead
+while the slider's held either (`holdForZoom`). Worked from the keyboard once it's out of sight, it zooms about the
+playhead when that's in view, else about the centre of the view. Tab to it from further along and the timeline
+comes back to the start (`rulerFocused`). The slider position is remembered per scene in `localStorage`.
 
 The fold toggle (`.tl__fold`) folds away rows that have nothing in the visible slice of the
 timeline — like a code peek — and opens them again as their clips scroll into view, the
@@ -145,4 +148,5 @@ watches; it changes nothing.
 - [ADR-0038 — frames rendered in Manim coordinates](/kb/decisions/0038-canvas2d-manim-coordinates)
 - [ADR-0040 — direct manipulation rewrites the source](/kb/decisions/0040-direct-manipulation-rewrites-source)
 - [ADR-0070 — the inspector in the timeline's rows](/kb/decisions/0070-inspector-in-the-row)
+- [ADR-0079 — the zoom and the fold on the timeline](/kb/decisions/0079-zoom-and-fold-on-the-timeline)
 - [ADR-0051 — frame-clock easing and the recorder](/kb/decisions/0051-frame-clock-easing-and-recorder)

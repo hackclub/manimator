@@ -323,19 +323,22 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__export:disabled { cursor: progress; border-color: var(--line-hover); color: var(--ink-muted); }
 
 /* Scrolls both ways: the row labels stay pinned at the left while the track (as wide as sizeTrack makes it) moves over them */
-.tl__frame { --names: 120px; transition: grid-template-columns .15s ease, row-gap .3s cubic-bezier(.3, .7, .2, 1); flex: 1; min-height: 0; display: grid; grid-template-columns: var(--names) minmax(0, 1fr); grid-template-rows: 42px minmax(0, 1fr); row-gap: var(--ins-top, 0px); } /* the ruler, 24px, and the plays bar under it; the lanes under those, right across (the labels are in them) */
+.tl__frame { --names: 120px; transition: row-gap .3s cubic-bezier(.3, .7, .2, 1); flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 42px minmax(0, 1fr); row-gap: var(--ins-top, 0px); } /* the ruler, 24px, and the plays bar under it; the lanes under those (the labels are in them) */
 /* The inspector's light-midtone surface and the dark text on it (the inverse of the editor): the band's own, and the
    provisional new row's, which it takes the place of */
 .tl__frame, .tl__inspector { --tl-surface: color-mix(in srgb, var(--ink) 74%, var(--bg)); --tl-surface-ink: color-mix(in srgb, var(--bg) 80%, var(--ink)); }
-/* The ruler's row stays put; its strip is moved sideways with the lanes (timelineScrolled), so the lanes' own
-   scrollbars run only beside and under the lanes */
-/* Two lines, as the timeline beside it: the zoom, the whole width, level with the ruler; the fold under it, level with
+/* The ruler's row stays put as the rows scroll up and down; sideways, what's in it goes with the lanes (timelineScrolled),
+   laid out as they are: the zoom and the fold before 0s, as wide as the labels, then the ruler and the plays (.tl__strip) */
+.tl__rulerbox { position: relative; overflow: hidden; display: grid; grid-template-columns: var(--names) max-content; transition: grid-template-columns .15s ease; }
+.tl__strip { position: relative; height: 42px; cursor: pointer; touch-action: none; user-select: none; }
+/* Two lines, as the ruler beside it: the zoom, the whole width, level with the seconds; the fold under it, level with
    the plays bar */
 .tl__corner {
   position: relative; display: grid; grid-template-rows: 24px 18px; align-items: center; min-width: 0; padding: 0 10px 0 12px;
   background: var(--bg-footer); border-right: 1px solid var(--line);
 }
 .tl__corner > .tl__zoom { width: 100%; min-width: 0; }
+.tl__corner > * { scroll-margin-left: 120px; } /* (reached with Tab from further along: all the way back to the start) */
 .app .tl__corner > .tl__fold { margin: 0; height: 16px; justify-self: start; }
 /* Beside it, folding rows with nothing in view: a small button with an edge. On (the default): blue, its chevrons
    meeting (rows closed up). Off: grey, its chevrons parting (every row open). Pointed at, it shows what a click would
@@ -368,8 +371,6 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app .tl__fold.tl__fold--preview { border-style: dashed; opacity: .8; }
 .app .tl__fold[aria-pressed="true"].tl__fold--preview { color: var(--ink-faint); border-color: var(--line-hover); background: var(--bg-raised); }
 .app .tl__fold[aria-pressed="false"].tl__fold--preview { color: var(--blue); border-color: color-mix(in srgb, var(--blue) 45%, transparent); background: color-mix(in srgb, var(--blue) 8%, var(--bg-raised)); }
-.tl__rulerbox { position: relative; overflow: hidden; cursor: pointer; touch-action: none; user-select: none; }
-.tl__strip { position: relative; height: 42px; }
 /* The plays bar: a slim block per play() (and wait()), its length in it, its right edge the handle that changes it.
    It's in the ruler's row, so it never scrolls out of sight; it moves sideways with the lanes. */
 .tl__plays {
@@ -457,9 +458,9 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 }
 .tl__pip:active::after { transform: translateX(-50%) scale(.95); transition-duration: .06s; }
 .tl__pip:focus-visible { outline: none; }
-.tl__pip--start { margin-left: 2px; } /* at 0s: not cut off by the ruler's left edge */
+.tl__pip--start { margin-left: 2px; } /* at 0s: clear of the zoom */
 .tl__body {
-  grid-column: 1 / -1; min-width: 0; min-height: 0; overflow: auto; display: grid; grid-template-columns: var(--names) max-content; align-items: start;
+  min-width: 0; min-height: 0; overflow: auto; display: grid; grid-template-columns: var(--names) max-content; align-items: start;
   padding: 0 20px 16px 0; scroll-padding-left: var(--names); transition: grid-template-columns .15s ease;
 }
 /* Before time 0, a lead-in as wide as the labels, so nothing's over them until it's scrolled there: it goes off with the
@@ -497,8 +498,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
    over them, and take the press where they do; everywhere else in the layer that isn't a label lets it through. */
 .tl__names {
   grid-area: 1 / 1 / 2 / -1; position: sticky; left: 0; z-index: 1; width: var(--names); box-sizing: border-box; pointer-events: none;
-  display: flex; flex-direction: column; gap: 4px; padding: 12px 11px 0 20px; font-size: 11px; transition: width .15s ease;
-  --label: var(--ink-faint); --label-icon: color-mix(in srgb, var(--ink-faint) 72%, var(--bg-footer)); /* (quiet: the clips are what's to look at) */
+  display: flex; flex-direction: column; gap: 4px; padding: 12px 11px 0 20px; font-size: 10px; transition: width .15s ease;
+  --label: color-mix(in srgb, var(--ink-faint) 78%, var(--bg-footer)); --label-icon: color-mix(in srgb, var(--ink-faint) 60%, var(--bg-footer)); /* (quiet: the clips are what's to look at) */
 }
 .tl__names > * { pointer-events: auto; }
 .tl__track { grid-area: 1 / 2; }
@@ -510,13 +511,13 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
   height: 26px; display: flex; align-items: center; gap: 7px; padding: 0 18px 0 6px; background: none; border: 0; border-radius: 6px; text-align: left;
-  font: 11px var(--mono) !important; color: var(--label) !important; cursor: pointer; white-space: nowrap; overflow: hidden;
+  font: 10px var(--mono) !important; color: var(--label) !important; cursor: pointer; white-space: nowrap; overflow: hidden;
 }
 /* The type-icon left of a row's name: drawn in currentColor, so it follows the label (faint at rest, ink on hover, and
    blue later when its pill is open). A hair dimmer than the text, so the name still leads. */
 .tl__type-icon { flex: none; width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink-faint); transition: color .15s; opacity: var(--ot, 1); }
 .tl__type-icon svg { display: block; width: 16px; height: 16px; }
-.tl__name > .tl__type-icon, .tl__name > .tl__type-icon svg { width: 13px; height: 13px; }
+.tl__name > .tl__type-icon, .tl__name > .tl__type-icon svg { width: 12px; height: 12px; }
 .tl__name > .tl__type-icon { color: var(--label-icon); }
 .tl__name:hover .tl__type-icon, .tl__name--cursor .tl__type-icon, .tl__name--active .tl__type-icon, .tl__name--open .tl__type-icon { color: inherit; }
 .tl__name-text { min-width: 0; }
@@ -612,7 +613,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app .tl__inspector .tl__menu-confirm[hidden] { display: none; }
 .app .tl__inspector .tl__menu-delete:is(:hover, :focus-visible) { color: var(--red); }
 @media (prefers-reduced-motion: reduce) {
-  .tl__frame, .tl__body, .tl__names, .tl__scroll--y, .tl__scroll--x, .tl__ins-typename, .tl__ins-typename > span { transition: none; }
+  .tl__frame, .tl__rulerbox, .tl__body, .tl__names, .tl__scroll--y, .tl__scroll--x, .tl__ins-typename, .tl__ins-typename > span { transition: none; }
 }
 /* Segmented pill switch (editor/segswitch.js): one thumb slides AND resizes to hug the active option. Shared by the
    editor's play | wait switch (--tl variant, below) and the Style tab's source switch (--light, see .style section).
@@ -666,7 +667,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* …or, dropped on a wait or past the end, a new play just after it: a bright bar at its right edge */
 .tl__playblock.tl__playblock--dropafter { box-shadow: inset -3px 0 0 var(--blue), 3px 0 0 var(--blue); z-index: 2; }
 .tl__playblock.tl__playblock--drop { outline: 2px solid var(--blue); outline-offset: -1px; background: color-mix(in srgb, var(--blue) 22%, transparent); }
-.tl__name.tl__name--unseen { text-decoration: underline dashed var(--line-hover); text-underline-offset: 3px; opacity: .75; } /* never on screen */
+.tl__name.tl__name--unseen { text-decoration: underline dashed var(--line-hover); text-underline-offset: 3px; opacity: .85; } /* never on screen */
 .tl__name.tl__name--unnamed { font-style: italic !important; } /* made in an animation, no variable of its own */
 /* An existing animation's, or a thing's: the sentence about it is its tooltip, shown only when there's nothing to change
    (it says why), or it warns (a delete that would break a line) */

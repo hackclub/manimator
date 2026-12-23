@@ -249,9 +249,10 @@
         <section class="app__timeline">
           <%# Two rows: the ruler (always in sight), then the lanes, which scroll; the ruler follows them sideways %>
           <div class="tl__frame" data-editor-target="tlFrame">
-          <%# The zoom, level with the ruler above the lane names %>
-          <div class="tl__corner" data-editor-target="corner">
-            <input type="range" class="tl__zoom" min="0" max="100" step="any" aria-label="Timeline zoom" title="Timeline zoom" data-editor-target="zoom" data-action="input->editor#zoom">
+          <div class="tl__rulerbox" data-editor-target="rulerBox" data-action="wheel->editor#rulerWheel:!passive focusin->editor#rulerFocused focusout->editor#rulerBlurred scroll->editor#rulerScrolled">
+          <%# The zoom, level with the ruler, above the lane names: before 0s, so it goes off with the ruler %>
+          <div class="tl__corner">
+            <input type="range" class="tl__zoom" min="0" max="100" step="any" aria-label="Timeline zoom" title="Timeline zoom" data-editor-target="zoom" data-action="pointerdown->editor#holdForZoom input->editor#zoom">
             <%# Folding rows with nothing in view (on unless turned off). Its chevrons meet while it's on (rows folded) and
                 part while it's off; pointed at, it shows what a click would make it (app.css .tl__fold--preview) %>
             <button type="button" class="tl__fold" aria-label="Fold rows with nothing in view" aria-pressed="true" data-editor-target="fold" data-action="editor#toggleFold pointerenter->editor#foldEnter pointerleave->editor#foldLeave">
@@ -260,8 +261,7 @@
               </svg>
             </button>
           </div>
-          <div class="tl__rulerbox" data-editor-target="rulerBox" data-action="pointerdown->editor#scrub wheel->editor#rulerWheel:!passive">
-            <div class="tl__strip" data-editor-target="strip">
+            <div class="tl__strip" data-editor-target="strip" data-action="pointerdown->editor#scrub">
               <div class="tl__ruler" data-editor-target="ruler"></div>
               <%# A block per play() (and wait()), always in sight: its length, and the handle that changes it %>
               <div class="tl__plays" data-editor-target="plays" data-action="pointermove->editor#peekTimeline pointerleave->editor#unpeekSoon"></div>

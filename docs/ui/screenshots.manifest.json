@@ -191,6 +191,15 @@
     },
     {
       "surface": "timeline",
+      "img": "editor/timeline/images/scrolled.png",
+      "caption": "Scrolled a little along: the zoom slider and the fold toggle have gone off to the left with the ruler, the plays and the clips, which pass over the row labels.",
+      "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
+      "setup": "As full-timeline, then scroll the rows 30px to the right. Capture the .app__timeline section.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "timeline",
       "img": "editor/timeline/images/track-controls.png",
       "caption": "A close-up of one play block and the clips on a lane. Hovering a play block reveals the grip handle at its right edge that drags run_time; a wait block is shown with its dashed hatch.",
       "url": "/editor?view=code&scene=27",
@@ -203,7 +212,7 @@
       "img": "editor/timeline/images/mid-scrub.png",
       "caption": "The playhead mid-scrub: pressed on the ruler and dragged, the yellow line with its knob tracks the pointer while the preview above shows that exact frame.",
       "url": "/editor?view=code&scene=27",
-      "setup": "After the scene bakes, press and hold on the .tl__rulerbox roughly a third of the way across and drag a little to the right without releasing. Capture while the button is still held so the yellow playhead (.tl__head with its knob on .tl__head--ruler) sits under the pointer mid-track and the preview above shows that frame.",
+      "setup": "After the scene bakes, press and hold on the .tl__strip roughly a third of the way across and drag a little to the right without releasing. Capture while the button is still held so the yellow playhead (.tl__head with its knob on .tl__head--ruler) sits under the pointer mid-track and the preview above shows that frame.",
       "viewport": "desktop",
       "captured": false
     },
@@ -433,6 +442,6 @@
       "captured": false
     }
   ],
-  "captured_count": 39,
-  "total_count": 48
+  "captured_count": 40,
+  "total_count": 49
 }
