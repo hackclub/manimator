@@ -37,6 +37,14 @@ class OnboardingFollowupTest < ActionDispatch::IntegrationTest
     assert_not sync.fields(held).key?("Loops - manimatorFollowupAt")
   end
 
+  test "someone who pledged, signed out and came back is still down as pledged" do
+    left(pledged_at: 1.day.ago)
+    back = left
+    sync = OnboardingVisit::LoopsSync.new
+    assert sync.fields(back)["Loops - manimatorPledged"]
+    assert_not sync.fields(left(email: "new@example.com"))["Loops - manimatorPledged"]
+  end
+
   test "only visits with an email that changed since the last sync go to Airtable" do
     synced = left(email: "synced@example.com")
     synced.update_column(:loops_synced_at, 1.minute.from_now)

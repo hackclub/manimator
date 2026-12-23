@@ -82,6 +82,14 @@ test("a font is asked for only once its stylesheet is in, and one that never com
   assert.equal(late, 1)
 })
 
+test("one of our own fonts, or no style, asks Google for nothing", async t => {
+  t.after(() => { delete globalThis.document })
+  const page = fakeDocument()
+  await loadStyleFont({ font: "serif-cmu" })
+  await loadStyleFont(null)
+  assert.equal(page.link, null)
+})
+
 test("a stylesheet that fails to load doesn't hold a render up", async t => {
   t.after(() => { delete globalThis.document })
   const page = fakeDocument()

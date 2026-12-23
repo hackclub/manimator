@@ -21,6 +21,12 @@ class ShipsTest < ActionDispatch::IntegrationTest
     service.singleton_class.remove_method(:upload)
   end
 
+  # What a save from another tab does, a moment later
+  def edit(scene, **changes)
+    changes[:edited_at] = 1.second.from_now if changes.key?(:code)
+    Scene.find(scene.id).update!(changes)
+  end
+
   def ship(scene, **params)
     post scene_ship_path(scene), params: { video: video_file, note: "How a Fourier series draws a square", **params }
     response.parsed_body
@@ -88,13 +94,33 @@ class ShipsTest < ActionDispatch::IntegrationTest
     worked(scene, 3.hours)
 
     perform_enqueued_jobs do
-      while_uploading(-> { Scene.find(scene.id).update!(code: "class Moved(Scene):\n  pass") }) do
-        assert_match(/changed while its video was uploading/, ship(scene)["error"])
+      while_uploading(-> { edit(scene, code: "class Moved(Scene):\n  pass") }) do
+        assert_match(/changed while its video was being made/, ship(scene)["error"])
       end
     end
     assert_not scene.reload.shipped?
     assert_equal "class Moved(Scene):\n  pass", scene.code
     assert_equal 0, ActiveStorage::Blob.count
+  end
+
+  test "nor one edited, or given another style, while its video was being exported" do
+    user = sign_in
+    scene = user.scenes.create!(code: "class Orbit(Scene):\n  pass")
+    worked(scene, 3.hours)
+    was = { base: scene.reload.as_json[:edited_at], style_id: "" }
+
+    edit(scene, style_id: user.styles.first.id)
+    assert_match(/changed while its video was being made/, ship(scene, **was)["error"])
+
+    edit(scene, style_id: nil)
+    edit(scene, code: "class Moved(Scene):\n  pass")
+    assert_match(/changed while its video was being made/, ship(scene, **was)["error"])
+    assert_not scene.reload.shipped?
+    assert_equal 0, ActiveStorage::Blob.count
+
+    # Reloaded, it's the version its video is made from
+    ship(scene, base: scene.as_json[:edited_at], style_id: "")
+    assert_response :created
   end
 
   test "a shipped video is locked: its code stays, it gets no more time, and it can't ship again" do

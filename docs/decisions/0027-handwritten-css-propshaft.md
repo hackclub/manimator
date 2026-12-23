@@ -34,9 +34,9 @@ the shared custom-property tokens and the `.app` scoping convention, enforced by
 rather than tooling. A sheet that forgets its root class changes every page, in alphabetical order of file name
 (`kb.css` did this to the shared font tokens). Each page's stylesheet is a hand-maintained monolith. Keeps the page
 CDN-free and compatible with the strict editor COEP policy, with one exception since: the fonts a video's Style can use
-come from Google Fonts (`editor/style_fonts.js`), an open question in the [refactoring notes](../refactoring-notes.md).
+come from Google Fonts (`editor/style_fonts.js`), as [ADR-0076](0076-style-fonts-from-google.md) records.
 
 ## Evidence
 
 - `Gemfile` (propshaft; no tailwind/cssbundling/dartsass)
-- `app/assets/stylesheets/` (10 hand-written `.css` files, ~3,340 lines, no `.scss`); `application.css` (`@font-face` + `:root` tokens); `app.css` (header: `.app` scoping; `:root`: the `--ed-*` chrome dimensions `story.css` shares)
+- `app/assets/stylesheets/` (9 hand-written `.css` files, ~3,080 lines, no `.scss`); `application.css` (`@font-face` + `:root` tokens); `app.css` (header: `.app` scoping; `:root`: the `--ed-*` chrome dimensions `story.css` shares)

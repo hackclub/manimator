@@ -35,6 +35,16 @@ class SlackBotTest < ActiveSupport::TestCase
     end
   end
 
+  test "Slack being out of reach is raised the same way, so a job can try again" do
+    run = Http.method(:run)
+    [ Net::OpenTimeout, Net::ReadTimeout, SocketError, Errno::ECONNREFUSED, OpenSSL::SSL::SSLError ].each do |error|
+      Http.define_singleton_method(:run) { |*, **| raise error }
+      assert_equal error.name, assert_raises(SlackBot::Failed) { @post.call({}) }.message
+    end
+  ensure
+    Http.define_singleton_method(:run, run)
+  end
+
   test "being told to slow down is raised, so a job can try again" do
     @slack_answer = { "ok" => false, "error" => "ratelimited" }
     assert_raises(SlackBot::RateLimited) { SlackBot.dm("U0ADA", text: "hi", blocks: [ WORDS ]) }

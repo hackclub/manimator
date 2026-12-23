@@ -28,7 +28,7 @@ class OnboardingVisit::LoopsSync
       "email" => visit.email,
       "first_name" => visit.first_name,
       "Loops - manimatorOnboardingStep" => visit.last_step,
-      "Loops - manimatorPledged" => visit.pledged_at.present?,
+      "Loops - manimatorPledged" => visit.email_pledged?,
       "Loops - manimatorRef" => visit.utm["ref"] || visit.utm["utm_source"]
     }.compact
     return fields unless visit.followup_arm == "sent"

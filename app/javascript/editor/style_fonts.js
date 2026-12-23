@@ -50,9 +50,9 @@ export function ensureFontLinks() {
 const FONT_WAIT = 3000
 const gaveUp = new Set() // families already waited out once: not waited for again on every bake
 export async function loadStyleFont(style, { limit, onLate } = {}) {
-  const links = ensureFontLinks()
   const fam = FONTS[style?.font]?.load
-  if (!fam || typeof document === "undefined" || !document.fonts) return
+  if (!fam || typeof document === "undefined" || !document.fonts) return // (one of our own fonts asks Google nothing)
+  const links = ensureFontLinks()
   // (asked for before the links are in, document.fonts.load finds no such family and resolves at once, with nothing)
   const loaded = links.then(() => document.fonts.load(`16px "${fam}"`)).catch(() => {}).then(() => { gaveUp.delete(fam) })
   let timer

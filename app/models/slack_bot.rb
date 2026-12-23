@@ -1,12 +1,13 @@
 require "net/http"
 
 # π's bot, for messages we keep track of (like Nudge): a DM's Slack message (channel and ts), nil if this person can't
-# be DMed, or Failed raised if it didn't go for any other reason. Posting to someone's Slack ID DMs them, without the bot needing im:write. With no token (config/initializers/
-# slack.rb) nothing is sent. (hackclub/wrong-tool's SlackBot, over Net::HTTP rather than a Slack gem.)
+# be DMed, or Failed raised if it didn't go for any other reason. Posting to someone's Slack ID DMs them, without the
+# bot needing im:write. With no token (config/initializers/slack.rb) nothing is sent. (hackclub/wrong-tool's SlackBot,
+# over Net::HTTP rather than a Slack gem.)
 module SlackBot
   Message = Data.define(:channel, :ts)
 
-  # It didn't go, and not because of who it's to: Slack's having trouble, or our token or message is wrong. Raised
+  # It didn't go, and not because of who it's to: Slack's having trouble or can't be reached, or our token or message is wrong. Raised
   # rather than swallowed, so it's reported, a job can try again, and nobody's messages are stopped for it.
   class Failed < StandardError; end
   # Slack wants us to slow down.
@@ -57,5 +58,7 @@ module SlackBot
     JSON.parse(response.body)
   rescue JSON::ParserError
     { "ok" => false, "error" => "http_#{response.code}" }
+  rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError => error
+    raise Failed, error.class.name
   end
 end

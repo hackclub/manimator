@@ -32,7 +32,7 @@ Set by [ADR-0047](/kb/decisions/0047-shared-ui-primitives), every shared UI prim
 - **First batch — low-risk extracts, then document:** `dialog.js`, `motion.js` (`reducedMotion`/`dragScrub`), and `revealOnce`. No editor-core churn.
 - **Drawer selector is built on an extracted docked-menu, not beside it.** The ~600-line `menuShell`/`dockMenu`/`undockMenu` system comes out of the god-object into [`menu.js`](docked-menu.md) first; the [drawer](drawer-selector.md) is then one config on it. This avoids a sixth parallel menu mechanism and is the de-god-objecting [ADR-0047](/kb/decisions/0047-shared-ui-primitives) names.
 - **The "slider-switch" that picks the style preview is already `segswitch`** (variant `light`); no new component. It's the hook to extract the shared [`pillThumb`](segswitch-and-pill-thumb.md) core and delete the private `choiceTo` twin.
-- **There is no "magnify selector" for picking the puzzle — not yet.** What exists is the onboarding [question picker](question-picker.md), whose grow/reflow is a hand-rolled FLIP with a single caller. That FLIP is left inline as a **latent** candidate (extract only when a second FLIP site appears); the 17 `ideas_genN` galleries (`app/javascript/ideas_gen/`) stay frozen A/B experiments.
+- **There is no "magnify selector" for picking the puzzle — not yet.** What exists is the onboarding [question picker](question-picker.md), whose grow/reflow is a hand-rolled FLIP with a single caller. That FLIP is left inline as a **latent** candidate (extract only when a second FLIP site appears).
 
 ## Intentionally separate
 

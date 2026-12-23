@@ -7625,6 +7625,7 @@ export default class extends Controller {
       // Shipping locks the scene, so the code it keeps has to be the code in the video
       if (this.unsaved) throw new Error("Your latest changes aren’t saved yet, so it can’t ship. Try again once they are.")
       const code = this.editor.code, look = this.currentStyleJson(), made = this.exported
+      const base = scene.base, styleId = this.styleId // the server ships it only if it's still this version (Scene#ship!)
       let video = made?.code === code && made.look === look && made.sceneId === scene.id ? made.blob : null
       if (!video) {
         const { exportVideo } = await import("editor/exporter")
@@ -7634,6 +7635,8 @@ export default class extends Controller {
       const form = new FormData()
       form.append("video", video, `${this.videoName()}.mp4`)
       form.append("note", note)
+      form.append("base", base ?? "")
+      form.append("style_id", styleId ?? "")
       const response = await fetch(`${this.scenesUrlValue}/${scene.id}/ship`, {
         method: "POST", body: form,
         headers: { Accept: "application/json", "X-CSRF-Token": document.querySelector("meta[name=csrf-token]")?.content },

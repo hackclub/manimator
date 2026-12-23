@@ -93,17 +93,18 @@ class Scene < ApplicationRecord
   #
   # The video is stored first, and only then is the scene locked: attached inside the transaction, it would upload after
   # the commit, so an upload that failed left a scene locked for good with no video.
-  def ship!(video:, note:)
-    blocker = ship_blocker || video_problem(video)
+  #
+  # made_from is the version the video was made from: exporting and sending it take minutes, and another tab may save
+  # meanwhile. Without one (a tab from before it was sent), it's the version there is now.
+  def ship!(video:, note:, made_from: nil)
+    made_from ||= version
+    blocker = ship_blocker || video_problem(video) || version_problem(made_from)
     raise NotShippable, blocker if blocker
-    made_from = [ code, style_id ]
     blob = store(video)
 
     with_lock do
       total = seconds
-      blocker = ship_blocker(total)
-      # (the upload takes a while, and another tab may have saved meanwhile)
-      blocker ||= "It changed while its video was uploading. Ship it again to send the new one." if [ code, style_id ] != made_from
+      blocker = ship_blocker(total) || version_problem(made_from)
       raise NotShippable, blocker if blocker
       self.video.attach(blob)
       update!(shipped_at: Time.current, shipped_seconds: total, ship_note: note.to_s.strip.first(MAX_NOTE))
@@ -112,6 +113,10 @@ class Scene < ApplicationRecord
     blob&.purge_later # (keeps one that did get attached)
     raise
   end
+
+  # Which edit of the code this is (edited_at moves with each), and the style it wears: what a video is made from.
+  def self.version(edited_at, style_id) = [ edited_at, style_id.to_s ]
+  def version = self.class.version(edited_at.iso8601(6), style_id)
 
   def approve!
     raise NotShippable, "It isn't shipped." unless shipped?
@@ -157,6 +162,10 @@ class Scene < ApplicationRecord
       # What the file is, by its bytes: the type it was sent as is only what the browser says
       return "That isn't an MP4." unless Marcel::MimeType.for(video.tempfile) == "video/mp4"
       "That video is too big." if video.size > MAX_VIDEO
+    end
+
+    def version_problem(made_from)
+      "It changed while its video was being made. Reload the page, then ship it again." if version != made_from
     end
 
     # Shipped is final: the code, and so the video, stay as they were shipped.

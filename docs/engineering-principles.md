@@ -96,12 +96,9 @@ allowlisted. Don't trust the client with anything that matters.
 
 ### 8. Preserve the user's work across every transition
 Work made before sign-in is kept and adopted; concurrent saves use optimistic
-concurrency rather than clobbering; retired content is soft-deleted so nothing
-started from it orphans. State survives identity changes, tab races, and content
-churn.
+concurrency rather than clobbering. State survives identity changes and tab races.
 → [0005](decisions/0005-scene-saves-json-optimistic-concurrency.md),
-[0012](decisions/0012-visitor-id-adopt-on-sign-in.md),
-[0054](decisions/0054-idea-content-pipeline.md)
+[0012](decisions/0012-visitor-id-adopt-on-sign-in.md)
 
 ### 9. Reuse by porting from siblings; trim, and record the provenance
 Infrastructure is lifted from named sibling Hack Club repos (`wrong-tool`,
@@ -192,18 +189,18 @@ never created — it has already produced two live bugs and one broken invariant
   → [0064](decisions/0064-email-via-loops-airtable.md)
 - **Never trust the browser for anything that gates a reward** — count it on the
   server. → [0007](decisions/0007-server-side-heartbeat-time.md)
-- **Authored content lives in versioned files**, reconciled by idempotent upsert
-  with a soft-delete; don't build an admin CMS for it.
+- **Authored content lives in versioned files** under `config/`, read by plain Ruby
+  objects; don't copy it into the database or build an admin CMS for it.
   → [0009](decisions/0009-authored-content-in-files.md),
-  [0054](decisions/0054-idea-content-pipeline.md)
+  [0077](decisions/0077-questions-from-files-not-idea-cards.md)
 
 ### Design system (shared values)
-- **Define a shared value once.** Syntax-token palettes, slider recipes, dialogue
-  components, and animation durations are each duplicated 2–4× today and synced by
+- **Define a shared value once.** Syntax-token palettes, slider recipes, and
+  animation durations are each duplicated 2–4× today and synced by
   hand. The chrome dimensions no longer are: the "nothing moves" onboarding→editor
   handoff rests on the `--ed-*` tokens in `app.css`, which `story.css` reads too.
   New shared values go in `:root` tokens or a shared partial. (Refactoring findings
-  5, 6, 10, 11.)
+  5, 10, 11.)
 - **Every stylesheet loads on every page** of the application layout
   (`stylesheet_link_tag :app`, in alphabetical order; only `/kb` links just its own), so one surface's sheet must not set `:root` tokens or bare
   element rules: `kb.css` did, and changed the whole site's code font. Scope them to
