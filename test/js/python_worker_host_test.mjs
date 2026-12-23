@@ -176,3 +176,34 @@ test("spawnPythonWorker sends the interrupt buffer when given an Int32Array", ()
     Object.assign(g, saved)
   }
 })
+
+// Safari blocked the worker's script and the editor sat at 0.00 / 0.00s saying nothing: a script that never runs has to
+// be heard as Python failing to load.
+test("spawnPythonWorker reports a script that never starts as a load failure, once", () => {
+  const g = globalThis
+  const saved = { URL: g.URL, Blob: g.Blob, Worker: g.Worker, location: g.location }
+  try {
+    g.location = { href: "https://app.example/editor" }
+    g.Blob = class {}
+    g.URL = class extends saved.URL { static createObjectURL() { return "blob:x" } static revokeObjectURL() {} }
+    g.Worker = class { postMessage() {} }
+    const spawn = (heard) => spawnPythonWorker({ workerUrl: "/w.js", manimUrl: "/m.py", onMessage: (m) => heard.push(m) })
+
+    const blocked = []
+    const a = spawn(blocked)
+    a.onerror({})
+    a.onerror({})
+    assert.equal(blocked.length, 1)
+    assert.equal(blocked[0].type, "error")
+    assert.equal(blocked[0].id, -1)
+    assert.match(blocked[0].message, /Failed to load Python/)
+
+    const running = []
+    const b = spawn(running)
+    b.onmessage({ data: { type: "ready" } })
+    b.onerror({ message: "later" })
+    assert.deepEqual(running, [{ type: "ready" }])
+  } finally {
+    Object.assign(g, saved)
+  }
+})

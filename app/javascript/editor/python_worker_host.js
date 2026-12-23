@@ -7,9 +7,10 @@ import { FrameStore } from "editor/frames"
 // URL, and the tab hanging on "rendering…" forever when Pyodide failed to load.
 //
 // A module worker loaded straight off the asset URL won't instantiate on the editor's
-// cross-origin-isolated page (assets don't carry a COEP header), so it's wrapped in a blob that
-// imports the real worker by absolute URL; the worker needs absolute URLs to fetch manim.py and
-// the TeX bundle too (ADR-0032, ADR-0033).
+// cross-origin-isolated page, so it's wrapped in a blob that imports the real worker by absolute
+// URL; the worker needs absolute URLs to fetch manim.py and the TeX bundle too (ADR-0032,
+// ADR-0033). Safari checks the imported script as well, so the server sends it with a COEP header
+// of its own (lib/middleware/worker_embedder_policy.rb, ADR-0078).
 
 // Build the worker and send its init. `interrupt` is an Int32Array whose SharedArrayBuffer the
 // worker maps for SIGINT (the editor's), or null. Pass `onMessage` to take every reply yourself
@@ -21,7 +22,17 @@ export function spawnPythonWorker({ workerUrl, manimUrl, texUrl, interrupt = nul
   const worker = new Worker(blob, { type: "module" })
   // The worker has read the blob by now; revoking here (rather than never) is the leak fix.
   URL.revokeObjectURL(blob)
-  if (onMessage) worker.onmessage = (e) => onMessage(e.data)
+  if (onMessage) {
+    let heard = false
+    worker.onmessage = (e) => { heard = true; onMessage(e.data) }
+    // The script itself never ran (blocked, or not fetched), so nothing in it can say so: said here as Python failing
+    // to load is (id -1), or the page would wait on it for good. Once it's spoken it reports its own errors.
+    worker.onerror = (e) => {
+      if (heard) return
+      heard = true
+      onMessage({ type: "error", id: -1, message: `Failed to load Python: ${e?.message || "its worker didn't start"}`, line: null, traceback: "" })
+    }
+  }
   worker.postMessage({
     type: "init",
     interrupt: interrupt ? interrupt.buffer : null,

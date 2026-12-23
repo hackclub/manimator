@@ -57,7 +57,8 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0030](0030-manim-compatible-engine.md) — Reimplement a Manim-compatible engine in pure Python · evolving
 - [0031](0031-vector-frame-baking.md) — Bake vector frames to a float32 buffer, draw in JS · accepted
 - [0032](0032-cross-origin-isolation-sab.md) — Cross-origin isolation for SharedArrayBuffer bake interruption · accepted
-- [0033](0033-blob-wrapper-worker.md) — Spawn the Pyodide worker from a blob: URL to inherit COEP · accepted
+- [0033](0033-blob-wrapper-worker.md) — Spawn the Pyodide worker from a blob: URL to inherit COEP · accepted, see 0078
+- [0078](0078-coep-header-on-the-worker-script.md) — Send the worker's script with its own COEP header, for Safari · accepted
 - [0034](0034-mathjax-glyph-outlines.md) — LaTeX via a headless MathJax build returning glyph outlines · accepted
 - [0035](0035-webcodecs-mp4-export.md) — In-browser MP4 export with WebCodecs + mp4-muxer · accepted
 - [0036](0036-style-via-engine-globals.md) — Apply Style by mutating engine globals per bake · accepted
