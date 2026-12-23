@@ -2,7 +2,7 @@ require "active_support/core_ext/integer/time"
 
 Rails.application.configure do
   # Where uploads go (config/storage.yml): R2, once its credentials (r2:) are filled in. Until then, the
-  # server's own disk (config/deploy.yml's volume), so the app still boots; nothing backs those files up.
+  # container's own disk, so the app still boots; nothing backs those files up.
   if Rails.application.credentials.dig(:r2, :bucket).present? && Rails.application.credentials.dig(:r2, :secret_access_key).present?
     config.active_storage.service = :r2
   else

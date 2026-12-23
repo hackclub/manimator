@@ -27,8 +27,7 @@ temp folder.
 
 No vendor lock to AWS, at the cost of R2-specific checksum flags for compatibility.
 The disk fallback means uploads live on one server's disk when R2 isn't configured (and
-are lost with the container, unless `/rails/storage` is a volume, as `config/deploy.yml`
-makes it) — logged as a warning so it isn't silent.
+are lost with the container, unless `/rails/storage` is a volume) — logged as a warning so it isn't silent.
 
 ## Evidence
 

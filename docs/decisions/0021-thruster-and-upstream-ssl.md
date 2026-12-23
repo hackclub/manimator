@@ -38,4 +38,4 @@ compensates for the buildless many-small-files cost.
 ## Evidence
 
 - `Gemfile` (`gem "thruster", require: false`); `Dockerfile` (`CMD ["./bin/thrust", "./bin/rails", "server"]`, `EXPOSE 80`)
-- `config/environments/production.rb` (`assume_ssl`, `force_ssl`, far-future asset expiry); `config/deploy.yml` SSL notes
+- `config/environments/production.rb` (`assume_ssl`, `force_ssl`, far-future asset expiry); Orchard's ingress terminates TLS ([ADR-0075](0075-deploy-on-orchard.md))

@@ -1,6 +1,6 @@
 # ADR-0020: Deploy as a self-built Docker image via Kamal to owned servers
 
-- **Status:** accepted
+- **Status:** superseded by [ADR-0075](0075-deploy-on-orchard.md) (Orchard deploys it; the image stands)
 - **Date:** 2026-12-21
 - **Deciders:** manimator maintainers
 
