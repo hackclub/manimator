@@ -354,8 +354,6 @@ function statementLines(state, n) {
   if (!node.parent) return [n, n]
   return [state.doc.lineAt(node.from).number, state.doc.lineAt(Math.max(node.from, node.to - 1)).number]
 }
-// keep: the other way about (the preview playing): every line folds but the statements given. The runs of lines
-// folded, [first, last], in order.
 // A run at the very top or bottom of the code, nothing but blank lines past it, isn't folded: a strip there would
 // part nothing from nothing, so its lines just stay
 function notAtEnds(doc, spans) {
@@ -370,6 +368,8 @@ function notAtEnds(doc, spans) {
   out.own = spans.own
   return out
 }
+// keep: the other way about (the preview playing): every line folds but the statements given. The runs of lines
+// folded, [first, last], in order.
 function rowFoldSpans(state, starts, keep = false) {
   const doc = state.doc
   if (!starts.length && !keep) return []
@@ -844,7 +844,6 @@ function numberScrubber(onScrub, isLocked) {
   })
 }
 
-// A scene's named parts (editor/parts.js) fold from the end of their heading down to their last line.
 // A call's arguments and where they are: { open, close, items: [{ name (null: positional), nameFrom, from, to, text }] }
 function argListOf(state, node) {
   const text = n => state.sliceDoc(n.from, n.to)
@@ -864,6 +863,7 @@ function argListOf(state, node) {
   return { open: node.from + 1, close, items }
 }
 
+// A scene's named parts (editor/parts.js) fold from the end of their heading down to their last line.
 function partRanges(state) {
   const texts = []
   for (let i = 1; i <= state.doc.lines; i++) texts.push(state.doc.line(i).text)
@@ -1054,11 +1054,6 @@ export function createEditor(parent, doc, hooks) {
   ]
   const view = new EditorView({ parent, state: EditorState.create({ doc, extensions }) })
 
-  // The wheel over the code's open lines, with strips about: instead of scrolling past a strip, it brings the lines
-  // folded in it out, one after another, as far as it's turned, the strip holding still and counting down, till it's
-  // empty and the code either side of it meets. Down: the strip below the lines under the pointer; up: the one above.
-  // Over a strip, or over the line numbers, it scrolls as ever. A big turn (a mouse wheel's notch) eases out over a
-  // few frames; a trackpad's is followed as it goes.
   // Following what plays (bringNear) is one motion that keeps going while it plays, never stopping dead and starting
   // again. Between plays the code drifts slowly the way the next play's line is (ride.ahead), paced to get there as
   // that play starts, the line playing never going out of view. A line brought up near the top (followTo) springs
@@ -1240,6 +1235,11 @@ export function createEditor(parent, doc, hooks) {
     g.classList.add("cm-row-gap--hot") // (a press before it came to rest: the words go from "Reveal …" all the same)
     openStrip(g)
   }, true)
+  // The wheel over the code's open lines, with strips about: instead of scrolling past a strip, it brings the lines
+  // folded in it out, one after another, as far as it's turned, the strip holding still and counting down, till it's
+  // empty and the code either side of it meets. Down: the strip below the lines under the pointer; up: the one above.
+  // Over a strip, or over the line numbers, it scrolls as ever. A big turn (a mouse wheel's notch) eases out over a
+  // few frames; a trackpad's is followed as it goes.
   const wheel = { pending: 0, raf: 0, x: 0, y: 0 }
   // The lines scrolling has brought out of strips, in order, each with the way it came ({ line, dir }): scrolling back
   // the other way in the same block of code puts them back in, the last out first
@@ -1663,11 +1663,6 @@ export function createEditor(parent, doc, hooks) {
         else settle()
       }, FOLD_MS + 20) // (on a timer: a tab not drawing still gets there)
     },
-    // Lines (1-based) of what's playing. The one followed: the highest of them from the top of the view down (else,
-    // all of them above it, the highest of all). Left where it is while it's in view and well above the bottom; once
-    // it's off, or its bottom edge is getting near the bottom (a head start, three lines out), the code scrolls it up
-    // near the top, so what plays after it comes up below it with no scrolling. Checked once the folds now changing
-    // have settled.
     // Stops following (bringNear): one waiting to check, and one gliding there. (The code's in use: the controller's
     // codeIn.)
     stopFollowing() {
@@ -1677,6 +1672,11 @@ export function createEditor(parent, doc, hooks) {
     // Not playing: the drift eases to a stop
     // (a line being brought up too: no longer aimed at, it eases out as it's going, folds changing now held still)
     coast() { ride.coast = true; ride.ahead = null; if (ride.seek) { ride.seek = false; rowAnim.follow = null } },
+    // Lines (1-based) of what's playing. The one followed: the highest of them from the top of the view down (else,
+    // all of them above it, the highest of all). Left where it is while it's in view and well above the bottom; once
+    // it's off, or its bottom edge is getting near the bottom (a head start, three lines out), the code scrolls it up
+    // near the top, so what plays after it comes up below it with no scrolling. Checked once the folds now changing
+    // have settled.
     // ahead: the next play's line and how long till it starts, drifted towards meanwhile, and this play's own line
     // ({ line, ms, from })
     bringNear(lines, ahead = null) {
@@ -2221,12 +2221,12 @@ export function createEditor(parent, doc, hooks) {
       erasing = null
       if (marks.erase) { marks = { ...marks, erase: null }; view.dispatch({ effects: setMarks.of(marks) }) }
     },
-    // The first and last lines of the construct() statement a line is part of (a loop's whole block, say), or null for
-    // a line outside construct() (in a helper it calls). helpers: a helper's statements count too, the helper's own.
     // The statement a line is in, the innermost (a play in a for loop: the play, not the loop): first and last lines
     innerStatementLines(line) {
       return line >= 1 && line <= view.state.doc.lines ? statementLines(view.state, line) : null
     },
+    // The first and last lines of the construct() statement a line is part of (a loop's whole block, say), or null for
+    // a line outside construct() (in a helper it calls). helpers: a helper's statements count too, the helper's own.
     statementLines(line, { helpers = false } = {}) {
       const state = view.state, doc = state.doc
       if (!(line >= 1 && line <= doc.lines)) return null
@@ -2278,7 +2278,7 @@ export function createEditor(parent, doc, hooks) {
       const code = view.state.doc.toString()
       return code.slice(0, plan.from) + plan.insert + code.slice(plan.to ?? plan.from)
     },
-    // The text of a line, from the editor's own copy, and its start in the document
+    // A line's start in the document
     lineStart(line) {
       return view.state.doc.line(line).from
     },

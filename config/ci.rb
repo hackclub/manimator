@@ -5,9 +5,8 @@ CI.run do
 
   step "Tests: Rails", "bin/rails test"
 
-  # Pure-ESM characterization tests for the editor's shared modules (FrameStore, renderPayload,
-  # and — as they're extracted — the worker reply protocol and playback clock). No bundler, no
-  # node_modules, consistent with the buildless importmap (ADR-0024). See test/js/README.md.
+  # Tests of the pure modules pulled out of the controllers (frames, playback, scrubbing, the worker host…), on Node's
+  # own runner. No bundler, no node_modules, in keeping with the buildless importmap (ADR-0073). See test/js/README.md.
   step "Tests: JavaScript", "node --import ./test/js/register.mjs --test 'test/js/**/*_test.mjs'"
 
   step "Style: Ruby", "bin/rubocop"

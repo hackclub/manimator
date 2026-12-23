@@ -39,6 +39,7 @@ class ShipsTest < ActionDispatch::IntegrationTest
     scene.reload
     assert_equal [ NOON, "How a Fourier series draws a square" ], [ scene.shipped_at, scene.ship_note ]
     assert_equal "video/mp4", scene.video.content_type
+    assert_equal file_fixture("video.mp4").binread, scene.video.download
   end
 
   test "shipping needs the MP4" do
@@ -48,7 +49,9 @@ class ShipsTest < ActionDispatch::IntegrationTest
 
     post scene_ship_path(scene), params: { note: "no video" }
     assert_equal "Export the video first: shipping needs its MP4.", response.parsed_body["error"]
-    post scene_ship_path(scene), params: { video: fixture_file_upload("video.mp4", "image/png"), note: "not a video" }
+    # By its bytes, whatever it says it is
+    fake = Rack::Test::UploadedFile.new(StringIO.new(+"<h1>not a video</h1>"), "video/mp4", original_filename: "video.mp4")
+    post scene_ship_path(scene), params: { video: fake, note: "not a video" }
     assert_equal "That isn't an MP4.", response.parsed_body["error"]
     assert_not scene.reload.shipped?
   end

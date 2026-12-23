@@ -5,7 +5,7 @@
 
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { renderPayload, ROLES, FONTS } from "../../app/javascript/editor/style_fonts.js"
+import { renderPayload, loadStyleFont, ROLES, FONTS } from "../../app/javascript/editor/style_fonts.js"
 
 test("no style renders as null (manim's plain defaults)", () => {
   assert.equal(renderPayload(null), null)
@@ -47,4 +47,45 @@ test("a missing palette object is tolerated", () => {
   const payload = renderPayload({ font: "inter" })
   assert.equal(payload.font, FONTS.inter.css)
   for (const r of ROLES) assert.ok(!(r in payload))
+})
+
+// Loading: a stand-in document, whose stylesheet link settles only when the test says so.
+function fakeDocument() {
+  const page = { link: null, asked: [] }
+  globalThis.document = {
+    getElementById: () => page.link,
+    createElement: () => ({}),
+    head: { appendChild: link => { page.link = link } },
+    fonts: { load: async font => { page.asked.push(font) } },
+  }
+  return page
+}
+
+test("a font is asked for only once its stylesheet is in, and one that never comes isn't waited for", async t => {
+  t.after(() => { delete globalThis.document })
+  const page = fakeDocument()
+  let late = 0
+  await loadStyleFont({ font: "inter" }, { limit: 10, onLate: () => late++ }) // resolves, though the link never has
+  assert.deepEqual(page.asked, [])
+  assert.equal(late, 0)
+
+  const start = performance.now()
+  await loadStyleFont({ font: "inter" }) // given up on once: the next bake doesn't wait it out again
+  assert.ok(performance.now() - start < 1000)
+
+  page.link.onload() // in after all
+  await new Promise(resolve => setTimeout(resolve, 5))
+  assert.ok(page.asked.includes(`16px "Inter"`))
+  assert.equal(late, 1)
+
+  await loadStyleFont({ font: "inter" }, { onLate: () => late++ }) // nothing late about it now
+  assert.equal(late, 1)
+})
+
+test("a stylesheet that fails to load doesn't hold a render up", async t => {
+  t.after(() => { delete globalThis.document })
+  const page = fakeDocument()
+  const loading = loadStyleFont({ font: "nunito" })
+  page.link.onerror()
+  await loading
 })

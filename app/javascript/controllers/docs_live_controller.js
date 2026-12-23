@@ -134,7 +134,7 @@ export default class extends Controller {
     el.addEventListener("pointerdown", e => {
       e.preventDefault()
       el.focus()
-      el.setPointerCapture(e.pointerId)
+      try { el.setPointerCapture(e.pointerId) } catch {} // (throws for a pointer that's gone: the drag works without)
       const x0 = e.clientX, v0 = k.value
       // The whole range is about 240px of drag, but never finer than 3px a step
       const px = Math.max(3, 240 / ((k.max - k.min) / k.step))
@@ -213,7 +213,7 @@ export default class extends Controller {
     if (frame === this.frame && !this.dirty) return
     this.frame = frame
     this.dirty = false
-    this.renderer.draw(store.frames[frame], store.strings, store.background, { hoverLine: this.hoverLine, cursorLine: null })
+    this.renderer.draw(store.frames[frame], store.strings, store.background, { hoverLine: this.hoverLine })
   }
 
   replay() {

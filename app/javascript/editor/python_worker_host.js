@@ -13,8 +13,8 @@ import { FrameStore } from "editor/frames"
 
 // Build the worker and send its init. `interrupt` is an Int32Array whose SharedArrayBuffer the
 // worker maps for SIGINT (the editor's), or null. Pass `onMessage` to take every reply yourself
-// — the editor and docs keep their own bespoke message loops and only want the spawn; the
-// single-bake consumers (Style, export) use PythonWorkerHost below instead.
+// — the editor, the docs and the Style tab keep their own message loops and only want the
+// spawn; the MP4 export, which bakes once and wants a promise, uses PythonWorkerHost below instead.
 export function spawnPythonWorker({ workerUrl, manimUrl, texUrl, interrupt = null, onMessage } = {}) {
   const src = new URL(workerUrl, location.href).href
   const blob = URL.createObjectURL(new Blob([`import ${JSON.stringify(src)}`], { type: "text/javascript" }))
@@ -38,7 +38,7 @@ function bakeError({ message, line, traceback }) {
 }
 
 // A host for a consumer that bakes one scene at a time and wants each run as a promise: the
-// Style preview and the MP4 export. It owns the reply switch, so the load-failure reply
+// MP4 export. It owns the reply switch, so the load-failure reply
 // (`{ type: "error", id: -1 }`, which the worker sends once and then answers no run — it resolves
 // `booted` even on failure) rejects whenReady() and any pending run, instead of being dropped
 // into a permanent "rendering…". A newer run supersedes an older one.

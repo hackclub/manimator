@@ -68,7 +68,7 @@ aliases:
   logs: app logs -f
   dbc: app exec --interactive --reuse "bin/rails dbconsole --include-password"
 
-# Use a persistent storage volume for local Active Storage files (uploaded screenshots). The database is PostgreSQL.
+# Use a persistent storage volume for local Active Storage files (shipped videos). The database is PostgreSQL.
 # Recommended to change this to a mounted volume path that is backed up off server.
 volumes:
   - "manimator_storage:/rails/storage"

@@ -160,7 +160,7 @@
                 <canvas class="resume__thumb" data-editor-target="thumb"></canvas>
                 <input class="resume__scrub" type="range" min="0" max="0" value="0" step="1"
                        data-editor-target="scrub"
-                       data-action="pointerdown->editor#homeScrubStart input->editor#homeScrub change->editor#homeScrubEnd"
+                       data-action="pointerdown->editor#homeScrubStart input->editor#homeScrub change->editor#homeScrubEnd pointerup->editor#homeScrubEnd pointercancel->editor#homeScrubEnd"
                        aria-label="Scrub the preview">
               </div>
               <div class="resume__info">

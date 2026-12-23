@@ -12,8 +12,9 @@ pin "@hotwired/stimulus-loading", to: "stimulus-loading.js"
 pin_all_from "app/javascript/controllers", under: "controllers"
 # The idea-step generations (ideas_genN_controller.js) are a dev comparison gallery reachable only at
 # /start/ideas/N. Kept out of the eager controllers tree so their ~8,600 lines don't parse on every page, and so a
-# syntax error in a retired one can't break Stimulus registration app-wide. Lazy-loaded on their own page only.
-pin_all_from "app/javascript/ideas_gen", under: "ideas_gen"
+# syntax error in a retired one can't break Stimulus registration app-wide. Loaded on their own page only
+# (controllers/index.js), and never preloaded: pins are, unless told not to be, which fetched all of them everywhere.
+pin_all_from "app/javascript/ideas_gen", under: "ideas_gen", preload: false
 pin_all_from "app/javascript/onboarding", under: "onboarding"
 pin_all_from "app/javascript/docs", under: "docs"
 pin_all_from "app/javascript/editor", under: "editor", preload: "editor"

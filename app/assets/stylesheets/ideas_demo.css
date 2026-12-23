@@ -1,4 +1,4 @@
-/* The idea step demo (/start/ideas, ideas_demo_controller.js): a stage π performs on, and π's dialogue under it, whose
+/* The idea step's generations (/start/ideas/N, ideas_gen/ideas_genN_controller.js): a stage π performs on, and π's dialogue under it, whose
    choices are cards that each play a small clip. */
 .pick {
   position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; gap: 14px;
@@ -41,8 +41,9 @@
 .pick__row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
 /* The card box base (.pick__card, its hover, .pick__card-title, the pick-in keyframe) is shared with the production
-   onboarding picker and now lives in story.css so onboarding doesn't depend on this dev-only sheet. Here: the chip
-   variant, and the gallery card's own thumbnail and sub-label. */
+   onboarding picker and now lives in story.css so onboarding doesn't depend on this dev-only sheet. That sheet
+   loads after this one, so what a gallery card does differently is under .pick (the gallery's root) to win over it.
+   Here: the chip variant, and the gallery card's sub-label. */
 .pick__chip {
   border: 1px solid var(--line-hover); border-radius: 10px; background: var(--bg); color: var(--ink); font: 16px var(--serif);
   text-align: left; cursor: pointer; transition: border-color .15s, background-color .15s, transform .15s;
@@ -51,7 +52,6 @@
 .pick__chip:hover, .pick__chip:focus-visible {
   border-color: var(--yellow); background: color-mix(in srgb, var(--yellow) 8%, var(--bg)); outline: none;
 }
-.pick__card canvas { display: block; width: 100%; aspect-ratio: 14.2 / 8; border-radius: 6px; background: #08090a; margin-bottom: 4px; }
 .pick__card-sub { font: 12px/1.4 var(--mono); color: var(--ink-faint); padding: 0 4px; }
 .pick__chip { padding: 8px 14px; }
 .pick__chip--quiet { border-color: transparent; background: none; color: var(--ink-faint); font: 13px var(--mono); }
@@ -211,9 +211,9 @@
   .pick__pulls { gap: 10px; }
   .pick__pull { width: 104px; height: 150px; }
   .pick__pull-face { font-size: 15px; padding: 8px; }
-  .pick__card { padding: 10px; }
-  .pick__card canvas { display: none; }
-  .pick__card--on { border-color: var(--yellow); background: color-mix(in srgb, var(--yellow) 8%, var(--bg)); }
+  .pick .pick__card { padding: 10px; }
+  .pick .pick__card canvas { display: none; }
+  .pick .pick__card--on { border-color: var(--yellow); background: color-mix(in srgb, var(--yellow) 8%, var(--bg)); }
   .pick__card--on .pick__card-go { display: block; padding: 6px 12px; border: 1px solid var(--yellow); border-radius: 999px; font-size: 13px; }
   .pick__chip { padding: 10px 14px; }
   .pick__chip--go { flex: 1 1 100%; text-align: center; padding: 12px 14px; }
@@ -226,13 +226,13 @@
 .pick__live { order: 2; flex: none; width: min(900px, 100%); gap: 12px; }
 .pick__live[hidden] { display: none; }
 .pick__question { margin: 0; font: 26px/1.25 var(--serif); font-weight: 400; color: var(--ink); }
-.pick__card--scene { padding: 8px 8px 14px; gap: 8px; text-align: left; }
+.pick .pick__card--scene { padding: 8px 8px 14px; gap: 8px; text-align: left; }
 .pick__card--scene .pick__card-title { font-size: 16px; line-height: 1.3; }
 .pick__card-screen { position: relative; display: block; }
-.pick__card--scene canvas { margin: 0; aspect-ratio: 16 / 9; }
+.pick .pick__card--scene canvas { margin: 0; aspect-ratio: 16 / 9; }
 .pick__card-wait { position: absolute; inset: 0; display: grid; place-items: center; font: 12px var(--mono); color: var(--ink-faint); }
 .pick__card-wait[hidden] { display: none; }
-@media (max-width: 760px) { .pick__card--scene canvas { display: block; } }
+@media (max-width: 760px) { .pick .pick__card--scene canvas { display: block; } }
 .pick__go { border-color: var(--yellow); }
 /* Two cards to a row, so a card's scene is big enough to read. */
 @media (min-width: 761px) { .pick__choices--four:has(.pick__card--scene) { grid-template-columns: repeat(2, 1fr); } }

@@ -34,8 +34,6 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 /* Small shared pieces */
 .app .mono-sm { font: 13px var(--mono); }
 .app .mono-xs { font: 12px var(--mono); }
-.app .c-ink { color: var(--ink); }
-.app .c-muted { color: var(--ink-muted); }
 .app .stack { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .app .stack--6 { gap: 6px; }
 .app .row-between { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
@@ -45,9 +43,7 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
   display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 6px;
   font: 13px var(--mono); color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
 }
-.app .badge--green { --c: var(--green); }
 .app .badge--yellow { --c: var(--yellow); }
-.app .badge--red { --c: var(--red); }
 .app .avatar {
   --size: 34px; width: var(--size); height: var(--size); flex: none; display: grid; place-items: center;
   border-radius: 50%; background: var(--c); color: var(--bg); font: 700 calc(var(--size) * .43) var(--serif);
@@ -84,9 +80,6 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .app__crumb { font: 15px var(--mono); }
 .app__spacer { flex: 1; }
 .app__streak { display: flex; align-items: center; gap: 10px; font: 14px var(--mono); }
-.app__week { display: flex; gap: 3px; }
-.app__day { width: 9px; height: 9px; border-radius: 2px; border: 1px solid var(--yellow); }
-.app__day--done { background: var(--yellow); }
 .app__me { padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
 .app__me:hover .avatar { outline: 2px solid var(--ink); outline-offset: 2px; }
 .app__total { display: flex; align-items: center; gap: 8px; margin-left: 8px; font: 14px var(--mono); }

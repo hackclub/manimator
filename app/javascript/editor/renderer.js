@@ -134,7 +134,7 @@ export class Renderer {
       }
       if (it.line && it.line === hl.hoverLine) overlays.push(it) // only what the pointer is resting on
     }
-    for (const it of overlays) this.drawOverlay(frame, it, true)
+    for (const it of overlays) this.drawOverlay(frame, it)
     if (hl.focus?.line && hl.focus.line === hl.overLine) this.drawFocus(frame, hl.focus) // a menu's thing, while its clip is under the pointer
   }
 
@@ -241,11 +241,10 @@ export class Renderer {
     ctx.restore()
   }
 
-  drawOverlay(frame, it, strong) {
+  drawOverlay(frame, it) {
     const { ctx } = this
     ctx.save()
-    ctx.setLineDash(strong ? [] : [6 * this.dpr, 5 * this.dpr])
-    ctx.strokeStyle = strong ? "rgba(244, 211, 69, 0.95)" : "rgba(244, 211, 69, 0.55)"
+    ctx.strokeStyle = "rgba(244, 211, 69, 0.95)"
     if (it.kind === 1) {
       const m = this.textMetrics(frame, it)
       ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -257,8 +256,7 @@ export class Renderer {
       this.toUnits()
       ctx.beginPath()
       this.tracePath(ctx, frame, it.offset, it.n)
-      ctx.lineWidth = ((strong ? 2.5 : 1.5) * this.dpr) / this.scale
-      ctx.setLineDash(strong ? [] : [(6 * this.dpr) / this.scale, (5 * this.dpr) / this.scale])
+      ctx.lineWidth = (2.5 * this.dpr) / this.scale
       ctx.stroke()
     }
     ctx.restore()

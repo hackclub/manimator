@@ -45,6 +45,16 @@ class OnboardingFollowupTest < ActionDispatch::IntegrationTest
     assert_equal [ changed ], OnboardingVisit.loops_unsynced.to_a
   end
 
+  test "a visit that changes while Airtable is answering goes out again next time" do
+    visit = left
+    table = FakeTable.new
+    table.define_singleton_method(:batch_upsert) { |*| visit.touch }
+    sync = OnboardingVisit::LoopsSync.new
+    sync.instance_variable_set(:@table, table)
+    with_loops_sync { sync.run }
+    assert_equal [ visit ], OnboardingVisit.loops_unsynced.to_a
+  end
+
   test "the holdout is counted, and never gets the fields that send it" do
     visit = left
     assert_equal "holdout", visit.follow_up!(holdout: true)

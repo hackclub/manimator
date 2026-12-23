@@ -127,7 +127,8 @@ class Scene < ApplicationRecord
 
     def video_problem(video)
       return "Export the video first: shipping needs its MP4." unless video.respond_to?(:content_type)
-      return "That isn't an MP4." unless video.content_type == "video/mp4"
+      # What the file is, by its bytes: the type it was sent as is only what the browser says
+      return "That isn't an MP4." unless Marcel::MimeType.for(video.tempfile) == "video/mp4"
       "That video is too big." if video.size > MAX_VIDEO
     end
 

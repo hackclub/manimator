@@ -7,7 +7,7 @@ class User < ApplicationRecord
   has_many :heartbeats, dependent: :delete_all
   has_many :nudges, dependent: :destroy
   has_many :onboarding_visits, dependent: :nullify
-  # The look of a video: everyone starts with the built-in styles, kept as their own editable copies (Style.seed_for!).
+  # The look of a video: everyone starts with their own copy of the built-in styles (Style.seed_for!), and makes more from them.
   has_many :styles, dependent: :destroy
 
   has_one :sticker, dependent: :destroy
@@ -74,6 +74,9 @@ class User < ApplicationRecord
     update_columns(current_streak: streak) unless current_streak == streak
     streak
   end
+
+  # The pledge you signed last, which is the one everything goes by (the goal, the proof, nudges). Nil if you never have.
+  def latest_pledge = pledges.order(:signed_at, :id).last
 
   # All your time in the editor.
   def seconds_total

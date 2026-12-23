@@ -66,7 +66,7 @@ export default class extends Controller {
       const frame = Math.min(store.length - 1, Math.floor(t * store.fps))
       if (frame === card.frame) continue
       card.frame = frame
-      card.renderer.draw(store.frames[frame], store.strings, store.background, { hoverLine: null, cursorLine: null })
+      card.renderer.draw(store.frames[frame], store.strings, store.background, { hoverLine: null })
     }
   }
 

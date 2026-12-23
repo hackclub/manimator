@@ -1,9 +1,19 @@
 // Import and register all your controllers from the importmap via controllers/**/*_controller
 import { application } from "controllers/application"
-import { eagerLoadControllersFrom, lazyLoadControllersFrom } from "@hotwired/stimulus-loading"
+import { eagerLoadControllersFrom } from "@hotwired/stimulus-loading"
 eagerLoadControllersFrom("controllers", application)
-// The idea-step gallery controllers (ideas-genN) live outside the eager tree and load only when their page renders
-// one (importmap: pin_all_from "app/javascript/ideas_gen", under: "ideas_gen"). The lazy loader turns a DOM name like
-// "ideas-gen17" into the specifier "ideas_gen/ideas_gen17_controller" (hyphens→underscores), matching the pin.
-// Already-eager controllers are skipped by the lazy loader.
-lazyLoadControllersFrom("ideas_gen", application)
+
+// The idea-step gallery's controllers (ideas-genN) live outside the eager tree, each imported only when its own page
+// (/start/ideas/N) is on. Not stimulus-loading's lazyLoadControllersFrom: that one tries every controller name on the
+// page it doesn't know yet, so each page asked for a dozen "ideas_gen/…" modules that don't exist.
+function loadIdeasGen() {
+  for (const { dataset: { controller } } of document.querySelectorAll('[data-controller^="ideas-gen"]')) {
+    if (application.router.modulesByIdentifier.has(controller)) continue
+    import(`ideas_gen/${controller.replaceAll("-", "_")}_controller`).then(module => {
+      // Asked again: turbo:load can come while the first import's on its way, and registering twice connects it twice
+      if (!application.router.modulesByIdentifier.has(controller)) application.register(controller, module.default)
+    })
+  }
+}
+loadIdeasGen()
+document.addEventListener("turbo:load", loadIdeasGen)

@@ -1,5 +1,6 @@
-# How long someone worked in the editor on one day, counted from the editor's heartbeats. Theirs by user once they've
-# signed in, by visitor id until then (User#adopt! takes a visitor's days along). A day counts towards the streak at
+# How long someone worked in the editor on one day, counted from the editor's heartbeats. Only a signed-in
+# person beats now (HeartbeatsController); days kept by visitor id are from when the editor opened without signing in,
+# and User#adopt! still takes them along. A day counts towards the streak at
 # its goal: twenty minutes, or fifteen on your very first day. Days run 2am to 2am in their timezone, so working past
 # midnight still counts for the night before. (hackclub/wrong-tool's StreakActivity, counting heartbeats rather than
 # Hackatime.)

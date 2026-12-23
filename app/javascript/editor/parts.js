@@ -1,7 +1,7 @@
 // A scene's parts: a comment line like `# ── The court and the hoop` names the part of the scene below it, down to the
 // next one. They're plain comments, so they read fine anywhere, but the story's code pane and the editor fold on
-// them, so a newcomer first sees a scene as a few named parts instead of a wall of code (onboarding/scenes.js puts
-// them in π's scenes; anyone can write their own).
+// them, so a newcomer first sees a scene as a few named parts instead of a wall of code (the story's
+// scenes, config/demos/*.yml, have them; anyone can write their own).
 export const PART = /^\s*# ── (.+?)\s*$/
 
 // The parts in a list of lines (strings): [{ name, heading, start, end, lines }], with indexes into the list.

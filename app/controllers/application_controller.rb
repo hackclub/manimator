@@ -31,8 +31,6 @@ class ApplicationController < ActionController::Base
       @known_email = OnboardingVisit.find_by(visitor_id:)&.email
     end
 
-    # Whoever this is before they sign in: a random id kept in a cookie. Signing in takes along what's kept under it
-    # (User#adopt!).
     # Only paths on this site, so a return path (Hack Club Auth's origin) can't send people somewhere else.
     def safe_return_path(origin)
       path = URI.parse(origin.to_s).path.presence
@@ -41,6 +39,8 @@ class ApplicationController < ActionController::Base
       nil
     end
 
+    # Whoever this is before they sign in: a random id kept in a cookie. Signing in takes along what's kept under it
+    # (User#adopt!).
     def visitor_id
       cookies.permanent.signed[:visitor_id] ||= SecureRandom.uuid
     end

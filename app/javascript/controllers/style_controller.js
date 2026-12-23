@@ -36,10 +36,13 @@ export default class extends Controller {
     this.styles = this.stylesValue.map(s => ({ ...s, palette: { ...s.palette } }))
     this.appliedId = this.currentIdValue || null   // the style your video uses (persisted on the scene); rings its card
     this.edit = null                               // the open edit session, or null (see openEditor)
-    this.source = this.hasMineValue && this.mineValue.trim() ? "mine" : "demo"
+    this.sceneId = this.sceneIdValue || null       // the open scene, which a pick is saved on (null until its first save)
+    this.mine = this.mineValue                     // its code as it is now, which "Your video" previews (codeChanged)
+    this.source = this.mine.trim() ? "mine" : "demo"
     this.playing = false
     this.wantPlay = true   // the selected preview auto-plays (and loops); the pause button / scrubbing clears this
     this.started = false
+    this.shown = false     // the Style tab is the one in view: nothing bakes behind another
     this.renderFontOptions()
     this.renderCards()
     this.buildSourceSwitch()
@@ -49,7 +52,8 @@ export default class extends Controller {
     // Opening the Style tab starts the preview the first time, and always re-fits — the pane has no height until it's
     // the shown view, so a fit done while it was hidden measured a zero box.
     this.onView = e => {
-      if (e.detail?.view === "style") { this.ensureStarted(); this.refit(); this.syncPlay() }
+      this.shown = e.detail?.view === "style"
+      if (this.shown) this.show()
       else this.pause()   // don't loop the preview on a hidden pane; syncPlay resumes it when the tab's shown again
     }
     this.app?.addEventListener("shell:changed", this.onView)
@@ -62,7 +66,44 @@ export default class extends Controller {
       this.closeEditor({ restore: true })
     }
     document.addEventListener("click", this.onNav, true)
-    if (this.app?.dataset.view === "style") this.ensureStarted()
+    if (this.app?.dataset.view === "style") { this.shown = true; this.ensureStarted() }
+  }
+
+  // In view: started the first time, and since then your code or your scene may have changed under it.
+  show() {
+    if (this.started) {
+      this.retryLoad()
+      this.serveFromCache(this.source)
+      this.bake()
+      this.syncPlaceholder()
+      this.showNote(this.source)
+    } else this.ensureStarted()
+    this.refit()
+    this.syncPlay()
+  }
+
+  // The scene's code as you edit it, and as another one opens (editor:changed). Baked now if the tab's in view, or
+  // else when it next is.
+  codeChanged({ detail }) {
+    this.mine = detail.code
+    if (!this.started || !this.shown) return
+    this.bake()
+    this.syncPlaceholder()
+    this.syncPlay()
+  }
+
+  // Another scene's open (editor:switched), or this one has just been saved for the first time: picks go to it from
+  // here on, and it's its own style that's in use.
+  sceneSwitched({ detail }) {
+    this.sceneId = detail.id
+    if (detail.made) { // (a style picked before there was a scene to keep it on)
+      if (this.unkeptId) this.persistSceneStyle(this.unkeptId)
+      return
+    }
+    this.unkeptId = null
+    if (this.edit) this.closeEditor({ restore: true })
+    this.appliedId = detail.styleId ?? null
+    this.markCards()
   }
 
   disconnect() {
@@ -71,6 +112,7 @@ export default class extends Controller {
     window.removeEventListener("resize", this.onResize)
     document.removeEventListener("click", this.onNav, true)
     cancelAnimationFrame(this.raf)
+    clearTimeout(this.bakeTimer) // (its pump could start a new worker)
     this.srcSwitch?.dispose()
     this.worker?.terminate()
   }
@@ -94,20 +136,29 @@ export default class extends Controller {
     this.rends = { mine: new Renderer(this.canvasMineTarget), demo: new Renderer(this.canvasDemoTarget) }
     this.chans = { mine: { store: null, frame: 0, key: null, err: null },
                    demo: { store: null, frame: 0, key: null, err: null } }
-    // Rendered styles, kept so flipping back to one is instant (no re-bake): per source, styleKey -> FrameStore, bounded
+    // Rendered styles, kept so flipping back to one is instant (no re-bake): per source, keyFor(source) -> FrameStore, bounded
     // LRU (insertion order; a hit re-inserts to the end, the oldest is evicted past the cap). See serveFromCache/cacheStore.
     this.cache = { mine: new Map(), demo: new Map() }
-    // Spawn through the shared host — it owns the COEP blob-wrap, the revoke, and the init, in one
-    // place for all four worker consumers. We keep our own message loop (onMessage) for the two
-    // per-source channels, so we take spawnPythonWorker's `onMessage` rather than PythonWorkerHost
-    // (which is for single-bake consumers). See editor/python_worker_host.
+    this.spawnWorker()
+    this.refit()
+    this.bake()
+    this.syncPlaceholder()   // show the stand-in until the first bake lands
+  }
+
+  // Spawn through the shared host — it owns the COEP blob-wrap, the revoke, and the init, in one place for all four
+  // worker consumers. We keep our own message loop (onMessage) for the two per-source channels, so we take
+  // spawnPythonWorker's `onMessage` rather than PythonWorkerHost (which is for single-bake consumers). See
+  // editor/python_worker_host.
+  spawnWorker() {
     this.worker = spawnPythonWorker({
       workerUrl: this.workerValue, manimUrl: this.manimValue, texUrl: this.texValue,
       onMessage: data => this.onMessage(data),
     })
-    this.refit()
-    this.bake()
-    this.syncPlaceholder()   // show the stand-in until the first bake lands
+  }
+
+  // Coming back to the tab after Python didn't load: what failed for that is worth another go (a failed scene isn't).
+  retryLoad() {
+    for (const chan of Object.values(this.chans)) if (chan.unloaded) Object.assign(chan, { key: null, err: null, unloaded: false })
   }
 
   // Fit after layout settles (the pane may have just been shown, so its box isn't measurable this tick yet).
@@ -211,8 +262,9 @@ export default class extends Controller {
   styleIndex(id) { return this.styles.findIndex(s => s.id === id) }
 
   async persistSceneStyle(styleId) {
-    if (!this.sceneIdValue) return
-    await this.api(`${this.scenesUrlValue}/${this.sceneIdValue}`, "PATCH", { scene: { style_id: styleId } })
+    this.unkeptId = this.sceneId ? null : styleId
+    if (!this.sceneId) return
+    await this.api(`${this.scenesUrlValue}/${this.sceneId}`, "PATCH", { scene: { style_id: styleId } })
   }
 
   // ---- editing (the pencil → the sliding editor) -----------------------------------------------------------------
@@ -424,8 +476,8 @@ export default class extends Controller {
 
   // ---- preview bake + playback ----------------------------------------------------------------------------------
   //
-  // Two sources — your scene ("mine") and the feature demo — each get their own canvas in a sliding reel (mine = left
-  // cell, demo = right cell). Switching glides the reel horizontally in the switch's own direction. Both are baked at
+  // Two sources — your scene ("mine") and the feature demo — each get their own canvas in a sliding reel (demo = left
+  // cell, mine = right cell). Switching glides the reel horizontally in the switch's own direction. Both are baked at
   // the current style so each cell holds a real frame: the single worker bakes one at a time (active source first, then
   // the other), and whenever the style moves on it re-bakes whatever's gone stale the next time it falls idle.
 
@@ -453,7 +505,7 @@ export default class extends Controller {
   // Show the active source's render error, if it failed at the current style; otherwise clear the note.
   showNote(src) {
     const c = this.chans[src]
-    if (c.err && c.key === this.styleKey()) { this.noteTarget.textContent = c.err; this.noteTarget.hidden = false }
+    if (c.err && c.key === this.keyFor(src)) { this.noteTarget.textContent = c.err; this.noteTarget.hidden = false }
     else this.noteTarget.hidden = true
   }
 
@@ -467,7 +519,7 @@ export default class extends Controller {
   // Is the active source already showing the current style (no re-bake, nothing to wait on)?
   activeFresh() {
     const c = this.active()
-    const want = this.styleKey()
+    const want = this.keyFor(this.source)
     return (c.store && c.key === want && !c.err) || (c.err && c.key === want)
   }
 
@@ -492,7 +544,7 @@ export default class extends Controller {
   }
 
   // The style-change transition: a filmstrip carrying the outgoing view (the current render, or the placeholder as it
-  // looks now) out of the frame as the new style's stand-in rides in from `from` ("top" for a later style, "bottom" for
+  // looks now) out of the frame as the new style's stand-in rides in from `from` ("bottom" for a later style, "top" for
   // an earlier one). The real placeholder is painted for the new style and shown underneath, so when the strip clears
   // the stand-in is already there with its dots bouncing, until the render lands and syncPlaceholder reveals it.
   //
@@ -517,7 +569,7 @@ export default class extends Controller {
     // If the new style's frame is already baked (you flipped to one still warm in the channel), ride the real render in
     // so the slide settles onto the finished frame — no stand-in flash. Otherwise the new style's stand-in rides in and
     // the render cross-fades in once it lands (the .then below, via land()/syncPlaceholder).
-    const freshRender = !!(active.store && active.key === this.styleKey() && !active.err)
+    const freshRender = !!(active.store && active.key === this.keyFor(this.source) && !active.err)
     let incoming
     if (freshRender) {
       this.rends[this.source].setBodyFont(active.store.font)   // the cached/warm store may use a different font than the last draw
@@ -597,16 +649,18 @@ export default class extends Controller {
 
   // The code for a source: your scene, or the feature demo (and the demo as a fallback if your scene is empty).
   codeFor(src) {
-    const mine = (this.mineValue || "").trim()
-    return src === "mine" && mine ? this.mineValue : this.demoValue
+    return src === "mine" && this.mine.trim() ? this.mine : this.demoValue
   }
 
-  // A signature of the current look. When it changes, every channel's frames are stale and want re-baking.
+  // The current look, as the JSON the bake wants.
   styleKey() { const s = this.previewStyle(); return s ? JSON.stringify(renderPayload(s)) : null }
+
+  // What a source's frames are of: its code in the current look. When either changes they're stale and want re-baking.
+  keyFor(src) { const look = this.styleKey(); return look && `${look}\n${this.codeFor(src)}` }
 
   // Ask for a bake pass (debounced). The pump re-bakes whatever no longer matches the current style.
   bake() {
-    if (!this.started || !this.worker) return
+    if (!this.started) return
     clearTimeout(this.bakeTimer)
     this.bakeTimer = setTimeout(() => this.pump(), 250)
   }
@@ -615,20 +669,21 @@ export default class extends Controller {
   // current style. One bake in flight; nothing queues behind it, so the single-threaded worker never builds a backlog.
   // A channel whose frames we've cached is served from there first (no worker), so only the genuinely-new ones bake.
   pump() {
-    if (!this.started || !this.worker || this.baking) return
-    const want = this.styleKey()
-    if (!want) return
+    if (!this.started || !this.shown || this.baking) return
+    if (!this.styleKey()) return
+    if (!this.worker) this.spawnWorker() // (the last one never got Python up: see onMessage)
     const order = this.source === "mine" ? ["mine", "demo"] : ["demo", "mine"]
-    for (const s of order) if (this.chans[s].key !== want) this.serveFromCache(s)
-    const src = order.find(s => this.chans[s].key !== want)
-    if (src) this.dispatchBake(src, want)
+    const stale = s => this.chans[s].key !== this.keyFor(s)
+    for (const s of order) if (stale(s)) this.serveFromCache(s)
+    const src = order.find(stale)
+    if (src) this.dispatchBake(src)
   }
 
   // Serve a source's current-style frames straight from the cache if we've rendered them before: hydrate the channel,
   // set the font, draw, and (for the active source) refresh the transport. Returns whether it was served. No worker,
   // so this is instant — the slide then rides the real render in, and pump() skips re-baking it.
   serveFromCache(src) {
-    const want = this.styleKey()
+    const want = this.keyFor(src)
     const chan = this.chans[src]
     if (!want || chan.key === want) return false
     const store = this.cache?.[src]?.get(want)
@@ -651,23 +706,26 @@ export default class extends Controller {
     while (m.size > STYLE_CACHE_MAX) m.delete(m.keys().next().value)
   }
 
-  dispatchBake(src, want) {
+  dispatchBake(src) {
     this.baking = true
     this.bakeId = (this.bakeId || 0) + 1
     this.bakeFor = src
-    this.bakingKey = want
+    this.bakingKey = this.keyFor(src)
     this.incoming = new FrameStore(this.bakeId)
     if (src === this.source) { this.statusTarget.textContent = "rendering…"; this.noteTarget.hidden = true }
-    this.worker.postMessage({ type: "run", id: this.bakeId, code: this.codeFor(src), fps: 30, scene: null, style: want })
+    this.worker.postMessage({ type: "run", id: this.bakeId, code: this.codeFor(src), fps: 30, scene: null, style: this.styleKey() })
   }
 
   onMessage(msg) {
     // A Pyodide load failure arrives as id -1, which no bake owns, so the id guard below would drop it
-    // and leave the tab stuck on "rendering…". Surface it instead (as the editor/exporter/docs copies do).
+    // and leave the tab stuck on "rendering…". Surface it instead (as the editor/exporter/docs copies do). That worker
+    // answers no run after it, so it goes: the next bake starts another (a new style, or coming back to the tab).
     if (msg.type === "error" && msg.id === -1) {
+      this.worker.terminate()
+      this.worker = null
       const src = this.bakeFor || this.source
       const chan = this.chans[src]
-      if (chan) { chan.key = this.bakingKey; chan.err = msg.message || "Python didn't load." }
+      if (chan) { chan.key = this.keyFor(src); chan.err = msg.message || "Python didn't load."; chan.unloaded = true }
       if (src === this.source) {
         this.statusTarget.textContent = ""
         this.noteTarget.textContent = chan?.err || "Python didn't load."
@@ -685,6 +743,7 @@ export default class extends Controller {
       // scene on a tight loop. It retries only when the style actually changes (a new key), or you re-pick the source.
       chan.key = this.bakingKey
       chan.err = msg.message || "That scene didn't render."
+      chan.unloaded = false
       if (src === this.source) { this.statusTarget.textContent = ""; this.noteTarget.textContent = chan.err; this.noteTarget.hidden = false; this.hidePlaceholder() }
       this.baking = false; this.pump()
       return
@@ -697,6 +756,7 @@ export default class extends Controller {
       chan.store = this.incoming
       chan.key = this.bakingKey
       chan.err = null
+      chan.unloaded = false
       chan.frame = Math.min(chan.frame, Math.max(0, this.incoming.length - 1))
       this.cacheStore(src, chan.key, chan.store)   // keep it, so flipping back to this style later is instant
       this.baking = false
@@ -709,13 +769,16 @@ export default class extends Controller {
   async land(src) {
     const chan = this.chans[src]
     const store = chan.store
-    await loadStyleFont(this.previewStyle())
+    await loadStyleFont(this.previewStyle(), { onLate: () => {
+      this.rends[src].widthCache.clear() // measured in the font standing in for it
+      if (chan.key === this.keyFor(src)) this.drawChan(src)
+    } })
     if (chan.store !== store) return   // a newer bake landed while the font loaded
     this.rends[src].setBodyFont(store.font)
     // Only paint this bake if it's still the current style. A late/stale bake (the style moved on while it ran) is kept
     // for the cache, but drawing it now would flash the old look behind the stand-in — so leave the canvas be and let the
     // stand-in hold until the fresh bake lands. fitCanvas resizes both but (fitInto) only repaints channels that match.
-    const fresh = chan.key === this.styleKey()
+    const fresh = chan.key === this.keyFor(src)
     if (fresh && src === this.source) { this.statusTarget.textContent = ""; this.refreshTransport() }
     this.fitCanvas()
     if (fresh) this.drawChan(src)
@@ -767,11 +830,10 @@ export default class extends Controller {
   fitInto(w, h) {
     let cw = w, ch = cw * 9 / 16
     if (ch > h) { ch = h; cw = ch * 16 / 9 }
-    const want = this.styleKey()
     for (const src of ["mine", "demo"]) {
       this.rends[src].resize(Math.round(cw), Math.round(ch))
       const chan = this.chans[src]
-      if (chan.store && chan.key === want) this.drawChan(src)
+      if (chan.store && chan.key === this.keyFor(src)) this.drawChan(src)
     }
   }
 
@@ -801,8 +863,8 @@ export default class extends Controller {
   // change — a source switch, a style change, a bake landing — so the shown preview is always the one that's playing.
   syncPlay() {
     const c = this.active()
-    const ready = !!(c.store && c.store.length >= 2 && !c.err && c.key === this.styleKey())
-    const should = this.wantPlay && ready && !this.edit
+    const ready = !!(c.store && c.store.length >= 2 && !c.err && c.key === this.keyFor(this.source))
+    const should = this.shown && this.wantPlay && ready && !this.edit
     if (should && !this.playing) this.play()
     else if (!should && this.playing) this.pause()
   }

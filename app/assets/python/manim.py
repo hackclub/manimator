@@ -29,8 +29,8 @@ import numpy as np
 # ---------------------------------------------------------------------------
 
 # Float32 header fields emitted per drawable item (the layout at the top of this file). This is one contract with the
-# browser: frames.js HEADER and its field map F must match, or every frame mis-strides silently. _emit asserts the
-# header it builds is this long, so adding a field here without updating the count (and frames.js) fails at bake.
+# browser: frames.js HEADER and its field map F must match, or every frame mis-strides silently. Scene._capture asserts
+# the header it builds is this long, so adding a field here without updating the count (and frames.js) fails at bake.
 HEADER = 15
 
 ORIGIN = np.array([0.0, 0.0, 0.0])

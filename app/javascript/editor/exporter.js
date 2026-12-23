@@ -25,7 +25,7 @@ export async function exportVideo({ code, workerUrl, manimUrl, texUrl, fps, heig
   // The look the video renders in (Style tab): the JSON the bake wants, and the webfont ready so the canvas draws it.
   const payload = renderPayload(style)
   const styleJson = payload ? JSON.stringify(payload) : null
-  if (style) await loadStyleFont(style)
+  if (style) await loadStyleFont(style, { limit: 10_000 }) // (worth a longer wait than a preview: this one's kept)
   const { codec, bitrate } = HEIGHTS[height] ?? HEIGHTS[1080]
   const HEIGHT = HEIGHTS[height] ? height : 1080, WIDTH = Math.round((HEIGHT * 16) / 9)
   const config = { codec, width: WIDTH, height: HEIGHT, bitrate, framerate: fps }
