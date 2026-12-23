@@ -1,6 +1,6 @@
 # ADR-0054: Author Idea question-cards outside the app, reconcile by idempotent upsert with a soft-delete
 
-- **Status:** accepted
+- **Status:** superseded by [ADR-0077](0077-questions-from-files-not-idea-cards.md)
 - **Date:** 2026-12-21
 - **Deciders:** manimator maintainers
 

@@ -37,13 +37,15 @@ and the code could disagree, the code wins and the view is rebuilt.
 ### 3. Omakase Rails, one box, the fewest moving parts
 Prefer the Rails 8 default that removes an operational dependency: the Solid stack
 over Redis, a single Postgres over the multi-database split, Thruster over a CDN
-tier, Kamal over a PaaS, buildless importmap over a Node toolchain. Every service
-not run is a service not operated.
+tier, buildless importmap over a Node toolchain. Every service
+not run is a service not operated. (Deploying is Orchard's job: a push to `main` is
+a release, and the old version runs on the new schema for a moment, so remove code
+in one release and its column in a later one.)
 → [0002](decisions/0002-postgresql-single-database.md),
 [0003](decisions/0003-solid-stack-jobs-and-cache.md),
-[0020](decisions/0020-kamal-docker-deploy.md),
 [0021](decisions/0021-thruster-and-upstream-ssl.md),
-[0024](decisions/0024-buildless-importmap.md)
+[0024](decisions/0024-buildless-importmap.md),
+[0075](decisions/0075-deploy-on-orchard.md)
 
 ### 4. Measure causally, and own the measurement
 Growth decisions are backed by **holdouts and A/B arms the app computes and stores

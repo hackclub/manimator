@@ -35,8 +35,7 @@ With no bundler to stitch many small modules, editor code concentrated into one 
 Stimulus controller ([ADR-0028](0028-editor-on-stimulus.md)).
 
 Node never builds, serves or deploys the app. Developers do need it for a few things: the tests of the pure modules,
-with nothing to install ([ADR-0073](0073-node-tests-for-pure-modules.md)); regenerating the idea seeds (`script/ideas`
-reads `sketches.js` with it); and `script/tex`, where rebuilding the vendored MathJax also takes npm and esbuild. `pin_all_from` preloads what it pins unless told `preload: false`.
+with nothing to install ([ADR-0073](0073-node-tests-for-pure-modules.md)), and `script/tex`, where rebuilding the vendored MathJax also takes npm and esbuild. `pin_all_from` preloads what it pins unless told `preload: false`.
 
 ## Evidence
 

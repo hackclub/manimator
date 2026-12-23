@@ -24,8 +24,7 @@ missing importable unit, route every site through it."
 | I1. Motion that ignores "reduce motion" | medium | medium | the homepage flashes and shakes regardless |
 | C. Raw timers that outlive `disconnect()` | medium | medium | the scheduler exists; the rest need moving onto it |
 | 5. Shared syntax-token palette | medium | **small** | verbatim-copy cleanup |
-| 6. π's dialogue box, twice | medium | medium | goes with the idea-step gallery, if that goes |
-| E, 8, 10, 11. Scaffolding, the gallery, sliders, fold duration | low | **small** | tidiness |
+| E, 10, 11. Scaffolding, sliders, fold duration | low | **small** | tidiness |
 
 ## Open — behaviour found in review, not fixed
 
@@ -46,9 +45,7 @@ missing importable unit, route every site through it."
    editor reads only for someone with no scenes, and everyone now starts with the feature demo.
 8. **A pledge that doesn't save isn't noticed** (`story_controller#sign`): π says it's official either way, and
    nobody's told. The answers survive only on the `OnboardingVisit`, so they'd have to know to go back to `/start`.
-9. **Idea cards reach nobody.** The model, its seeds and its pipeline
-   ([ADR-0054](decisions/0054-idea-content-pipeline.md)) are kept up, but the live story deals the questions in
-   `config/demo_questions.yml` and never sends an `idea`.
+
 
 ### H. In the editor
 1. **A text value with a line break loses it** (`editor/args.js`): it's edited in a one-line field, which drops the
@@ -65,15 +62,12 @@ missing importable unit, route every site through it."
 2. **Things move at the hand-off from the story to the editor:** the story still sizes its stage the way the editor used
    to (`targetRect()` against `fitStage`), and its rail has 8 friends, one of whom (Φ) you never meet, to the editor's 5.
 3. **The Ship, Export and Sound dialogs** open and close with no transition, and **the Style tab** makes no sound.
-4. **Style fonts come from Google Fonts**, against [ADR-0027](decisions/0027-handwritten-css-propshaft.md)'s
-   self-hosting: each person who styles a video is seen by Google. Host them here, or record the exception.
 
 ### J. Nothing uses these
 `Activity.for_range`, `Scene.approved`, `Proof#title`/`#shows`, some of `Nudge::Stats`, `POSTCARD_RULE` (its words are
 written out again in the story and the goal dial), several Stimulus targets nothing reads, and the
-"end" variant of `pi_controller.js`. Two that look unused but aren't: `labelOf` in `editor/args.js` only returns what it's
-given, but the editor calls it twice (inline those, then delete it); and the story draws with `Pen` from
-`onboarding/sketches.js`, whose `QUESTIONS` only `script/ideas/cards.py` reads.
+"end" variant of `pi_controller.js`. `labelOf` in `editor/args.js` only looks unused: it returns what it's given, but the
+editor calls it twice (inline those, then delete it).
 
 ## Open — duplication
 
@@ -85,26 +79,10 @@ yellow rather than green). Define token colors once (`.tok-kw{color:var(--kw)}`)
 let each root set only the `--kw…` custom properties; decide explicitly whether
 story tracks the editor.
 
-### 6. π dialogue box reimplemented twice — **confirmed**, medium
-`.story__dialog` and its `.story__portrait/speech/name/text` parts in `story.css` vs
-`.pick__dialog` and its matching parts in `ideas_demo.css`, plus duplicated ERB in
-`onboarding/story.html.erb` and `onboarding/ideas.html.erb`. Already drifted
-(portrait overflow, text min-height, mobile portrait size; the speaker's color is
-set by JS in one and by CSS in the other). Extract one `shared/_dialogue.html.erb`
-partial + one BEM block, or drop the second copy with the gallery (finding 8).
-
-### 8. 17 near-duplicate `ideas_gen*_controller.js` (~8,600 lines) — **confirmed**, low
-Only `gen17` is reachable by default (`OnboardingController#ideas` →
-`IDEA_GENS.keys.max`); the others need `/start/ideas/N`. They cost other pages
-nothing now: they live in `app/javascript/ideas_gen/`, pinned with `preload: false`,
-and `controllers/index.js` imports one only on its own page. What's left is to
-decide which generations stay and delete the rest (or factor out a shared base if
-the gallery is meant to last).
-
 ### 10. Custom range-slider theming, 3× — **confirmed**, low
 `.tl__zoom` and `.resume__scrub` in `app.css` · `.story__slider` in `story.css`. One
 `.range` base class driven by `--track-h`/`--thumb`/`--thumb-color`; prefer
-`accent-color` where the native look suffices (`.sound__volume`, `.pick__dial` and
+`accent-color` where the native look suffices (`.sound__volume` and
 the homepage's `.hours` slider already do).
 
 ### 11. A CSS duration re-declared as a JS constant — **confirmed**, low
@@ -167,14 +145,6 @@ invite cargo-culting. Delete the mailer + `en.yml` stub; most valuably, turn the
 CSP initializer into an enforced (or report-only) policy covering the PostHog
 proxy and asset hosts.
 
-### F. `ideas_demo.css` styles the story, and is a changelog — **confirmed**, low
-The card itself (`.pick__card`, its canvas, its `pick-in` keyframe) is all in
-`story.css` now, so onboarding no longer leans on the gallery's sheet, and what the
-gallery does differently is scoped under `.pick`. Still open: `ideas_demo.css` styles
-`.story__choice` directly, and it's organized as a per-generation changelog
-mirroring the 17 gen controllers (finding 8). Isolate or retire each generation's
-overrides.
-
 ## Resolved
 
 - **Latent bug: leaked object URL** — `4b29f27`, then by construction in PR #26: `spawnPythonWorker` in `editor/python_worker_host.js` revokes it for every site.
@@ -198,7 +168,8 @@ overrides.
 - **Shipping could send a video in an older style, or one whose code hadn't saved** — both are checked.
 - **Two saves at once could both pass the version check** — under a row lock.
 - **A style's font could be measured before it loaded**, and the home preview, scene cards and postcard picture didn't use it — both fixed. If Google Fonts hangs, a preview waits 3 seconds and an export 10, then they draw with the fallback.
-- **Every page tried to load a dozen modules that don't exist, and preloaded all 17 gallery controllers** (finding 8).
+- **Every page tried to load a dozen modules that don't exist, and preloaded all 17 gallery controllers** — gone with the gallery.
+- **6, 8, F, and the idea cards (was G9)** — the 17-generation gallery, its stylesheet with a second copy of π's dialogue box, and the unused card pipeline are removed ([ADR-0077](decisions/0077-questions-from-files-not-idea-cards.md)). Still to do: drop the `ideas` table in a later release.
 - **Shipping locked a scene before its video was stored** (was G1) — the video is uploaded first, then the scene is locked with it; one that can't be stored doesn't ship ([ADR-0052](decisions/0052-ship-gate-and-seal.md)).
 - **Any Slack error stopped someone's messages for good** (was G2) — only the ones about the person do (`SlackBot::UNREACHABLE`), and people marked before then get another try ([ADR-0061](decisions/0061-slackbot-raw-nethttp.md)).
 - **The visitor cookie outlived signing out** (was G3) — it's deleted, and the email of a visit that's somebody's is never offered.

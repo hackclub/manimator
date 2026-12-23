@@ -1,5 +1,5 @@
-# Demos of a video's start: a question card made into a problem π sets up and leaves open, and the tools to answer
-# it, each a live scene like a docs recipe. They're in config/demos/*.yml (script/ideas/demos_brief.md).
+# Demos of a video's start: a question made into a problem π sets up and leaves open, and the tools to answer
+# it, each a live scene like a docs recipe. They're in config/demos/*.yml (script/docs/demos_brief.md).
 class DemosController < ApplicationController
   def index
     @demos = demo_files.map { YAML.load_file(_1) }

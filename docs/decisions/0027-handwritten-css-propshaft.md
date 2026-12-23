@@ -15,7 +15,8 @@ Modern / Phantom Sans fonts, a fixed dark palette), ported from detailed design 
 Use **Propshaft with plain `.css` files** in `app/assets/stylesheets`, one per surface
 (application, app, story, docs, onboarding, landing, …). **No Tailwind, no Sass/PostCSS, no
 `cssbundling-rails`.** Design tokens are hand-authored CSS custom properties on `:root`;
-fonts are self-hosted `@font-face` served by Propshaft. Every page in the application layout links every
+fonts are self-hosted `@font-face` served by Propshaft (except the ones a video's Style can use:
+[ADR-0076](0076-style-fonts-from-google.md)). Every page in the application layout links every
 stylesheet (`stylesheet_link_tag :app`; the dev-only `/kb` layout links only `kb.css`), and styles are namespaced by a root class (e.g. everything under `.app`) rather than relying
 on a build to scope them.
 

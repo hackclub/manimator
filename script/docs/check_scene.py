@@ -1,7 +1,7 @@
 """Runs a scene through manimator's own manim (app/assets/python/manim.py) the way the editor does, checks it, and
 draws a contact sheet of its frames so you can see it without a browser.
 
-    python3 script/ideas/check_scene.py path/to/scene.py [--sheet out.png] [--frames 12]
+    python3 script/docs/check_scene.py path/to/scene.py [--sheet out.png] [--frames 12]
 
 Prints one JSON object: ok, seconds, frames, bake_seconds, problems, sheet. Exits 1 if there are problems.
 Problems: the scene raises, is shorter than 10 s or longer than 60 s (the shipped ones run 11-24 s: scene one is a

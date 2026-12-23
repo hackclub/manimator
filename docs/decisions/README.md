@@ -41,7 +41,8 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0019](0019-csp-disabled.md) — Content-Security-Policy deliberately disabled (accepted risk) · accepted
 
 ## Delivery & ops
-- [0020](0020-kamal-docker-deploy.md) — Self-built Docker image deployed via Kamal · accepted
+- [0020](0020-kamal-docker-deploy.md) — Self-built Docker image deployed via Kamal · **superseded** by [0075](0075-deploy-on-orchard.md)
+- [0075](0075-deploy-on-orchard.md) — Deploy on Orchard, from pushes to main · accepted
 - [0021](0021-thruster-and-upstream-ssl.md) — Thruster in front of Puma; assume upstream SSL · accepted
 - [0022](0022-local-ci-pipeline.md) — CI via bin/ci, not GitHub Actions · evolving
 - [0023](0023-rake-tasks-as-admin.md) — Operations via rake tasks, no admin UI · accepted
@@ -51,6 +52,7 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0025](0025-vendored-esm-dependencies.md) — Vendor npm deps as unbundled ESM · accepted
 - [0026](0026-editor-preload-scoping.md) — Scope heavy editor JS via preload groups · accepted
 - [0027](0027-handwritten-css-propshaft.md) — Hand-written CSS via Propshaft, no Tailwind/build · accepted
+- [0076](0076-style-fonts-from-google.md) — Styles load their fonts from Google Fonts · accepted
 - [0028](0028-editor-on-stimulus.md) — Editor on Stimulus + plain modules, no SPA framework · accepted
 
 ## In-browser rendering engine
@@ -83,7 +85,8 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 ## Product domain lifecycles
 - [0052](0052-ship-gate-and-seal.md) — Ship gate (3h) that seals the scene immutably · accepted
 - [0053](0053-stubbed-video-approval.md) — Video approval stubbed until the review queue is built · evolving
-- [0054](0054-idea-content-pipeline.md) — Idea question-cards authored in files, upserted with soft-delete · accepted
+- [0054](0054-idea-content-pipeline.md) — Idea question-cards authored in files, upserted with soft-delete · **superseded** by [0077](0077-questions-from-files-not-idea-cards.md)
+- [0077](0077-questions-from-files-not-idea-cards.md) — Questions come from files; the idea cards and their gallery are gone · accepted
 - [0055](0055-idea-draw-pool-superseded.md) — Idea draw-and-claim pool with advisory lock · **superseded** by [0054](0054-idea-content-pipeline.md)
 
 ## Growth, retention & measurement

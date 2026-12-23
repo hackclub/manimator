@@ -41,4 +41,3 @@ Surfaces that look mergeable but shouldn't be — recorded so a future refactor 
 - **Homepage `deck` cards** (`deck_controller.js`) — *cycle to back*, no selection or canvas. Not a picker.
 - **`menu_controller.js` nav overlay** — a marketing `role="dialog"` div, no `showModal`/docking. Different a11y host than the editor menus.
 - **`style__editor` slide-over** — a transform slide-in panel with a bespoke lifecycle, not a modal or a dock.
-- **`ideas_genN` card galleries** — deliberately frozen A/B experiments; only the winning generation graduates into the story. Never merge them together.

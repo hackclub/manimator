@@ -3,7 +3,7 @@ import { capture, setPerson } from "analytics"
 import { audio } from "audio"
 import { sfx } from "sfx"
 import { auraOn } from "aura"
-import { Pen } from "onboarding/sketches"
+import { Pen } from "onboarding/pen"
 import { spread } from "onboarding/question_order"
 import { Renderer } from "editor/renderer"
 import { bake } from "docs/engine"
@@ -1348,7 +1348,7 @@ export default class extends Controller {
   // it. Nothing dealt ever goes away: "Show me 3 more" puts the cards back to one size and adds three, which grow in
   // one after another, scroll into view, and get a golden halo each, with a plink.
   questionCards(el, done) {
-    el.className = "pick__choices pick__picker"
+    el.className = "pick__picker"
     el.innerHTML = `<div class="pick__own-slot"></div><div class="pick__grid"></div>
       <div class="pick__more-row"><button type="button" class="story__choice" data-more>Show me 3 more</button>
         <button type="button" class="story__choice" data-own>I have my own idea</button></div>`

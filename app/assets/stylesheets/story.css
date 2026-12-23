@@ -308,7 +308,7 @@ html:has(.story), body:has(.story) { overflow: hidden; overscroll-behavior: none
 .story__fine a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .story__fine a:hover { color: var(--ink-muted); }
 
-/* Choosing your idea (onboarding/sketches.js): the cast steps out of the way of π's sketch, and the dialogue keeps one
+/* Choosing your idea (story_controller.js, questionCards): the cast steps out of the way of π's sketch, and the dialogue keeps one
    height so the stage above it keeps its size. The picker's card styles are below (.pick__card and on). */
 .story__cast { transition: opacity .5s; }
 .story[data-choosing] .story__cast { opacity: 0; }
@@ -348,9 +348,7 @@ html:has(.story), body:has(.story) { overflow: hidden; overscroll-behavior: none
   left: calc(var(--rail) + 20px); right: 20px; top: calc(var(--bar) + 16px); z-index: 5; max-width: none; max-height: none;
   background: #16181b; cursor: default; scroll-padding: 16px;
 }
-/* The card box itself. The production onboarding picker (this file) and the dev-only idea-step gallery
-   (ideas_demo.css) both render .pick__card; its base lives here so onboarding stays styled even if the dev gallery
-   stylesheet is ever retired. The gallery adds only its own card bits (sub-label, scene cards) in ideas_demo.css. */
+/* The card box itself. */
 .pick__card {
   border: 1px solid var(--line-hover); border-radius: 10px; background: var(--bg); color: var(--ink); font: 16px var(--serif);
   text-align: left; cursor: pointer; transition: border-color .15s, background-color .15s, transform .15s;
