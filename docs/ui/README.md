@@ -25,7 +25,7 @@ Everything at `/editor`: a code pane, a live preview, a timeline, and the full-s
 - [The shell](editor/shell.md) — the sliding filmstrip, node relocation across layouts, the bottom bar
 - [The timeline](editor/timeline/README.md) → [scrubbing](editor/timeline/scrubbing.md)
 - [Objects](editor/objects/README.md) — the left column, the unified object/type selector
-- [The inspector bar](editor/inspector/README.md) — selecting and editing an object in place
+- [The inspector](editor/inspector/README.md) — selecting and editing an object in place
 - [Style](editor/style/README.md) — fonts, colours, the scrubbable preview
 - [Code & docs](editor/code-and-docs/README.md) → [the docs pane](editor/code-and-docs/docs.md)
 - [Export & ship](editor/export-and-ship/README.md) — the proof view, export MP4, and ship-for-review

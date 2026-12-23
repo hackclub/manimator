@@ -48,7 +48,7 @@ Below 960px the whole frame restacks: the rail becomes a row of browser-style ta
 - [The shell](shell.md) — the sliding filmstrip, node relocation across layouts, the bottom bar.
 - [The timeline](timeline/README.md)
 - [Objects](objects/README.md)
-- [The inspector bar](inspector/README.md)
+- [The inspector](inspector/README.md)
 - [Style](style/README.md)
 - [Code & docs](code-and-docs/README.md)
 - [Export & ship](export-and-ship/README.md)

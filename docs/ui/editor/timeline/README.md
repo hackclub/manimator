@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/reel.js, app/javascript/editor/frames.js -->
+<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/inspector_band.js, app/javascript/editor/reel.js, app/javascript/editor/frames.js -->
 # The timeline
 
 The timeline is the bottom third of the **code** view — the band under the preview where the
@@ -13,23 +13,19 @@ Python and re-bakes rather than mutating a private model
 > gesture — pointer capture, the glide spring, and why buttons inside a track still click — is
 > its own page: [scrubbing](scrubbing.md).
 
-![The full timeline under the preview: the fixed inspector bar on top, then the seconds ruler with its play blocks, the lane-name column at the left, and the lanes with clips. The yellow playhead stands at the moment on screen.](images/full-timeline.png)
+![The full timeline under the preview: the seconds ruler with its play blocks on top, the row labels at the left, and the lanes with clips. The yellow playhead stands at the moment on screen.](images/full-timeline.png)
 
 ## The parts, top to bottom
 
 The whole surface is one `.app__timeline` section. Its markup (in
-`app/views/editors/show.html.erb`) stacks four things:
+`app/views/editors/show.html.erb`) stacks three things:
 
-- **The inspector bar** (`.tl__inspector`, target `inspector`). One fixed-height bar, always
-  present. Whatever you pick in the timeline docks its controls here; with nothing picked it
-  shows a hint. It never resizes, so the timeline below it never jumps
-  ([ADR-0043](/kb/decisions/0043-docked-inspector-bar)).
 - **The ruler row** (`.tl__rulerbox` → `.tl__strip`). Always in sight, it holds the seconds
   ticks (`.tl__ruler`), a **play block per `play()`/`wait()`** (`.tl__plays`, each a
   `.tl__playblock`), and the ruler's own piece of the playhead (`.tl__head--ruler`, the piece
   that carries the round knob).
-- **The lanes** — a pinned name column (`.tl__names`, target `laneNames`) beside a scrolling
-  body (`.tl__body` → `.tl__track`). The track holds the wait shading (`.tl__waits`), the
+- **The lanes** — a pinned column of row labels (`.tl__names`, target `laneNames`) behind a scrolling
+  body (`.tl__body` → `.tl__track`): a clip that reaches the left passes over the labels. The track holds the wait shading (`.tl__waits`), the
   lanes themselves (`.tl__lanes`, one row per mobject with its `.clip`s), and the body's piece
   of the playhead (`.tl__head`).
 - **The corner** (`.tl__corner`), level with the ruler above the names: the zoom slider
@@ -38,6 +34,13 @@ The whole surface is one `.app__timeline` section. Its markup (in
 The ruler stays put vertically while the lanes scroll under it, and the name column and the
 lane body scroll together — the body follows the names and the names follow the body
 (`namesScrolled`, `timelineScrolled`) so each name always sits beside its row.
+
+## The inspector, in the rows
+
+Press something in the timeline and [the inspector](../inspector/README.md) opens on it: a light band over a row (its
+label pressed), under a row (a clip or an empty spot in it), or under the plays bar (a play or a wait). For the last two the rows below
+move down to make room, and back when it closes. It isn't in this markup: `InspectorBand` puts it on the page and
+keeps it at its row each frame ([ADR-0070](/kb/decisions/0070-inspector-in-the-row)).
 
 ## Custom scrollbars, always there
 
@@ -75,7 +78,7 @@ is hidden at rest and revealed on hover, focus, or when the block is picked (`--
 touch it is always shown. A block too narrow to hold its duration keeps just the handle
 (`--tiny`).
 
-Clicking a block opens its menu in the inspector bar (`openPlayMenu`); dragging a clip
+Clicking a block opens its inspector under the plays bar (`openPlayMenu`); dragging a clip
 sideways onto another block moves the animation to that play. These are clicks on elements
 **inside** the scrub track, which is only possible because `scrub()` reconstructs them — see
 [scrubbing](scrubbing.md).
@@ -141,5 +144,5 @@ watches; it changes nothing.
 - [ADR-0037 — baked frames are the source of truth](/kb/decisions/0037-baked-frames-source-of-truth)
 - [ADR-0038 — frames rendered in Manim coordinates](/kb/decisions/0038-canvas2d-manim-coordinates)
 - [ADR-0040 — direct manipulation rewrites the source](/kb/decisions/0040-direct-manipulation-rewrites-source)
-- [ADR-0043 — the docked inspector bar](/kb/decisions/0043-docked-inspector-bar)
+- [ADR-0070 — the inspector in the timeline's rows](/kb/decisions/0070-inspector-in-the-row)
 - [ADR-0051 — frame-clock easing and the recorder](/kb/decisions/0051-frame-clock-easing-and-recorder)

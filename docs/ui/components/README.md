@@ -19,7 +19,7 @@ Set by [ADR-0047](/kb/decisions/0047-shared-ui-primitives), every shared UI prim
 | [Segmented switch](segswitch-and-pill-thumb.md) | `editor/segswitch.js` | **shared** | editor play\|wait, style source switch |
 | [Filmstrip](filmstrip.md) `slideSwap` | `editor/reel.js` | **shared** (1 caller) | style change transition |
 | [Pill-thumb core](segswitch-and-pill-thumb.md) | `editor/segswitch.js` (planned split) | **extract-pending** | segswitch + the add-menu `choiceTo` twin |
-| [Docked menu](docked-menu.md) | `menu.js` (planned) | **extract-pending** | 6 editor `open*Menu` callers |
+| [Docked menu](docked-menu.md) | `inspector_band.js`; `menu.js` (planned) | **half extracted** | 6 editor `open*Menu` callers |
 | [Drawer selector](drawer-selector.md) | (planned, on docked-menu) | **net-new** | object/type selector, category pill, dropdowns |
 | [Question picker / FLIP](question-picker.md) | inline in `story_controller.js` | **latent** (1 caller) | onboarding question picker |
 | [Dialog](dialog.md) | `dialog.js` (planned) | **extract-pending** | Ship / Export / Sound modals |

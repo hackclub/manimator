@@ -30,7 +30,7 @@ This means you can write a guide *before* its screenshots exist: reference the i
 
 ### Re-shooting
 
-Capture is driven through the preview browser against the local dev server (see the per-shot `setup`). The scene used throughout is **`scene=27` (FeatureDemo)** — a deliberately dense demo scene that exercises most object types. A few practical notes, learned the hard way:
+Capture is driven through the preview browser against the local dev server (see the per-shot `setup`). The scene used throughout is **`scene=27` (FeatureDemo)** — a deliberately dense demo scene that exercises most object types. The timeline, objects and inspector figures use a small one instead, `docs/ui/inspector-demo.py`: paste it into a scene of your own, since taking them presses things that change the code. A few practical notes, learned the hard way:
 
 - **Full page loads re-trigger the first-bake shroud** (~15–30s). Switch views by clicking the rail tabs *in-app* rather than navigating `?view=` URLs, and you keep the baked state.
 - **`home` and `style` paint immediately**; every other view waits behind the shroud.

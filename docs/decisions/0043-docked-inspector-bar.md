@@ -1,6 +1,6 @@
 # ADR-0043: Dock contextual menus into one fixed inspector bar
 
-- **Status:** accepted
+- **Status:** superseded by [ADR-0070](0070-inspector-in-the-row.md)
 - **Date:** 2026-12-21
 - **Deciders:** manimator maintainers
 

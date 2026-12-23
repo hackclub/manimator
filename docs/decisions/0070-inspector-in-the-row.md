@@ -1,0 +1,97 @@
+# ADR-0070: Put the inspector in the timeline's rows, one light band on what it's about
+
+- **Status:** accepted (supersedes [ADR-0043](0043-docked-inspector-bar.md); amends [ADR-0041](0041-in-place-object-selector.md))
+- **Date:** 2026-12-22
+- **Deciders:** the maintainer (the design), manimator maintainers (the open cases below)
+
+## Context
+
+Editing had two homes. A bar docked under the plays bar held an animation's or a thing's values
+([ADR-0043](0043-docked-inspector-bar.md)), far from what had been pressed. A light band that slid over a row held the
+category selector ([ADR-0041](0041-in-place-object-selector.md)), right on what it was about. A row's label was also two
+buttons side by side, an icon for the type and a name for everything else, and both sat over the clips.
+
+The maintainer asked for one of these: the light band takes over all the bar did and is called **the inspector**; a row's label
+becomes one button, behind the timeline's elements, that opens it; the type and the name move onto it as things to click.
+
+## Decision
+
+There is one **inspector**: a light band a row tall, in the timeline, with everything that edits something in it. The docked
+bar is gone.
+
+**Where it is says what it's about** (its *anchor*, `editor/inspector_band.js`):
+
+| Anchor | For | How it comes |
+| --- | --- | --- |
+| `over` a row | the row's own thing (its label pressed) | slides in from the left, over the row |
+| `under` a row | something in the row: a clip, a picked spot, an `add`, a group (under its last row) | out from under the row, the rows below making room |
+| `top` | a play or a wait, or a new one | out from under the plays bar, every row making room |
+
+Under rather than over for a clip, because the clip is what's being edited and must stay in sight.
+
+**What's in it, left to right:** the type (an icon that opens out to icon and name when pointed at or focused), the name,
+then the properties; then what there is to say, and Delete and Done. Everything about a named row starts with the type and name,
+a clip's and a spot's inspector too.
+
+- **The name** pressed is a field, with the checks a rename always had, and the reason said under it when a name won't do.
+- **The type** pressed brings the category selector in from the left. Selector and contents move as one train: what was there
+  (the type, the name, the properties) is pushed off to the right, leaving the same row of pills as before. The thing's own
+  category comes first, showing its current type. Choosing one, or Escape, runs the train back.
+- **A new row** ("+") still starts with the category selector. Once a type is chosen the inspector is open on the new
+  row, its name ready to type over, so the options a type showed while it was only pointed at are gone: the same
+  properties are there a moment later.
+
+**A label is behind the clips.** At rest a clip that starts at 0s may cover it. The way to its thing is then the clip: its
+inspector carries the same type and name. A covered label focused with Tab lights its whole row, so focus isn't lost.
+
+**The cases the design left open**
+
+- *More than fits:* the properties scroll sideways, fading at the edge where there's more. The type, the name, Delete
+  and Done never move. A refusal ("dot is also used on line 12…") takes the room it needs, never cut short.
+- *Narrow (960px and under):* the words and buttons take a second line. On a phone (520px and under) the type, the name and the
+  buttons share the first line, a long name cut short, and the properties have the second to themselves; the sentence
+  shows only when it has something to say. The video keeps its size.
+- *Touch:* the type's name always shows where nothing can hover; everything is 36px tall in a 44px band. A swipe on a
+  property's name moves the row along; only its number scrubs.
+- *A row near an edge:* opening scrolls the timeline until the row and the inspector are both in view. Scrolled away after that,
+  the inspector stays at the edge its row went past.
+- *A row nothing names* (a copy made inside an animation) has no name or type to edit. Its label opens its first animation.
+- *Its row gone* (its line deleted in the code): once a bake without the row lands, the inspector closes. Left open, it would
+  sit over whichever row moved up.
+- *The keyboard past its ends:* Tab from Done, or Shift+Tab from the type, goes to what it was opened from. It's last on the
+  page, so left alone Tab would leave the page.
+- *A "+" pressed while it's open:* it stays until the click, then gives way to the new row. Closing it on the press moved the rows,
+  and the "+" with them, from under the pointer.
+- *The wheel over it* scrolls the timeline, unless the inspector itself has more than fits.
+- *Another view:* the inspector belongs to the code view and closes with it.
+
+## Alternatives considered
+
+- **Keep the bar, and only move type and name to the band.** Two places to look, again.
+- **The band over the row for clips too.** It would hide the clip being changed, and the playhead crossing it.
+- **Keep the type pinned at the left while the selector comes in.** The selector's first pill already says the current type;
+  both would say it twice, and the row would no longer be the one people know.
+- **Wrap onto more lines when there's too much.** The rows below would jump as values change length.
+
+## Consequences
+
+- One place to look, on what was pressed. The panes above never resize for it, on a phone either.
+- Rows move while something in one is open. Anything that measures rows must do it now, not remember it: the band is placed
+  again each frame, `renderTimeline` gives fresh rows their room before anything measures them, and the "+"s between labels are
+  placed again once the rows have stopped.
+- A row's height and margins belong to the fold, which sets them outright each frame. They ease only on a row making room
+  (`.tl__row--room`), and only while it does.
+- A bake can land between an edit here and the rows that show it, so what the inspector says is read again when the rows are
+  drawn (`refreshLead`), and what it knew stands until then.
+- The band is on the page (`position: fixed`), outside the timeline's scrolling, so it can be the window's width and pass over the
+  code pane. It has to follow its row itself.
+- `openTypeChooser` and `backToInspector` are one motion both ways. Reduced motion skips it, so whatever a
+  choice writes must not depend on when the drawer is taken down.
+
+## Evidence
+
+- `app/javascript/editor/inspector_band.js` (`InspectorBand`, `bandTop`), `test/js/inspector_band_test.mjs`
+- `app/javascript/controllers/editor_controller.js` (`dockMenu`, `leadInspector`, `nameClick`, `openTypeChooser`, `trade`,
+  `backToInspector`, `bandRect`, `bandSlot`, `seeBand`, `closeRowless`)
+- `app/assets/stylesheets/app.css` (`.tl__inspector`, `.tl__row--under`, `.tl__row--over`, `.tl__row--room`, `.tl__frame--top`)
+- Commits `ae93690`, `ea324a5`, `acde807`, `6a357e9`, `df0eb87`

@@ -1,12 +1,10 @@
-<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/parts.js -->
+<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/inspector_band.js, app/javascript/editor/parts.js -->
 # The object column & the in-place object/type selector
 
-The timeline's far-left label column is not a passive legend — it **is** the object
-selector. Each row's label carries the mobject's type-icon and name; the gaps between
-labels are where new objects are born; and both "make a new object" and "change an
-object's type" expand **in place**, out of the column itself, rather than opening a
-separate panel. This document covers how that column is built and how the selector's
-choreography works.
+The timeline's far-left column names every object in the scene. A row's label opens [the
+inspector](../inspector/README.md) on its object, and the gaps between labels are where new objects are born. Making an
+object and changing what one is use the same selector, which comes in on the row itself rather than in a panel of its own.
+This page covers how the column is built and how the selector works.
 
 ![The object column: one row per mobject, each a type-icon plus a name, down the left edge of the timeline.](images/column.png)
 
@@ -15,37 +13,31 @@ choreography works.
 The column (`.tl__names`, the `laneNames` target) is rebuilt by `renderTimeline()`
 from the result of actually running the scene — one row per mobject the engine
 reported, in source order. It is never a parallel model. Each row is a
-`nameButton({ name, line, ... })`: a `.tl__name` button holding a `.tl__name-typeicon`
+`nameButton({ name, line, ... })`: one `.tl__name` button holding the type's icon
 (an `iconEl` drawn from `madeOf(lane).fn`, the mobject's constructor name) and a
-`.tl__name-text`. The icon is rendered in `currentColor`, so it rides the label's
-state — `var(--ink-faint)` at rest, ink on hover, blue once its pill opens.
+`.tl__name-text`. The icon is rendered in `currentColor`, so it follows the label.
 
 Rows carry derived affordances: a mobject that nothing ever puts on screen gets
 `.tl__name--unseen` (a dashed underline) via `unusedAfter(name, line)`; an unnamed row
 (a copy no variable holds, e.g. from `TransformFromCopy`) drops the icon and shows the
 name alone in italic, because there is no variable to rename or re-type.
 
-## Two clicks, two jobs, on one label
+## One label, one button
 
-A `.tl__name` button does double duty, split by where you click:
+Pressing a label, anywhere on it, opens the inspector over its row (`nameClick`). The type and the name are changed there.
+An unnamed row's label opens its first animation instead.
 
-- **The name** → rename / select the row (the label's own click handlers).
-- **The type-icon** → `openObjectEditor(b)`, turning the element into the selector to
-  change its type.
-
-The icon's listener is bound in the capture phase and calls
-`e.stopImmediatePropagation()` so the type-click never also fires the name-click. Its
-`pointerdown` is swallowed too (`e.stopPropagation()`), so grabbing the icon can't
-start a names-column drag-scrub — the same capture discipline every interactive child
-of the timeline track needs (see [ADR-0039](/kb/decisions/0039-pointer-capture-scrubbing)).
+Labels are **behind** everything in the timeline: a clip that starts at 0s passes over its row's label and takes the press.
+That clip's inspector starts with the same type and name, so nothing is out of reach. Reached with Tab, a covered label lights
+its whole row (`tl__lane--named`), and → goes from it to the row's first clip.
 
 ## Adding a row: the "+" gaps
 
 `placePluses()` lays a `.tl__gap` button (a heavy CSS-drawn "+") into every gap
 between labels — above the first, below the last, centred in the column as an overlay
 so **nothing moves** when one appears. They sit at `opacity: 0` until you point at a
-name, when the two gaps around it fade in; around a row being renamed they stand apart,
-bigger and brighter (`.tl__gap--up` / `.tl__gap--down`). The "+" is pinned to a fixed
+name, when the two gaps around it fade in. When the inspector opens or closes they hide until
+the rows have moved, then are placed again. The "+" is pinned to a fixed
 pixel offset, not `left: 50%`, so a hovering name widening the column can't drag it
 sideways.
 
@@ -63,8 +55,8 @@ accepted model — [ADR-0041](/kb/decisions/0041-in-place-object-selector) — i
 drawer **is the category pill, expanded in place**. New-row creation and
 type-editing share one component and one choreography.
 
-Opening the selector (`openCategorySelector` for a new row, `openObjectEditor` for an
-existing one) sets `this.picking` — a single state object that holds the mode
+Opening the selector (`openCategorySelector` for a new row, `openTypeChooser` for an
+existing thing, from its type on the inspector) sets `this.picking` — a single state object that holds the mode
 (`"new"` | `"edit"`), the anchor row, the built catsel, and every in-flight animation
 handle. While `picking` is set, the handlers that pair rows to engine data by index
 (fold, peek, spot) are held off, because the provisional row isn't real lane data.
@@ -117,23 +109,17 @@ keyboard focus of a type — intentional input, so it wakes directly. This is th
 editor's house rule that feedback is immediate but never startling
 ([ADR-0045 et al.](/kb/decisions/0045-style-tab-two-pane-auto-apply)).
 
-![A type drawer open from a category pill: the category label sits at the top, each type listed below with its icon; the pointed-at type lights blue, and its options dock into the inspector.](images/drawer.png)
+![A type drawer open from a category pill: the category label sits at the top, each type listed below with its icon; and the pointed-at type lights blue.](images/drawer.png)
 
-## Selection handoff & the type inspector
+## Pointing at a type
 
 As the pointer moves over the drawer, `hoverType(item, b)` lights the row blue (CSS
-`:hover`, gated on `--calm`), names it in the inspector, and previews it. The hovered
-type's options — `color`, a shape's `fill_opacity` — dock into the timeline inspector
-(`.tl__inspector`) via `openTypeInspector()` as the same scrub-or-type chips
-(`argPanel`) the edit bars use. The options are per-category, so the bar holds steady
-as you move between a category's types; each change folds into `typeCode(item)` and
-re-previews. Pointing off the drawer back onto the timeline (`restoreCategories`)
-slides the selection back to its resting state — the current type in edit mode, else
-the bare category label.
+`:hover`, gated on `--calm`) and previews it in the scene and the code. Each type's one-line description is its tooltip.
+Pointing off the drawer (`restoreCategories`) ends the preview and leaves the current type lit, or the bare category
+label for a new row.
 
-(The inspector docking is `editor_controller`'s own `menuShell` / `dockMenu` /
-`argPanel`; it is unrelated to `menu_controller.js`, which is only the narrow-screen
-nav, and to `field_controller.js`, the footer's vector field.)
+A type's properties aren't offered while it's only pointed at: once it's chosen, the inspector is open on it with all of
+them.
 
 Keyboard support mirrors this: ↑/↓ walk the type rows (↑ off the top returns to the
 category handle, which toggles the drawer shut), Enter picks, Escape steps out (drawer
@@ -150,10 +136,9 @@ principle behind editing timing by dragging a clip edge to rewrite `run_time=`
 - **New row — `commitNewType(item)`**: the commit plays as a sequence —
   `playCommitClose` fades the non-chosen drawer rows in a staggered cascade and
   collapses the drawer with the chosen type riding down to the category row, the other
-  categories fading; then the whole row-band slides left off-screen (its right edge
-  pill-rounded) to reveal the real new row underneath. `revealNewRow` writes a fresh
-  `name = Type(...)` statement into the code just after the row above (or first in
-  `construct()`), then drops into renaming the generic name for an immediate rename.
+  categories fading. `revealNewRow` then writes a fresh `name = Type(...)` statement into the code just after the row
+  above (or first in `construct()`), and the selector gives way to the inspector on the new row, its generic name
+  already a field to type over. Text goes from there straight to its words.
 
 - **Existing element — `commitEditType(item)`**: `editor.change({ from: made.base.from,
   to: made.base.to, insert: newCode })` rewrites **only the constructor call** in place,
@@ -161,24 +146,19 @@ principle behind editing timing by dragging a clip edge to rewrite `run_time=`
   Re-picking the current type is a no-op (exact args and chained methods are kept). The
   next bake redraws the row's type-icon from the new code.
 
-`openObjectEditor` is the exact reverse of a new row's reveal: an opaque row-band
-sweeps in from the left to cover the row, the catsel riding in on top, with the
-element's own category put **first** (so its drawer sits at the column's left edge) and
-its pill already showing the current type via `markCatPillTyped`. `openTypeSelector`
-is opened *parked* — collapsed to the current type — and `playCommitOpen` reverses the
-close to expand it in place. So editing an object and the drawer it edits in are the
-same surface, seen from opposite ends.
+`openTypeChooser` brings the selector in on the inspector: the selector slides in from the left and everything in the
+inspector goes off to the right, as one train (`trade`). The thing's own category is **first**, its pill already
+showing the current type (`markCatPillTyped`), and its drawer opens as it arrives (`playCommitOpen`).
+`backToInspector` is the same motion run back, whether a type was chosen or not.
 
-![Editing an existing object: clicking its type-icon slides a band over the row and re-opens the selector on that element's own category, its current type shown selected.](images/edit.png)
+![Changing what an object is: the selector in place of the inspector's contents, the object's own category first with its current type shown.](images/edit.png)
 
 ## Race handling
 
 Because one component serves both flows and every transition is animated, reuse races
-are the main hazard. `beginCommit` locks out further interaction and undocks the
-inspector for the commit's duration; `flushTypeselClose()` runs any pending deferred
-close before a pill is reused (so a stale timer can't collapse a reopened drawer);
+are the main hazard. `beginCommit` locks out further interaction for the commit's duration;
+`flushTypeselClose()` runs any pending deferred close before a pill is reused (so a stale timer can't collapse a reopened drawer);
 opening a category while another drawer is open animates the old one shut rather than
-tearing it down instantly; and a press anywhere outside the row, its "+", the catsel,
-the drawer, or the inspector dismisses the whole selector with its full reverse-open
-animation. The ADR flags this choreography as **evolving** —
+tearing it down instantly; and a press anywhere outside the row, its "+", the catsel
+or the drawer dismisses the whole selector (`dismissPicking`), the inspector it was on going with it. The ADR flags this choreography as **evolving** —
 [ADR-0041](/kb/decisions/0041-in-place-object-selector).

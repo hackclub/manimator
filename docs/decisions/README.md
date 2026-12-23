@@ -67,9 +67,9 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0038](0038-canvas2d-manim-coordinates.md) — Render to Canvas2D in Manim coordinates, per-instance font · accepted
 - [0039](0039-pointer-capture-scrubbing.md) — Pointer-capture scrubbing; scrub() yields to clickable children · accepted
 - [0040](0040-direct-manipulation-rewrites-source.md) — Direct-manipulation timing edits that rewrite the source · evolving
-- [0041](0041-in-place-object-selector.md) — One in-place object/type selector anchored to the object column · evolving
+- [0041](0041-in-place-object-selector.md) — One in-place object/type selector anchored to the object column · evolving, amended by [0070](0070-inspector-in-the-row.md)
 - [0042](0042-sliding-filmstrip-shell.md) — One shell with sliding full-screen tabs (the "3a" design) · evolving
-- [0043](0043-docked-inspector-bar.md) — Dock contextual menus into one fixed inspector bar · accepted
+- [0043](0043-docked-inspector-bar.md) — Dock contextual menus into one fixed inspector bar · **superseded** by [0070](0070-inspector-in-the-row.md)
 - [0044](0044-node-relocation-across-layouts.md) — Relocate DOM nodes between layouts instead of duplicating · accepted
 - [0045](0045-style-tab-two-pane-auto-apply.md) — Style tab: two panes, auto-apply, built-ins as templates · accepted
 - [0046](0046-style-preview-lru-cache.md) — Style preview: own worker, coalesced bakes, bounded LRU cache · accepted
@@ -78,6 +78,7 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0049](0049-soundtrack-pipeline.md) — Compressed soundtrack + YAML manifest, streamed bed · accepted
 - [0050](0050-section-comment-folding.md) — Section-heading comment convention that drives folding · accepted
 - [0051](0051-frame-clock-easing-and-recorder.md) — Frame-clock easing + a pointer-event recorder · accepted
+- [0070](0070-inspector-in-the-row.md) — The inspector is a light band in the timeline's rows, on what it's about · accepted
 
 ## Product domain lifecycles
 - [0052](0052-ship-gate-and-seal.md) — Ship gate (3h) that seals the scene immutably · accepted
