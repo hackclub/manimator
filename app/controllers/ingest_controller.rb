@@ -22,11 +22,18 @@ class IngestController < ActionController::API
   end
 
   # Where a path under /ingest goes at PostHog, or nil without PostHog configured. https://us.i.posthog.com's script
-  # lives at https://us-assets.i.posthog.com.
+  # lives at https://us-assets.i.posthog.com. The path is the visitor's, decoded ("%2F%2Fevil.example" arrives as
+  # "//evil.example"), so it's set on PostHog's own URL as a path. Resolved against it (URI.join), a path that reads as
+  # a URL would send the request to any host they liked, from here and answered as us. Nil for one that isn't a path.
   def self.upstream(path, query = nil)
     host = Rails.configuration.x.posthog_host.presence or return
     host = host.sub(".i.posthog.com", "-assets.i.posthog.com") if path.to_s.start_with?("static/")
-    URI.join("#{host.chomp("/")}/", path.to_s).tap { |uri| uri.query = query.presence }
+    URI.parse(host).tap do |uri|
+      uri.path = "#{uri.path.chomp("/")}/#{path}"
+      uri.query = query.presence
+    end
+  rescue URI::Error
+    nil
   end
 
   private

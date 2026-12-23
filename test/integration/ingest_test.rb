@@ -8,6 +8,33 @@ class IngestTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a path that reads as a URL still goes to PostHog, never to the host it names" do
+    with_posthog_host("https://us.i.posthog.com") do
+      [ "//evil.example/x", "http://evil.example/x", "http://169.254.169.254/latest", "/\\evil.example", "@evil.example/", "static///evil.example/x", "static/../../x" ].each do |path|
+        upstream = IngestController.upstream(path)
+        next assert_equal("/\\evil.example", path) unless upstream # (not a path at all: nowhere to go)
+        assert_includes %w[us.i.posthog.com us-assets.i.posthog.com], URI.parse(upstream.to_s).host, path
+        assert_equal "https", upstream.scheme
+      end
+    end
+  end
+
+  test "an encoded URL in the path reaches the router decoded, and is forwarded to PostHog only" do
+    asked = []
+    run = Http.method(:run)
+    Http.define_singleton_method(:run) { |uri, *, **| asked << uri; raise SocketError }
+    with_posthog_host("https://us.i.posthog.com") do
+      [ "/ingest/%2F%2Fevil.example%2Fx.html", "/ingest/http:%2F%2F169.254.169.254%2Flatest", "/ingest/e/" ].each do |path|
+        get path
+        assert_response :bad_gateway
+      end
+    end
+    assert_equal [ "us.i.posthog.com" ], asked.map(&:host).uniq
+    assert_equal 3, asked.size
+  ensure
+    Http.define_singleton_method(:run, run)
+  end
+
   test "without PostHog configured there's nothing to forward to" do
     with_posthog_host(nil) do
       post "/ingest/e/", params: "{}", headers: { "Content-Type" => "application/json" }
