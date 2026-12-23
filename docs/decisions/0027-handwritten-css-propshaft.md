@@ -15,8 +15,8 @@ Modern / Phantom Sans fonts, a fixed dark palette), ported from detailed design 
 Use **Propshaft with plain `.css` files** in `app/assets/stylesheets`, one per surface
 (application, app, story, docs, onboarding, landing, …). **No Tailwind, no Sass/PostCSS, no
 `cssbundling-rails`.** Design tokens are hand-authored CSS custom properties on `:root`;
-fonts are self-hosted `@font-face` served by Propshaft. Each page links its own stylesheet,
-and styles are namespaced by a root class (e.g. everything under `.app`) rather than relying
+fonts are self-hosted `@font-face` served by Propshaft. Every page in the application layout links every
+stylesheet (`stylesheet_link_tag :app`; the dev-only `/kb` layout links only `kb.css`), and styles are namespaced by a root class (e.g. everything under `.app`) rather than relying
 on a build to scope them.
 
 ## Alternatives considered
@@ -30,10 +30,12 @@ on a build to scope them.
 
 Styling is fully manual — no utility classes, no dead-CSS elimination; consistency relies on
 the shared custom-property tokens and the `.app` scoping convention, enforced by discipline
-rather than tooling. Each page's stylesheet is a hand-maintained monolith. Keeps the page
-CDN-free and compatible with the strict editor COEP policy.
+rather than tooling. A sheet that forgets its root class changes every page, in alphabetical order of file name
+(`kb.css` did this to the shared font tokens). Each page's stylesheet is a hand-maintained monolith. Keeps the page
+CDN-free and compatible with the strict editor COEP policy, with one exception since: the fonts a video's Style can use
+come from Google Fonts (`editor/style_fonts.js`), an open question in the [refactoring notes](../refactoring-notes.md).
 
 ## Evidence
 
 - `Gemfile` (propshaft; no tailwind/cssbundling/dartsass)
-- `app/assets/stylesheets/` (9 hand-written `.css` files, ~3,120 lines, no `.scss`); `application.css` (`@font-face` + `:root` tokens); `app.css` header (`.app` scoping)
+- `app/assets/stylesheets/` (10 hand-written `.css` files, ~3,340 lines, no `.scss`); `application.css` (`@font-face` + `:root` tokens); `app.css` (header: `.app` scoping; `:root`: the `--ed-*` chrome dimensions `story.css` shares)

@@ -13,10 +13,10 @@ out whether each nudge kind (and each wording variant) actually moves the needle
 
 `Nudge::Stats` groups scored nudges by `(kind, holdout)` and computes
 `work_rate = worked / scored` for the **messaged** group vs the **held-out** group. If the two
-rates are about equal, the message isn't causing the return. It also gives per-variant breakdowns
-(messaged only), totals across kinds, and mute/failed-DM counts, rendered as a plain-text table
-via `bin/rails nudges:stats`. The honest read is baked into comments (e.g. cheers: 60% returned
-after one vs 68% without).
+rates are about equal, the message isn't causing the return. The rates, and totals across kinds,
+are rendered as a plain-text table via `bin/rails nudges:stats`; per-variant breakdowns (`variants`,
+messaged only) and mute/failed-DM counts are there to call from the console. The honest read is
+baked into comments (e.g. cheers: 60% returned after one vs 68% without).
 
 ## Alternatives considered
 

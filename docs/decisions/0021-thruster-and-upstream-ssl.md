@@ -32,8 +32,8 @@ only via the bin wrapper).
 
 Thruster is the single-node asset edge — no separate nginx/CDN tier, but also no
 multi-region edge caching. `force_ssl` + `assume_ssl` means the app must sit behind HTTPS
-termination or it will redirect-loop. Partly compensates for the buildless many-small-files
-cost.
+termination: over plain HTTP it won't redirect, and its `Secure` cookies won't stick. Partly
+compensates for the buildless many-small-files cost.
 
 ## Evidence
 

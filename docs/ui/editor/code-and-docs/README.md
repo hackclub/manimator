@@ -1,7 +1,7 @@
 <!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/code_editor.js, app/javascript/editor/highlight.js, app/javascript/editor/parts.js -->
 # The code view
 
-The **code** view is the editor proper: a Python code pane on the left, the playing video in the middle, the timeline below. This page is about the code pane itself and the section-comment convention that gives a scene its shape. Its companion, [the Docs pane](docs.md), is the reference you pull recipes from; together they are how you get Python into a scene.
+The **code** view is the editor proper: a Python code pane on the left, the playing video on the right, the timeline below. This page is about the code pane itself and the section-comment convention that gives a scene its shape. Its companion, [the Docs pane](docs.md), is the reference you pull recipes from; together they are how you get Python into a scene.
 
 The code pane is a CodeMirror 6 editor mounted into `.app__code` (`data-editor-target="code"`) and built by `createEditor` in `editor/code_editor.js`. Because there is no bundler, CodeMirror's ~500 KB tree is preloaded only on the editor page — see [ADR-0026](/kb/decisions/0026-editor-preload-scoping). The editor itself runs on Stimulus ([ADR-0028](/kb/decisions/0028-editor-on-stimulus)); the `editor` controller owns the view and wires it to the baking worker and the timeline.
 

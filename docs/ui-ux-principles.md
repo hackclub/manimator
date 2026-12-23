@@ -100,8 +100,8 @@ where they were.
 
 This is the spatial counterpart to principle 3 — physicality says elements have a
 *where*; this says the app itself is a *place*. (It is also why the "nothing moves"
-handoff rests on two files agreeing, an invariant the
-[engineering guidelines](engineering-principles.md) guard.)
+handoff has the story and the editor size their chrome from the same `--ed-*` tokens,
+an invariant the [engineering guidelines](engineering-principles.md) guard.)
 → [0042](decisions/0042-sliding-filmstrip-shell.md),
 [0045](decisions/0045-style-tab-two-pane-auto-apply.md)
 

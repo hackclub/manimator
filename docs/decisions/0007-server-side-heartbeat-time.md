@@ -33,6 +33,6 @@ boundary. Derived from `hackclub/wrong-tool`'s StreakActivity (see [ADR-0065](00
 
 ## Evidence
 
-- `app/models/activity.rb` (`beat!`, `MAX_GAP`, `STOPPED_AFTER`, `date_for` with `-2.hours`)
+- `app/models/activity.rb` (`beat!`, `MAX_GAP`, `STOPPED_AFTER`, `date_for` and `day_start` on `DAY_BOUNDARY_HOUR`)
 - `app/models/heartbeat.rb` (WakaTime shape, "sent on to Hackatime later")
 - `db/schema.rb` activities (unique index on `user_id`+`activity_date`, `visitor_id`+`activity_date`)

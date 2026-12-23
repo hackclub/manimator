@@ -18,7 +18,7 @@ a home-grown unsubscribe page). Hack Club has a standard delivery path (Loops) a
 into an Airtable `users` table with `Loops - manimator…` fields; Hack Club's Airtable→Loops sync
 turns those into Loops contact properties; a **Loops workflow** fires on the `manimatorFollowupAt`
 timestamp and sends the mail. Only the `sent` arm carries the followup fields, so holdouts and
-duplicate-email visits never trigger a send ([ADR-0062](0062-hash-bucketed-ab-arms.md)). Loops owns
+duplicate-email visits never trigger a send ([ADR-0071](0071-experiment-one-bucketing-helper.md)). Loops owns
 unsubscribe, so the app's unsubscribe page and SMTP config were deleted. `ApplicationMailer` is left
 as the **untouched Rails scaffold** (`from@example.com`) because nothing delivers mail. The whole
 path is gated on `loops_sync_configured`. Airtable access goes through the `norairrecord` gem.

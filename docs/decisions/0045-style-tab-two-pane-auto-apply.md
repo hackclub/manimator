@@ -17,7 +17,7 @@ style **applies it to the video at once** — no separate "use it" step — pers
 the main stage and MP4 export follow live (WYSIWYG, [ADR-0036](0036-style-via-engine-globals.md)).
 **Built-in styles are read-only templates**: editing one stages a draft (auto-named "<Base>
 (Variant N)"), previews live, and only becomes a real style via "Save as New Style"; your own
-styles edit in place and auto-save (debounced). Styles are per-user editable copies of the
+styles edit in place and auto-save (debounced). Styles are per-user copies of the
 built-ins, seeded once and backfilled for pre-styles users.
 
 ## Alternatives considered

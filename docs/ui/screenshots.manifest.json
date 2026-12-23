@@ -113,7 +113,7 @@
       "img": "onboarding/images/sign-hold.png",
       "caption": "The cast is caged; holding the button opens the portal to Hack Club",
       "url": "/start",
-      "setup": "Load /start in development. Click the 'sign' button on the bottom dev chapter bar to reach the sign beat. The golden bar cage (drawn on .story__front) falls around the whole cast and the hold button appears in .story__choices ('Hold to free them' if already signed in, or the red 'Hold to open the portal' .story__hold--hc otherwise). Begin holding so the fill (.story__hold-fill) is partway across and the bars bow apart, then capture the caged cast and the half-filled hold button.",
+      "setup": "Load /start in development. Click the 'sign' button on the bottom dev chapter bar to reach the sign beat. A cage of bars (drawn on .story__front) falls over each friend and the hold button appears in .story__choices ('Hold to free them' if already signed in, or the red 'Hold to open the portal' .story__hold--hc otherwise). Begin holding so the fill (.story__hold-fill) is partway across and the bars bow apart, then capture the caged cast and the half-filled hold button.",
       "viewport": "desktop",
       "captured": true
     },
@@ -338,7 +338,7 @@
       "img": "editor/code-and-docs/images/docs-pane.png",
       "caption": "The Docs pane: recipe groups (Shapes, Text and numbers, …), each recipe a collapsible row with the API it uses.",
       "url": "/editor?view=docs&scene=27",
-      "setup": "Load the docs view. Capture the full left-column Docs pane (`.docs--pane`): the \"Docs\" title and filter box at the top, then the group headings (Shapes, Text and numbers, …) with closed recipe rows, each showing its title and the grey API list beneath it.",
+      "setup": "Load the docs view. Capture the full-screen Docs view (`.docs--pane`): the \"Docs\" title and filter box at the top, then the group headings (Shapes, Text and numbers, …) with closed recipe rows, each showing its title and the grey API list beneath it.",
       "viewport": "desktop",
       "captured": true
     },

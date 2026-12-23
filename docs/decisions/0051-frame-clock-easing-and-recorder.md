@@ -37,3 +37,4 @@ out.
 
 - Commit `535dd74` ("fix run_time drags under a real pointer, add a drag recorder" — explains the `performance.now` vs frame-timestamp bug)
 - `app/javascript/editor/recorder.js`; `editor_controller.js` / `code_editor.js` (try/catch `setPointerCapture`, "live" vs "synthetic pointer")
+- `app/javascript/editor/playback.js` (the playing clock's arithmetic: `advance` never steps back before the seeded frame; tested in `test/js/playback_test.mjs`)

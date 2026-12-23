@@ -19,20 +19,20 @@ Set by [ADR-0047](/kb/decisions/0047-shared-ui-primitives), every shared UI prim
 | [Segmented switch](segswitch-and-pill-thumb.md) | `editor/segswitch.js` | **shared** | editor play\|wait, style source switch |
 | [Filmstrip](filmstrip.md) `slideSwap` | `editor/reel.js` | **shared** (1 caller) | style change transition |
 | [Pill-thumb core](segswitch-and-pill-thumb.md) | `editor/segswitch.js` (planned split) | **extract-pending** | segswitch + the add-menu `choiceTo` twin |
-| [Docked menu](docked-menu.md) | `menu.js` (planned) | **extract-pending** | 6 editor `open*Menu` callers |
+| [Docked menu](docked-menu.md) | `menu.js` (planned; outside-press part already in `editor/menu_dock.js`) | **extract-pending** | 7 editor `open*Menu` callers |
 | [Drawer selector](drawer-selector.md) | (planned, on docked-menu) | **net-new** | object/type selector, category pill, dropdowns |
 | [Question picker / FLIP](question-picker.md) | inline in `story_controller.js` | **latent** (1 caller) | onboarding question picker |
 | [Dialog](dialog.md) | `dialog.js` (planned) | **extract-pending** | Ship / Export / Sound modals |
-| [Motion toolkit](motion.md) | `motion.js` (planned) | **extract-pending** | `reducedMotion`, `dragScrub`, `criticalSpring`, … |
+| [Motion toolkit](motion.md) | `motion.js` (planned; clock and scrub maths already in `editor/playback.js`, `editor/scrub.js`) | **extract-pending** | editor playhead and view springs, code-pane glide, reduced-motion checks |
 
-**Shared** = one module, multiple adopters, done. **Extract-pending** = a single de-facto component that's still duplicated or trapped in the 8,386-line `editor_controller.js` god-object. **Net-new** = specced but unimplemented. **Latent** = real reusable-looking code with only one caller — worth knowing about, but premature to extract until a second use appears.
+**Shared** = one module, multiple adopters, done. **Extract-pending** = a single de-facto component that's still duplicated or trapped in the ~8,400-line `editor_controller.js` god-object. **Net-new** = specced but unimplemented. **Latent** = real reusable-looking code with only one caller — worth knowing about, but premature to extract until a second use appears.
 
 ## The plan (decided)
 
-- **First batch — low-risk extracts, then document:** `dialog.js`, `motion.js` (`reducedMotion`/`dragScrub`), `revealOnce`, and the filmstrip comment/impl fix. No editor-core churn.
+- **First batch — low-risk extracts, then document:** `dialog.js`, `motion.js` (`reducedMotion`/`dragScrub`), and `revealOnce`. No editor-core churn.
 - **Drawer selector is built on an extracted docked-menu, not beside it.** The ~600-line `menuShell`/`dockMenu`/`undockMenu` system comes out of the god-object into [`menu.js`](docked-menu.md) first; the [drawer](drawer-selector.md) is then one config on it. This avoids a sixth parallel menu mechanism and is the de-god-objecting [ADR-0047](/kb/decisions/0047-shared-ui-primitives) names.
 - **The "slider-switch" that picks the style preview is already `segswitch`** (variant `light`); no new component. It's the hook to extract the shared [`pillThumb`](segswitch-and-pill-thumb.md) core and delete the private `choiceTo` twin.
-- **There is no "magnify selector" for picking the puzzle — not yet.** What exists is the onboarding [question picker](question-picker.md), whose grow/reflow is a hand-rolled FLIP with a single caller. That FLIP is left inline as a **latent** candidate (extract only when a second FLIP site appears); the ~15 `ideas_genN` galleries stay frozen A/B experiments.
+- **There is no "magnify selector" for picking the puzzle — not yet.** What exists is the onboarding [question picker](question-picker.md), whose grow/reflow is a hand-rolled FLIP with a single caller. That FLIP is left inline as a **latent** candidate (extract only when a second FLIP site appears); the 17 `ideas_genN` galleries (`app/javascript/ideas_gen/`) stay frozen A/B experiments.
 
 ## Intentionally separate
 

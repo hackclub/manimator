@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/editor/exporter.js, app/javascript/controllers/editor_controller.js, config/proofs.yml -->
+<!-- sources: app/javascript/editor/exporter.js, app/javascript/controllers/editor_controller.js, app/views/editors/show.html.erb, app/views/editors/_proof.html.erb, app/models/scene.rb, app/controllers/ships_controller.rb, config/proofs.yml -->
 # Export and ship
 
 Two things happen to a finished video: you can **export** it to an MP4 on your disk, any time, as many times as you like; or you can **ship** it, which exports every scene, uploads the file for review, and seals the scene so it can never change again. Both run the same in-browser encoder. The difference is what happens after the file exists.
@@ -53,13 +53,13 @@ The `to go` figure is `minShipSeconds - seconds`, where `minShipSeconds` comes f
 `ship()` is deliberately careful:
 
 1. It refuses to run if an export or ship is already in flight, and refuses an empty note (a small negative sound, focus back to the field).
-2. It `save()`s the current code first, then reuses the cached `this.exported` blob **only if** its code and scene id still match; otherwise it re-encodes.
+2. It `save()`s the current code first, then reuses the cached `this.exported` blob **only if** its code, style and scene id still match; otherwise it re-encodes. If the save didn't take (offline, or the scene changed in another tab) it stops there and says so: a shipped scene is locked, so its saved code has to be the code in the video.
 3. It POSTs the MP4 and note as `FormData` to `/scenes/:id/ship` (`ShipsController#create`).
 4. On success the scene's status becomes `in_review`, the dialog closes to a celebratory sound (*"the biggest moment there is"*), and a `shipped` event fires.
 
 Server-side, `Scene#ship!` is the real gate. It runs inside `with_lock`, re-reads the total seconds, and raises `Scene::NotShippable` (mapped to HTTP 422) unless the scene has its 3 hours and a valid `video/mp4` under 500 MB. On success it attaches the MP4, stamps `shipped_at`, and **freezes `shipped_seconds`** so the figure can never drift. A `stays_as_shipped` validation then makes the record permanently immutable — any later change to code, frame, or the shipped stamps is rejected. A shipped scene is a sealed record plus a fixed MP4; mistakes are fixed by starting a new scene, not by editing. The full rationale is [ADR-0052](/kb/decisions/0052-ship-gate-and-seal).
 
-The seal reaches back into the editor UI: `showShip` calls `editor.setLocked` for any non-`making` status, flips the saved indicator to a green `locked`, and disables every docs *"Add to my scene"* button with the tooltip *"This video is shipped, so it can't change"* — so the lock is visible everywhere, not just on the `Ship` button.
+The seal reaches back into the editor UI: `showShip` calls `editor.setLocked` for any non-`making` status and disables every docs *"Add to my scene"* button with the tooltip *"This video is shipped, so it can't change"* — so the lock is visible everywhere, not just on the `Ship` button.
 
 ## Stubbed approval
 
@@ -78,7 +78,7 @@ With a pledged question, it reads top to bottom as:
 - **What your video shows** (`.proof__ask`), when present;
 - **The proof, step by step** — a numbered `.proof__steps` list (`proof.steps`), each a card with an orange `.proof__n` counter — closed by the note *"Say it your own way. These are the steps to get across, not a script."*
 
-The design intent is that these are *beats to hit, not a script*: the list is explicitly framed as guidance, not copy to recite. When the scene has no pledged question (your own idea, or no pledge yet) the view collapses to a single bubble offering to [pick a question](#) instead, rather than showing an empty outline. The content comes from `config/proofs.yml` via the `@proof` object.
+The design intent is that these are *beats to hit, not a script*: the list is explicitly framed as guidance, not copy to recite. When the scene has no pledged question (your own idea, or no pledge yet) the view collapses to a single bubble offering to [pick a question](/demos) instead, rather than showing an empty outline. The content comes from `config/proofs.yml` via the `@proof` object.
 
 ## Related
 

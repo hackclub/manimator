@@ -25,7 +25,7 @@ The choices come from `prizesValue`: featured prizes as image cards (`.story__ch
 
 ## sign
 
-`askSign()` restates the whole pledge in one line — "So: '<your idea>'. <hours> on it gets you the <prize>, and at your pace that's <date>." — then springs the gesture. `trap()` drops a cage of golden bars around the entire cast (drawn on the `.story__front` canvas by `drawCage`), and the only way out is to **hold a button**.
+`askSign()` restates the whole pledge in one line — "So: '<your idea>'. <hours> on it gets you the <prize>, and at your pace that's <date>." — then springs the gesture. `trap()` drops a cage over each of the friends (drawn on the `.story__front` canvas by `drawCage`), and the only way out is to **hold a button**.
 
 Holding is `holdToSign()`: a `.story__hold` button whose `.story__hold-fill` fills over `HOLD_MS`, bowing the cage bars apart as if someone inside is pushing, shaking as it's about to give, and flying off when it does (`breakFree`). A hold — not a click — is the deliberate, physical act of signing.
 
@@ -46,4 +46,4 @@ Back and signed, `finish()` runs: everyone cheers, confetti bursts, the top bar 
 
 `handOff()` is the dissolve. The dialogue closes, the timeline opens to its full `data-final` height, the music fades, and every friend **hops home** into their rail slot (`goHome()` animates each actor to its slot's rect and drops it in with a blip). Then `savePoster()` snapshots the framed stage to `sessionStorage`, and `location.assign` navigates to `/editor` — a full page load, because Python needs a fresh page.
 
-Because the stage has matched the editor's canvas geometry the whole time ([ADR-0042](/kb/decisions/0042-sliding-filmstrip-shell)), the hand-over changes nothing on screen: the editor shows your poster frame until Pyodide bakes the first real one, and you're already in the editor with your scene open, your pledge signed, and seven friends in the rail.
+The hand-over is meant to change nothing on screen ([ADR-0042](/kb/decisions/0042-sliding-filmstrip-shell)). The bar, rail, code pane and timeline are the same sizes on both sides, through the `--ed-*` tokens, but for now the stage shifts and grows a little, and the rail goes from 8 slots to 5 ([refactoring notes](/kb/refactoring-notes), I2). The editor shows your poster frame until Pyodide bakes the first real one, and you're already in the editor with your scene open, your pledge signed, and your friends in the rail.

@@ -30,15 +30,14 @@ missing per-asset header. The worker module lives outside the import map
 
 ## Consequences
 
-The blob-wrapper is **load-bearing and fragile**, and is currently **duplicated across four
-spawn sites** (editor, style preview, docs engine, exporter) — each must use an absolute URL
-or the import fails. Because the worker is outside the import map, its dependencies are passed
-as absolute asset paths, coupling it to Rails' digest-stamped paths. **The four copies are the
-top duplication-refactor candidate** (a single `python_worker_host` helper) — see the
-refactoring report.
+The blob-wrapper is **load-bearing and fragile**: it must use an absolute URL or the import
+fails. It was once **duplicated across four spawn sites** (editor, style preview, docs engine,
+exporter), which drifted; all four now spawn through one helper, `spawnPythonWorker`.
+Because the worker is outside the import map, its dependencies are passed as absolute asset
+paths, coupling it to Rails' digest-stamped paths.
 
 ## Evidence
 
-- `app/javascript/controllers/editor_controller.js` (`startWorker`: blob/import/`new Worker`/`revokeObjectURL` + comment)
-- `app/javascript/controllers/style_controller.js`, `app/javascript/editor/exporter.js`, `app/javascript/docs/engine.js` (same pattern)
+- `app/javascript/editor/python_worker_host.js` (`spawnPythonWorker`: blob/import/`new Worker`/`revokeObjectURL` + comment)
+- Its callers: `app/javascript/controllers/editor_controller.js` (`startWorker`), `app/javascript/controllers/style_controller.js`, `app/javascript/editor/exporter.js`, `app/javascript/docs/engine.js`
 - `app/javascript/workers/python_worker.js` header; commit `0bf88dd`

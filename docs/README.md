@@ -18,8 +18,7 @@ read together:
   for physicality, be subtly delightful and juicy).
 
 - **[refactoring-notes.md](refactoring-notes.md)** — verified duplication and
-  architecture findings, ranked, including two latent production bugs. The to-do
-  list the principles imply.
+  architecture findings, ranked. The to-do list the principles imply.
 
 New to the project? Read `engineering-principles.md` first (and
 `ui-ux-principles.md` if you're touching the interface), then dip into the ADRs they

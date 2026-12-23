@@ -27,14 +27,16 @@ finished before signing in.
 
 ## Consequences
 
-Every ownable table carries **both** `user_id` and `visitor_id` with partial-unique
-indexes, and `adopt!` must merge carefully under locks. Losing the `visitor_id` cookie
-orphans pre-sign-in work. (The per-model repetition of this dual-ownership pattern is a
-noted refactoring candidate.)
+Every ownable table carries **both** `user_id` and `visitor_id` (activities with
+partial-unique indexes on each), and adopting activities must merge carefully under locks.
+Losing the `visitor_id` cookie orphans pre-sign-in work. (The dual-ownership pattern, once
+repeated per model, now lives in the `Owned` concern: a model that includes it is adopted
+without an edit to `adopt!`.)
 
 ## Evidence
 
 - `app/controllers/application_controller.rb` (`visitor_id` via `cookies.permanent.signed`)
-- `app/models/user.rb` (`adopt!` reassigns pledges/scenes/visits/activities)
+- `app/models/user.rb` (`adopt!` runs `adopt_to!` on every model in `Owned.models`)
+- `app/models/concerns/owned.rb` (ownership, `of`, `adopt_to!`); `app/models/activity.rb` (overrides `adopt_to!` to merge a day already worked)
 - `app/controllers/sessions_controller.rb` (`user.adopt!(visitor_id)` then `reset_session`)
-- `db/schema.rb` (nullable `user_id` + `visitor_id` with partial-unique indexes)
+- `db/schema.rb` (nullable `user_id` + `visitor_id`; partial-unique indexes on activities; `activities_owner_present` and `scenes_owner_present` checks)

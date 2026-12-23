@@ -37,5 +37,5 @@ one server means moving jobs to their own host — a config change, not a rewrit
 ## Evidence
 
 - `Gemfile` (`solid_cache`, `solid_queue`); `config/environments/production.rb` (`:solid_cache_store`, `:solid_queue`)
-- `config/puma.rb` (`plugin :solid_queue` under `SOLID_QUEUE_IN_PUMA`); `config/database.yml:21-22` (pool math)
+- `config/puma.rb` (`plugin :solid_queue` under `SOLID_QUEUE_IN_PUMA`); `config/database.yml` (production `max_connections`, the pool math)
 - `config/queue.yml` (`JOB_CONCURRENCY`); `config/deploy.yml` (`SOLID_QUEUE_IN_PUMA: true` + scale-out note)

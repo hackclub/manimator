@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/code_editor.js, docs/decisions/0051-frame-clock-easing-and-recorder.md, docs/decisions/0039-pointer-capture-scrubbing.md -->
+<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/code_editor.js, app/javascript/editor/playback.js, app/javascript/editor/scrub.js, docs/decisions/0051-frame-clock-easing-and-recorder.md, docs/decisions/0039-pointer-capture-scrubbing.md -->
 # Motion helpers (`motion` — extract-pending)
 
 ## What it is
@@ -9,11 +9,13 @@ The pieces (verified):
 
 | Helper | Where it lives today | Role |
 |---|---|---|
-| `criticalSpring` | `editor_controller.js` | critically-damped spring — the playhead "glides to where you pressed" (ADR-0051) |
-| `stepGlide` / `stepViewSpring` | `editor_controller.js` (7949 / 6313) | eased step transitions in the build view |
-| `glideStep` | `code_editor.js` (1086) | the code editor's own eased step |
-| `dragScrub` | `editor_controller.js` | pointer-capture scrubbing (ADR-0039) — drag maps to playhead with capture |
-| `reducedMotion` / `still()` / `revealOnce` | scattered | the `prefers-reduced-motion` guard + one-shot reveal |
+| `stepGlide` | `editor_controller.js` | critically-damped spring — the playhead "glides to where you pressed" (ADR-0051) |
+| `stepViewSpring` | `editor_controller.js` | the timeline's sideways view spring, a touch under critical |
+| `glideStep` | `code_editor.js` | the code pane's own spring and drift, following the playing line |
+| `scrub` | `editor_controller.js` | pointer-capture scrubbing (ADR-0039) — drag maps to playhead with capture |
+| `still()` and its copies | scattered | the `prefers-reduced-motion` guard |
+
+Two pieces of pure maths are already out and tested in `test/js`: the playing clock (`projectFrame`, `advance` in `editor/playback.js`) and pointer-to-frame (`frameFromX`, `frameAtX` in `editor/scrub.js`). The spring maths is still inline, once per spring.
 
 ## The plan (decided: low-risk extract first)
 

@@ -1,29 +1,31 @@
-<!-- sources: app/javascript/editor/reel.js, app/javascript/controllers/editor_controller.js -->
+<!-- sources: app/javascript/editor/reel.js, app/javascript/controllers/style_controller.js, app/assets/stylesheets/app.css -->
 # Filmstrip (`reel`)
 
 ## What it is
 
-`app/javascript/editor/reel.js` is the **sliding-track primitive** behind the editor's shell: a strip of panes laid side by side, with exactly one in view, that *slides* between them instead of swapping in place. It is the mechanism that makes the [“transition everything” principle](../../ui-ux-principles.md)'s "views slide between side-by-side panes" literally true.
+`app/javascript/editor/reel.js` is a **one-shot sliding swap**: two cells, each the size of the frame, slid as a single strip so the old view leaves exactly as the new one arrives. It is one of the mechanisms that make the [“transition everything” principle](../../ui-ux-principles.md) literally true.
 
 ```
-reel(panes, { index, onSettle, variant }) → { el, to(i, {instant}), index(), add(pane), dispose() }
+slideSwap(frame, outgoing, incoming, { from = "bottom", ms = 400, gap = 0 }) → Promise
 ```
 
-- The panes live in one long flex track; `to(i)` translates the track by `-i * 100%` on an eased transition.
-- `instant: true` (first paint, reduced-motion, story fast-forward) jumps without animating — the shared [motion](motion.md) escape hatch.
-- `onSettle` fires at the end of the transition, after the slide, so callers can defer expensive work (bake, focus) until the destination is actually on screen.
+- It builds a transient strip (`.style__slidereel`) inside `frame`, slides it, removes it, and resolves when the slide ends.
+- `from` is the edge the incoming view enters from (`"top"`, `"bottom"`, `"left"`, `"right"`); `outgoing` may be null.
+- There is no instant option: the caller checks reduced motion and skips the slide.
 
 ## Adopters
 
 | Site | What slides |
 |---|---|
-| `editor_controller.js` shell | the main editor views (style ↔ build ↔ proof) — the filmstrip "home" |
-| style source switch preview | the two preview videos behind the [segswitch](segswitch-and-pill-thumb.md) |
+| `style_controller.js` `slideStyle` | the style preview, from the old style's look to the new one's |
 
-> **The persistent-reel fix.** An earlier bug recreated the reel's track on each view change, which threw away the in-flight slide and re-triggered the first-paint `instant` snap — so views *cut* instead of sliding on the second visit. The fix keeps **one** persistent reel instance and only calls `to()`; the track is never rebuilt. This is why navigating the editor by rail click preserves bake state (ADR-0042) while a full `preview_navigate` page load does not: the reel survives across view changes, a reload destroys it.
+Two other filmstrips look the same but are plain CSS, not `reel.js`:
+
+- **The editor shell**: the five `.app__screen` panes, moved by `--active` ([the shell](../editor/shell.md), [ADR-0042](/kb/decisions/0042-sliding-filmstrip-shell)).
+- **The style source switch**: `.style__reel`, a persistent two-cell strip toggled with a class by the [segswitch](segswitch-and-pill-thumb.md).
 
 ## Status
 
-Already shared (`reel.js`). No extraction pending — this page is reference, not a to-do. The one open item is a **comment/impl mismatch** noted in the survey (the module's header comment describes an older rebuild-per-change behaviour that the persistent-reel fix removed); the low-risk-extracts pass will correct the comment to match the code.
+Already shared (`reel.js`), with one caller. No extraction pending — this page is reference, not a to-do.
 
-See it in motion in the [interface map](/kb/ui/README) (shell overview) and the [style guide](/kb/ui/editor/style/README).
+See it in motion in the [style guide](/kb/ui/editor/style/README).

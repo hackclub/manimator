@@ -22,6 +22,7 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0003](0003-solid-stack-jobs-and-cache.md) — Solid stack for jobs & cache, Solid Queue in Puma, no Redis · accepted
 - [0004](0004-active-storage-cloudflare-r2.md) — Active Storage on Cloudflare R2, disk fallback · accepted
 - [0005](0005-scene-saves-json-optimistic-concurrency.md) — JSON scene saves with optimistic concurrency, no websockets · accepted
+- [0074](0074-scene-style-outside-the-concurrency-guard.md) — A scene's style stays outside the save guard until the editor is its only writer · accepted
 - [0006](0006-scene-code-and-frame-as-text-columns.md) — Scene code & frame as capped text columns; MP4 as attachment · accepted
 - [0007](0007-server-side-heartbeat-time.md) — Count editor time server-side from heartbeats · accepted
 - [0008](0008-jsonb-domain-data-and-encrypted-address.md) — jsonb for semi-structured data; encrypted address · accepted
@@ -92,13 +93,15 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0059](0059-nudge-stats-causal-lift.md) — Read causal lift by comparing messaged vs holdout · accepted
 - [0060](0060-nudge-quiet-hours-caps.md) — Quiet-hours and multi-tier caps in local time · accepted
 - [0061](0061-slackbot-raw-nethttp.md) — Slack over raw Net::HTTP, token-optional · accepted
-- [0062](0062-hash-bucketed-ab-arms.md) — Deterministic hash-bucketed A/B arms with holdouts · accepted
+- [0062](0062-hash-bucketed-ab-arms.md) — Deterministic hash-bucketed A/B arms with holdouts · **superseded** by [0071](0071-experiment-one-bucketing-helper.md)
+- [0071](0071-experiment-one-bucketing-helper.md) — One namespaced hash, `Experiment`, for every arm and holdout · accepted
 - [0063](0063-first-party-funnel-mirror.md) — First-party funnel record alongside PostHog · accepted
 - [0064](0064-email-via-loops-airtable.md) — Email outsourced to Loops via Airtable; ActionMailer unused · evolving
 
 ## Conventions
 - [0065](0065-port-from-sibling-repos.md) — Port-and-trim from named sibling Hack Club repos · accepted
-- [0066](0066-fat-model-no-service-layer.md) — Fat-model / PORO structure, no service layer · accepted
+- [0066](0066-fat-model-no-service-layer.md) — Fat-model / PORO structure, no service layer · accepted; its "no concerns" half **superseded** by [0072](0072-owned-concern.md)
+- [0072](0072-owned-concern.md) — One `Owned` concern for rows that belong to a visitor, then a user · accepted
 - [0067](0067-english-only-i18n-unused.md) — English-only; i18n scaffolding retained but unused · accepted
 
 ## Developer tooling
