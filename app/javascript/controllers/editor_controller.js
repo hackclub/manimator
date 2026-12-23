@@ -64,6 +64,7 @@ const ppsFromSlider = (v, width) => width * ZOOM_IN * (ZOOM_OUT / ZOOM_IN) ** (v
 const TICK_STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300]
 const TICK_GAP_PX = 56
 const FOLD_KEY = "manimator:timeline-fold" // "off": every row shown; else rows with nothing in view fold (foldLanes)
+const ROOM_MS = 320 // the rows making the inspector room (app.css .tl__row--room, .3s), and a little
 const FOLD_LANES_MS = 240
 // The code folding to what the timeline shows (foldCode, foldPlaying: "N lines" strips, scrolled out of with the
 // wheel). Off for now: it moved the code about too much. A peek's fold (the code editor's own) isn't this, and stays.
@@ -82,7 +83,6 @@ const PRESSABLE = "button, a[href], input, select, textarea, summary, label, [co
 const PUSH_FULL = 0.05, PUSH_MIN = 0.1, PUSH_PLAYING = 0.25, DRAG_FULL = 0.15, PUSH_GESTURE_MS = 400
 const RETIME_EDGE = 56 // px: how near the view's edge a play's end comes, its run_time changing in a bar, before the view goes along (keepHead)
 const HEAD_EDGE = 2 // px: how far inside the timeline's view the playhead is kept (pushBy, holdHead, keepHead) // a timeline row folding or opening (app.css .tl__lane)
-const NAME_FIELD_SIDES = 10 // a lane name's rename field (.tl__name-input): 4px padding and a 1px border each side
 // What the timeline's "+" offers: [label, the name it starts with, the code it writes]. Only what the in-browser manim
 // (app/assets/python/manim.py) can draw, each with a default that shows something.
 // [label, the name it starts with, the code, what it is in plain English]
@@ -1122,7 +1122,6 @@ export default class extends Controller {
     this.resizeObserver.disconnect()
     this.zoomObserver?.disconnect()
     this.groupRowsObserver?.disconnect()
-    this.stackedQuery?.removeEventListener("change", this.placeOut)
     window.removeEventListener("resize", this.fitSizes)
     this.closeInsertMenu()
     this.closeAddMenu()
@@ -1270,7 +1269,9 @@ export default class extends Controller {
     this.followLanes()
     this.showLoop()
     if (this.folding || this.foldEasing) this.foldLanes() // (each frame: what's in view, and what's picked, change with no redraw; and while one eases)
+    this.closeRowless()
     this.band.place() // (with its row, wherever this frame's put it)
+    if (this.undoNote) this.liftUndo()
     if (this.picking) this.placePicking() // (and the category selector with it)
     this.raf = requestAnimationFrame(this.tick)
     if (this.rec.on) { try { this.rec.frame() } catch (err) { this.rec.failed(err) } }
@@ -1679,7 +1680,9 @@ export default class extends Controller {
       }
       return row
     }))
-    this.band.place() // (the room for it among the new rows as it was among the old, before they're measured: no easing in)
+    // The inspector's room among the new rows as it was among the old, before anything measures them: no easing in
+    if (this.band.anchor) this.bandSlot(this.band.anchor, this.bandHeight)
+    this.band.place()
     this.placePluses()
     this.trackWidth = null
     this.sizeTrack()
@@ -1709,6 +1712,7 @@ export default class extends Controller {
     if (this.mark && (this.addMenu || this.insertMenu?.newPlay)) this.drawMark() // the menu's mode on the new clips (after the spot's own ghost)
     this.drawGroups()
     if (this.pipLine != null) this.lightPip(this.pipLine) // (a pip pointed at all the while: its things lit again)
+    for (const m of [this.makeMenu, this.editMenu, this.addMenu]) if (m) this.refreshLead(m) // (read off the rows)
     this.dirty = true
   }
 
@@ -2076,8 +2080,8 @@ export default class extends Controller {
   // ---------------------------------------------------------------------------
 
   // A "+" in every gap between lane names, above the first and below the last too, centred in the column (an overlay:
-  // nothing moves). Hidden until you point at a name, when the two around it show; while a name is being renamed its
-  // two stand a little apart, bigger and brighter. Drawn again when the rows change.
+  // nothing moves). Hidden until you point at a name, when the two around it show. Drawn again when the rows change, and
+  // once they've made the inspector room or taken it back (bandSlot).
   placePluses() {
     if (this.picking) return // the category-selector is up in place of the +s; they come back when it closes
     const names = this.laneNamesTarget
@@ -2111,10 +2115,6 @@ export default class extends Controller {
     const k = [...names.querySelectorAll(":scope > .tl__name")].indexOf(row)
     const gaps = [...names.querySelectorAll(":scope > .tl__gap")]
     return k < 0 ? [] : [gaps[k], gaps[k + 1]]
-  }
-
-  clearGaps() {
-    for (const g of this.laneNamesTarget.querySelectorAll(":scope > .tl__gap")) g.classList.remove("tl__gap--near", "tl__gap--up", "tl__gap--down")
   }
 
   // A pip between two plays (under the plays bar): kept from the press that would scrub; the click opens the new-play
@@ -2993,6 +2993,7 @@ export default class extends Controller {
     }
     this.placePluses()
     if (instant) { p.catsel.remove(); menu.getAnimations().forEach(a => a.cancel()); return }
+    menu.restore() // (what it was previewing, put away as the category selector came in: back)
     this.trade(p, menu)
     if (keys) menu.lead?.type.focus({ preventScroll: true })
   }
@@ -3124,12 +3125,12 @@ export default class extends Controller {
     // sitting in the pill, so it rides in showing the type, and opens from it (playCommitOpen).
     this.openTypeSelector(info.category, catEl, { park: info.base, defer: true })
     if (still()) { menu.style.visibility = "hidden"; catEl.focus({ preventScroll: true }); return } // (the drawer's open already)
+    catEl.focus({ preventScroll: true }) // so the keyboard (↑/↓ types, ←/→ categories, Esc) works at once
     this.trade(p, menu, true)
     // Cascade: the drawer begins opening midway through the slide (CASCADE), so the two overlap.
     setTimeout(() => {
       if (this.picking !== p || !p.parked || p.committing) return // torn down, or a commit grabbed the drawer: leave it be
       this.playCommitOpen(p)
-      catEl.focus({ preventScroll: true }) // focus into the selector so the keyboard (↑/↓ types, ←/→ categories) works at once
     }, Math.round(SLIDE_MS * CASCADE))
   }
 
@@ -3636,7 +3637,7 @@ export default class extends Controller {
     this.closeEditMenu(true)
     this.closeMakeMenu(true)
     const menu = this.menuShell(`Animate ${spot.name}`, "tl__menu--add")
-    const n = spot.name
+    let n = spot.name
     menu.subject = n
     // Just what it does: when is on the timeline already (the band or the gap, the playhead there)
     menu.settled = () => `Animate ${n}`
@@ -3738,8 +3739,16 @@ export default class extends Controller {
     // A press anywhere else closes it, but not one on the lanes: that picks the spot (and the menu follows it) or a clip
     // (and what it would add goes with it: nothing picked, nothing added)
     this.dock.show("add", ev => { if (this.pressedAway(ev, ".tl__lanes, .tl__rulerbox")) this.clearPick() })
-    // Renamed while it's open: every choice writes the name, so they're all made again
-    menu.renamed = to => { if (this.picked === spot) { spot.name = to; this.openAddMenu() } }
+    // Renamed while it's open: every choice writes the name it has by then, and what says it now says the new one. The
+    // choices themselves stay: pressing one is what ended the typing, often, and its click is still to come.
+    menu.renamed = to => {
+      const was = n
+      spot.name = menu.subject = n = to
+      menu.setAttribute("aria-label", `Animate ${n}`)
+      for (const x of menu.querySelectorAll(".tl__menu-head .tl__menu-name")) x.textContent = n
+      for (const b of menu.stage.querySelectorAll(".tl__menu-item[title]")) b.title = b.title.replace(new RegExp(`(?<![\\w.])${was}(?!\\w)`, "g"), n)
+      if (this.addMenu === menu && !menu.choosing) menu.restore()
+    }
   }
 
   closeAddMenu(instant = false, handOn = false) {
@@ -4031,7 +4040,8 @@ export default class extends Controller {
     return pick ?? -1
   }
 
-  openEditMenu(clip) {
+  // again: made afresh, though it's open on it already. enter: how it comes (InspectorBand.show). Returns the menu.
+  openEditMenu(clip, { again = false, enter } = {}) {
     const editor = this.editor
     const found = editor?.animationsAt(clip.line)
     let index = found ? this.matchAnimation(found.anims, clip) : -1
@@ -4041,7 +4051,7 @@ export default class extends Controller {
     // Not written out on its own (a LaggedStart(*[FadeIn(d) for d in dots]), a LaggedStartMap): its group's bar
     if (index < 0 && clip.group != null) return this.openGroupMenu(clip.line, clip.group)
     if (index < 0) return this.closeEditMenu()
-    if (this.editMenu && this.editing?.line === clip.line && this.editing.index === index) return // already open on it
+    if (this.editMenu && this.editing?.line === clip.line && this.editing.index === index && !again) return // already open on it
     this.closeEditMenu(true)
     this.closeAddMenu(true)
     this.closeInsertMenu(true)
@@ -4211,10 +4221,13 @@ export default class extends Controller {
     menu.focusLine = this.laneData?.find(l => l.name === clip.lane)?.line
     this.focusOn(menu.focusLine)
     menu.renamed = to => { clip.lane = menu.subject = to; if (this.editing) this.editing.lane = to; menu.say(said()) }
-    this.dockMenu(menu, () => this.closeEditMenu(), { at: "under", name: clip.lane })
+    // Its thing changed to another type: what that one's made with, among what there is to change here
+    menu.retyped = () => this.openEditMenu(clip, { again: true, enter: "none" })
+    this.dockMenu(menu, () => this.closeEditMenu(), { at: "under", name: clip.lane }, { enter })
     this.loopEdited()
     this.keepLaneInView(clip.lane)
     this.dock.show("edit", ev => { if (this.pressedAway(ev, ".tl__lanes, .tl__rulerbox")) this.closeEditMenu() })
+    return menu
   }
 
   // A run_time being scrubbed in the edit bar: the timeline changes as it does (as dragging the play's edge in the
@@ -4639,6 +4652,7 @@ export default class extends Controller {
         if (this.deleteObject(cur.name, cur.line, menu)) { sound("soft", s => s.drop([5, 3, 1])); this.closeMakeMenu(); this.offerUndo(`Took out ${cur.name}`) }
       })
     }
+    menu.classList.toggle("tl__menu--bare", !names.length) // (nothing to change: the words say why)
     if (!names.length) this.menuStage(menu, [])
     else this.menuStage(menu, this.argPanel(menu, {
       names, get, set: (n, code) => set(n, code),
@@ -4673,6 +4687,7 @@ export default class extends Controller {
     }
     // Changed to another type: what that one has, made afresh
     menu.retyped = () => this.openMakeMenu(cur.name, cur.line, { addLine, enter: "none" })
+    menu.madeLine = line
     menu.byName = addLine == null // (closed, the keyboard goes back to its row's label: undockMenu)
     const words = TEXT_ARG[fn]
     if (thenWords && words) {
@@ -4957,6 +4972,14 @@ export default class extends Controller {
     this.undoTimer = setTimeout(() => this.dropUndo(), 8000)
   }
 
+  // Clear of the inspector, when one's opened down where it is (which would cover it, and its button with it)
+  liftUndo() {
+    const pane = this.undoNote.parentElement.getBoundingClientRect(), band = this.band.el?.getBoundingClientRect()
+    const under = band && band.bottom > pane.bottom - 18 - this.undoNote.offsetHeight && band.top < pane.bottom - 6
+    const bottom = under ? `${Math.round(pane.bottom - band.top + 6)}px` : ""
+    if (this.undoNote.style.bottom !== bottom) this.undoNote.style.bottom = bottom
+  }
+
   dropUndo() {
     clearTimeout(this.undoTimer)
     this.undoNote?.remove()
@@ -5008,7 +5031,7 @@ export default class extends Controller {
   // ---------------------------------------------------------------------------
 
   menuShell(label, extra = "") {
-    const menu = el("div", `tl__menu tl__menu--dock ${extra}`.trim())
+    const menu = el("div", `tl__menu ${extra}`.trim())
     menu.setAttribute("role", "menu")
     menu.setAttribute("aria-label", label)
     menu.tabIndex = -1
@@ -5024,7 +5047,7 @@ export default class extends Controller {
     menu.heading.append(words, add)
     // What it says; the row's name (menu.subject), wherever it comes up, bright white as the row's own label is
     menu.say = text => {
-      menu.trail.title = text // where the sentence isn't shown (an edit bar, wide), it's what's chosen's tooltip
+      menu.title = text // where the sentence isn't shown (an edit bar, wide), it's the tooltip of what has none of its own
       const name = menu.subject
       if (!name) return void (words.textContent = text)
       const parts = text.split(new RegExp(`(?<![\\w.])(${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})(?!\\w)`))
@@ -5238,7 +5261,7 @@ export default class extends Controller {
       // Dragging the name scrubs the value (its first number), as dragging the number does
       tag.addEventListener("pointerdown", e => {
         const n = chip.querySelector(".tl__arg-num")
-        if (!n || e.button) return
+        if (!n || e.button || e.pointerType === "touch") return // (a finger there moves the row along: app.css .tl__arg-name)
         e.preventDefault()
         n.dispatchEvent(new PointerEvent("pointerdown", e))
       })
@@ -5282,6 +5305,10 @@ export default class extends Controller {
     // What opened it (a clip, a row's name, a + in the ruler): Esc goes back there, so the keyboard keeps its place
     const opener = document.activeElement !== document.body && !this.element.querySelector(".cm-editor")?.contains(document.activeElement) ? document.activeElement : null
     menu.backTo = opener // (undockMenu: however it closes, with the keyboard in it, focus goes back there)
+    // (opened by a press that focused nothing, a clip's, or on a clip drawn again since: its row's label; a play's, its
+    // length's handle)
+    const home = () => [menu.opener, opener, this.labelOf(menu.lead?.name), this.playEls?.find(p => p.line === menu.playLine)?.el.querySelector(".tl__playblock-handle")]
+      .find(x => x?.isConnected && !x.closest(".tl__menu"))
     menu.addEventListener("keydown", e => {
       menu.pointer = "key"
       // (←/→ walk them all, values too, in the order they sit; ↑/↓ on a value change it, so there they don't walk)
@@ -5289,23 +5316,31 @@ export default class extends Controller {
         .filter(x => x.offsetParent)
       const i = items.indexOf(document.activeElement)
       const step = { ArrowDown: 1, ArrowUp: -1, ArrowRight: 1, ArrowLeft: -1 }[e.key]
-      if (e.key === "Escape") {
+      if (e.key === "Tab") {
+        // Past either end of it: back to what it's about. It's last on the page, so left to the browser, Tab would go
+        // on out of it, not to the next thing in the timeline it's drawn in.
+        const stops = [...menu.querySelectorAll("button, input, [tabindex]")].filter(x => x.tabIndex >= 0 && x.offsetParent && !x.disabled)
+        const at = document.activeElement, end = e.shiftKey ? at === menu || at === stops[0] : at === stops.at(-1)
+        const to = end && home()
+        if (to) { e.preventDefault(); to.focus({ preventScroll: true }) }
+      } else if (e.key === "Escape") {
         e.preventDefault()
         sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
         close()
         // (unless the close put focus somewhere itself; the bar, fading, may still hold it)
-        // (opened by a press that focused nothing, a clip's, or on a clip drawn again since: its row's label)
-        const now = document.activeElement, back = [menu.opener, opener, this.labelOf(menu.lead?.name)].find(x => x?.isConnected)
-        if (back && !back.closest(".tl__menu") && (!now || now === document.body || menu.contains(now))) back.focus({ preventScroll: true })
+        const now = document.activeElement, back = home()
+        if (back && (!now || now === document.body || menu.contains(now))) back.focus({ preventScroll: true })
       } else if (e.key === "Enter" && menu.commit && !e.target.closest("button")) { e.preventDefault(); menu.commit() }
       else if (step) { e.preventDefault(); items[i < 0 ? 0 : Math.min(items.length - 1, Math.max(0, i + step))]?.focus() }
     })
-    // (its row scrolls sideways when there's more than fits: an up-and-down wheel does that too)
+    // More in it than fits: the wheel moves it along, up and down as well as sideways. Else it's the timeline's, which the
+    // inspector lies over but isn't in.
     menu.addEventListener("wheel", e => {
+      if (e.ctrlKey || e.metaKey) return
       const row = menu.querySelector(":scope > .tl__menu-body")
-      if (!row || e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY) || row.scrollWidth <= row.clientWidth) return
+      if (!row || row.scrollWidth <= row.clientWidth) return this.bodyWheel(e)
       e.preventDefault()
-      row.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 16 : 1)
+      row.scrollLeft += (Math.abs(e.deltaX) >= Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode === 1 ? 16 : 1)
     }, { passive: false })
     const lane = anchor.name && this.laneData?.find(l => l.name === anchor.name)
     if (anchor.name && !lane?.unnamed && menu.groupKey == null) this.leadInspector(menu, anchor.name)
@@ -5362,18 +5397,46 @@ export default class extends Controller {
 
   // The room made for it: under its row (both halves of it: its lane and its label), or above them all; over a row, that
   // row as tall as it is (a touch screen's is taller than a row). Again each frame, as the rows are drawn afresh.
+  // The rows it moves ease there (tl__row--room), and only as it opens, closes or changes height: a row's height and
+  // margins are otherwise the fold's, set outright each frame (foldLanes). The +s between the labels are out of the way
+  // till they've stopped, then placed again.
   bandSlot(anchor, height) {
-    const frame = this.tlFrameTarget
+    const frame = this.tlFrameTarget, key = anchor ? `${anchor.at}|${anchor.name ?? ""}|${height}` : null
+    const moved = key !== (this.bandKey ?? null)
+    this.bandKey = key
     if (anchor && height !== this.bandHeight) frame.style.setProperty("--ins-h", `${this.bandHeight = height}px`)
     frame.classList.toggle("tl__frame--top", anchor?.at === "top")
     const rows = [...this.lanesTarget.children].filter(l => !l.classList.contains("tl__lane--newrow"))
     this.nameEls?.forEach((n, i) => {
       const at = anchor?.name && n.el.dataset.editorNameParam === anchor.name ? anchor.at : null
       for (const x of [n.el, rows[i]]) {
+        if (moved && !still() && (at || x?.matches(".tl__row--under, .tl__row--over"))) x?.classList.add("tl__row--room")
         x?.classList.toggle("tl__row--under", at === "under")
         x?.classList.toggle("tl__row--over", at === "over")
       }
     })
+    if (!moved) return
+    this.laneNamesTarget.classList.add("tl__names--moving")
+    this.after("bandRoom", still() ? 0 : ROOM_MS, () => {
+      if (!this.element.isConnected) return
+      for (const x of frame.querySelectorAll(".tl__row--room")) x.classList.remove("tl__row--room")
+      this.laneNamesTarget.classList.remove("tl__names--moving")
+      this.placePluses()
+    })
+  }
+
+  // The row it's on gone from the code (its line deleted, its name changed there), so nothing's left for it to be about:
+  // it closes, rather than sit over whichever row came up into its place. Not while a bake that has the row is on its
+  // way (just made, or renamed), nor for a thing that never had one.
+  closeRowless() {
+    const { now } = this.band, name = !now?.waiting && now?.anchor.name
+    if (!name) return
+    if (this.labelOf(name)) return void (now.menu.hadRow = true)
+    if (!now.menu.hadRow || this.timelineDirty || this.renaming || this.picking || !this.bakeIsCurrent()) return
+    this.clearPick()
+    this.closeEditMenu()
+    this.closeMakeMenu()
+    this.closeAddMenu()
   }
 
   // A row's label, by its name
@@ -5405,8 +5468,9 @@ export default class extends Controller {
     const lead = menu.lead
     if (!lead) return
     const line = Number(this.labelOf(lead.name)?.dataset.editorLineParam) || this.laneData?.find(l => l.name === lead.name)?.line
-    const fn = this.madeOf({ name: lead.name, line })?.fn ?? null
-    lead.line = line
+    // (its row not drawn yet, just made or renamed: what it was known to be stands till it is)
+    const fn = !line && lead.fn !== undefined ? lead.fn : this.madeOf({ name: lead.name, line: line || menu.madeLine })?.fn ?? null
+    lead.line = line || lead.line || menu.madeLine
     lead.button.textContent = lead.name
     lead.button.title = `Rename ${lead.name} everywhere in the code`
     lead.button.setAttribute("aria-label", `${lead.name}: rename it`)
@@ -5506,6 +5570,9 @@ export default class extends Controller {
     this.focusOn(null)
     const had = menu.contains(document.activeElement)
     menu.inert = true
+    // A name still being typed is done with, as when you click away (not left to the field's blur: a browser may fire
+    // none for a field taken off the page, and the timeline waits for the rename to end)
+    if (this.renaming && menu.contains(this.renaming.input)) this.renaming.finish(true)
     // Closed with focus in it (Done, space letting go of a loop, Esc): back to what opened it, not lost on the page.
     // (Not when another takes its place: that one takes focus. Nor if the close put focus somewhere itself.)
     // (its row's label, drawn again since: the one there now)
@@ -5747,7 +5814,7 @@ export default class extends Controller {
     const input = el("input", "tl__name-input")
     Object.assign(input, { value: name, spellcheck: false, autocomplete: "off", title: `Rename ${name} everywhere in the code` })
     input.setAttribute("aria-label", `Rename ${name}`)
-    this.renaming = { input, name, line }
+    const renaming = this.renaming = { input, name, line }
     button.replaceWith(input)
     // (as wide as what's typed, pushing what's after it along)
     const font = getComputedStyle(input).font
@@ -5785,8 +5852,9 @@ export default class extends Controller {
       }
       // Ended with Enter or Esc, focus stays in the inspector (Esc closes it, the arrows walk it), not off to the page
       if (typing && button.isConnected && !menu.inert) button.focus({ preventScroll: true })
-      if (keep) menu.afterRename?.()
+      if (keep && !menu.inert) menu.afterRename?.()
     }
+    renaming.finish = finish // (undockMenu: the inspector closing takes the field with it)
     // Why the name won't do, said under the field (not only in its tooltip): Enter does nothing until it's fixed
     const why = el("div", "tl__name-why")
     why.id = `rename-why-${line}`
@@ -5834,6 +5902,8 @@ export default class extends Controller {
     const open = this.laneOpen?.get(name)
     if (open != null) this.laneOpen.set(to, open)
     if (this.band.anchor?.name === name) this.band.anchor.name = to
+    if (this.picked?.name === name) this.picked.name = to
+    this.timelineSig = "renamed" // (drawn again at the next bake whatever it says: undone by then, the old name's back)
   }
 
   // Your own scroll of the rows (wheel, bar): it wins over the rows following the playhead
@@ -6119,7 +6189,7 @@ export default class extends Controller {
   laneOpenness() {
     const rows = [...this.lanesTarget.children].filter(r => !r.classList.contains("tl__lane--newrow")) // align with laneData during new-row creation
     const body = this.tlBodyTarget
-    const left = body.scrollLeft - this.leadWidth, right = body.scrollLeft + this.tlViewWidth()
+    const left = body.scrollLeft - this.namesBase, right = body.scrollLeft + this.tlViewWidth()
     const kept = this.folding ? this.keptOpen() : null
     const gap = (a, b) => (b <= left ? left - b : a >= right ? a - right : 0)
     return (this.laneData ?? []).map((l, i) => {
@@ -6163,7 +6233,7 @@ export default class extends Controller {
       if (this.playFoldKey != null) { this.playFoldKey = this.playLineKey = null; ed.setRowFolds([]) }
       return
     }
-    const body = this.tlBodyTarget, left = body.scrollLeft - this.leadWidth, right = body.scrollLeft + this.viewWidth
+    const body = this.tlBodyTarget, left = body.scrollLeft - this.namesBase, right = body.scrollLeft + this.tlViewWidth()
     const linesOf = s => [s.line, ...(s.clips ?? []).map(c => c.lane_line ?? this.laneData?.find(l => l.name === c.lane)?.line)]
     const shown = (this.store?.sections ?? []).filter(s => this.px(s.end) > left && this.px(s.start) < right)
     const cursor = this.playing ? null : this.cursorLine
@@ -8760,7 +8830,9 @@ export default class extends Controller {
       return
     }
     // Delete or Backspace takes out what's selected: the animation, or the thing, whose bar is open (one undo puts it back)
+    // (not from the category selector, the inspector out of sight behind it)
     if ((e.key === "Backspace" || e.key === "Delete") && !mod) {
+      if (this.picking) return
       const del = (this.editMenu ?? this.makeMenu)?.querySelector(".tl__menu-delete")
       if (del) { e.preventDefault(); if (!e.repeat) del.click() } // (held, once: not a "no" over and over)
       return
