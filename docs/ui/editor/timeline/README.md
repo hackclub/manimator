@@ -40,7 +40,7 @@ lane body scroll together — the body follows the names and the names follow th
 Press something in the timeline and [the inspector](../inspector/README.md) opens on it: a light band over a row (its
 label pressed), under a row (a clip or an empty spot in it), or under the plays bar (a play or a wait). For the last two the rows below
 move down to make room, and back when it closes. It isn't in this markup: `InspectorBand` puts it on the page and
-keeps it at its row each frame ([ADR-0070](/kb/decisions/0070-inspector-in-the-row)).
+keeps it at its row each frame, and its pills go along as you scroll sideways ([ADR-0070](/kb/decisions/0070-inspector-in-the-row)).
 
 ## Custom scrollbars, always there
 

@@ -541,37 +541,34 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__gap--near, .tl__gap:hover, .tl__gap--open, .tl__gap:focus-visible { opacity: 1; outline: none; }
 .tl__names--moving > .tl__gap { visibility: hidden; } /* (the rows making the inspector room: not between them till they have) */
 .tl__gap:hover, .tl__gap--open { color: var(--ink) !important; }
-/* The inspector (editor/inspector_band): a light band the size of a row, right across the window with a pill's end at its
-   right, over the row it's about or out from under it. Placed on the page (its top and --ins-left set there each frame),
-   over all the timeline's and the code's chrome, as the category selector on it is (.tl__catsel). */
+/* The inspector (editor/inspector_band): a light band the size of a row, right across the window as a new row's is,
+   over the row it's about or out from under it. Placed on the page (its top and --ins-left set there each frame),
+   over all the timeline's and the code's chrome, as the category selector on it is (.tl__catsel). Part of the timeline: a
+   drag on it scrolls that (editor_controller armRowScroll), so a finger's isn't the browser's. */
 .tl__inspector {
-  position: fixed; left: 0; width: 100vw; z-index: 205; box-sizing: border-box; min-height: 26px; overflow: hidden;
-  background: var(--tl-surface); color: var(--tl-surface-ink); border-radius: 0 13px 13px 0; font-family: var(--mono);
+  position: fixed; left: 0; width: 100vw; z-index: 205; box-sizing: border-box; height: 26px; overflow: clip; touch-action: none;
+  background: var(--tl-surface); color: var(--tl-surface-ink); font-family: var(--mono);
   --pill: color-mix(in srgb, var(--panel) 88%, var(--ink)); --pill-line: inset 0 0 0 1px rgba(255, 255, 255, .06);
   --glow: 0 0 10px rgba(130, 214, 242, .6), 0 0 18px rgba(130, 214, 242, .3); /* (a chosen one's words, as the category selector's) */
 }
 /* (it's part of the code view: gone with it) */
 .tl__inspector, .tl__catsel { transition: opacity .2s ease, visibility .2s; }
 .app:is([data-view="home"], [data-view="docs"], [data-view="proof"], [data-view="style"]) :is(.tl__inspector, .tl__catsel) { opacity: 0; visibility: hidden; }
-/* The room it's given: under its row, over it (a touch screen's is taller than a row), or above them all */
+/* The room it's given: under its row, or above them all (over one, it's as tall as the row) */
 .tl__names > .tl__name.tl__row--under, .tl__lane.tl__row--under { margin-bottom: calc(var(--ins-h, 26px) + 4px); }
-.tl__names > .tl__name.tl__row--over, .tl__lane.tl__row--over { height: max(26px, var(--ins-h, 26px)); }
 .tl__frame--top { --ins-top: calc(var(--ins-h, 26px) + 2px); }
-/* What's in it, one line: what the row is (its type, its name), then what's chosen and what can be, scrolling sideways
-   when there's more than fits, then the words and the buttons */
+/* What's in it, one line at any width: what the row is (its type, its name), then what's chosen and what can be, then the
+   words and the buttons. As long as it needs to be, at least the window's width; past that, scrolling the timeline
+   brings the rest (its left: InspectorBand.carry). */
 .tl__menu {
-  position: relative; box-sizing: border-box; min-height: 26px; outline: none;
+  position: relative; box-sizing: border-box; height: 26px; width: max-content; min-width: 100%; outline: none; white-space: nowrap; user-select: none; -webkit-user-select: none;
   display: flex; align-items: center; gap: 10px; padding: 0 16px 0 calc(var(--ins-left, 0px) + 12px);
 }
-.tl__menu--leaving { position: absolute; inset: 0; } /* (another in its place) */
+.tl__menu--leaving { position: absolute; top: 0; } /* (another in its place) */
 .tl__ins-lead { flex: none; display: flex; align-items: center; gap: 6px; }
-.tl__menu-body { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 10px; overflow: auto hidden; scrollbar-width: none; }
-.tl__menu-body::-webkit-scrollbar { display: none; }
-.tl__menu-body[data-more] { --l: 0px; --r: 0px; -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); }
-.tl__menu-body:is([data-more="left"], [data-more="both"]) { --l: 28px; }
-.tl__menu-body:is([data-more="right"], [data-more="both"]) { --r: 28px; }
+.tl__menu-body { flex: 1 0 auto; display: flex; align-items: center; gap: 10px; }
 .tl__menu-title { flex: none; display: flex; align-items: center; gap: 6px; }
-.tl__menu-words { max-width: 44ch; margin-right: 6px; font-size: 12px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl__menu-words { margin-right: 6px; font-size: 12px; line-height: 1.3; }
 .tl__menu-subject { font-weight: 700; }
 .tl__menu-note { flex: none; font-size: 12px; white-space: nowrap; }
 .tl__menu-head { flex: none; font-size: 11px; font-weight: 600; white-space: nowrap; }
@@ -663,8 +660,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* An existing animation's, or a thing's: the sentence about it is its tooltip, shown only when there's nothing to change
    (it says why), or it warns (a delete that would break a line) */
 .tl__menu--edit:not(.tl__menu--bare) .tl__menu-words { display: none; }
-.tl__menu--bare .tl__menu-words { max-width: none; }
-.tl__menu--edit.tl__menu--warn .tl__menu-words { display: block; max-width: none; color: color-mix(in srgb, var(--red) 35%, var(--bg)); font-weight: 600; }
+.tl__menu--edit.tl__menu--warn .tl__menu-words { display: block; color: color-mix(in srgb, var(--red) 35%, var(--bg)); font-weight: 600; }
 /* The steps: what's chosen (each a pill with an x), then the next step's choices, which fade out and in */
 .tl__menu-trail { flex: none; display: flex; align-items: center; gap: 6px; }
 .tl__menu-trail:empty { display: none; }
@@ -698,20 +694,14 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   border-bottom: 1px dotted currentColor;
 }
 .tl__arg-num:hover, .tl__arg-num:focus-visible { background: color-mix(in srgb, var(--blue) 18%, transparent); color: var(--ink); }
-/* On a touch screen, taller, everything in it big enough to hit with a finger; each number a box of its own */
+/* On a touch screen: the same row, each thing in it taking a finger over the row's whole height, and its fields' text big
+   enough that iOS doesn't zoom the page in on them */
 @media (pointer: coarse) {
-  .tl__inspector, .tl__menu { min-height: 44px; }
-  .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__name-input), .tl__menu-chip, .tl__arg, .segswitch--tl { height: 36px; padding: 0 14px; font-size: 14px; }
-  .segswitch--tl { padding: 2px; }
-  .app .segswitch--tl .segswitch-opt { padding: 9px 14px; font-size: 14px; }
-  .tl__menu-chip-x { width: 30px; height: 30px; }
-  .tl__menu-chip { padding-right: 3px; }
-  .tl__menu-chip--fixed { padding-right: 14px; }
-  .tl__arg-x.tl__menu-chip-x { margin-right: -11px; }
-  .tl__arg:has(.tl__arg-num) .tl__arg-name { touch-action: pan-x; } /* (a swipe there moves the row along; the number scrubs) */
-  .tl__arg-val { gap: 2px; }
-  .tl__arg-num { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; box-sizing: border-box; padding: 0 6px; border: 0; text-decoration: underline dotted; text-underline-offset: 4px; }
-  .tl__arg .tl__arg-input { height: 30px; font-size: 14px; } /* over .tl__arg-input's own, further down */
+  .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm), .tl__arg-num, .tl__arg-code[tabindex], .segswitch--tl .segswitch-opt { position: relative; }
+  .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm)::after,
+  .tl__arg-num::after, .tl__arg-code[tabindex]::after, .segswitch--tl .segswitch-opt::after { content: ""; position: absolute; inset: -5px -2px; }
+  .tl__arg-num { display: inline-block; min-width: 24px; box-sizing: border-box; text-align: center; }
+  .app .tl__inspector .tl__name-input, .tl__arg .tl__arg-input { font-size: 16px; } /* over .tl__arg-input's own, further down */
 }
 .scrubbing-value, .scrubbing-value * { cursor: ew-resize !important; }
 .tl__arg-unit { color: inherit; opacity: .7; }
@@ -930,7 +920,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* …but for a row making the inspector room, as it opens and closes (editor_controller bandSlot) */
 .tl__lane.tl__row--room, .tl__names > .tl__name.tl__row--room {
   transition: opacity .16s, visibility .16s, background-color .25s ease, box-shadow .25s ease,
-    margin-bottom .3s cubic-bezier(.3, .7, .2, 1), height .3s cubic-bezier(.3, .7, .2, 1);
+    margin-bottom .3s cubic-bezier(.3, .7, .2, 1);
 }
 @media (prefers-reduced-motion: reduce) { .tl__lane, .tl__names > .tl__name { transition: opacity .16s, visibility .16s; } }
 /* Part folded (--fold: --o how open, 0 to 1; --s how much it's the strip where a run of folded rows was, 0 to 1;
@@ -1320,13 +1310,6 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   .app--error-open .app__error pre { font-size: 11px; }
   .app--error-open .app__left { flex-grow: 4; }
   .app--error-open .app__stage { max-height: calc((100% - 34px) / 6); } /* 34px: the tabs */
-  /* The inspector's words and buttons on a line of their own, under what the row is and its choices */
-  .tl__menu { flex-wrap: wrap; gap: 6px 8px; padding-right: 14px; padding-block: 4px; }
-  .tl__menu-title { flex: 1 1 100%; min-width: 0; }
-  .tl__menu-words, .tl__menu--edit:not(.tl__menu--bare) .tl__menu-words { /* (two lines of it, if it takes them) */
-    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; flex: 1; min-width: 0; max-width: none; white-space: normal;
-  }
-  .tl__menu--edit.tl__menu--warn .tl__menu-words { display: block; } /* (a refusal is read whole: it says what to do) */
   .app__left { border-right: 0; border-bottom: 1px solid var(--line); }
   /* Stacked, the timeline sits between the code and the preview, so the clips are right under what you're editing */
   /* The preview is just the video, edge to edge: as tall as the width makes it, up to a third of the height */
@@ -1345,17 +1328,6 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 }
 /* A phone: only the open tab is named */
 @media (max-width: 520px) {
-  /* The inspector's row: what it is and the buttons on its first line, a long name cut short; what there is to change has
-     the next to itself; then the words */
-  .tl__menu:has(> .tl__ins-lead) > .tl__menu-title { display: contents; }
-  .tl__menu > .tl__ins-lead { order: 1; flex: 1 1 0; min-width: 0; }
-  .tl__ins-lead ~ .tl__menu-title > button { order: 2; }
-  .tl__ins-lead ~ .tl__menu-body { order: 3; flex: 1 1 100%; }
-  .tl__ins-lead ~ .tl__menu-body:not(:has(.tl__menu-chip, .tl__menu-stage > *)) { display: none; }
-  .tl__ins-lead ~ .tl__menu-title > .tl__menu-words { order: 4; flex: 1 1 100%; margin: 0; }
-  .tl__menu--edit:not(.tl__menu--bare, .tl__menu--warn) .tl__menu-words { display: none; }
-  .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__name-input) { flex: 0 1 auto; min-width: 36px; overflow: hidden; }
-  .app .tl__inspector .tl__ins-name { display: block; text-overflow: ellipsis; }
   /* Home's "New scene" beside the date, not on a row of its own that pushes "Open the editor" off the first screen */
   .home__top { position: relative; }
   .home__top > .stack > .mono-sm { min-height: 32px; display: flex; align-items: center; }

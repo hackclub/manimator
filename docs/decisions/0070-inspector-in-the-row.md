@@ -46,15 +46,17 @@ inspector carries the same type and name. A covered label focused with Tab light
 
 **The cases the design left open**
 
-- *More than fits:* the properties scroll sideways, fading at the edge where there's more. The type, the name, Delete
-  and Done never move. A refusal ("dot is also used on line 12…") takes the room it needs, never cut short.
-- *Narrow (960px and under):* the words and buttons take a second line. On a phone (520px and under) the type, the name and the
-  buttons share the first line, a long name cut short, and the properties have the second to themselves; the sentence
-  shows only when it has something to say. The video keeps its size.
-- *Touch:* the type's name always shows where nothing can hover; everything is 36px tall in a 44px band. A swipe on a
-  property's name moves the row along; only its number scrubs.
+- *More than fits, and narrow screens:* it's always **one line, a row tall**, as the category selector is. The pills go along as you
+  scroll the timeline sideways, which brings the rest. Dragging, swiping or wheeling on the inspector scrolls the
+  timeline. (It first wrapped onto a second line on narrow screens and scrolled inside itself; the maintainer tried it on a
+  phone and asked for this.) A refusal ("dot is also used on line 12…") is never cut short, and is brought into view.
+- *The timeline moving by itself:* the pills go along with it too, except when it moves for the inspector's own sake (gliding to
+  the clip it's opened on, following the playhead round that clip's loop or a preview). The value being
+  scrubbed would otherwise slide away.
+- *Touch:* the type's name always shows where nothing can hover. The row is no taller: each pill takes a finger over the
+  row's whole height. A swipe on a property's name scrolls the timeline; only its number scrubs.
 - *A row near an edge:* opening scrolls the timeline until the row and the inspector are both in view. Scrolled away after that,
-  the inspector stays at the edge its row went past.
+  the inspector goes with its row, cut off at the edge as the row is.
 - *A row nothing names* (a copy made inside an animation) has no name or type to edit. Its label opens its first animation.
 - *Its row gone* (its line deleted in the code): once a bake without the row lands, the inspector closes. Left open, it would
   sit over whichever row moved up.
@@ -62,7 +64,7 @@ inspector carries the same type and name. A covered label focused with Tab light
   page, so left alone Tab would leave the page.
 - *A "+" pressed while it's open:* it stays until the click, then gives way to the new row. Closing it on the press moved the rows,
   and the "+" with them, from under the pointer.
-- *The wheel over it* scrolls the timeline, unless the inspector itself has more than fits.
+- *The wheel over it* scrolls the timeline: as anywhere on the rows, or sideways when there's more in it than fits.
 - *Another view:* the inspector belongs to the code view and closes with it.
 
 ## Alternatives considered
@@ -71,7 +73,9 @@ inspector carries the same type and name. A covered label focused with Tab light
 - **The band over the row for clips too.** It would hide the clip being changed, and the playhead crossing it.
 - **Keep the type pinned at the left while the selector comes in.** The selector's first pill already says the current type;
   both would say it twice, and the row would no longer be the one people know.
-- **Wrap onto more lines when there's too much.** The rows below would jump as values change length.
+- **Wrap onto more lines when there's too much.** Tried on narrow screens: it no longer looked like a row, and covered its neighbours.
+- **Keep Delete and Done pinned in view.** On a phone they'd take a third of the row, and the inspector would no longer be one
+  thing that moves. A press on anything bare closes it from anywhere.
 
 ## Consequences
 
@@ -90,8 +94,8 @@ inspector carries the same type and name. A covered label focused with Tab light
 
 ## Evidence
 
-- `app/javascript/editor/inspector_band.js` (`InspectorBand`, `bandTop`), `test/js/inspector_band_test.mjs`
+- `app/javascript/editor/inspector_band.js` (`InspectorBand`, `bandPlace`, `carry`), `test/js/inspector_band_test.mjs`
 - `app/javascript/controllers/editor_controller.js` (`dockMenu`, `leadInspector`, `nameClick`, `openTypeChooser`, `trade`,
-  `backToInspector`, `bandRect`, `bandSlot`, `seeBand`, `closeRowless`)
-- `app/assets/stylesheets/app.css` (`.tl__inspector`, `.tl__row--under`, `.tl__row--over`, `.tl__row--room`, `.tl__frame--top`)
+  `backToInspector`, `bandRect`, `bandSlot`, `seeBand`, `carryBand`, `showInBand`, `armRowScroll`, `closeRowless`)
+- `app/assets/stylesheets/app.css` (`.tl__inspector`, `.tl__row--under`, `.tl__row--room`, `.tl__frame--top`)
 - Commits `ae93690`, `ea324a5`, `acde807`, `6a357e9`, `df0eb87`

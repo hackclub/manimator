@@ -6,6 +6,8 @@ import { el } from "editor/el"
 //   { at: "under", name }  something in a row (a clip, a spot, a group): it comes out from under the row, the rows
 //                          below making room, so what it's about stays in sight
 //   { at: "top" }          a play or wait, or a new one: out from under the plays bar, all the rows making room
+// It's one line, never wrapped, and part of the timeline: up and down it goes with its row, out of view past an edge as
+// the row does; sideways what's in it goes with the timeline's scroll (carry), which is how more than fits is reached.
 // This owns the band's element, its place, and how it comes, goes and changes hands. What's in it is the caller's (a
 // menu: editor_controller menuShell), and so is the timeline's geometry (rect, slot).
 
@@ -19,20 +21,22 @@ const GAP = 4 // between rows (app.css .tl__lanes)
 
 export const sameAnchor = (a, b) => !!a && !!b && a.at === b.at && (a.name ?? null) === (b.name ?? null)
 
-// Where the band's top goes, on screen. row: its row's { top, bottom } now; view: the part of the page the rows show in;
-// bar: the plays bar's bottom. A row scrolled out of view leaves the band at the edge it went past, still in reach.
-export function bandTop(anchor, { row, view, bar, height }) {
-  if (anchor.at === "top" || !row) return bar
-  const y = anchor.at === "under" ? row.bottom + GAP : row.top
-  return Math.max(view.top, Math.min(y, view.bottom - height))
+// Where the band's top goes, on screen, and how much of it is past the top and bottom of the view, so not seen. row: its
+// row's { top, bottom } now; view: the part of the page the rows show in; bar: the plays bar's bottom.
+export function bandPlace(anchor, { row, view, bar, height }) {
+  if (anchor.at === "top" || !row) return { top: bar, above: 0, below: 0 } // (the plays bar doesn't scroll)
+  const top = anchor.at === "under" ? row.bottom + GAP : row.top
+  const past = by => Math.round(Math.max(0, Math.min(height, by)))
+  return { top, above: past(view.top - top), below: past(top + height - view.bottom) }
 }
 
 export class InspectorBand {
   // host: what it's put in (over the timeline's scrolling and the panes' stacking); calm(): no motion;
-  // rect(anchor) → { row, view, bar, left } on screen; slot(anchor or null, height): the room made for it
+  // rect(anchor) → { row, view, bar, left } on screen, and how far the timeline's scrolled along (scrolled);
+  // slot(anchor or null, height): the room made for it
   constructor({ host, calm, rect, slot }) {
     Object.assign(this, { host, calm, rect, slot })
-    this.now = null // { el, menu, anchor, waiting }
+    this.now = null // { el, menu, anchor, waiting, shift: how far along what's in it has been carried }
     this.leaving = new Set()
   }
 
@@ -51,7 +55,8 @@ export class InspectorBand {
     if (back) {
       const old = back.menu
       this.leaving.delete(back)
-      this.now = { el: back.el, menu, anchor, waiting: null }
+      // (the same thing's again, made afresh: as far along as it was; another's: from its start)
+      this.now = { el: back.el, menu, anchor, waiting: null, shift: enter === "none" || old === menu ? back.shift : 0 }
       back.el.inert = false
       back.el.append(menu)
       // (on its way out: back from where it had got to)
@@ -68,7 +73,7 @@ export class InspectorBand {
     const band = el("div", "tl__inspector")
     band.append(menu)
     this.host.append(band)
-    this.now = { el: band, menu, anchor, waiting: null }
+    this.now = { el: band, menu, anchor, waiting: null, shift: 0 }
     this.place()
     if (enter !== "none" && !this.calm()) band.animate(this.away(anchor).reverse(), this.timing(anchor))
   }
@@ -121,20 +126,28 @@ export class InspectorBand {
       const height = b.el.offsetHeight
       if (b === this.now) this.slot(b.anchor, height)
       if (!r) continue // (its row's gone, taken out: it stays where it was, till it's closed)
-      const top = `${Math.round(bandTop(b.anchor, { ...r, height }))}px`, left = `${Math.round(r.left)}px`
+      const at = bandPlace(b.anchor, { ...r, height })
+      const top = `${Math.round(at.top)}px`, left = `${Math.round(r.left)}px`
+      const clip = at.above || at.below ? `inset(${at.above}px 0 ${at.below}px 0)` : ""
       if (b.el.style.top !== top) b.el.style.top = top
+      if (b.clip !== clip) b.el.style.clipPath = b.clip = clip
       if (b.left !== left) b.el.style.setProperty("--ins-left", b.left = left)
+      if (b !== this.now) continue
+      // (never further back than the timeline can be scrolled to bring: its start is always there to go back to)
+      b.shift = Math.max(b.shift, -r.scrolled)
+      const along = b.shift ? `${Math.round(b.shift)}px` : ""
+      if (b.menu.style.left !== along) b.menu.style.left = along
     }
-    this.showMore()
   }
 
-  // What's in it runs past its room: it scrolls sideways, fading where there's more (app.css [data-more])
-  showMore() {
-    const row = this.now?.menu.querySelector(":scope > .tl__menu-body")
-    if (!row) return
-    const past = row.scrollWidth - row.clientWidth
-    const more = past <= 1 ? "" : row.scrollLeft <= 1 ? "right" : row.scrollLeft >= past - 1 ? "left" : "both"
-    if ((row.dataset.more ?? "") !== more) more ? (row.dataset.more = more) : delete row.dataset.more
+  // The timeline gone sideways: what's in it goes with it
+  carry(dx) {
+    if (this.now && dx) this.now.shift += dx
+  }
+
+  // What's in it from its start again
+  rewind() {
+    if (this.now) this.now.shift = 0
   }
 
   destroy() {

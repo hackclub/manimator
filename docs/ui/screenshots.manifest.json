@@ -327,7 +327,7 @@
     {
       "surface": "inspector",
       "img": "editor/inspector/images/mobile.png",
-      "caption": "The inspector on a phone, on two lines",
+      "caption": "The inspector on a phone: one row, the rest of it off to the right",
       "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
       "setup": "In a scene of your own holding docs/ui/inspector-demo.py, once it has baked: at 390px wide, tap the ball row's label. Capture the whole window.",
       "viewport": "mobile",

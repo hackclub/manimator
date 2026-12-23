@@ -1,27 +1,44 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { bandTop, sameAnchor } from "editor/inspector_band"
+import { InspectorBand, bandPlace, sameAnchor } from "editor/inspector_band"
 
 const view = { top: 700, bottom: 890 }, bar = 695, height = 26
-const at = (anchor, row) => bandTop(anchor, { row, view, bar, height })
+const at = (anchor, row) => bandPlace(anchor, { row, view, bar, height })
 
 test("over a row: on it", () => {
-  assert.equal(at({ at: "over", name: "circle" }, { top: 742, bottom: 768 }), 742)
+  assert.equal(at({ at: "over", name: "circle" }, { top: 742, bottom: 768 }).top, 742)
 })
 
 test("under a row: past the gap beneath it", () => {
-  assert.equal(at({ at: "under", name: "circle" }, { top: 742, bottom: 768 }), 772)
+  assert.equal(at({ at: "under", name: "circle" }, { top: 742, bottom: 768 }).top, 772)
 })
 
 test("a play's, or a row that isn't there: under the plays bar", () => {
-  assert.equal(at({ at: "top" }, null), 695)
-  assert.equal(at({ at: "over", name: "gone" }, null), 695)
+  assert.equal(at({ at: "top" }, null).top, 695)
+  assert.equal(at({ at: "over", name: "gone" }, null).top, 695)
 })
 
-test("a row scrolled out of view leaves the band at the edge it went past", () => {
-  assert.equal(at({ at: "over", name: "circle" }, { top: 600, bottom: 626 }), 700)
-  assert.equal(at({ at: "over", name: "circle" }, { top: 950, bottom: 976 }), 864)
-  assert.equal(at({ at: "under", name: "circle" }, { top: 866, bottom: 892 }), 864)
+test("a row scrolled past an edge takes the band with it, cut off there as the row is", () => {
+  assert.deepEqual(at({ at: "over", name: "circle" }, { top: 742, bottom: 768 }), { top: 742, above: 0, below: 0 })
+  assert.deepEqual(at({ at: "over", name: "circle" }, { top: 690, bottom: 716 }), { top: 690, above: 10, below: 0 })
+  assert.deepEqual(at({ at: "over", name: "circle" }, { top: 600, bottom: 626 }), { top: 600, above: 26, below: 0 })
+  assert.deepEqual(at({ at: "under", name: "circle" }, { top: 846, bottom: 872 }), { top: 876, above: 0, below: 12 })
+  assert.deepEqual(at({ at: "under", name: "circle" }, { top: 950, bottom: 976 }), { top: 980, above: 0, below: 26 })
+})
+
+test("what's in it is carried along, never out of reach of the timeline's own start", () => {
+  const style = { setProperty() {} }, menu = { style: {} }
+  let scrolled = 400
+  const band = new InspectorBand({ calm: () => true, slot() {}, rect: () => ({ row: { top: 742, bottom: 768 }, view, bar, left: 0, scrolled }) })
+  band.now = { el: { style, offsetHeight: height }, menu, anchor: { at: "over", name: "circle" }, waiting: null, shift: 0 }
+  band.carry(-300); band.place()
+  assert.equal(menu.style.left, "-300px")
+  scrolled = 100; band.place() // (the timeline gone back by itself)
+  assert.equal(menu.style.left, "-100px")
+  band.carry(150); band.place()
+  assert.equal(menu.style.left, "50px")
+  band.rewind(); band.place()
+  assert.equal(menu.style.left, "")
 })
 
 test("two anchors are one place only when both where and which row match", () => {

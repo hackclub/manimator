@@ -24,6 +24,8 @@ Why it's in the rows and not a bar of its own: [ADR-0070](/kb/decisions/0070-ins
 Over a row, it stands in for the row. Under one, the rows below move down to make room, so the clip you're editing
 stays in sight. If the row is near an edge of the timeline, the timeline scrolls until both show (`seeBand`).
 
+It's one line, the height of a row, at every width and on a phone, and it's [part of the timeline](#moving-with-the-timeline).
+
 ![A clip pressed: its inspector under its row, the rows below moved down](images/edit.png)
 
 ## What's in it
@@ -41,10 +43,8 @@ Left to right:
 Type and name come first in every inspector about a named row (`leadInspector`), not just the one its label opens. A clip at 0s
 covers its row's label, and its inspector is then the way to both. A play, a wait and a group have neither.
 
-When there's more than fits, the middle scrolls sideways (an up-and-down wheel does too; when it all fits, the wheel scrolls the timeline behind it) and fades at the edge where there's more
-(`[data-more]`). The type, the name and the buttons stay put. A refusal, such as deleting something another line uses, is
-shown whole. What there is to say about a clip or a thing is otherwise its tooltip, unless there's nothing to change: then it
-says why.
+A refusal, such as deleting something another line uses, is shown whole and brought into view (`warnMenu`). What there is to
+say about a clip or a thing is otherwise its tooltip, unless there's nothing to change: then it says why.
 
 ![An empty spot pressed: what can go there, in the inspector under the row](images/animate.png)
 
@@ -81,18 +81,30 @@ Going to another view closes it at once, and so does its row going from the code
   takes it out.
 - The band is on the page, not in the timeline, so it can be as wide as the window and over the code pane. Each frame
   `place()` puts it back at its row, wherever that has scrolled, folded or been pushed to.
-- The room is a margin under the row (`.tl__row--under`), a height (`.tl__row--over`), or an offset above them all
-  (`.tl__frame--top`). A bake draws the rows again, so `renderTimeline` gives them the room (`bandSlot`) before
+- The room is a margin under the row (`.tl__row--under`), or an offset above them all (`.tl__frame--top`). Over a row it
+  needs none. A bake draws the rows again, so `renderTimeline` gives them the room (`bandSlot`) before
   anything's measured. Only a row whose room is changing eases (`.tl__row--room`); the "+"s hide until it's done.
 - With reduced motion, or while the app loads, it's simply there and simply gone.
 
-## Narrow screens
+## Moving with the timeline
 
-At 960px and under, the words and buttons go on a second line. At 520px and under, a named row's inspector has its type, name and
-buttons on the first line and its properties on the second. On a touch screen the pills are 36px tall, and swiping a
-property's name moves the row along while its number scrubs. The video above keeps its size whatever's open.
+The inspector goes where the timeline goes, as the category selector does:
 
-![The inspector on a phone, on two lines](images/mobile.png)
+- **Sideways**, its pills go along with your scroll (`carryBand`, `InspectorBand.carry`). That's how you reach what doesn't
+  fit: on a phone, Delete and Done are usually off to the right.
+- **Up and down**, it stays on its row, and is cut off at the timeline's edge as the row is (`bandPlace`).
+- **A drag, a swipe or a wheel on it** scrolls the timeline (`armRowScroll`, the selector's too). A number still scrubs, and with a
+  mouse so does its name. An up-and-down wheel goes sideways when there's more than fits, and otherwise scrolls the rows.
+- **The keyboard** going to a pill out of view scrolls the timeline to it (`showInBand`).
+
+It doesn't go along when the timeline moves for the inspector's own sake: gliding to the clip it's opened on, or keeping the
+playhead in view while that clip loops or a choice is previewed. The value you're scrubbing would slide from under you.
+
+## On a phone
+
+It's the same row. The type's name always shows, as nothing can hover, and each pill takes a finger over the row's whole height.
+
+![The inspector on a phone: one row, the rest of it off to the right](images/mobile.png)
 
 ## Related
 

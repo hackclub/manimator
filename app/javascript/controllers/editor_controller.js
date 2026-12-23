@@ -1270,6 +1270,7 @@ export default class extends Controller {
     this.showLoop()
     if (this.folding || this.foldEasing) this.foldLanes() // (each frame: what's in view, and what's picked, change with no redraw; and while one eases)
     this.closeRowless()
+    this.carryBand()
     this.band.place() // (with its row, wherever this frame's put it)
     if (this.undoNote) this.liftUndo()
     if (this.picking) this.placePicking() // (and the category selector with it)
@@ -2403,7 +2404,7 @@ export default class extends Controller {
       return cat
     })
     catsel._cats = cats
-    this.armCatselScroll(catsel)
+    this.armRowScroll(catsel, () => this.picking && !this.picking.committing)
     return catsel
   }
 
@@ -2418,43 +2419,46 @@ export default class extends Controller {
     catEl.classList.add("tl__catsel-cat--typed")
   }
 
-  // The selector is a fixed overlay, so it isn't inside the timeline's scroll container — but it should feel attached to the
-  // timeline: a wheel or a drag ON it (the categories or the open drawer, which bubble here) scrolls the timeline sideways,
-  // and placePicking then re-glues the selector to its spot. Mirrors the ruler's wheel + the names column's drag-to-scroll.
-  armCatselScroll(catsel) {
-    catsel.addEventListener("wheel", e => {
-      if (!this.picking || this.picking.committing || e.ctrlKey || e.metaKey) return
+  // The selector and the inspector are laid over the page, so they aren't inside the timeline's scroll container — but they're
+  // part of the timeline: a wheel or a drag ON one (the categories or the open drawer, the inspector's pills, which bubble here)
+  // scrolls the timeline, which carries them along (placePicking, carryBand). A wheel goes sideways, unless `wheelRows()`: then
+  // it's as anywhere on the rows. `rows`: a drag moves the rows up and down too. ready(): it's not on its way out.
+  armRowScroll(node, ready, { rows = false, wheelRows = () => false } = {}) {
+    node.addEventListener("wheel", e => {
+      if (!ready() || e.ctrlKey || e.metaKey) return
+      if (wheelRows()) return this.bodyWheel(e)
       const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
       if (!d) return
       e.preventDefault()
       this.scrollTimelineBy(d * (e.deltaMode === 1 ? 16 : 1), 0)
     }, { passive: false })
-    catsel.addEventListener("pointerdown", e => {
-      if (e.button !== 0 || !this.picking || this.picking.committing) return
-      const body = this.tlBodyTarget
-      if (body.scrollWidth - body.clientWidth <= 1) return // nothing to scroll sideways
-      const x0 = e.clientX
-      let lastX = x0, dragging = false
+    node.addEventListener("pointerdown", e => {
+      // (a value being scrubbed, or a field typed in, has the press to itself)
+      if (e.button !== 0 || e.defaultPrevented || !ready() || e.target.closest("input")) return
+      const x0 = e.clientX, y0 = e.clientY
+      let lastX = x0, lastY = y0, dragging = false
       const move = ev => {
-        if (!dragging && Math.abs(ev.clientX - x0) < 5) return // a small move is still a click (open a category/type)
-        if (!dragging) { dragging = true; try { catsel.setPointerCapture(ev.pointerId) } catch {} }
-        const dx = lastX - ev.clientX
+        if (!dragging && Math.abs(ev.clientX - x0) < 5 && !(rows && Math.abs(ev.clientY - y0) >= 5)) return // a small move is still a click
+        if (!dragging) { dragging = true; try { node.setPointerCapture(ev.pointerId) } catch {} }
+        const dx = lastX - ev.clientX, dy = rows ? lastY - ev.clientY : 0
         lastX = ev.clientX
-        if (dx) this.scrollTimelineBy(dx, 0)
+        lastY = ev.clientY
+        if (dy) this.userScrolledRows()
+        if (dx || dy) this.scrollTimelineBy(dx, dy)
       }
       const up = () => {
-        catsel.removeEventListener("pointermove", move)
-        catsel.removeEventListener("pointerup", up)
-        catsel.removeEventListener("pointercancel", up)
-        if (dragging) { // swallow the click the drag would otherwise fire on a category/type
-          const swallow = ce => { ce.stopPropagation(); ce.preventDefault(); catsel.removeEventListener("click", swallow, true) }
-          catsel.addEventListener("click", swallow, true)
-          setTimeout(() => catsel.removeEventListener("click", swallow, true), 0)
+        node.removeEventListener("pointermove", move)
+        node.removeEventListener("pointerup", up)
+        node.removeEventListener("pointercancel", up)
+        if (dragging) { // swallow the click the drag would otherwise fire on what's under it
+          const swallow = ce => { ce.stopPropagation(); ce.preventDefault(); node.removeEventListener("click", swallow, true) }
+          node.addEventListener("click", swallow, true)
+          setTimeout(() => node.removeEventListener("click", swallow, true), 0)
         }
       }
-      catsel.addEventListener("pointermove", move)
-      catsel.addEventListener("pointerup", up)
-      catsel.addEventListener("pointercancel", up)
+      node.addEventListener("pointermove", move)
+      node.addEventListener("pointerup", up)
+      node.addEventListener("pointercancel", up)
     })
   }
 
@@ -2580,7 +2584,7 @@ export default class extends Controller {
     if (p.anchorBodyLeft == null) p.anchorBodyLeft = bodyLeft
     const left = base - (this.tlBodyTarget.scrollLeft - p.anchorScroll) + (bodyLeft - p.anchorBodyLeft)
     p.catsel.style.left = `${Math.round(left)}px`
-    p.catsel.style.top = `${Math.round(r.top + (r.height - p.catsel.offsetHeight) / 2)}px` // centred in the row (a touch screen's inspector is taller)
+    p.catsel.style.top = `${Math.round(r.top + (r.height - p.catsel.offsetHeight) / 2)}px` // centred in the row
   }
 
   // Clicking a category opens its type-selector drawer at the category's own spot in the row — which may be off-screen when the
@@ -3010,6 +3014,7 @@ export default class extends Controller {
     }
     this.placePluses()
     if (!this.band.holds(menu)) return p.catsel.remove() // (nothing of it left to open on again: closed)
+    this.band.rewind() // (the timeline may have been scrolled along to the drawer: back to the type and name)
     if (instant) { p.catsel.remove(); menu.getAnimations().forEach(a => a.cancel()); return }
     menu.restore() // (what it was previewing, put away as the category selector came in: back)
     this.trade(p, menu)
@@ -4808,7 +4813,7 @@ export default class extends Controller {
       const closes = below > doc().lines || indent(doc().line(below).text) < own
       if (opens && closes) {
         menu.say(`Line ${line} is the only line in its block (line ${above}), which Python needs. Add another there first.`)
-        menu.classList.add("tl__menu--warn")
+        this.warnMenu(menu)
         sound("soft", s => s.note(-5), { key: "nope", gap: 400 })
         return
       }
@@ -5017,10 +5022,16 @@ export default class extends Controller {
 
   cantDelete(menu, name, line) {
     menu?.say(`${name} is also used on line ${line}, which deleting it would break. Change that line first.`)
-    menu?.classList.add("tl__menu--warn")
+    if (menu) this.warnMenu(menu)
     sound("soft", s => s.note(-5), { key: "nope", gap: 400 }) // (a low plucked no; Delete held repeats, it doesn't)
     this.editor?.placeCursor(line)
     return false
+  }
+
+  // What it says is why something won't do: shown, and brought into view
+  warnMenu(menu) {
+    menu.classList.add("tl__menu--warn")
+    this.showInBand(menu.heading.querySelector(".tl__menu-words"))
   }
 
   closeEditMenu(instant = false) {
@@ -5290,7 +5301,7 @@ export default class extends Controller {
       // Dragging the name scrubs the value (its first number), as dragging the number does
       tag.addEventListener("pointerdown", e => {
         const n = chip.querySelector(".tl__arg-num")
-        if (!n || e.button || e.pointerType === "touch") return // (a finger there moves the row along: app.css .tl__arg-name)
+        if (!n || e.button || e.pointerType === "touch") return // (a finger there moves the timeline along: armRowScroll)
         e.preventDefault()
         n.dispatchEvent(new PointerEvent("pointerdown", e))
       })
@@ -5362,15 +5373,11 @@ export default class extends Controller {
       } else if (e.key === "Enter" && menu.commit && !e.target.closest("button")) { e.preventDefault(); menu.commit() }
       else if (step) { e.preventDefault(); items[i < 0 ? 0 : Math.min(items.length - 1, Math.max(0, i + step))]?.focus() }
     })
-    // More in it than fits: the wheel moves it along, up and down as well as sideways. Else it's the timeline's, which the
-    // inspector lies over but isn't in.
-    menu.addEventListener("wheel", e => {
-      if (e.ctrlKey || e.metaKey) return
-      const row = menu.querySelector(":scope > .tl__menu-body")
-      if (!row || row.scrollWidth <= row.clientWidth) return this.bodyWheel(e)
-      e.preventDefault()
-      row.scrollLeft += (Math.abs(e.deltaX) >= Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode === 1 ? 16 : 1)
-    }, { passive: false })
+    // A drag or a wheel on it is on the timeline it's part of. (More in it than fits: an up-and-down wheel goes along it,
+    // as on the category selector.)
+    this.armRowScroll(menu, () => !menu.inert, { rows: true, wheelRows: () => menu.offsetWidth <= innerWidth })
+    // The keyboard gone to something in it that's out of view: brought in
+    menu.addEventListener("focusin", e => { if (e.target !== menu && e.target.matches(":focus-visible")) this.showInBand(e.target) })
     const lane = anchor.name && this.laneData?.find(l => l.name === anchor.name)
     if (anchor.name && !lane?.unnamed && menu.groupKey == null) this.leadInspector(menu, anchor.name)
     menu.append(menu.heading) // (last, as it's seen: Tab goes through it in that order)
@@ -5381,6 +5388,36 @@ export default class extends Controller {
     this.band.show(menu, anchor, { enter, toward: was != null && menu.pressX != null ? Math.sign(menu.pressX - was) : 0 })
     menu.focus({ preventScroll: true }) // the arrow keys reach it; nothing's previewed until a choice is pointed at
     this.seeBand()
+  }
+
+  // The timeline's gone sideways since the last frame, and what's in the inspector with it, as the category selector goes.
+  // Not where the timeline goes for what the inspector's doing: to what it's opened on, or keeping the playhead in view as
+  // that plays round and round or is previewed, or as a length is dragged or the zoom changed. What's being
+  // changed would slide out from under the pointer. Your own scroll (scrolledByYou: timelineScrolled) always counts.
+  carryBand() {
+    const at = this.tlBodyTarget.scrollLeft, yours = this.scrolledByYou ?? 0, rest = at - (this.bandScroll ?? at) - yours
+    const its = this.tlGlide ? !this.tlGlide.carries : this.previewing || this.retiming || this.playing && this.loop || this.bandPps !== this.pps
+    this.bandScroll = at
+    this.bandPps = this.pps
+    this.scrolledByYou = 0
+    this.band.carry(-(yours + (its ? 0 : rest)))
+  }
+
+  // Something in the inspector brought into view, by scrolling the timeline (and the row it's on, if that's out of view)
+  showInBand(node) {
+    if (!node || this.picking || !this.band.el?.contains(node)) return
+    this.seeBand()
+    // (from where it'll be, not where it is: what's in it may still be sliding in)
+    const { menu, shift } = this.band.now, r = node.getBoundingClientRect(), width = r.width
+    const left = r.left - menu.getBoundingClientRect().left + shift, right = left + width
+    const by = left < PICK_EDGE || width > innerWidth - 2 * PICK_EDGE ? left - PICK_EDGE : Math.max(0, right - (innerWidth - PICK_EDGE))
+    if (Math.abs(by) < 1) return
+    const body = this.tlBodyTarget
+    this.sizeTrack()
+    // (the view's yours then, as when you scroll it: not pulled back to the playhead)
+    if (this.playing && this.loop) { this.loopViewHeld = true; this.loopViewFor = this.loop.join() }
+    else if (!this.playing) this.headHeld = this.frame
+    this.glideTimeline(body.scrollLeft + by, body.scrollTop, null, { carries: true })
   }
 
   // The row the inspector's on (and the inspector under it) brought into view, up or down, if it's past an edge: over the
@@ -5422,11 +5459,11 @@ export default class extends Controller {
     const f = this.tlFrameTarget.getBoundingClientRect(), b = this.tlBodyTarget.getBoundingClientRect()
     const row = anchor.name ? this.labelOf(anchor.name)?.getBoundingClientRect() : null
     if (anchor.name && !row) return null
-    return { row, view: { top: b.top, bottom: b.bottom - 10 }, bar: f.top + 42, left: f.left } // (10: the scrollbar's strip)
+    return { row, view: { top: b.top, bottom: b.bottom - 10 }, bar: f.top + 42, left: f.left, scrolled: this.tlBodyTarget.scrollLeft } // (10: the scrollbar's strip)
   }
 
-  // The room made for it: under its row (both halves of it: its lane and its label), or above them all; over a row, that
-  // row as tall as it is (a touch screen's is taller than a row). Again each frame, as the rows are drawn afresh.
+  // The room made for it: under its row (both halves of it: its lane and its label), or above them all; over a row, none
+  // (it's a row's height). Again each frame, as the rows are drawn afresh.
   // The rows it moves ease there (tl__row--room), and only as it opens, closes or changes height: a row's height and
   // margins are otherwise the fold's, set outright each frame (foldLanes). The +s between the labels are out of the way
   // till they've stopped, then placed again.
@@ -5438,11 +5475,10 @@ export default class extends Controller {
     frame.classList.toggle("tl__frame--top", anchor?.at === "top")
     const rows = [...this.lanesTarget.children].filter(l => !l.classList.contains("tl__lane--newrow"))
     this.nameEls?.forEach((n, i) => {
-      const at = anchor?.name && n.el.dataset.editorNameParam === anchor.name ? anchor.at : null
+      const under = anchor?.at === "under" && n.el.dataset.editorNameParam === anchor.name
       for (const x of [n.el, rows[i]]) {
-        if (moved && !still() && (at || x?.matches(".tl__row--under, .tl__row--over"))) x?.classList.add("tl__row--room")
-        x?.classList.toggle("tl__row--under", at === "under")
-        x?.classList.toggle("tl__row--over", at === "over")
+        if (moved && !still() && (under || x?.matches(".tl__row--under"))) x?.classList.add("tl__row--room")
+        x?.classList.toggle("tl__row--under", under)
       }
     })
     if (!moved) return
@@ -5450,7 +5486,7 @@ export default class extends Controller {
     const settle = () => {
       if (!this.element.isConnected) return
       // (folded away till now, its row takes the room only once the fold's done with it: foldLanes)
-      if (!still() && frame.querySelector(".tl__row--room:is(.tl__lane--fold, .tl__name--fold):is(.tl__row--under, .tl__row--over)")) return this.after("bandRoom", ROOM_MS, settle)
+      if (!still() && frame.querySelector(".tl__row--room:is(.tl__lane--fold, .tl__name--fold).tl__row--under")) return this.after("bandRoom", ROOM_MS, settle)
       for (const x of frame.querySelectorAll(".tl__row--room")) x.classList.remove("tl__row--room")
       this.laneNamesTarget.classList.remove("tl__names--moving")
       this.placePluses()
@@ -6059,7 +6095,7 @@ export default class extends Controller {
   // A +dy scrolls down (content, and the row, move up); it's capped so the row's top can't rise above the band top. A −dy
   // scrolls up; it's capped so the row's bottom can't fall below the band bottom.
   clampPickingDy(dy) {
-    const r = (this.picking.menu && this.labelOf(this.picking.menu.lead.name)?.getBoundingClientRect()) || this.pickingRowRect() // (the inspector stops at the view's edges: its row wouldn't)
+    const r = this.pickingRowRect()
     if (!r) return dy
     const b = this.tlBodyTarget.getBoundingClientRect()
     return Math.max(r.bottom - b.bottom, Math.min(r.top - b.top, dy))
@@ -6805,7 +6841,8 @@ export default class extends Controller {
 
   // The timeline's view eased to a place, both ways at once (the browser's own smooth scroll is cut short by the
   // playhead's sideways one). The playhead's not kept in view meanwhile (keepHead), nor while a pip's peek holds it.
-  glideTimeline(left, top, done = null) {
+  // carries: what's in the inspector goes with it (carryBand).
+  glideTimeline(left, top, done = null, { carries = false } = {}) {
     const body = this.tlBodyTarget
     const maxL = body.scrollWidth - body.clientWidth, maxT = body.scrollHeight - body.clientHeight
     left = Math.max(0, Math.min(left, maxL)); top = Math.max(0, Math.min(top, maxT))
@@ -6814,11 +6851,12 @@ export default class extends Controller {
     this.pageSlide = null
     this.viewSpring = null
     if (still()) {
+      if (carries) this.scrolledByYou = (this.scrolledByYou ?? 0) + left - body.scrollLeft
       this.scrollTimelineTo(left); body.scrollTop = top; done?.(); return
     }
     const t0 = performance.now(), ms = 340
     const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
-    const glide = this.tlGlide = { raf: 0, top } // (top: moved by seeBand, making sure of the inspector's row)
+    const glide = this.tlGlide = { raf: 0, top, carries } // (top: moved by seeBand, making sure of the inspector's row)
     const step = () => {
       if (this.tlGlide !== glide) return
       const t = Math.min(1, (performance.now() - t0) / ms), e = ease(t)
@@ -6949,6 +6987,7 @@ export default class extends Controller {
       return
     }
     if (this.rec?.on) this.rec.note("scroll-taken", { as: this.scrubbing ? "scrub" : "yours", left: body.scrollLeft, prev, own: this.ownScrollLeft ?? null, frame: this.frame, playing: !!this.playing, slide: !!this.pageSlide, spring: !!this.viewSpring, retiming: this.retiming ? { bar: !!this.retiming.bar, dragging: !!this.retiming.dragging } : null })
+    if (prev != null) this.scrolledByYou = (this.scrolledByYou ?? 0) + body.scrollLeft - prev // (carryBand)
     this.headLeft = body.scrollLeft
     this.ownScrollLeft = null
     this.pageSlide = null
