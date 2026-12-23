@@ -247,9 +247,6 @@
         </section>
 
         <section class="app__timeline">
-          <%# The inspector: one bar, always there, its size fixed, where what's picked in the timeline shows its choices and
-              values (each menu docks into it: editor_controller dockMenu). Nothing picked: a hint. %>
-          <div class="tl__inspector tl__inspector--empty" data-editor-target="inspector"></div>
           <%# Two rows: the ruler (always in sight), then the lanes, which scroll; the ruler follows them sideways %>
           <div class="tl__frame" data-editor-target="tlFrame">
           <%# The zoom, level with the ruler above the lane names %>
@@ -271,8 +268,9 @@
               <div class="tl__head tl__head--ruler" data-editor-target="rulerHead"></div>
             </div>
           </div>
-          <div class="tl__names" data-editor-target="laneNames" data-action="pointermove->editor#peekTimeline pointerleave->editor#unpeekSoon wheel->editor#namesWheel:!passive pointerdown->editor#namesDown scroll->editor#namesScrolled"></div>
           <div class="tl__body" data-editor-target="tlBody" data-action="scroll->editor#timelineScrolled wheel->editor#bodyWheel:!passive focusin->editor#timelineFocused">
+            <%# The rows' labels, pinned at the left of the view, under everything on the lanes (app.css .tl__names) %>
+            <div class="tl__names" data-editor-target="laneNames" data-action="pointermove->editor#peekTimeline pointerleave->editor#unpeekSoon"></div>
             <div class="tl__track" data-editor-target="timeline" data-action="pointerdown->editor#scrub">
               <div class="tl__waits" data-editor-target="waits"></div>
               <div class="tl__lanes" data-editor-target="lanes" data-action="pointermove->editor#peekTimeline pointerleave->editor#unpeekSoon pointermove->editor#hoverSpot pointerleave->editor#unhoverSpot"></div>
