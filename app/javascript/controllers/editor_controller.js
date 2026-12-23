@@ -5879,7 +5879,7 @@ export default class extends Controller {
     const frame = this.tlFrameTarget
     if (text == null) return frame.style.removeProperty("--names")
     const col = getComputedStyle(this.laneNamesTarget), px = s => parseFloat(s) || 0
-    const icon = shownIn.querySelector(".tl__type-icon") ? 24 : 0 // (and its gap)
+    const icon = shownIn.querySelector(".tl__type-icon") ? 20 : 0 // (and its gap)
     const need = textWidth(text, getComputedStyle(shownIn).font) + icon + 14 + px(col.paddingLeft) - 6 + px(col.paddingRight) + 2 // (14: a label's own padding, pointed at; 6 of it out past the column's)
     if (need > this.namesBase) frame.style.setProperty("--names", `${Math.ceil(need)}px`)
     else frame.style.removeProperty("--names")

@@ -497,7 +497,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
    over them, and take the press where they do; everywhere else in the layer that isn't a label lets it through. */
 .tl__names {
   grid-area: 1 / 1 / 2 / -1; position: sticky; left: 0; z-index: 1; width: var(--names); box-sizing: border-box; pointer-events: none;
-  display: flex; flex-direction: column; gap: 4px; padding: 12px 11px 0 20px; font-size: 13px; transition: width .15s ease;
+  display: flex; flex-direction: column; gap: 4px; padding: 12px 11px 0 20px; font-size: 11px; transition: width .15s ease;
+  --label: var(--ink-faint); --label-icon: color-mix(in srgb, var(--ink-faint) 72%, var(--bg-footer)); /* (quiet: the clips are what's to look at) */
 }
 .tl__names > * { pointer-events: auto; }
 .tl__track { grid-area: 1 / 2; }
@@ -508,14 +509,16 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
      before the fade: its right padding) */
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
-  height: 26px; display: flex; align-items: center; gap: 8px; padding: 0 18px 0 6px; background: none; border: 0; border-radius: 6px; text-align: left;
-  font: 13px var(--mono) !important; color: var(--ink-muted) !important; cursor: pointer; white-space: nowrap; overflow: hidden;
+  height: 26px; display: flex; align-items: center; gap: 7px; padding: 0 18px 0 6px; background: none; border: 0; border-radius: 6px; text-align: left;
+  font: 11px var(--mono) !important; color: var(--label) !important; cursor: pointer; white-space: nowrap; overflow: hidden;
 }
-/* The type-icon left of a row's name: drawn in currentColor, so it follows the label (muted at rest, ink on hover, and
+/* The type-icon left of a row's name: drawn in currentColor, so it follows the label (faint at rest, ink on hover, and
    blue later when its pill is open). A hair dimmer than the text, so the name still leads. */
 .tl__type-icon { flex: none; width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink-faint); transition: color .15s; opacity: var(--ot, 1); }
 .tl__type-icon svg { display: block; width: 16px; height: 16px; }
-.tl__name:hover .tl__type-icon, .tl__name--cursor .tl__type-icon, .tl__name--active .tl__type-icon { color: inherit; }
+.tl__name > .tl__type-icon, .tl__name > .tl__type-icon svg { width: 13px; height: 13px; }
+.tl__name > .tl__type-icon { color: var(--label-icon); }
+.tl__name:hover .tl__type-icon, .tl__name--cursor .tl__type-icon, .tl__name--active .tl__type-icon, .tl__name--open .tl__type-icon { color: inherit; }
 .tl__name-text { min-width: 0; }
 .tl__name:hover, .tl__name--cursor { color: var(--ink) !important; }
 .tl__name:hover { background: rgba(255, 255, 255, .07); }
@@ -663,7 +666,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* …or, dropped on a wait or past the end, a new play just after it: a bright bar at its right edge */
 .tl__playblock.tl__playblock--dropafter { box-shadow: inset -3px 0 0 var(--blue), 3px 0 0 var(--blue); z-index: 2; }
 .tl__playblock.tl__playblock--drop { outline: 2px solid var(--blue); outline-offset: -1px; background: color-mix(in srgb, var(--blue) 22%, transparent); }
-.tl__name.tl__name--unseen { text-decoration: underline dashed var(--line-hover); text-underline-offset: 3px; opacity: .6; } /* never on screen */
+.tl__name.tl__name--unseen { text-decoration: underline dashed var(--line-hover); text-underline-offset: 3px; opacity: .75; } /* never on screen */
 .tl__name.tl__name--unnamed { font-style: italic !important; } /* made in an animation, no variable of its own */
 /* An existing animation's, or a thing's: the sentence about it is its tooltip, shown only when there's nothing to change
    (it says why), or it warns (a delete that would break a line) */
@@ -949,7 +952,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 }
 .tl__lane--fold > * { opacity: var(--ot); transition: none; }
 .tl__names > .tl__name.tl__name--fold {
-  position: relative; color: color-mix(in srgb, var(--ink-muted) calc(var(--ot) * 100%), transparent) !important;
+  position: relative; color: color-mix(in srgb, var(--label) calc(var(--ot) * 100%), transparent) !important;
   align-self: stretch; max-width: none; margin-left: calc(-20px * var(--s) - 6px * (1 - var(--s))); margin-right: calc(-11px * var(--s)); padding-left: calc(20px * var(--s) + 6px * (1 - var(--s)));
   border-radius: calc(6px * (1 - var(--s)));
   /* (its fade at the right edge goes as it becomes the band, which runs right across) */

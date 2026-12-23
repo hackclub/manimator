@@ -16,6 +16,7 @@ reported, in source order. It is never a parallel model. Each row is a
 `nameButton({ name, line, ... })`: one `.tl__name` button holding the type's icon
 (an `iconEl` drawn from `madeOf(lane).fn`, the mobject's constructor name) and a
 `.tl__name-text`. The icon is rendered in `currentColor`, so it follows the label.
+Labels are small and faint at rest, so the clips lead; one pointed at, or its row being worked on, lights up.
 
 Rows carry derived affordances: a mobject that nothing ever puts on screen gets
 `.tl__name--unseen` (a dashed underline) via `unusedAfter(name, line)`; an unnamed row
