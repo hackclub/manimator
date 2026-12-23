@@ -31,11 +31,11 @@ class KbController < ApplicationController
   IMAGE_TYPES = { ".png" => "image/png", ".jpg" => "image/jpeg", ".jpeg" => "image/jpeg",
                   ".gif" => "image/gif", ".svg" => "image/svg+xml", ".webp" => "image/webp" }.freeze
   def asset
-    full = File.expand_path(params[:path].to_s, ROOT)
-    ext  = File.extname(full).downcase
-    ok   = full.start_with?("#{ROOT}/") && File.file?(full) && IMAGE_TYPES.key?(ext)
-    return head(:not_found) unless ok
-    send_file full, type: IMAGE_TYPES[ext], disposition: "inline"
+    # Looked up among the images there are, so what's asked for never makes a path
+    image = Dir.glob("**/*", base: ROOT).find { |path| path == params[:path] }
+    type  = image && IMAGE_TYPES[File.extname(image).downcase]
+    return head(:not_found) unless type
+    send_file ROOT.join(image), type: type, disposition: "inline"
   end
 
   # Every comment, or just one document's (?path=), newest first — for the panel and for Claude to curl.
