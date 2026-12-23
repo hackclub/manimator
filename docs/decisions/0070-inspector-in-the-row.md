@@ -51,15 +51,19 @@ inspector carries the same type and name. A covered label focused with Tab light
   timeline. (It first wrapped onto a second line on narrow screens and scrolled inside itself; the maintainer tried it on a
   phone and asked for this.) A refusal ("dot is also used on line 12…") is never cut short, and is brought into view.
 - *The timeline moving by itself:* the pills go along with it too, except when it moves for the inspector's own sake (gliding to
-  the clip it's opened on, following the playhead round that clip's loop or a preview). The value being
-  scrubbed would otherwise slide away.
+  the clip it's opened on, following the playhead round that clip's loop or a preview) or to fit a window that's changed size.
+  The value being scrubbed would otherwise slide away.
+- *On a phone it moves with the rows, not after them:* there the browser scrolls the rows itself, without waiting for a script, so
+  a band placed over them each frame trailed behind, juddering. Narrow, a band on a row is in the scroller among the rows
+  (`InspectorBand.inside`), and the browser carries both. One under the plays bar stays outside, as that bar does.
 - *Touch:* the type's name always shows where nothing can hover. The row is no taller: each pill takes a finger over the
   row's whole height. A swipe on a property's name scrolls the timeline; only its number scrubs.
 - *A finger scrolling the timeline* closes neither the inspector nor the category selector. A press outside closes them, but a
   finger on the rows is only a press once it lifts where it landed; one that travels is scrolling (`unlessScrolling`). The
   scrollbars never close them. (Any touch used to; the maintainer, on a phone, asked for this.) With the selector open the
-  rows scroll up and down only as far as keeps it in view, so there the editor does that scrolling, not the browser: it has no
-  momentum.
+  rows scroll up and down only as far as keeps it in view, and it can't be in the scroller itself (its drawer opens past the
+  timeline). So there the editor does all the scrolling, with a coast of its own (`editor/pan`), and the selector and the rows move
+  in the same frame. A touch that stops a coast does only that: it isn't a press on what it landed on.
 - *A row near an edge:* opening scrolls the timeline until the row and the inspector are both in view. Scrolled away after that,
   the inspector goes with its row, cut off at the edge as the row is.
 - *A row nothing names* (a copy made inside an animation) has no name or type to edit. Its label opens its first animation.
@@ -92,15 +96,19 @@ inspector carries the same type and name. A covered label focused with Tab light
   (`.tl__row--room`), and only while it does.
 - A bake can land between an edit here and the rows that show it, so what the inspector says is read again when the rows are
   drawn (`refreshLead`), and what it knew stands until then.
-- The band is on the page (`position: fixed`), outside the timeline's scrolling, so it can be the window's width and pass over the
-  code pane. It has to follow its row itself.
+- On a wide screen the band is on the page (`position: fixed`), outside the timeline's scrolling, so it can be the window's width
+  and pass over the code pane. It has to follow its row itself, so whatever scrolls the timeline in a frame of its own places it
+  again there (`placeBand`), or it's a frame behind.
+- Narrow, it's inside the scroller: the browser scrolls it to what's focused, and it's as long as the rows, so it slides in by its
+  end being uncovered (`slides`). The up-and-down scrollbar, which would be drawn across it, hides while it's open.
 - `openTypeChooser` and `backToInspector` are one motion both ways. Reduced motion skips it, so whatever a
   choice writes must not depend on when the drawer is taken down.
 
 ## Evidence
 
 - `app/javascript/editor/inspector_band.js` (`InspectorBand`, `bandPlace`, `carry`), `test/js/inspector_band_test.mjs`
+- `app/javascript/editor/pan.js` (`Pan`), `test/js/pan_test.mjs`
 - `app/javascript/controllers/editor_controller.js` (`dockMenu`, `leadInspector`, `nameClick`, `openTypeChooser`, `trade`,
-  `backToInspector`, `bandRect`, `bandSlot`, `seeBand`, `carryBand`, `showInBand`, `armRowScroll`, `closeRowless`)
+  `backToInspector`, `bandRect`, `bandSlot`, `seeBand`, `carryBand`, `placeBand`, `showInBand`, `armRowScroll`, `startPan`, `stopCoast`, `closeRowless`)
 - `app/assets/stylesheets/app.css` (`.tl__inspector`, `.tl__row--under`, `.tl__row--room`, `.tl__frame--top`)
 - Commits `ae93690`, `ea324a5`, `acde807`, `6a357e9`, `df0eb87`

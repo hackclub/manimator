@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/controllers/scrub_controller.js -->
+<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/pan.js, app/javascript/controllers/scrub_controller.js -->
 # Scrubbing, the glide, and clicks inside the track
 
 The timeline's core gesture is **press-and-drag to move the playhead**. One handler,
@@ -54,6 +54,9 @@ Over the **ruler**, a finger scrubs exactly as the mouse does.
 
 What's open over the rows (the inspector, the category selector) goes by the same rule: a tap outside
 it closes it, a finger scrolling the rows doesn't (`unlessScrolling`).
+
+The browser does this scrolling, except with the category selector open: then the editor does (`editor/pan`), coasting on when
+the finger lets go, so the selector stays exactly on its row. A touch that stops the coast does nothing else (`stopCoast`).
 
 ## Press glides, drag tracks
 

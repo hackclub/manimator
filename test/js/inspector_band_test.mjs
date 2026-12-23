@@ -41,6 +41,23 @@ test("what's in it is carried along, never out of reach of the timeline's own st
   assert.equal(menu.style.left, "")
 })
 
+test("in among the rows, your scroll leaves what's in it where it is; the timeline going by itself doesn't take it", () => {
+  const style = { setProperty() {} }, menu = { style: {} }, body = {}
+  let scrolled = 40.5
+  const band = new InspectorBand({ calm: () => true, slot() {}, inside: () => body, rect: () => ({ row: { top: 742, bottom: 768 }, within: { top: 42, bottom: 68 }, view, bar, left: 0, scrolled }) })
+  const el = { style, offsetHeight: height, parentElement: body, inside: true }
+  band.now = { el, menu, anchor: { at: "over", name: "circle" }, waiting: null, shift: 0 }
+  band.place()
+  assert.equal(style.top, "42px")
+  assert.equal(menu.style.left, "40.5px") // (at the view's left)
+  scrolled = 140.5; band.carry(-100); band.place()
+  assert.equal(menu.style.left, "40.5px")
+  scrolled = 240.5; band.place()
+  assert.equal(menu.style.left, "140.5px")
+  band.now.anchor = { at: "under", name: "circle" }; band.place()
+  assert.equal(style.top, "72px")
+})
+
 test("two anchors are one place only when both where and which row match", () => {
   assert.ok(sameAnchor({ at: "top" }, { at: "top" }))
   assert.ok(sameAnchor({ at: "under", name: "a" }, { at: "under", name: "a" }))

@@ -481,7 +481,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   mask-image: linear-gradient(to bottom, #000 calc(100% - var(--bar) - 6px), transparent 100%);
 }
 .tl__scroll { position: absolute; z-index: 4; touch-action: none; }
-.tl__scroll--y { left: 0; top: calc(42px + var(--ins-top, 0px)); transition: top .3s cubic-bezier(.3, .7, .2, 1); bottom: var(--bar); width: var(--bar); } /* the far left, beside the names */
+.tl__scroll--y { left: 0; top: calc(42px + var(--ins-top, 0px)); transition: top .3s cubic-bezier(.3, .7, .2, 1), opacity .15s; bottom: var(--bar); width: var(--bar); } /* the far left, beside the names */
 .tl__scroll--x { left: var(--names); right: 0; bottom: 0; height: var(--bar); transition: left .15s ease; } /* under the lanes */
 .tl__thumb {
   position: absolute; border-radius: 3px; background: #34373c; cursor: grab; /* solid: nothing behind it shows through */
@@ -551,6 +551,14 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   --pill: color-mix(in srgb, var(--panel) 88%, var(--ink)); --pill-line: inset 0 0 0 1px rgba(255, 255, 255, .06);
   --glow: 0 0 10px rgba(130, 214, 242, .6), 0 0 18px rgba(130, 214, 242, .3); /* (a chosen one's words, as the category selector's) */
 }
+/* On a phone, in among the rows (InspectorBand inside), so the browser scrolls it with them: over both columns and the
+   body's own padding, no part in how wide they are. A finger on it is the browser's, but on a number, which it scrubs. */
+.tl__body > .tl__inspector { position: relative; left: auto; z-index: 5; grid-area: 1 / 1 / 2 / 3; align-self: start; width: 0; min-width: calc(100% + 14px); touch-action: pan-x pan-y; }
+.tl__body > .tl__inspector > .tl__menu { min-width: 100vw; }
+.tl__body > .tl__inspector :is(button, input, [tabindex]) { scroll-margin-left: calc(-1 * var(--names)); } /* (not kept clear of the labels, as the lanes' things are: it's over them) */
+/* (the up-and-down bar would be drawn across it) */
+.tl__frame:has(> .tl__body > .tl__inspector) > .tl__scroll--y { opacity: 0; pointer-events: none; }
+.tl__body > .tl__inspector .tl__arg-name.tl__arg-name { touch-action: inherit; }
 /* (it's part of the code view: gone with it) */
 .tl__inspector, .tl__catsel { transition: opacity .2s ease, visibility .2s; }
 .app:is([data-view="home"], [data-view="docs"], [data-view="proof"], [data-view="style"]) :is(.tl__inspector, .tl__catsel) { opacity: 0; visibility: hidden; }
@@ -811,7 +819,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* z-index 210 so it sits above ALL the timeline/code chrome it can overlap: the permanent timeline scrollbars (.tl__scroll,
    z4), the full-width gradient at the bottom of the timeline (.app__timeline::after, z40), and — since the drawer floats up
    over the code pane — the code gutters (.cm-gutters, z200) and the fold peek-gap (.cm-peek-gap, z201). */
-.tl__catsel { position: fixed; z-index: 210; height: 26px; display: flex; align-items: center; gap: 22px; white-space: nowrap; }
+.tl__catsel { position: fixed; z-index: 210; touch-action: none; /* (a drag on it's the editor's: armRowScroll) */ height: 26px; display: flex; align-items: center; gap: 22px; white-space: nowrap; }
 /* Two classes deep so the type reads as the drawer's does (plain .tl__catsel-cat loses the font to `.app button`,
    which is more specific). Bold, so a category sits a touch stronger than a type in the drawer. */
 .tl__catsel .tl__catsel-cat { position: relative; flex: none; padding: 0; border: 0; background: none; cursor: pointer; font: 700 13px var(--mono); line-height: 1; }
@@ -1268,7 +1276,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   .home__sound:empty { display: none; }
   .home__sound { display: flex; align-items: center; }
 
-  /* The bottom control bar, filled out: scene name at the left, play/time centred, sound + progress dial at the right
+  /* The bottom control bar, filled out: sound at the left, play/time centred, the progress dial at the right
      (and Ship, which slides in from the right edge when the dial is tapped). */
   .app:not([data-view="home"]) .app__cbar { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .app:not([data-view="home"]) .app__cbar--left { flex: 1 1 0; justify-content: flex-start; }
@@ -1276,8 +1284,6 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   .app:not([data-view="home"]) .app__controls > .tl__transport { flex: 0 0 auto; } /* stays centred between the two even sides */
   .app:not([data-view="home"]) .app__controls > .app__spacer,
   .app:not([data-view="home"]) .app__controls > .tl__out { display: none; } /* the scene select + Export have no place here */
-  /* The scene name gives way (truncates) if the right side needs the room */
-  .app__cbar--left .app__crumb--scene { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 
   /* Ship is tucked off the right edge until the goal dial is tapped, then it slides in to the left and the bar packs
      to fit it (bottombar_controller adds .app__controls--ship). Any other interaction slides it back out. */
@@ -1320,8 +1326,9 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   .tl__frame { --names: 84px; }
   .tl__names { padding-left: 14px; }
   .tl__track { touch-action: pan-x pan-y; }
-  /* (the category selector up: the rows go only as far as keeps it in view, so up and down is the editor's: unlessScrolling) */
-  .app--picking :is(.tl__body, .tl__track) { touch-action: pan-x; }
+  /* (the category selector up: the rows go only as far as keeps it in view, and it's held to them by the editor, so their
+     scrolling is too: unlessScrolling) */
+  .app--picking :is(.tl__body, .tl__track, .tl__inspector) { touch-action: none; }
   .app--picking .clip__handle { pointer-events: none; } /* (a finger landing on one scrolls too) */
   .home { position: static; padding: 20px 16px; gap: 20px; grid-template-columns: 1fr; }
   .home__title { font-size: 32px; }

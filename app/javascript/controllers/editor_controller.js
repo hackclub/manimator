@@ -3,6 +3,7 @@ import { el } from "editor/el"
 import { EXAMPLES } from "editor/examples"
 import { FrameStore } from "editor/frames"
 import { InspectorBand, SLIDE_EASE, SLIDE_MS } from "editor/inspector_band"
+import { Pan } from "editor/pan"
 import { OutsideDock } from "editor/menu_dock"
 import { advance, projectFrame } from "editor/playback"
 import { spawnPythonWorker } from "editor/python_worker_host"
@@ -165,6 +166,7 @@ const DRAWER_EASE_CLOSE = "cubic-bezier(.64, 0, .78, .39)"
 const REVEAL_OPEN_MS = 400
 const REVEAL_CLOSE_MS = 340
 
+const RESIZE_MS = 400 // the window's size changed: the timeline's fitted to it, scrolled and zoomed, within this
 const TAP_PX = 10 // a finger that's moved less than this has tapped, not dragged
 
 // Min gap kept between the type-selector drawer (or the overflowing category row) and the screen edge — used both to
@@ -852,7 +854,7 @@ export default class extends Controller {
     this.dock = new OutsideDock(document)
     // Which control focus came to with a press of the pointer (not Tab): Space there still plays (key)
     // and which of the two ways of playing it's in now (noteMode)
-    this.notePointer = e => { this.pointerAt = performance.now(); this.loopAtPress = !!this.loopShown && this.playTarget.contains(e.target); this.noteMode(e.target); this.noteAnchor(e.target, e); this.deselectOnPress(e) }
+    this.notePointer = e => { this.stopCoast(e); this.pointerAt = performance.now(); this.loopAtPress = !!this.loopShown && this.playTarget.contains(e.target); this.noteMode(e.target); this.noteAnchor(e.target, e); this.deselectOnPress(e) }
     this.noteFocus = e => {
       this.clickFocused = performance.now() - (this.pointerAt ?? -Infinity) < 600 ? e.target : null
       this.noteMode(e.target)
@@ -982,7 +984,8 @@ export default class extends Controller {
     this.zoomObserver.observe(this.tlBodyTarget)
     // The inspector, a band in the timeline (editor/inspector_band): its place read off the rows, the room for it made
     // among them
-    this.band = new InspectorBand({ host: this.element, calm: still, rect: a => this.bandRect(a), slot: (a, h) => this.bandSlot(a, h) })
+    this.band = new InspectorBand({ host: this.element, calm: still, rect: a => this.bandRect(a), slot: (a, h) => this.bandSlot(a, h),
+      inside: a => (this.stacked && a.name ? this.tlBodyTarget : null) })
     // Pane sizes as last dragged, kept in bounds as the window changes size
     this.fitSizes = () => { if (!this.stacked) this.applySizes(this.paneSizes) }
     this.fitSizes()
@@ -1272,10 +1275,8 @@ export default class extends Controller {
     this.showLoop()
     if (this.folding || this.foldEasing) this.foldLanes() // (each frame: what's in view, and what's picked, change with no redraw; and while one eases)
     this.closeRowless()
-    this.carryBand()
-    this.band.place() // (with its row, wherever this frame's put it)
+    this.placeBand() // (with its row, wherever this frame's put it)
     if (this.undoNote) this.liftUndo()
-    if (this.picking) this.placePicking() // (and the category selector with it)
     this.raf = requestAnimationFrame(this.tick)
     if (this.rec.on) { try { this.rec.frame() } catch (err) { this.rec.failed(err) } }
   }
@@ -2428,6 +2429,7 @@ export default class extends Controller {
   armRowScroll(node, ready, { rows = false, wheelRows = () => false } = {}) {
     node.addEventListener("wheel", e => {
       if (!ready() || e.ctrlKey || e.metaKey) return
+      e.stopPropagation() // (in among the rows, theirs would scroll it again: bodyWheel)
       if (wheelRows()) return this.bodyWheel(e)
       const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
       if (!d) return
@@ -2437,7 +2439,9 @@ export default class extends Controller {
     node.addEventListener("pointerdown", e => {
       // (a value being scrubbed, or a field typed in, has the press to itself)
       if (e.button !== 0 || e.defaultPrevented || !ready() || e.target.closest("input")) return
+      if (e.pointerType === "touch" && this.tlBodyTarget.contains(node)) return // (the browser's: app.css .tl__body > .tl__inspector)
       const x0 = e.clientX, y0 = e.clientY
+      const pan = e.pointerType === "touch" ? this.startPan() : null
       let lastX = x0, lastY = y0, dragging = false
       const move = ev => {
         if (!dragging && Math.abs(ev.clientX - x0) < 5 && !(rows && Math.abs(ev.clientY - y0) >= 5)) return // a small move is still a click
@@ -2445,10 +2449,12 @@ export default class extends Controller {
         const dx = lastX - ev.clientX, dy = rows ? lastY - ev.clientY : 0
         lastX = ev.clientX
         lastY = ev.clientY
+        if (pan) return pan.by(dx, dy, ev.timeStamp)
         if (dy) this.userScrolledRows()
         if (dx || dy) this.scrollTimelineBy(dx, dy)
       }
-      const up = () => {
+      const up = ev => {
+        if (dragging && ev.type === "pointerup") pan?.release(ev.timeStamp)
         node.removeEventListener("pointermove", move)
         node.removeEventListener("pointerup", up)
         node.removeEventListener("pointercancel", up)
@@ -2498,40 +2504,69 @@ export default class extends Controller {
     this.pickingOutside = ev => {
       const p = this.picking
       if (!p || p.committing) return
-      if (p.rowEl?.contains(ev.target) || p.laneRow?.contains(ev.target) || ev.target === p.anchor) return
+      if (ev.target === p.anchor) return
+      // (the new row: a finger on it scrolls too, but it's no press outside)
+      if (p.rowEl?.contains(ev.target) || p.laneRow?.contains(ev.target)) return ev.pointerType === "touch" && this.stacked ? this.unlessScrolling(ev, () => {}, true) : undefined
       if (p.catsel?.contains(ev.target)) return // (the drawer's in it)
-      this.unlessScrolling(ev, () => { if (this.picking === p) this.dismissPicking() }, (dx, dy) => {
-        if (dy) this.userScrolledRows()
-        this.scrollTimelineBy(dx, dy)
-      })
+      this.unlessScrolling(ev, () => { if (this.picking === p) this.dismissPicking() }, true)
     }
     document.addEventListener("pointerdown", this.pickingOutside, true)
   }
 
   // A press that puts something away, unless it's how you scroll the timeline: on a scrollbar, or a finger on the rows, which
-  // is a press only once it's let go where it landed. drag: for a finger moving that the browser isn't scrolling by itself
-  // (up and down while the category selector's open: app.css .app--picking).
-  unlessScrolling(ev, away, drag = null) {
+  // is a press only once it's let go where it landed. pans: the browser isn't scrolling them itself, so this does (the
+  // category selector's open: app.css .app--picking).
+  unlessScrolling(ev, away, pans = false) {
     if (ev.target.closest?.(".tl__scroll")) return
+    if (this.stilled === ev.pointerId && !this.tlBodyTarget.contains(ev.target)) return // (stopCoast)
     if (ev.pointerType !== "touch" || !this.tlBodyTarget.contains(ev.target)) return away()
     // (not stacked, a finger on the track scrubs, as the mouse does; on a clip's handle it retimes)
     if (ev.target.closest(this.stacked ? ".clip__handle" : ".tl__track")) return away()
-    let { clientX: x, clientY: y } = ev, moved = false
+    const pan = pans && this.stacked ? this.startPan() : null
+    let { clientX: x, clientY: y } = ev, moved = this.stilled === ev.pointerId // (stopCoast)
     const on = e => {
       if (e.pointerId !== ev.pointerId) return
       if (e.type === "pointermove") {
         if (!moved && Math.hypot(e.clientX - ev.clientX, e.clientY - ev.clientY) < TAP_PX) return
         moved = true
-        if (drag && this.stacked) drag(x - e.clientX, y - e.clientY)
+        pan?.by(x - e.clientX, y - e.clientY, e.timeStamp)
         x = e.clientX
         y = e.clientY
         return
       }
       for (const t of types) window.removeEventListener(t, on, true)
-      if (e.type === "pointerup" && !moved) away() // (cancelled: the browser took it to scroll with)
+      if (e.type === "pointerup" && moved) pan?.release(e.timeStamp)
+      else if (e.type === "pointerup") away() // (cancelled: the browser took it to scroll with)
     }
     const types = ["pointermove", "pointerup", "pointercancel"]
     for (const t of types) window.addEventListener(t, on, true)
+  }
+
+  // A press while the timeline's coasting (editor/pan) stops it. On the timeline that's all it does: it's no press on what
+  // it landed on (stilled), nor is the click that comes of it, a moment after it's let go.
+  stopCoast(ev) {
+    this.stilled = null
+    if (!this.pan?.coasting) return
+    this.pan.stop()
+    if (!ev.target.closest?.(".app__timeline, .tl__inspector, .tl__catsel")) return
+    this.stilled = ev.pointerId
+    const done = () => { window.removeEventListener("click", click, true); window.removeEventListener("pointerdown", done, true) }
+    const click = e => { e.stopPropagation(); e.preventDefault(); done() }
+    window.addEventListener("click", click, true)
+    setTimeout(() => window.addEventListener("pointerdown", done, true), 0) // (the next press's click is its own)
+  }
+
+  // A finger about to scroll the timeline by the editor's hand (editor/pan)
+  startPan() {
+    this.pan?.stop()
+    const body = this.tlBodyTarget
+    return this.pan = new Pan((dx, dy) => {
+      const { scrollLeft: x, scrollTop: y } = body
+      if (dy) this.userScrolledRows()
+      this.scrollTimelineBy(dx, dy)
+      this.placeBand()
+      return [body.scrollLeft - x, body.scrollTop - y]
+    }, still)
   }
 
   // Click-out dismissal. Changing a thing's type: nothing's changed, and the inspector goes as it would have without the
@@ -2982,6 +3017,7 @@ export default class extends Controller {
   // The category selector done with, whatever took it away: nothing listening, nothing held, nothing previewed. (Its
   // elements are the caller's to send off.)
   endPicking(p) {
+    this.pan?.stop()
     this.flushTypeselClose() // settle any deferred restore now, so it can't steal focus from what opens next
     clearTimeout(p.calmTimer)
     document.removeEventListener("pointerdown", this.pickingOutside, true)
@@ -5402,7 +5438,7 @@ export default class extends Controller {
         const now = document.activeElement, back = home()
         if (back && (!now || now === document.body || menu.contains(now))) back.focus({ preventScroll: true })
       } else if (e.key === "Enter" && menu.commit && !e.target.closest("button")) { e.preventDefault(); menu.commit() }
-      else if (step) { e.preventDefault(); items[i < 0 ? 0 : Math.min(items.length - 1, Math.max(0, i + step))]?.focus() }
+      else if (step) { e.preventDefault(); items[i < 0 ? 0 : Math.min(items.length - 1, Math.max(0, i + step))]?.focus({ preventScroll: true }) } // (brought into view below)
     })
     // A drag or a wheel on it is on the timeline it's part of. (More in it than fits: an up-and-down wheel goes along it,
     // as on the category selector.)
@@ -5421,22 +5457,41 @@ export default class extends Controller {
     this.seeBand()
   }
 
+  // The inspector, and the category selector if it's open, where the timeline's got to. Each frame, and again by whatever
+  // scrolls it in a frame of its own (a glide, a coasting finger): that can come after the tick, and they'd be a frame behind.
+  placeBand() {
+    this.carryBand()
+    this.band.place()
+    if (this.picking) this.placePicking()
+  }
+
   // The timeline's gone sideways since the last frame, and what's in the inspector with it, as the category selector goes.
-  // Not where the timeline goes for what the inspector's doing: to what it's opened on, or keeping the playhead in view as
+  // Not where the timeline goes for what the inspector's doing: to what it's opened on (settling: till it's got there), or keeping the playhead in view as
   // that plays round and round or is previewed, or as a length is dragged or the zoom changed. What's being
   // changed would slide out from under the pointer. Your own scroll (scrolledByYou: timelineScrolled) always counts.
   carryBand() {
     const at = this.tlBodyTarget.scrollLeft, yours = this.scrolledByYou ?? 0, rest = at - (this.bandScroll ?? at) - yours
-    const its = this.tlGlide ? !this.tlGlide.carries : this.previewing || this.retiming || this.playing && this.loop || this.bandPps !== this.pps
+    const { now } = this.band, moving = this.glide || this.tlGlide || this.viewSpring || this.pageSlide
+    if (now && now.wide !== innerWidth) { // just opened; or the window's changed, and all it moves is its own till that's over
+      now.settling = true
+      now.resized = now.wide && performance.now() + RESIZE_MS
+      now.wide = innerWidth
+      if (now.resized) this.band.rewind()
+    }
+    const its = now?.settling || (this.tlGlide ? !this.tlGlide.carries : this.previewing || this.retiming || this.playing && this.loop || this.bandPps !== this.pps)
+    const resized = now?.resized
+    if (now && !moving && !(resized > performance.now())) now.settling = now.resized = false
     this.bandScroll = at
     this.bandPps = this.pps
     this.scrolledByYou = 0
-    this.band.carry(-(yours + (its ? 0 : rest)))
+    if (!resized) this.band.carry(-(yours + (its ? 0 : rest)))
   }
 
   // Something in the inspector brought into view, by scrolling the timeline (and the row it's on, if that's out of view)
   showInBand(node) {
     if (!node || this.picking || !this.band.el?.contains(node)) return
+    // (in among the rows, the browser may have scrolled them to it already as it was focused: counted first, as yours)
+    if (this.band.el.inside && this.bandScroll != null) { this.scrolledByYou = this.tlBodyTarget.scrollLeft - this.bandScroll; this.placeBand() }
     this.seeBand()
     // (from where it'll be, not where it is: what's in it may still be sliding in)
     const { menu, shift } = this.band.now, r = node.getBoundingClientRect(), width = r.width
@@ -5470,7 +5525,7 @@ export default class extends Controller {
         const to = body.scrollTop + by, e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
         this.laneTween = null
         if (this.tlGlide) this.tlGlide.top = to
-        else body.scrollTop = t < 1 ? from + (to - from) * e : to
+        else { body.scrollTop = t < 1 ? from + (to - from) * e : to; this.placeBand() }
       }
       if (t < 1) requestAnimationFrame(step)
     }
@@ -5492,7 +5547,9 @@ export default class extends Controller {
     const f = this.tlFrameTarget.getBoundingClientRect(), b = this.tlBodyTarget.getBoundingClientRect()
     const row = anchor.name ? this.labelOf(anchor.name)?.getBoundingClientRect() : null
     if (anchor.name && !row) return null
-    return { row, view: { top: b.top, bottom: b.bottom - 10 }, bar: f.top + 42, left: f.left, scrolled: this.tlBodyTarget.scrollLeft } // (10: the scrollbar's strip)
+    const at = anchor.name ? this.labelOf(anchor.name) : null // (within: its place among the rows, whatever's scrolled)
+    const within = at && { top: at.offsetTop, bottom: at.offsetTop + at.offsetHeight }
+    return { row, within, view: { top: b.top, bottom: b.bottom - 10 }, bar: f.top + 42, left: f.left, scrolled: this.tlBodyTarget.scrollLeft } // (10: the scrollbar's strip)
   }
 
   // The room made for it: under its row (both halves of it: its lane and its label), or above them all; over a row, none
@@ -6104,6 +6161,7 @@ export default class extends Controller {
   // can answer, so a playhead being pushed (pushBy) would ride off with them for that frame, apart from its piece in
   // the ruler. Here, the scroll, the push and both pieces of the playhead all land in the same frame.
   bodyWheel(e) {
+    this.pan?.stop()
     this.userScrolledRows()
     if (e.ctrlKey || e.metaKey) return // (pinch / zoom: the browser's)
     const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? this.tlBodyTarget.clientHeight : 1
@@ -6895,6 +6953,7 @@ export default class extends Controller {
       const t = Math.min(1, (performance.now() - t0) / ms), e = ease(t)
       this.scrollTimelineTo(from.left + (left - from.left) * e)
       body.scrollTop = from.top + (glide.top - from.top) * e
+      this.placeBand()
       if (t < 1) glide.raf = requestAnimationFrame(step)
       else { this.tlGlide = null; done?.() }
     }
@@ -9046,6 +9105,7 @@ export default class extends Controller {
     // new row) belongs to that interaction. Bail before setPointerCapture, or the track would swallow the pointer and
     // the category/type button's own click would retarget to the track and never fire.
     if (this.picking && e.target.closest(".tl__catsel, .tl__typesel, .tl__lane--newrow")) return
+    if (this.stilled != null && this.stilled === e.pointerId) return // (stopCoast)
     const track = this.timelineTarget
     this.viewSpring = null // (the view stays put under a press)
     this.pageSlide = null
@@ -9066,16 +9126,21 @@ export default class extends Controller {
     // Stacked, a finger dragging over the track scrolls the lanes (up and down, or sideways), so only a tap moves the
     // playhead there and picks the clip under it. On the ruler, a finger scrubs, as the mouse does.
     if (e.pointerType === "touch" && this.stacked && !e.target.closest(".tl__rulerbox")) {
+      let went = false // (there and back is no tap)
+      const far = ev => Math.hypot(ev.clientX - x0, ev.clientY - y0) >= TAP_PX
+      const move = ev => { went ||= ev.pointerId === e.pointerId && far(ev) }
       const tap = ev => {
+        track.removeEventListener("pointermove", move)
         track.removeEventListener("pointerup", tap)
         track.removeEventListener("pointercancel", tap)
-        if (ev.type !== "pointerup" || Math.hypot(ev.clientX - x0, ev.clientY - y0) >= 10) return
+        if (ev.type !== "pointerup" || went || far(ev)) return
         this.setPlaying(false)
         this.scrubTo(ev.clientX, true)
         if (this.pickSpot(e.target, ev.clientX)) return
         if (line) this.pickLine({ params: { line } })
         this.pickSound(e.target, () => this.editClipAt(e.target))
       }
+      track.addEventListener("pointermove", move)
       track.addEventListener("pointerup", tap)
       track.addEventListener("pointercancel", tap)
       return

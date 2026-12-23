@@ -27,8 +27,7 @@ The shell does not duplicate controls per layout. A single DOM node is physicall
 
 On `connect`, each movable element gets a **stable anchor comment** left at its home spot in the top bar, so it always returns in the right order no matter what else moved. A `dest(narrow, home)` function names the slot it belongs in for the current state:
 
-- the **scene name** (`.app__crumb--scene`) → the bottom bar's left slot when editing narrow;
-- the **sound box** (`.app__sound-box`) → the bottom bar's right when editing, the home content (`homeSound`) on home, the top bar when wide;
+- the **sound box** (`.app__sound-box`) → the bottom bar's left when editing narrow, the home content (`homeSound`) on home, the top bar when wide;
 - the **goal dial** (`.goal`) and **Ship button** (`.app__ship`) → the bottom bar's right when editing narrow.
 
 `relayout()` runs on a `matchMedia("(max-width: 960px)")` change and on each `shell:changed`; it appends each node to its slot target, or `anchor.after(node)` to send it home. `disconnect()` restores every node and removes the anchors, so the DOM ends exactly as it started.
@@ -37,11 +36,11 @@ On `connect`, each movable element gets a **stable anchor comment** left at its 
 
 On a wide screen the preview's controls (`.app__controls`) are a quiet row under the video — play, time, and Export — and the top bar carries the scene crumb, sound, goal dial, streak, and totals. The `--float` variant lets the controls sit in the grey gutter beside the video when there's room (`fitStage`).
 
-Narrow, there is no top bar at all (`.app__bar { display: none }`) and no "Manimator" label. Its pieces drop into the bottom control bar: scene name at the left (`.app__cbar--left`), play + time centred (`.tl__transport`), sound and the goal dial at the right (`.app__cbar--right`). Export is dropped entirely — no one exports from a phone. Every narrow screen therefore gets the same bottom bar, and the preview fits above it rather than beside it.
+Narrow, there is no top bar at all (`.app__bar { display: none }`) and no "Manimator" label. Its pieces drop into the bottom control bar: sound at the left (`.app__cbar--left`), play + time centred (`.tl__transport`), the goal dial at the right (`.app__cbar--right`). The scene's name isn't shown. Export is dropped entirely — no one exports from a phone. Every narrow screen therefore gets the same bottom bar, and the preview fits above it rather than beside it.
 
 **Ship** is the one piece that stays hidden until asked for. It's tucked off the right edge (`max-width: 0`, `opacity: 0`); tapping the goal dial calls `bottombar#toggleShip`, which adds `.app__controls--ship` and slides Ship in from the right while the bar packs to fit it. Any other interaction (`pointerdown` capture on the document, `onElsewhere`) slides it back out. This keeps the always-visible bar uncluttered while shipping stays one tap away.
 
-![Narrow editor: the bottom control bar carries the scene name, centred play/time, and the sound button plus goal dial moved down from the vanished top bar.](images/mobile-bottombar.png)
+![Narrow editor: the bottom control bar carries the sound button, centred play/time, and the goal dial, moved down from the vanished top bar.](images/mobile-bottombar.png)
 
 ![Tapping the goal dial slides the Ship button in from the right edge; the bar packs to make room.](images/mobile-ship.png)
 

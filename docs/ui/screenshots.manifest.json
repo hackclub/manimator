@@ -165,11 +165,11 @@
     {
       "surface": "editor-shell",
       "img": "editor/images/mobile-bottombar.png",
-      "caption": "Narrow editor: the bottom control bar carries the scene name, centred play/time, and the sound button plus goal dial moved down from the vanished top bar.",
+      "caption": "Narrow editor: the bottom control bar carries the sound button, centred play/time, and the goal dial, moved down from the vanished top bar.",
       "url": "/editor?view=code&scene=27",
-      "setup": "Load at mobile width (390), wait for the shroud to lift. Crop to the bottom control bar (CSS selector .app__controls) at the foot of the preview: scene name at the left, play button and time centred, sound button and the small goal dial at the right. The Ship button should be hidden (off the right edge).",
+      "setup": "Load at mobile width (390), wait for the shroud to lift. Crop to the bottom control bar (CSS selector .app__controls) at the foot of the preview: sound button at the left, play button and time centred, the small goal dial at the right. The Ship button should be hidden (off the right edge).",
       "viewport": "mobile",
-      "captured": false
+      "captured": true
     },
     {
       "surface": "editor-shell",
@@ -178,7 +178,7 @@
       "url": "/editor?view=code&scene=27",
       "setup": "Load at mobile width (390), wait for the shroud to lift. Tap the small goal dial (CSS selector .goal__dial) at the right of the bottom control bar. The Ship button slides in to the left of the dial (.app__controls--ship added). Crop to the bottom control bar showing the now-visible Ship button.",
       "viewport": "mobile",
-      "captured": false
+      "captured": true
     },
     {
       "surface": "timeline",
@@ -433,6 +433,6 @@
       "captured": false
     }
   ],
-  "captured_count": 37,
+  "captured_count": 39,
   "total_count": 48
 }

@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/editor/inspector_band.js, app/javascript/controllers/editor_controller.js, app/javascript/editor/args.js, app/javascript/editor/python_string.js, app/javascript/editor/parts.js -->
+<!-- sources: app/javascript/editor/inspector_band.js, app/javascript/editor/pan.js, app/javascript/controllers/editor_controller.js, app/javascript/editor/args.js, app/javascript/editor/python_string.js, app/javascript/editor/parts.js -->
 # The inspector
 
 The **inspector** is where everything in [the timeline](../timeline/README.md) is edited: a light band, a row
@@ -79,8 +79,10 @@ Going to another view closes it at once, and so does its row going from the code
   `rect(anchor)` (where the row is now) and `slot(anchor, height)` (make the room), both the controller's.
 - What's in it is a menu: `menuShell()` builds it, an opener fills it, `dockMenu()` puts it in the band and `undockMenu()`
   takes it out.
-- The band is on the page, not in the timeline, so it can be as wide as the window and over the code pane. Each frame
-  `place()` puts it back at its row, wherever that has scrolled, folded or been pushed to.
+- On a wide screen the band is on the page, not in the timeline, so it can be as wide as the window and over the code pane. Each
+  frame `place()` puts it back at its row, wherever that has scrolled, folded or been pushed to.
+- Narrow, a band on a row is in the scroller among the rows (`inside`), as long as they are, so the browser scrolls them all
+  together. `place()` then only moves its pills when the timeline goes by itself.
 - The room is a margin under the row (`.tl__row--under`), or an offset above them all (`.tl__frame--top`). Over a row it
   needs none. A bake draws the rows again, so `renderTimeline` gives them the room (`bandSlot`) before
   anything's measured. Only a row whose room is changing eases (`.tl__row--room`); the "+"s hide until it's done.
@@ -102,7 +104,7 @@ playhead in view while that clip loops or a choice is previewed. The value you'r
 
 ## On a phone
 
-It's the same row. The type's name always shows, as nothing can hover, and each pill takes a finger over the row's whole height.
+It's the same row, inside the scrolling rows so that it can't trail behind a swipe. The type's name always shows, as nothing can hover, and each pill takes a finger over the row's whole height.
 
 ![The inspector on a phone: one row, the rest of it off to the right](images/mobile.png)
 
