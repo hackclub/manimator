@@ -30,11 +30,15 @@ frame, `shipped_at`, or `shipped_seconds` is rejected. `ShipsController` maps `N
 
 ## Consequences
 
+The MP4 is **stored before the scene is locked**, and only attached inside the lock. Attached there as an upload, Active
+Storage would send it after the commit, so one that failed left a scene sealed with no video. If the code or style
+changed while it uploaded, or it can't be stored, nothing ships and the upload is purged.
+
 A shipped scene is a sealed record + immutable MP4; mistakes can't be corrected by editing (they
 need a new scene). The 3 h gate couples to the pledge constant, so changing ship effort is a
 one-constant change. Feeds the review lifecycle in [ADR-0053](0053-stubbed-video-approval.md).
 
 ## Evidence
 
-- `app/models/scene.rb` (`MIN_SHIP_SECONDS`, `ship!` with_lock + `NotShippable`, freeze `shipped_seconds`, `stays_as_shipped`, `seconds = shipped_seconds || heartbeats.sum`)
+- `app/models/scene.rb` (`MIN_SHIP_SECONDS`, `store` then `ship!`'s with_lock + `NotShippable`, freeze `shipped_seconds`, `stays_as_shipped`, `seconds = shipped_seconds || heartbeats.sum`)
 - `app/models/pledge.rb` (`MIN_HOURS_TO_SHIP = 3`); `app/controllers/ships_controller.rb` (`NotShippable` → 422)

@@ -24,11 +24,12 @@ class ApplicationController < ActionController::Base
     end
 
     # The email we already have for someone not signed in yet (π asked for it, or Hack Club Auth's whoami told us),
-    # sent along as login_hint when they sign in so Hack Club Auth's email box is already filled in.
+    # sent along as login_hint when they sign in so Hack Club Auth's email box is already filled in. Not once that visit
+    # is someone's: closing the browser ends their session too, and on a shared computer this may be somebody else.
     def known_email
       return if signed_in?
       return @known_email if defined?(@known_email)
-      @known_email = OnboardingVisit.find_by(visitor_id:)&.email
+      @known_email = OnboardingVisit.find_by(visitor_id:, user_id: nil)&.email
     end
 
     # Only paths on this site, so a return path (Hack Club Auth's origin) can't send people somewhere else.

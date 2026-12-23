@@ -29,7 +29,9 @@ finished before signing in.
 
 Every ownable table carries **both** `user_id` and `visitor_id` (activities with
 partial-unique indexes on each), and adopting activities must merge carefully under locks.
-Losing the `visitor_id` cookie orphans pre-sign-in work. (The dual-ownership pattern, once
+Losing the `visitor_id` cookie orphans pre-sign-in work. Signing out deletes it on purpose, since by then the work is the
+account's and the next person on a shared computer is someone else; and a visit that belongs to an account never offers
+its email to someone signed out. (The dual-ownership pattern, once
 repeated per model, now lives in the `Owned` concern: a model that includes it is adopted
 without an edit to `adopt!`.)
 

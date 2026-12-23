@@ -89,14 +89,27 @@ class Scene < ApplicationRecord
   end
 
   # Ships it with its MP4 and a line about it, and locks it. Raises NotShippable when it can't go yet.
+  #
+  # The video is stored first, and only then is the scene locked: attached inside the transaction, it would upload after
+  # the commit, so an upload that failed left a scene locked for good with no video.
   def ship!(video:, note:)
+    blocker = ship_blocker || video_problem(video)
+    raise NotShippable, blocker if blocker
+    made_from = [ code, style_id ]
+    blob = store(video)
+
     with_lock do
       total = seconds
-      blocker = ship_blocker(total) || video_problem(video)
+      blocker = ship_blocker(total)
+      # (the upload takes a while, and another tab may have saved meanwhile)
+      blocker ||= "It changed while its video was uploading. Ship it again to send the new one." if [ code, style_id ] != made_from
       raise NotShippable, blocker if blocker
-      self.video.attach(video)
+      self.video.attach(blob)
       update!(shipped_at: Time.current, shipped_seconds: total, ship_note: note.to_s.strip.first(MAX_NOTE))
     end
+  rescue StandardError
+    blob&.purge_later # (keeps one that did get attached)
+    raise
   end
 
   def approve!
@@ -123,6 +136,19 @@ class Scene < ApplicationRecord
       errors.add(:frame, "isn't a JPEG") unless jpeg && jpeg.start_with?("\xFF\xD8\xFF".b)
     rescue ArgumentError
       errors.add(:frame, "isn't a JPEG")
+    end
+
+    # The MP4, in storage. NotShippable if it can't be kept just now, with nothing left behind.
+    def store(video)
+      file = video.tempfile
+      blob = ActiveStorage::Blob.create_before_direct_upload!(filename: video.original_filename, byte_size: video.size,
+        checksum: Digest::MD5.file(file.path).base64digest, content_type: "video/mp4")
+      blob.upload(file)
+      blob.tap(&:save!)
+    rescue StandardError => error
+      Rails.error.report(error, context: { scene_id: id })
+      blob&.purge_later
+      raise NotShippable, "Your video couldn't be stored just now, so it hasn't shipped. Try again in a minute."
     end
 
     def video_problem(video)

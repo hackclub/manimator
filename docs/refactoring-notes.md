@@ -19,9 +19,6 @@ missing importable unit, route every site through it."
 
 | Finding | Severity | Effort | Why now |
 |---------|----------|--------|---------|
-| G1. Shipping locks a scene before its video is stored | **high** | medium | a failed upload leaves a locked scene with no video |
-| G2. One bad Slack reply stops someone's messages for good | **high** | **small** | silent, and it skews the holdout comparison |
-| G3. The visitor cookie outlives signing out | **high** | **small** | the next person on a shared computer sees the last one's email |
 | H1, H2. Two string-editing bugs in the inspector | **high** | **small** | clicking a text value and away can rewrite the code |
 | A. Carve up `editor_controller.js` | **high** | large | do incrementally; next is `bake_session`, then the menus |
 | I1. Motion that ignores "reduce motion" | medium | medium | the homepage flashes and shakes regardless |
@@ -33,15 +30,12 @@ missing importable unit, route every site through it."
 ## Open — behaviour found in review, not fixed
 
 ### G. On the server
-1. **Shipping locks the scene before its video is stored** (`Scene#ship!`). Active Storage uploads after the
-   transaction commits, and `shipped_at` commits with it. If R2 fails then, the scene is locked, in review, and has no
-   video, and can't be shipped again. Upload first (a direct upload, or `create_and_upload!`), then lock.
-2. **One bad reply from Slack stops someone's messages for good.** Any error except rate limiting, a 503 included, sets
-   `slack_dm_failed_at`, and nothing clears it. Tell errors that will pass from ones that won't (`user_not_found`).
-3. **The visitor cookie outlives signing out.** `SessionsController#destroy` resets the session but not `visitor_id`, so
-   on a shared computer the next person shares the last one's `OnboardingVisit`: their steps are recorded on it, and the
-   last person's email is filled in for sign-in. (The story itself resumes only if the last person's pledge didn't save.)
-4. **A rate-limited slot nudge is lost.** `Nudge` rescues every error per person, `SlackBot::RateLimited` included, and
+1. *(Resolved: shipping.)*
+2. *(Resolved: Slack errors.)*
+3. **Closing the browser isn't signing out.** Signing out forgets the visitor, but closing the browser only ends the
+   session. The next person on a shared computer then isn't given the last one's email, but their steps are still recorded
+   on the last one's `OnboardingVisit`.
+4. **A slot nudge Slack doesn't take is lost.** `Nudge` rescues every error per person, `SlackBot::Failed` included, and
    the next run is already outside the 15-minute slot. (A booked sit-down has a 30-minute window, so it gets another run,
    and cheers are retried by their job.) [ADR-0061](decisions/0061-slackbot-raw-nethttp.md) expects a retry.
 5. **A Loops batch can keep the staler of two visits** with one email (`OnboardingVisit::LoopsSync` breaks the tie by
@@ -55,8 +49,6 @@ missing importable unit, route every site through it."
 9. **Idea cards reach nobody.** The model, its seeds and its pipeline
    ([ADR-0054](decisions/0054-idea-content-pipeline.md)) are kept up, but the live story deals the questions in
    `config/demo_questions.yml` and never sends an `idea`.
-10. **Resetting a scene takes no lock** (`ScenesController#reset`), unlike saving: one that loads the scene just before a
-    ship commits could still change the shipped scene's code.
 
 ### H. In the editor
 1. **A text value with a line break loses it** (`editor/args.js`): it's edited in a one-line field, which drops the
@@ -207,6 +199,10 @@ overrides.
 - **Two saves at once could both pass the version check** — under a row lock.
 - **A style's font could be measured before it loaded**, and the home preview, scene cards and postcard picture didn't use it — both fixed. If Google Fonts hangs, a preview waits 3 seconds and an export 10, then they draw with the fallback.
 - **Every page tried to load a dozen modules that don't exist, and preloaded all 17 gallery controllers** (finding 8).
+- **Shipping locked a scene before its video was stored** (was G1) — the video is uploaded first, then the scene is locked with it; one that can't be stored doesn't ship ([ADR-0052](decisions/0052-ship-gate-and-seal.md)).
+- **Any Slack error stopped someone's messages for good** (was G2) — only the ones about the person do (`SlackBot::UNREACHABLE`), and people marked before then get another try ([ADR-0061](decisions/0061-slackbot-raw-nethttp.md)).
+- **The visitor cookie outlived signing out** (was G3) — it's deleted, and the email of a visit that's somebody's is never offered.
+- **Resetting a scene took no lock** — it does now, as saving does.
 - **Unused code removed** — `onboarding/scenes.js`, `StylesController#index`, `onboarding_classes`, unreachable branches in the story and the renderer, unused CSS rules.
 
 ## Overall assessment

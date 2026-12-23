@@ -24,9 +24,11 @@ class ScenesController < ApplicationController
   # A copy of an example, back to the example's code (Scene#reset!): what the editor needs to show it again
   def reset
     scene = current_user.scenes.find(params[:id])
-    return render(json: { error: "Only an example can be reset." }, status: :unprocessable_content) unless scene.resettable?
-    scene.reset!
-    render json: scene
+    scene.with_lock do # (not one that's shipping this moment)
+      next render(json: { error: "Only an example can be reset." }, status: :unprocessable_content) unless scene.resettable?
+      scene.reset!
+      render json: scene
+    end
   end
 
   private

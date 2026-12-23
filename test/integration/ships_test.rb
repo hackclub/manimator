@@ -12,6 +12,15 @@ class ShipsTest < ActionDispatch::IntegrationTest
     scene.heartbeats.create!(user: scene.user, time: Time.current, seconds:)
   end
 
+  # Runs something as the video's being stored, in place of nothing going wrong
+  def while_uploading(happens)
+    service = ActiveStorage::Blob.service
+    service.define_singleton_method(:upload) { |*args, **options| happens.call; super(*args, **options) }
+    yield
+  ensure
+    service.singleton_class.remove_method(:upload)
+  end
+
   def ship(scene, **params)
     post scene_ship_path(scene), params: { video: video_file, note: "How a Fourier series draws a square", **params }
     response.parsed_body
@@ -54,6 +63,38 @@ class ShipsTest < ActionDispatch::IntegrationTest
     post scene_ship_path(scene), params: { video: fake, note: "not a video" }
     assert_equal "That isn't an MP4.", response.parsed_body["error"]
     assert_not scene.reload.shipped?
+  end
+
+  test "a video that can't be stored doesn't ship, leaves nothing behind, and can go again" do
+    user = sign_in
+    scene = user.scenes.create!(code: "class Orbit(Scene):\n  pass")
+    worked(scene, 3.hours)
+
+    perform_enqueued_jobs do
+      while_uploading(-> { raise Errno::ECONNREFUSED }) { assert_match(/couldn't be stored/, ship(scene)["error"]) }
+    end
+    assert_response :unprocessable_content
+    assert_not scene.reload.shipped?
+    assert_equal 0, ActiveStorage::Blob.count
+
+    ship(scene)
+    assert_response :created
+    assert_equal file_fixture("video.mp4").binread, scene.reload.video.download
+  end
+
+  test "a scene edited in another tab while its video uploads doesn't ship with the old video" do
+    user = sign_in
+    scene = user.scenes.create!(code: "class Orbit(Scene):\n  pass")
+    worked(scene, 3.hours)
+
+    perform_enqueued_jobs do
+      while_uploading(-> { Scene.find(scene.id).update!(code: "class Moved(Scene):\n  pass") }) do
+        assert_match(/changed while its video was uploading/, ship(scene)["error"])
+      end
+    end
+    assert_not scene.reload.shipped?
+    assert_equal "class Moved(Scene):\n  pass", scene.code
+    assert_equal 0, ActiveStorage::Blob.count
   end
 
   test "a shipped video is locked: its code stays, it gets no more time, and it can't ship again" do

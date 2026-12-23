@@ -14,6 +14,9 @@ class User < ApplicationRecord
 
   validates :hca_id, presence: true, uniqueness: true
 
+  # Another Slack account: that the bot couldn't DM the last one says nothing about this one
+  before_update { self.slack_dm_failed_at = nil if slack_id_changed? }
+
   after_create :add_feature_demo
   after_create { Style.seed_for!(self) }
 
