@@ -1238,7 +1238,7 @@ export default class extends Controller {
       if (step.playClock) this.playClock = step.playClock // a loop reset, or buffering: wait for the bake to catch up
     }
     this.stepHome(now)
-    if (this.timelineDirty && !this.renaming) {
+    if (this.timelineDirty && !this.renaming && !this.gapHeld) {
       this.renderTimeline() // not under a name being typed: it waits
       this.foldKey = null // new rows: folded again to what's in view
       // A pip by each line of the code with something in the timeline: a play or wait, a clip, a row's thing made there
@@ -1764,7 +1764,7 @@ export default class extends Controller {
 
   // Each bracket from its first row's top to its last row's bottom, as they are now
   placeGroups() {
-    const rows = this.lanesTarget.children
+    const rows = [...this.lanesTarget.children].filter(r => !r.classList.contains("tl__lane--newrow")) // (a row being added: not one of theirs)
     for (const g of this.groupEls ?? []) {
       const first = rows[g.rows[0]], last = rows[g.rows[1]]
       if (!first || !last) continue
@@ -1861,13 +1861,16 @@ export default class extends Controller {
           return it ? { from: it.from, to: it.to } : g ? { from: g.from, to: g.args.open } : null
         },
       }))
-    } else this.menuStage(menu, [])
+    } else {
+      menu.classList.add("tl__menu--bare") // (nothing to change: the words say why)
+      this.menuStage(menu, [])
+    }
     // Opened right after grouping, before the run that times the new group: its length was a guess. When that run
     // comes in, the sentence says the real one too (as the chips do), unless it's showing something pointed at.
     const refreshArgs = menu.refreshArgs
     menu.refreshArgs = () => {
       refreshArgs?.()
-      if (menu.trail.title === shown) menu.say(menu.settled())
+      if (menu.title === shown) menu.say(menu.settled())
     }
     const say = menu.say
     let shown = null
@@ -2084,6 +2087,7 @@ export default class extends Controller {
   // once they've made the inspector room or taken it back (bandSlot).
   placePluses() {
     if (this.picking) return // the category-selector is up in place of the +s; they come back when it closes
+    if (this.gapHeld) return // (holdGap's end places them)
     const names = this.laneNamesTarget
     names.querySelectorAll(":scope > .tl__gap").forEach(g => g.remove())
     const rows = [...names.querySelectorAll(":scope > .tl__name")]
@@ -2104,9 +2108,21 @@ export default class extends Controller {
       gap.title = "Add something here"
       const name = r => r?.dataset.editorNameParam ?? r?.value
       gap.setAttribute("aria-label", above ? `Add something after ${name(above)}` : `Add something before ${name(below)}`)
-      gap.addEventListener("click", e => { e.stopPropagation(); this.openCategorySelector(j, gap) })
+      gap.addEventListener("pointerdown", () => this.holdGap(gap))
+      gap.addEventListener("click", e => { e.stopPropagation(); this.gapHeld = null; this.openCategorySelector(j, gap) })
       names.append(gap)
     }
+  }
+
+  // One pressed: the +s, and the rows, stay as they are till its click's been (renamed by the press, a row would be drawn
+  // again, and the + with it)
+  holdGap(gap) {
+    this.gapHeld = gap
+    const up = () => {
+      for (const ev of ["pointerup", "pointercancel"]) window.removeEventListener(ev, up, true)
+      setTimeout(() => { if (this.gapHeld === gap) { this.gapHeld = null; this.placePluses() } }, 350) // (a tap's click comes a moment after)
+    }
+    for (const ev of ["pointerup", "pointercancel"]) window.addEventListener(ev, up, true)
   }
 
   // The "+" above a row and the one below it
@@ -2985,13 +3001,15 @@ export default class extends Controller {
     let { menu } = p
     menu.inert = false
     menu.style.visibility = ""
+    const reopen = edit && menu.retyped?.()
     if (edit?.()) {
       sound("soft", s => s.arrive())
-      const fresh = menu.retyped?.()
+      const fresh = reopen?.()
       if (fresh) menu = fresh
       else this.refreshLead(menu)
     }
     this.placePluses()
+    if (!this.band.holds(menu)) return p.catsel.remove() // (nothing of it left to open on again: closed)
     if (instant) { p.catsel.remove(); menu.getAnimations().forEach(a => a.cancel()); return }
     menu.restore() // (what it was previewing, put away as the category selector came in: back)
     this.trade(p, menu)
@@ -3701,6 +3719,9 @@ export default class extends Controller {
     // to edit once the scene has baked with it
     const chooseAnimation = (entry, b, now = false) => {
       if (menu.choosing) return
+      // (its name still being typed: that's done with first, so what's written has the new one. A finger's press gets
+      // here before the field hears of it.)
+      if (this.renaming && menu.contains(this.renaming.input)) this.renaming.finish(true)
       menu.choosing = true
       const root = this.laneStep(n) // (a chord rooted on its lane's note: each lane's sounds its own)
       sound("soft", s => s.place([root, root + 2])) // an animation chosen, about to be written in: a soft step up
@@ -4222,7 +4243,12 @@ export default class extends Controller {
     this.focusOn(menu.focusLine)
     menu.renamed = to => { clip.lane = menu.subject = to; if (this.editing) this.editing.lane = to; menu.say(said()) }
     // Its thing changed to another type: what that one's made with, among what there is to change here
-    menu.retyped = () => this.openEditMenu(clip, { again: true, enter: "none" })
+    // (asked before the change: the clip as it's drawn now, whose line follows the code's, as the one it opened on may not)
+    menu.retyped = () => {
+      const { lane, line, k } = this.clipKey(clip)
+      const live = (this.clipEls ?? []).filter(c => c.section === clip.section && c.lane === lane && c.line === line).sort((x, y) => x.start - y.start)[k] ?? clip
+      return () => this.openEditMenu(live, { again: true, enter: "none" })
+    }
     this.dockMenu(menu, () => this.closeEditMenu(), { at: "under", name: clip.lane }, { enter })
     this.loopEdited()
     this.keepLaneInView(clip.lane)
@@ -4686,7 +4712,10 @@ export default class extends Controller {
       menu.say(said())
     }
     // Changed to another type: what that one has, made afresh
-    menu.retyped = () => this.openMakeMenu(cur.name, cur.line, { addLine, enter: "none" })
+    menu.retyped = () => {
+      const add = addLine != null ? this.clipEls?.find(c => c.add && c.lane === cur.name && c.line === addLine) : null
+      return () => this.openMakeMenu(cur.name, cur.line, { addLine: add?.line ?? addLine, enter: "none" })
+    }
     menu.madeLine = line
     menu.byName = addLine == null // (closed, the keyboard goes back to its row's label: undockMenu)
     const words = TEXT_ARG[fn]
@@ -5381,9 +5410,10 @@ export default class extends Controller {
   }
 
   // A press that lets go of what's open: not on the inspector (or the category selector on it), nor on what's given
-  // (besides), whose presses go on from it. The category selector up, its own way out has it (armPickingOutside).
+  // (besides), whose presses go on from it. Nor on a + between the labels: its click closes this and opens its own, and the
+  // rows moving under the press would take the + from under the pointer. The category selector up, its own way out has it (armPickingOutside).
   pressedAway(ev, besides) {
-    return !this.picking && !ev.target.closest?.(`.tl__inspector, .tl__catsel, ${besides}`)
+    return !this.picking && !ev.target.closest?.(`.tl__inspector, .tl__catsel, .tl__gap, ${besides}`)
   }
 
   // Where the inspector's row is now, and the part of the page its rows show in (InspectorBand's rect). Null: that row
@@ -5401,9 +5431,9 @@ export default class extends Controller {
   // margins are otherwise the fold's, set outright each frame (foldLanes). The +s between the labels are out of the way
   // till they've stopped, then placed again.
   bandSlot(anchor, height) {
-    const frame = this.tlFrameTarget, key = anchor ? `${anchor.at}|${anchor.name ?? ""}|${height}` : null
-    const moved = key !== (this.bandKey ?? null)
-    this.bandKey = key
+    const frame = this.tlFrameTarget, was = this.bandAt
+    const moved = (anchor?.at ?? null) !== (was?.at ?? null) || (anchor?.name ?? null) !== (was?.name ?? null) || !!anchor && height !== was.height
+    this.bandAt = anchor ? { at: anchor.at, name: anchor.name, height } : null
     if (anchor && height !== this.bandHeight) frame.style.setProperty("--ins-h", `${this.bandHeight = height}px`)
     frame.classList.toggle("tl__frame--top", anchor?.at === "top")
     const rows = [...this.lanesTarget.children].filter(l => !l.classList.contains("tl__lane--newrow"))
@@ -5417,12 +5447,15 @@ export default class extends Controller {
     })
     if (!moved) return
     this.laneNamesTarget.classList.add("tl__names--moving")
-    this.after("bandRoom", still() ? 0 : ROOM_MS, () => {
+    const settle = () => {
       if (!this.element.isConnected) return
+      // (folded away till now, its row takes the room only once the fold's done with it: foldLanes)
+      if (!still() && frame.querySelector(".tl__row--room:is(.tl__lane--fold, .tl__name--fold):is(.tl__row--under, .tl__row--over)")) return this.after("bandRoom", ROOM_MS, settle)
       for (const x of frame.querySelectorAll(".tl__row--room")) x.classList.remove("tl__row--room")
       this.laneNamesTarget.classList.remove("tl__names--moving")
       this.placePluses()
-    })
+    }
+    this.after("bandRoom", still() ? 0 : ROOM_MS, settle)
   }
 
   // The row it's on gone from the code (its line deleted, its name changed there), so nothing's left for it to be about:
@@ -5902,7 +5935,11 @@ export default class extends Controller {
     const open = this.laneOpen?.get(name)
     if (open != null) this.laneOpen.set(to, open)
     if (this.band.anchor?.name === name) this.band.anchor.name = to
+    if (this.bandAt?.name === name) this.bandAt.name = to // (nothing's moved)
+    if (this.editNewClip?.lane === name) this.editNewClip.lane = to
+    if (this.newClip?.lane === name) this.newClip.lane = to
     if (this.picked?.name === name) this.picked.name = to
+    this.laneOrder = this.laneOrder?.map(n => (n === name ? to : n)) ?? null // (its row keeps its place: lanes)
     this.timelineSig = "renamed" // (drawn again at the next bake whatever it says: undone by then, the old name's back)
   }
 
