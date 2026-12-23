@@ -132,7 +132,7 @@ const TYPE_ICONS = {
   DoubleArrow: '<path d="M5 10H15"/><path d="M7.6 6.8 4.4 10 7.6 13.2"/><path d="M12.4 6.8 15.6 10 12.4 13.2"/>',
   DashedLine: '<path d="M3.6 10H16.4" stroke-dasharray="2.6 2.2"/>',
   Vector: '<path d="M5 15 15 5.2"/><path d="M10.4 5.2H15.2V10"/>',
-  Text: '<path d="M5 5.4H15"/><path d="M10 5.4V15"/>',
+  Text: '<rect x="2.8" y="2.8" width="14.4" height="14.4" rx="2.6"/><path d="M6.8 7H13.2"/><path d="M10 7V13.4"/>', // (boxed: a bare T reads as a letter of the name beside it)
   MathTex: '<path d="M3.2 11 5.6 15 9 4.2H16.4"/>',
   Tex: '<path d="M4 6.6H13"/><path d="M4 10.4H15"/><path d="M4 14.2H11"/>',
   DecimalNumber: '<path d="M7.4 4.5 6 13.2"/><path d="M12.4 4.5 11 13.2"/><path d="M4.5 7.6H14.6"/><path d="M4 10.8H14.1"/><circle cx="15.1" cy="14.7" r="1.1" fill="currentColor" stroke="none"/>',
