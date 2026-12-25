@@ -91,6 +91,8 @@ function cleanTraceback(text) {
 }
 
 self.onmessage = async (e) => {
+  // Dedicated workers receive e.origin === "" from their creator; guard against any mismatched origin anyway.
+  if (e.origin && e.origin !== self.location.origin) return
   const msg = e.data
   if (msg.type === "init") {
     interrupt = msg.interrupt ? new Int32Array(msg.interrupt) : null

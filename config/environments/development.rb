@@ -65,10 +65,10 @@ Rails.application.configure do
   # config.generators.apply_rubocop_autocorrect_after_generate!
 
   # Let ngrok tunnels reach the dev server (the subdomain changes every session).
-  config.hosts << /.*\.ngrok-free\.app/
-  config.hosts << /.*\.ngrok\.app/
+  config.hosts << /\A[a-z0-9-]+(?:\.[a-z0-9-]+)*\.ngrok-free\.app(?::\d+)?\z/i
+  config.hosts << /\A[a-z0-9-]+(?:\.[a-z0-9-]+)*\.ngrok\.app(?::\d+)?\z/i
 
   # Let Tailscale serve reach the dev server: its MagicDNS names end in .ts.net, and `tailscale serve`
-  # forwards that Host, so the server can be opened over HTTPS from a phone on the tailnet.
-  config.hosts << /.*\.ts\.net/
+  # forwards that Host (including the port, e.g. :3000), so the server can be opened over HTTPS from a phone on the tailnet.
+  config.hosts << /\A[a-z0-9-]+(?:\.[a-z0-9-]+)*\.ts\.net(?::\d+)?\z/i
 end
