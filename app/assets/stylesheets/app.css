@@ -329,14 +329,14 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__frame, .tl__inspector { --tl-surface: color-mix(in srgb, var(--ink) 74%, var(--bg)); --tl-surface-ink: color-mix(in srgb, var(--bg) 80%, var(--ink)); }
 /* The ruler's row stays put as the rows scroll up and down; sideways, what's in it goes with the lanes (timelineScrolled),
    laid out as they are: the zoom and the fold before 0s, as wide as the labels, then the ruler and the plays (.tl__strip) */
-.tl__rulerbox { position: relative; overflow: hidden; display: grid; grid-template-columns: var(--names) max-content; }
+.tl__rulerbox { position: relative; overflow: hidden; display: grid; grid-template-columns: var(--names) max-content; background: var(--bg-raised); }
 .tl__strip { position: relative; height: 42px; cursor: pointer; touch-action: none; user-select: none; }
 /* Two lines, as the ruler beside it: the zoom, the whole width, level with the seconds; the fold under it, level with
    the plays bar */
 .tl__corner {
   position: relative; display: grid; grid-template-rows: 20px 1fr; align-items: center; height: 42px; box-sizing: border-box;
   min-width: 0; padding: 0 8px 4px 10px;
-  background: var(--bg-footer); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  background: var(--bg-raised); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
 }
 .tl__corner > .tl__zoom { width: 100%; min-width: 0; }
 .tl__corner > * { scroll-margin-left: var(--names); } /* (reached with Tab from further along: all the way back to the start) */
