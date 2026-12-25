@@ -6521,11 +6521,24 @@ export default class extends Controller {
       // Written, a run_time has an x that takes it out again: back to what it is unwritten (its default, or for a
       // play, as long as its longest animation)
       chip.querySelector(".tl__arg-x")?.remove()
+      const releaseWidth = () => {
+        delete chip.dataset.scrubMaxW
+        chip.style.minWidth = ""
+      }
       const put = (c, live) => {
           set(name, c, live)
           if (this.rec?.on) this.rec.note("arg-set", { name, code: c, now: get(name), live, menu: menu === this.editMenu ? "edit" : "make", retiming: this.retiming ? { section: this.retiming.section, dragging: !!this.retiming.dragging } : null })
           held = live ? name : null
-          if (!live) this.flipMenuArgs(menu, () => label(name))
+          if (live) {
+            const w = Math.ceil(chip.getBoundingClientRect().width)
+            const prevMax = parseFloat(chip.dataset.scrubMaxW) || 0
+            if (w > prevMax) {
+              chip.dataset.scrubMaxW = String(w)
+              chip.style.minWidth = `${w}px`
+            }
+          } else {
+            this.flipMenuArgs(menu, () => { releaseWidth(); label(name) })
+          }
           show()
       }
       chip.append(scrubValue(name, code, code ?? base(name) ?? def, {
@@ -6533,7 +6546,8 @@ export default class extends Controller {
         set: put,
         done: () => { // a drag let go (or typing given up)
           if (this.rec?.on) this.rec.note("arg-done", { name, dragging: !!this.retiming?.dragging })
-          settle(name); label(name); held = null; show()
+          this.flipMenuArgs(menu, () => { releaseWidth(); settle(name); label(name) })
+          held = null; show()
         },
       }))
       if (clearable(name) && code != null) {
@@ -6569,7 +6583,13 @@ export default class extends Controller {
       chip.addEventListener("pointerleave", () => { if (pointed === name) pointed = null; show() })
       chip.addEventListener("pointerdown", () => { held = name; show() })
       chip.addEventListener("focusin", () => { held = name; show() })
-      chip.addEventListener("focusout", e => { if (!chip.contains(e.relatedTarget) && held === name) { held = null; show() } })
+      chip.addEventListener("focusout", e => {
+        if (!chip.contains(e.relatedTarget) && held === name) {
+          delete chip.dataset.scrubMaxW
+          chip.style.minWidth = ""
+          held = null; show()
+        }
+      })
       chips.set(name, chip)
       label(name)
       row.append(chip)
