@@ -515,7 +515,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 }
 .tl__name::before {
   content: ""; position: absolute; inset: 4px 0; z-index: -1; border-radius: 999px;
-  background: var(--bg-footer); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 55%, transparent);
+  background: var(--bg-footer);
   transition: background-color .15s, box-shadow .15s;
 }
 /* The type-icon left of a row's name: drawn in currentColor, so it follows the label (faint at rest, ink on hover, and
@@ -527,7 +527,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__name:hover .tl__type-icon, .tl__name--cursor .tl__type-icon, .tl__name--active .tl__type-icon { color: inherit; }
 .tl__name-text { min-width: 0; }
 .tl__name:hover, .tl__name--cursor { color: var(--ink) !important; }
-.tl__name:hover::before { background: color-mix(in srgb, #fff 7%, var(--bg-footer)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line-hover) 55%, transparent); }
+.tl__name:hover::before { background: color-mix(in srgb, #fff 7%, var(--bg-footer)); }
 /* The row being worked on (its spot picked, its menu open): bright white */
 .tl__name--active { color: #fff !important; font-weight: 600; }
 .tl__name:focus-visible { outline: none; }
