@@ -28,13 +28,14 @@ export default class extends Controller {
                     "srcSwitch", "left", "selector", "editor", "back", "screen", "previewPane",
                     "placeholder", "phAa", "phDots"]
   static values = {
-    styles: Array, currentId: Number, sceneId: Number, scenesUrl: String, stylesUrl: String,
+    styles: Array, currentId: Number, sceneId: Number, shipped: Boolean, scenesUrl: String, stylesUrl: String,
     mine: String, demo: String, worker: String, manim: String, tex: String,
   }
 
   connect() {
     this.styles = this.stylesValue.map(s => ({ ...s, palette: { ...s.palette } }))
     this.sceneStyleId = this.currentIdValue || null           // what's actually persisted on the scene (null = plain Manim)
+    this.sceneShipped = this.shippedValue
     this.appliedId = this.resolveStyleId(this.sceneStyleId)  // visual ring on the grid (falls back to first card when null)
     this.edit = null                               // the open edit session, or null (see openEditor)
     this.sceneId = this.sceneIdValue || null       // the open scene, which a pick is saved on (null until its first save)
@@ -127,6 +128,7 @@ export default class extends Controller {
     }
     this.unkeptId = null
     if (this.edit) this.closeEditor({ restore: true })
+    this.sceneShipped = !!detail.shipped
     this.sceneStyleId = detail.styleId || null
     this.appliedId = this.resolveStyleId(this.sceneStyleId)
     this.markCards()
@@ -138,6 +140,13 @@ export default class extends Controller {
       this.syncPlay()
       this.revealAppliedCard()
     }
+  }
+
+  onSceneShipped({ detail }) {
+    if (detail?.id !== this.sceneId) return
+    this.sceneShipped = true
+    const s = this.styleOf(this.sceneStyleId)
+    if (s) s.locked = true
   }
 
   disconnect() {
@@ -274,12 +283,14 @@ export default class extends Controller {
     // one comes in from the top.
     const fromIndex = opts.fromIndex != null ? opts.fromIndex : this.styleIndex(this.appliedId)
     const toIndex = this.styles.indexOf(style)
-    const changed = this.appliedId !== id || this.sceneStyleId !== id
-    this.sceneStyleId = id
+    const changed = this.appliedId !== id || (!this.sceneShipped && this.sceneStyleId !== id)
+    if (!this.sceneShipped) this.sceneStyleId = id
     this.appliedId = id
     this.markCards()
-    this.persistSceneStyle(id)
-    this.dispatch("changed", { detail: { style, apply: true } })
+    if (!this.sceneShipped) {
+      this.persistSceneStyle(id)
+      this.dispatch("changed", { detail: { style, apply: true } })
+    }
     if (!this.edit) {
       this.serveFromCache(this.source)   // if we've rendered this style before, hydrate the channel now — no re-bake
       // Slide on every real style change — even to a style that's still warm in the channel. "Already baked" doesn't
@@ -299,6 +310,7 @@ export default class extends Controller {
   styleIndex(id) { return this.styles.findIndex(s => s.id === id) }
 
   async persistSceneStyle(styleId) {
+    if (this.sceneShipped) return
     this.unkeptId = this.sceneId ? null : styleId
     if (!this.sceneId) return
     await this.api(`${this.scenesUrlValue}/${this.sceneId}`, "PATCH", { scene: { style_id: styleId } })
@@ -318,19 +330,21 @@ export default class extends Controller {
     this.pause()   // editing holds on a still frame (easier to judge colours); playback resumes when the editor closes
     // A fresh working copy. For your own styles we also write straight back to the real one as you go (auto-save); for a
     // built-in the draft stays separate until you Save as New Style — the built-in isn't touched.
+    const readOnly = !!(style.built_in || style.locked)
     this.edit = {
       base: style,
-      builtIn: !!style.built_in,
+      builtIn: readOnly,
       draft: { id: style.id, name: style.name, font: style.font, palette: { ...style.palette } },
       dirty: false,
       nameAuto: true,  // the name is still the style's own — a colour/font change may auto-rename it to a Variant
     }
-    this.editTitleTarget.textContent = style.built_in ? `Edit ${style.name}` : "Edit style"
-    this.editHintTarget.hidden = !style.built_in
+    this.editTitleTarget.textContent = readOnly ? `Edit ${style.name}` : "Edit style"
+    this.editHintTarget.hidden = !readOnly
     if (style.built_in) this.editHintTarget.textContent = "A built-in is a template — your changes save as a new style."
+    else if (style.locked) this.editHintTarget.textContent = "Used by a shipped video — your changes save as a new style."
     this.nameTarget.value = style.name
     this.fontTarget.value = style.font
-    this.deleteTarget.hidden = !!style.built_in
+    this.deleteTarget.hidden = readOnly
     this.saveNewTarget.classList.remove("is-shown")   // slides in once a built-in draft is dirty
     this.savedTarget.textContent = ""
     this.renderRoles(this.edit.draft)
@@ -448,7 +462,7 @@ export default class extends Controller {
     this.pendingSaveStyle = null
     const body = { name: style.name, font: style.font, palette: pick(style.palette, ROLES) }
     const res = await this.api(`${this.stylesUrlValue}/${style.id}`, "PATCH", { style: body })
-    this.savedTarget.textContent = res?.ok ? "saved" : "couldn't save"
+    this.savedTarget.textContent = res?.ok ? "saved" : (res?.body?.error || "couldn't save")
     clearTimeout(this.savedTimer)
     if (res?.ok) this.savedTimer = setTimeout(() => { if (this.element.isConnected && this.savedTarget.textContent === "saved") this.savedTarget.textContent = "" }, 1500)
   }
@@ -500,7 +514,7 @@ export default class extends Controller {
     const style = e.base
     if (!confirm(`Delete “${style.name}”?`)) return
     const res = await this.api(`${this.stylesUrlValue}/${style.id}`, "DELETE")
-    if (!res?.ok) return
+    if (!res?.ok) { if (res?.body?.error) this.savedTarget.textContent = res.body.error; return }
     const fromIndex = this.styleIndex(style.id)   // where the deleted style sat — the slide's "from"
     this.styles = this.styles.filter(s => s.id !== style.id)
     if (this.appliedId === style.id) this.appliedId = null   // so applyStyle below counts as a real switch

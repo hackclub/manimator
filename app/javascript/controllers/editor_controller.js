@@ -14,7 +14,8 @@ import { frameFromX } from "editor/scrub"
 import { renderPayload, loadStyleFont } from "editor/style_fonts"
 import { segswitch } from "editor/segswitch"
 import { detent, midiOf, panAt, phrase, play as sound, stepAt, wake as wakeSound } from "editor/sounds"
-import { CALL_ARGS, CALL_POSITIONAL, MAKE_ARGS, MAKE_POSITIONAL, METHOD_ARG, TEXT_ARG, callItem, defaultOf, makeDefaultOf, evaluate, kwargChange, labelOf, scrubValue, summary, turnWords, vectorCode } from "editor/args"
+import { CALL_ARGS, CALL_POSITIONAL, MAKE_ARGS, MAKE_POSITIONAL, METHOD_ARG, TEXT_ARG, callItem, defaultOf, makeDefaultOf, evaluate, kwargChange, scrubValue, summary, vectorCode } from "editor/args"
+import { clipKind, isWaitSection, BRING_IN, APPEAR, CATALOGUE, transformInto, entryArgs, entryValues, entryCode, animCatalog as buildAnimCatalog, animMatch as matchAnim, spotAllowed as isSpotAllowed, spliceOptimisticPlay as splicePlay } from "editor/timeline_ops"
 
 // Where the editor kept your code before scenes were saved on the server: read once, to save it as your first scene.
 const STORAGE_KEY = "manimator:code"
@@ -277,50 +278,7 @@ function iconEl(fn) {
 
 // What the timeline offers to do to a lane's object at a moment (editor_controller openAddMenu): bring it in when it
 // isn't on screen then, or change, point at or take it out when it is. Each is a manim call, fn(n, …) or
-// n.animate.method(…), whose arguments (editor/args) are offered once it's picked, init the ones written to begin with.
-// does(n, v) says what it does with the values v (code, null for unwritten); tag(v) is what about it changes (the tag
-// on it in the preview).
 const say = (name, code, fallback) => summary(name, code) ?? fallback
-const BRING_IN = [
-  { label: "Create", fn: "Create", does: n => `draws ${n} on, line by line`, tag: () => "drawn on" },
-  { label: "Write", fn: "Write", does: n => `writes ${n} on, as if by hand`, tag: () => "written on" },
-  {
-    label: "FadeIn", fn: "FadeIn", does: (n, v) => `fades ${n} in${v.shift ? `, drifting by ${say("shift", v.shift)}` : ""}${v.scale ? `, from ×${say("scale", v.scale)} its size` : ""}`,
-    tag: v => `opacity 0 → 1${v.shift ? " · moving" : ""}`,
-  },
-  { label: "GrowFromCenter", fn: "GrowFromCenter", does: n => `grows ${n} out from its middle`, tag: () => "scale 0 → 1" },
-  { label: "SpinIn", fn: "SpinInFromNothing", does: n => `spins ${n} in from nothing`, tag: () => "scale 0 → 1 · spin" },
-]
-const CHANGE = [
-  { label: "Move", method: "shift", init: { vector: "RIGHT" }, does: (n, v) => `slides ${n} by ${say("vector", v.vector)}`, tag: v => `position + ${say("vector", v.vector)}` },
-  { label: "Move to", method: "move_to", init: { point_or_mobject: "ORIGIN" }, does: (n, v) => `slides ${n} to ${say("point_or_mobject", v.point_or_mobject)}`, tag: v => `position → ${say("point_or_mobject", v.point_or_mobject)}` },
-  { label: "Rotate", fn: "Rotate", init: { angle: "PI / 2" }, does: (n, v) => `turns ${n} ${turnWords(v.angle ?? "PI")}`, tag: v => `rotation ${say("angle", v.angle ?? "PI")}` },
-  { label: "Scale", method: "scale", init: { scale_factor: "1.5" }, does: (n, v) => `scales ${n} by ×${say("scale_factor", v.scale_factor)}`, tag: v => `scale ×${say("scale_factor", v.scale_factor)}` },
-  { label: "Color", method: "set_color", init: { color: "YELLOW" }, does: (n, v) => `turns ${n} ${say("color", v.color)}`, tag: v => `color → ${say("color", v.color)}` },
-]
-const POINT_AT = [
-  { label: "Indicate", fn: "Indicate", does: (n, v) => `makes ${n} pulse bigger and ${say("color", v.color, "yellow")} for a moment`, tag: v => `scale ×${say("scale_factor", v.scale_factor, "1.2")} · color → ${say("color", v.color, "yellow")}, and back` },
-  { label: "Circumscribe", fn: "Circumscribe", does: (n, v) => `draws a ${say("color", v.color, "yellow")} outline around ${n}, then takes it away`, tag: () => "outline drawn around" },
-  { label: "Wiggle", fn: "Wiggle", does: n => `wiggles ${n}`, tag: () => "rotation · scale, wobbling" },
-  { label: "Flash", fn: "Flash", does: (n, v) => `flashes ${say("color", v.color, "yellow")} lines out from ${n}`, tag: () => "lines flash out" },
-]
-const TAKE_OUT = [
-  { label: "FadeOut", fn: "FadeOut", does: (n, v) => `fades ${n} out${v.shift ? `, drifting by ${say("shift", v.shift)}` : ""}`, tag: v => `opacity 1 → 0${v.shift ? " · moving" : ""}` },
-  { label: "Uncreate", fn: "Uncreate", does: n => `undraws ${n}, the reverse of Create`, tag: () => "drawn off" },
-]
-const transformInto = o => ({ label: o, fn: "Transform", extra: [o], does: n => `morphs ${n} into the shape of ${o}`, tag: () => `shape → ${o}` })
-const APPEAR = { label: "Appear", statement: n => `self.add(${n})`, does: n => `puts ${n} on screen all at once, with no animation,`, tag: () => "on screen, no animation" }
-// Everything the add menu offers, to find one by its call or method
-const CATALOGUE = [...BRING_IN, ...CHANGE, ...POINT_AT, ...TAKE_OUT]
-// An entry's arguments, by manim's names for them
-const entryArgs = e => (e.statement ? [] : e.fn ? CALL_ARGS[e.fn] ?? ["run_time"] : [METHOD_ARG[e.method], "run_time"])
-const entryValues = e => Object.fromEntries(entryArgs(e).map(a => [a, e.init?.[a] ?? null]))
-// The code an entry writes for the object n with the values v
-function entryCode(e, n, v) {
-  if (e.statement) return null
-  if (e.fn) return `${e.fn}(${[n, ...(e.extra ?? []), ...entryArgs(e).filter(a => v[a] != null).map(a => `${a}=${v[a]}`)].join(", ")})`
-  return `${n}.animate${v.run_time != null ? `(run_time=${v.run_time})` : ""}.${e.method}(${v[METHOD_ARG[e.method]]})`
-}
 // What a thing keeps as its type changes, by kind of type (commitEditType): its color, and a shape's fill
 const INSERT_ARGS = { Shapes: ["color", "fill_opacity"], Lines: ["color"], "Text & math": ["color"] }
 // Arguments added to a call's own: Circle() → Circle(color=BLUE), RegularPolygon(n=6) → RegularPolygon(n=6, color=BLUE)
@@ -783,18 +741,6 @@ function ago(ms) {
   if (m < 60) return `${m}m ago`
   if (m < 60 * 24) return `${Math.floor(m / 60)}h ago`
   return `${Math.floor(m / 60 / 24)}d ago`
-}
-
-// Clip colors follow what an animation does: creation/bring-in (blue), take-out (teal), highlight (purple), or change (yellow).
-function clipKind(label, creates = false) {
-  if (creates || label === "add" || /^(Create|Write|FadeIn|Grow|SpinIn|DrawBorderThenFill|ShowCreation|SpiralIn|AddText)/.test(label)) return "blue"
-  if (/^(FadeOut|Uncreate|Unwrite|ShrinkToCenter)/.test(label)) return "teal"
-  if (/^(Indicate|Circumscribe|Wiggle|Flash|ShowPassingFlash|FocusOn|ApplyWave)/.test(label)) return "purple"
-  return "yellow"
-}
-
-function isWaitSection(s) {
-  return !!s && (s.kind ? s.kind === "wait" : !s.clips?.length)
 }
 
 const capital = t => t.charAt(0).toUpperCase() + t.slice(1)
@@ -2308,42 +2254,9 @@ export default class extends Controller {
   // Optimistically splice a newly inserted empty self.play() (1.0s) into this.store so the timeline and inspector
   // respond immediately while the background Python bake reconciles the real frames.
   spliceOptimisticPlay(line, insertAt, addedLines) {
-    const store = this.store
-    const len = Math.max(1, Math.round(store.fps))
-    let idx = store.sections.findIndex(s => s.start >= insertAt)
-    if (idx < 0) idx = store.sections.length
-    const onScreen = idx > 0 ? [...(store.sections[idx - 1].on_end ?? [])] : [...(store.sections[0]?.on_start ?? [])]
-    for (const s of store.sections) {
-      if (s.line >= line) s.line += addedLines
-      for (const c of s.clips ?? []) if (c.line >= line) c.line += addedLines
-      if (s.start >= insertAt) {
-        s.start += len
-        s.end += len
-        for (const c of s.clips ?? []) { c.start += len; c.end += len }
-        for (const g of s.groups ?? []) { g.start += len; g.end += len }
-      }
-    }
-    store.sections.splice(idx, 0, {
-      start: insertAt, end: insertAt + len, line, label: "play()", kind: "play",
-      clips: [], groups: [], on_start: [...onScreen], on_end: [...onScreen],
-    })
-    for (const a of store.adds ?? []) {
-      if (a.line >= line) a.line += addedLines
-      if (a.frame > insertAt || (a.frame === insertAt && a.line >= line)) a.frame += len
-    }
-    for (const n of store.names ?? []) {
-      if (n.lane_line >= line) n.lane_line += addedLines
-    }
-    const hold = store.frames[Math.min(store.frames.length - 1, Math.max(0, insertAt - 1))] ?? new Float32Array(0)
-    store.frames.splice(Math.min(insertAt, store.frames.length), 0, ...Array(len).fill(hold))
-    for (const arr of Object.values(store.values ?? {})) {
-      if (!arr?.length) continue
-      const v = arr[Math.min(arr.length - 1, Math.max(0, insertAt - 1))]
-      arr.splice(Math.min(insertAt, arr.length), 0, ...Array(len).fill(v))
-    }
-    store.code = this.editor.code
-    this.timelineSig = `${timelineSig(store)}|${this.clipsSaid()}`
-    return { idx, start: insertAt, end: insertAt + len, len }
+    const spliced = splicePlay(this.store, line, insertAt, addedLines, this.editor.code)
+    this.timelineSig = `${timelineSig(this.store)}|${this.clipsSaid()}`
+    return spliced
   }
 
   // Smoothly open a newly inserted play column by scaling it from its left edge while sliding everything to its right
@@ -3610,40 +3523,17 @@ export default class extends Controller {
   }
 
   animCatalog(spot, n, { allowAppear = false } = {}) {
-    const on = spot.mode === "join" ? spot.join.onScreen : spot.after.onScreen
-    if (!on) return [["Bring in", allowAppear && spot.mode === "new" ? [...BRING_IN, APPEAR] : BRING_IN]]
-    const at = spot.mode === "join" ? spot.join.line : spot.after.line + 1
-    const shown = (spot.mode === "join" ? spot.join : spot.after).shown
-    const upTo = (this.store?.sections ?? []).slice(0, Math.max(0, spot.section) + (spot.mode === "join" ? 0 : 1))
-    const gone = name => !!shown && !shown.includes(name) && upTo.some(x => x.on_start?.includes(name) || x.on_end?.includes(name))
-    const others = (this.laneData ?? []).filter(l => l.name !== n && !l.unnamed && l.line < at && this.nameUsableAt(l, at) && !this.store?.values[l.name] && !gone(l.name)).map(l => l.name)
-    return [
-      ["Change It", CHANGE],
-      ["Highlight It", POINT_AT],
-      ...(others.length ? [["Transform It", others.map(transformInto)]] : []),
-      ["Remove It", TAKE_OUT],
-    ]
+    return buildAnimCatalog(spot, n, {
+      sections: this.store?.sections ?? [],
+      lanes: this.laneData ?? [],
+      values: this.store?.values ?? {},
+      nameUsableAt: (l, at) => this.nameUsableAt(l, at),
+      allowAppear,
+    })
   }
 
   animMatch(catalog, a) {
-    if (a?.kind === "call") {
-      if (a.fn === "Transform" || /Transform/.test(a.fn)) {
-        const other = a.args?.items?.filter(i => !i.name)[1]?.text
-        const group = catalog.find(([c]) => c === "Transform It")
-        const idx = group && other ? group[1].findIndex(e => e.label === other) : -1
-        if (idx >= 0) return { category: "Transform It", entry: group[1][idx], index: idx }
-      }
-      for (const [category, items] of catalog) {
-        const idx = items.findIndex(e => e.fn === a.fn)
-        if (idx >= 0) return { category, entry: items[idx], index: idx }
-      }
-    } else if (a?.kind === "animate" && a.methods?.length === 1) {
-      for (const [category, items] of catalog) {
-        const idx = items.findIndex(e => e.method === a.methods[0].name)
-        if (idx >= 0) return { category, entry: items[idx], index: idx }
-      }
-    }
-    return { category: catalog[0][0], entry: null, index: 0 }
+    return matchAnim(catalog, a)
   }
 
   animWrite(p, entry) {
@@ -4041,15 +3931,14 @@ export default class extends Controller {
   // While an inspector is open, only allow creating new elements on the same row (element/add/row inspector)
   // or within the same column (play inspector); any other empty cell has no hover highlight and clicks dismiss.
   spotAllowed(spot) {
-    if (!spot) return false
-    if (this.editMenu && this.editing) return spot.name === this.editing.lane
-    if (this.addMenu && this.picked) return spot.name === this.picked.name
-    if (this.makeMenu?.playLine != null) {
-      return spot.mode === "join" && this.store?.sections?.[spot.section]?.line === this.makeMenu.playLine
-    }
-    if (this.makeMenu?.groupKey != null) return false
-    if (this.makeMenu?.subject != null) return spot.name === this.makeMenu.subject
-    return true
+    return isSpotAllowed(spot, {
+      editLane: this.editMenu && this.editing ? this.editing.lane : null,
+      addName: this.addMenu && this.picked ? this.picked.name : null,
+      playLine: this.makeMenu?.playLine ?? null,
+      groupOpen: this.makeMenu?.groupKey != null,
+      subject: this.makeMenu?.subject ?? null,
+      sections: this.store?.sections,
+    })
   }
 
   // The playhead on the moment being added to: a play's start, or the end of the block a new play would follow
@@ -5339,7 +5228,7 @@ export default class extends Controller {
     if (thenWords && words) {
       menu.afterRename = () => {
         menu.afterRename = null
-        const chip = [...menu.querySelectorAll(".tl__arg")].find(c => c.querySelector(".tl__arg-name")?.textContent === labelOf(words))
+        const chip = [...menu.querySelectorAll(".tl__arg")].find(c => c.querySelector(".tl__arg-name")?.textContent === words)
         setTimeout(() => chip?.querySelector(".tl__arg-val")?.click(), 0)
       }
     }
@@ -6391,7 +6280,7 @@ export default class extends Controller {
     }
     for (const name of names) {
       const chip = el("span", "tl__arg")
-      const tag = el("span", "tl__arg-name", labelOf(name))
+      const tag = el("span", "tl__arg-name", name)
       // Dragging the name scrubs the value (its first number), as dragging the number does
       tag.addEventListener("pointerdown", e => {
         const n = chip.querySelector(".tl__arg-num")
@@ -9816,7 +9705,7 @@ export default class extends Controller {
     this.setSaved("saved", "green")
     this.showShip()
     // So whatever goes by the open scene catches up now: its time (heartbeat_controller), its look (style_controller)
-    this.dispatch("switched", { detail: { id: this.scene.id, styleId: this.styleId } })
+    this.dispatch("switched", { detail: { id: this.scene.id, styleId: this.styleId, shipped: this.scene.status !== "making" } })
   }
 
   // ---------------------------------------------------------------------------

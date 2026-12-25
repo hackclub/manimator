@@ -49,6 +49,9 @@ class Style < ApplicationRecord
   validates :name, presence: true, length: { maximum: MAX_NAME }, uniqueness: { scope: :user_id, case_sensitive: false }
   validates :font, inclusion: { in: FONTS }
   validate :palette_is_well_formed
+  validate :stays_as_shipped, on: :update
+
+  before_destroy :prevent_destroy_if_shipped, prepend: true
 
   scope :ordered, -> { order(:built_in_rank, :created_at) }
 
@@ -65,12 +68,25 @@ class Style < ApplicationRecord
     end
   end
 
+  # True if any shipped video wears this style (ADR-0052): editing or deleting it would alter a sealed video.
+  def locked_by_ship? = scenes.where.not(shipped_at: nil).exists?
+
   # What the editor hands to the frontend.
   def as_json(*)
     { id:, name:, font:, palette: palette.slice(*ROLES), built_in: }
   end
 
   private
+    def stays_as_shipped
+      return unless (name_changed? || font_changed? || palette_changed?) && locked_by_ship?
+      errors.add(:base, "is used by a shipped video, so it can't change")
+    end
+
+    def prevent_destroy_if_shipped
+      return unless locked_by_ship?
+      errors.add(:base, "is used by a shipped video, so it can't be deleted")
+      throw(:abort)
+    end
     # Every required role present and a hex; any role given must be a hex; no stray keys.
     def palette_is_well_formed
       p = palette.is_a?(Hash) ? palette.stringify_keys : {}

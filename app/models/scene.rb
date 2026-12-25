@@ -172,9 +172,11 @@ class Scene < ApplicationRecord
       "It changed while its video was being made. Reload the page, then ship it again." if version != made_from
     end
 
-    # Shipped is final: the code, and so the video, stay as they were shipped.
+    # Shipped is final: code, frame, style, note, and ship timestamps stay as they were shipped.
     def stays_as_shipped
-      errors.add(:base, "is shipped, so it can't change") if code_changed? || frame_changed? || shipped_at_changed? || shipped_seconds_changed?
+      if code_changed? || frame_changed? || style_id_changed? || ship_note_changed? || shipped_at_changed? || shipped_seconds_changed?
+        errors.add(:base, "is shipped, so it can't change")
+      end
     end
 
     # A scene can only wear one of its owner's styles, not someone else's.
