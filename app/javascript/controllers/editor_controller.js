@@ -8392,7 +8392,10 @@ export default class extends Controller {
     this.viewSpring = null
     if (still()) {
       if (carries) this.scrolledByYou = (this.scrolledByYou ?? 0) + left - body.scrollLeft
-      this.scrollTimelineTo(left); body.scrollTop = top; done?.(); return
+      this.scrollTimelineTo(left); body.scrollTop = top
+      if (!carries) this.bandScroll = body.scrollLeft
+      this.placeBand()
+      done?.(); return
     }
     const t0 = performance.now(), ms = 340
     const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
