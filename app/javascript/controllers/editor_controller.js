@@ -1322,7 +1322,8 @@ export default class extends Controller {
     this.renderer.setBodyFont(src?.font ?? "") // the style's body font (empty = the serif default)
     this.renderer.draw(shown, src?.strings ?? [], src?.background ?? "#000", { hoverLine: this.hoverLine, overLine: this.overLine, focus: this.focus })
     const fps = store?.fps ?? 30
-    const total = store?.length ?? 0
+    const baseTotal = (store?.done || !this.tlLength ? store?.length : this.tlLength) ?? 0
+    const total = Math.max(0, baseTotal + (this.retiming ? this.tlRetimeDelta ?? 0 : 0))
     this.timeTarget.textContent = (frame / fps).toFixed(2)
     this.totalTarget.textContent = (total / fps).toFixed(2)
     this.headDrawnAt = null // (the clips may be new, or another one lit: each fill set afresh)
@@ -1550,6 +1551,7 @@ export default class extends Controller {
     // change holds this drawing, previewRetime)
     this.tlSections = store.sections.map(s => ({ start: s.start, end: s.end, line: s.line, groups: s.groups }))
     this.tlLength = store.length
+    this.tlRetimeDelta = 0
     if (this.rec?.on) this.rec.sections("renderTimeline")
     this.waitEls = []
     this.waitsTarget.replaceChildren(...store.sections.filter(s => isWaitSection(s)).map(s => {
@@ -8887,6 +8889,7 @@ export default class extends Controller {
     // How far on each frame goes: by every changed play that ends at or before it
     const moves = alike.map(j => [this.tlSections[j].end, ends.get(j) - this.tlSections[j].end])
     const delta = moves.reduce((a, [, d]) => a + d, 0)
+    this.tlRetimeDelta = delta
     const off = f => moves.reduce((a, [e, d]) => (f >= e - 0.5 ? a + d : a), 0)
     const shift = f => f + off(f)
     // (a changed play: from where it now starts, as long as it's now; its clips by as much as it moved)
@@ -8973,6 +8976,7 @@ export default class extends Controller {
     if (!this.retiming || this.retiming.dragging || this.busy || this.pendingCode != null) return
     if (!force && !this.bakeIsCurrent()) return
     this.retiming = null
+    this.tlRetimeDelta = 0
     this.timelineDirty = true
     this.dirty = true
   }
