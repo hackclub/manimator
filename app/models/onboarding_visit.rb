@@ -124,6 +124,7 @@ class OnboardingVisit < ApplicationRecord
   # Whoever has this email has pledged: on this visit, on another, or signed in. (Someone who signed out and came back
   # is on a new visit.)
   def email_pledged?
+    return false if email.blank?
     pledged_at.present? || OnboardingVisit.pledged.where(email:).exists? ||
       User.joins(:pledges).where("LOWER(users.email) = ?", email).exists?
   end

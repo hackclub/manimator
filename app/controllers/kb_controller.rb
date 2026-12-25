@@ -5,6 +5,8 @@
 require "open3"
 
 class KbController < ApplicationController
+  before_action { head :not_found unless Rails.env.development? }
+
   ROOT  = Rails.root.join("docs")
   INBOX = Rails.root.join("tmp/kb_comments.jsonl")
 

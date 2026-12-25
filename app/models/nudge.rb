@@ -73,6 +73,9 @@ class Nudge < ApplicationRecord
     User.where(id: Pledge.select(:user_id)).where.not(slack_id: [ nil, "" ])
         .where(slack_muted_at: nil, slack_dm_failed_at: nil).find_each do |user|
       deliver_to(user, now)
+    rescue SlackBot::RateLimited => error
+      Rails.error.report(error, context: { user_id: user.id })
+      break
     rescue => error
       Rails.error.report(error, context: { user_id: user.id })
     end
@@ -141,20 +144,36 @@ class Nudge < ApplicationRecord
   end
 
   # A DM from π's bot, unless they're held out: then it's saved as if it had gone, and that's all. If the bot can't
-  # DM them, nothing more is tried. (Slack failing for any other reason raises SlackBot::Failed, and stops nothing.)
+  # DM them, nothing more is tried. (Slack failing for any other reason raises SlackBot::Failed, leaves no orphan row
+  # for an unsaved nudge, and stops nothing.)
   def deliver!(vars, frame_url: nil)
+    return unless prepare(vars, frame_url:)
+    return update_or_save!(sent_at: Time.current) if holdout
+
+    send_dm!
+  end
+
+  # Fill in copy, token, and holdout in memory so links exist before Slack is called and a failed send leaves no row.
+  def prepare(vars, frame_url: nil)
     self.variant, self.text = Nudge::Copy.render(arm, vars)
-    return unless text
+    return false unless text
 
     self.frame_url = frame_url
     self.holdout = kind != "test" && self.class.holdout?(user)
-    save! # for the token in its links
-    return update!(sent_at: Time.current) if holdout
+    self.token ||= self.class.generate_unique_secure_token
+    true
+  end
 
+  def send_dm!
     message = SlackBot.dm(user.slack_id, text: SlackBot.escape(text), blocks: Nudge::Message.new(self).blocks)
     user.update!(slack_dm_failed_at: Time.current) if message.nil? && self.class.configured?
-    update!(delivered: message.present?, slack_channel: message&.channel, slack_ts: message&.ts, sent_at: Time.current)
+    update_or_save!(delivered: message.present?, slack_channel: message&.channel, slack_ts: message&.ts, sent_at: Time.current)
     user.slack_dmed!(sent_at) if delivered
+  end
+
+  def update_or_save!(attrs)
+    assign_attributes(attrs)
+    save!
   end
 
   def link_url = "#{Rails.configuration.x.app_url}/n/#{token}"

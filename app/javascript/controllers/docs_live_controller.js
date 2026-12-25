@@ -4,9 +4,9 @@ import { highlightLine } from "editor/highlight"
 import { bake, forget, whenReady } from "docs/engine"
 import { parse, source, headLines, shown, lineText } from "docs/code"
 import { capture } from "analytics"
+import { prefersReducedMotion as calm } from "editor/reduced_motion"
 
 const HOLD = 1.1 // seconds the last frame stays up before the scene plays again
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 
 // A live example in the docs: a scene from config/docs.yml, baked on our manim in the page's shared Python worker
 // (docs/engine) and drawn by the editor's renderer. Its numbers drag and its yellow words click, and it re-bakes as

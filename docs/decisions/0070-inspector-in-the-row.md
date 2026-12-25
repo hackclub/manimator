@@ -172,7 +172,9 @@ still lights its whole row so focus isn't lost.
 ## Evidence
 
 - `app/javascript/editor/inspector_band.js` (`InspectorBand`, `bandPlace`, `carry`), `test/js/inspector_band_test.mjs`
+- `app/javascript/editor/picking.js` (`TimelinePicker`), `app/javascript/editor/axis_reveal.js` (`AxisReveal`), `app/javascript/editor/segswitch.js` (`segswitch` preview/commit mode)
 - `app/javascript/editor/pan.js` (`Pan`), `test/js/pan_test.mjs`
+- Related: [ADR-0080](0080-optimistic-framestore-splicing.md) (optimistic `FrameStore` splicing), [ADR-0081](0081-codemirror-undo-timeline-selection.md) (undo/redo selection restoration)
 - `app/javascript/controllers/editor_controller.js` (`dockMenu`, `leadInspector`, `nameClick`, `openTypeChooser`, `expandChooser`, `collapseChooser`, `fadeMenu`, `trade`,
   `backToInspector`, `bandRect`, `bandSlot`, `seeBand`, `carryBand`, `placeBand`, `showInBand`, `armRowScroll`, `startPan`, `stopCoast`, `closeRowless`)
 - `app/assets/stylesheets/app.css` (`.tl__inspector`, `.tl__row--under`, `.tl__row--room`, `.tl__frame--top`)

@@ -824,3 +824,54 @@ test("place skips top and clipPath updates when freezeTop is set", () => {
     globalThis.innerWidth = prevIW
   }
 })
+
+test("a leaving inside band does not overwrite host --ins-left when a top band is active", () => {
+  const prevDoc = globalThis.document, prevIW = globalThis.innerWidth
+  globalThis.innerWidth = 700
+  const makeNode = (tag, cls = "") => ({
+    tagName: tag.toUpperCase(),
+    className: cls,
+    children: [],
+    parentElement: null,
+    inert: false,
+    offsetHeight: 26,
+    offsetWidth: 700,
+    style: { setProperty(k, v) { this[k] = v } },
+    append(child) { child.parentElement = this; this.children.push(child) },
+    remove() { this.parentElement = null },
+    contains() { return false },
+    animate() { return { onfinish: null, cancel() {} } },
+  })
+  globalThis.document = { createElement: tag => makeNode(tag), activeElement: null }
+  try {
+    const host = makeNode("div", "tl__band-clip")
+    const body = makeNode("div", "tl__body")
+    const band = new InspectorBand({
+      host,
+      calm: () => false,
+      slot() {},
+      inside: anchor => anchor.at === "top" ? null : body,
+      rect: anchor => anchor.at === "top"
+        ? { row: null, view, bar, left: 64, scrolled: 0 }
+        : { row: { top: 742, bottom: 768 }, within: { top: 42, bottom: 68 }, view, bar, left: 0, scrolled: 0 },
+    })
+    const m1 = makeNode("div", "menu1"), m2 = makeNode("div", "menu2")
+    band.show(m1, { at: "under", name: "a" })
+    band.show(m2, { at: "top" })
+    // Force finish of m1's leave transition, check m2 opens with 64px while simulating a leaving inside band
+    const leavingEl = makeNode("div", "tl__inspector")
+    leavingEl.inside = true
+    leavingEl.parentElement = body
+    band.leaving.add({ el: leavingEl, menu: m1, anchor: { at: "under", name: "a" } })
+    band.queued = null
+    band.now = { el: makeNode("div", "tl__inspector"), menu: m2, anchor: { at: "top" }, origin: 0, shift: 0 }
+    band.now.el.inside = false
+    band.now.el.parentElement = host
+    band.place()
+    assert.equal(host.style["--ins-left"], "64px")
+    assert.equal(leavingEl.parentElement, body)
+  } finally {
+    globalThis.document = prevDoc
+    globalThis.innerWidth = prevIW
+  }
+})

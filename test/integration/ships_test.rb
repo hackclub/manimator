@@ -123,15 +123,31 @@ class ShipsTest < ActionDispatch::IntegrationTest
     assert_response :created
   end
 
-  test "a shipped video is locked: its code stays, it gets no more time, and it can't ship again" do
+  test "a shipped video is locked: its code and style stay, it gets no more time, and it can't ship again" do
     user = sign_in
-    scene = user.scenes.create!(code: "class Orbit(Scene):\n  pass")
+    style = user.styles.create!(name: "Shipped Look", font: "inter", palette: {
+      "background" => "#000000", "text" => "#FFFFFF", "accent1" => "#58C4DD", "accent2" => "#83C167", "accent3" => "#FFFF00"
+    })
+    other_style = user.styles.first
+    scene = user.scenes.create!(code: "class Orbit(Scene):\n  pass", style:)
     worked(scene, 3.hours)
     ship(scene)
 
     patch scene_path(scene), params: { scene: { code: "class Changed(Scene):\n  pass" } }, as: :json
     assert_response :unprocessable_content
     assert_equal "class Orbit(Scene):\n  pass", scene.reload.code
+
+    patch scene_path(scene), params: { scene: { style_id: other_style.id } }, as: :json
+    assert_response :unprocessable_content
+    assert_equal style.id, scene.reload.style_id
+
+    delete style_path(style), as: :json
+    assert_response :forbidden
+    assert_equal style.id, scene.reload.style_id
+
+    patch style_path(style), params: { style: { name: "Altered", font: "nunito", palette: style.palette } }, as: :json
+    assert_response :forbidden
+    assert_equal "Shipped Look", style.reload.name
 
     post heartbeat_path, params: { timezone: "UTC", scene_id: scene.id }, as: :json
     travel 30.seconds

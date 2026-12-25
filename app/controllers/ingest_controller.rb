@@ -17,7 +17,7 @@ class IngestController < ActionController::API
     response = Http.run(upstream, upstream_request(upstream), open_timeout: 5, read_timeout: 15)
     RETURNED_HEADERS.each { |name| headers[name] = response[name] if response[name] }
     render body: response.body, status: response.code.to_i
-  rescue Net::OpenTimeout, Net::ReadTimeout, SocketError, SystemCallError, OpenSSL::SSL::SSLError
+  rescue Net::OpenTimeout, Net::ReadTimeout, Net::WriteTimeout, EOFError, Net::ProtocolError, Net::HTTPBadResponse, SocketError, SystemCallError, OpenSSL::SSL::SSLError
     head :bad_gateway
   end
 
@@ -38,7 +38,7 @@ class IngestController < ActionController::API
 
   private
     def upstream_request(uri)
-      klass = { "GET" => Net::HTTP::Get, "POST" => Net::HTTP::Post, "OPTIONS" => Net::HTTP::Options }.fetch(request.method)
+      klass = { "GET" => Net::HTTP::Get, "HEAD" => Net::HTTP::Head, "POST" => Net::HTTP::Post, "OPTIONS" => Net::HTTP::Options }.fetch(request.method)
       klass.new(uri).tap do |upstream|
         FORWARDED_HEADERS.each { |name| upstream[name] = request.headers[name] if request.headers[name] }
         # So PostHog places people by where they are, not where this server is.

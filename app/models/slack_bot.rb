@@ -55,10 +55,10 @@ module SlackBot
     response = Http.run(POST_MESSAGE, request, open_timeout: 5, read_timeout: 10)
     return { "ok" => false, "error" => "ratelimited" } if response.code == "429"
 
-    JSON.parse(response.body)
+    JSON.parse(response.body.to_s)
   rescue JSON::ParserError
     { "ok" => false, "error" => "http_#{response.code}" }
-  rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError => error
+  rescue Timeout::Error, EOFError, Net::ProtocolError, Net::HTTPBadResponse, SocketError, SystemCallError, OpenSSL::SSL::SSLError => error
     raise Failed, error.class.name
   end
 end

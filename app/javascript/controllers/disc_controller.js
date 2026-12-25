@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { prefersReducedMotion } from "editor/reduced_motion"
 
 // The corner player's CD (onboarding/_player.html.erb). Its rim is a circle, which is the 1:1 Lissajous figure
 // (x = sin(t + π/2), y = sin t). While music plays it morphs, point by point as manim's Transform does, through the
@@ -28,7 +29,7 @@ export default class extends Controller {
   static targets = ["curve", "comet", "caption"]
 
   connect() {
-    this.still = matchMedia("(prefers-reduced-motion: reduce)").matches
+    this.still = prefersReducedMotion()
     this.disc = curve(DISC)
     this.shapes = INTERVALS.map(curve)
     this.shown = this.disc

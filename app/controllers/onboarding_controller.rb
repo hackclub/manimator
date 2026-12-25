@@ -25,14 +25,7 @@ class OnboardingController < ApplicationController
 
   private
     # The proof questions with their problem scenes (config/demos/<slug>.yml), for the story's idea step.
-    def proof_questions
-      YAML.load_file(Rails.root.join("config/demo_questions.yml")).filter_map do |q|
-        path = Rails.root.join("config/demos", "#{q["slug"]}.yml")
-        next unless path.exist?
-        problem = YAML.load_file(path)["problem"]
-        { slug: q["slug"], area: q["area"], title: q["slug"].tr("-", " ").capitalize, question: q["question"], code: problem["code"], name: "#{problem["id"].underscore.camelize}Scene" }
-      end
-    end
+    def proof_questions = Proof.proof_questions
 
     def follow_back(token)
       if (visit = OnboardingVisit.find_by(followup_token: token.to_s))

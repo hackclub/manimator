@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/inspector_band.js, app/javascript/editor/reel.js, app/javascript/editor/frames.js -->
+<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/inspector_band.js, app/javascript/editor/playback.js, app/javascript/editor/scrub.js, app/javascript/editor/pan.js, app/javascript/editor/recorder.js, app/javascript/editor/timeline_ops.js, app/javascript/editor/frames.js -->
 # The timeline
 
 The timeline is the bottom third of the **code** view — the band under the preview where the

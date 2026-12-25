@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/editor/inspector_band.js, app/javascript/editor/pan.js, app/javascript/controllers/editor_controller.js, app/javascript/editor/args.js, app/javascript/editor/python_string.js, app/javascript/editor/parts.js -->
+<!-- sources: app/javascript/editor/inspector_band.js, app/javascript/editor/picking.js, app/javascript/editor/axis_reveal.js, app/javascript/editor/segswitch.js, app/javascript/editor/pan.js, app/javascript/controllers/editor_controller.js, app/javascript/editor/args.js, app/javascript/editor/args_parse.js, app/javascript/editor/python_string.js, app/javascript/editor/parts.js -->
 # The inspector
 
 The **inspector** is where everything in [the timeline](../timeline/README.md) is edited: a light band, a row

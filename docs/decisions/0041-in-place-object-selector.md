@@ -42,4 +42,4 @@ through several revisions.
 ## Evidence
 
 - Commits `0151adb` (in-place row creation & type-selector choreography), `3d7dc9f` (collapsedSize = pill height; edit-flow re-park)
-- `app/javascript/controllers/editor_controller.js` (`openCategorySelector`/`openTypeSelector`/`chooseType`/`commitNewType`); `app/javascript/editor/code_editor.js` (`madeAt(...).base` source range)
+- `app/javascript/editor/picking.js` (`TimelinePicker`: `openCategorySelector`/`openTypeSelector`/`chooseType`/`commitNewType`/`openTypeChooser`/`openAnimChooser`/`openAnimAdder`); `app/javascript/editor/axis_reveal.js` (`AxisReveal`); `app/javascript/editor/code_ast.js` (`madeAt(...).base` source range)
