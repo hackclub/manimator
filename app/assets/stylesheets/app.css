@@ -1399,6 +1399,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   .tl__body { padding-right: 14px; }
   .tl__frame { --names: 96px; }
   .tl__names { padding-left: 18px; padding-right: 4px; }
+  .tl__newrow-name { margin: 0 -4px 0 -18px; padding-left: 18px; }
   .tl__track { touch-action: pan-x pan-y; }
   /* (the category selector up: the rows go only as far as keeps it in view, and it's held to them by the editor, so their
      scrolling is too: unlessScrolling) */

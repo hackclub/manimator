@@ -790,27 +790,38 @@ const seconds = f => (Number.isInteger(f) ? String(f) : f.toFixed(1)) + "s"
 // Changes an element's content (apply), easing its height from what it was to what it now is rather than jumping;
 // fade fades the new content in. With no apply it shrinks to nothing and fades out (then done). from: a height to
 // start from (0, for one appearing).
-function smoothHeight(node, apply, { from = null, fade = false, done = null } = {}) {
+function smoothHeight(node, apply, { from = null, fade = false, done = null, hold = false } = {}) {
+  if (!node) return done?.()
   const calm = still()
   const start = from ?? node.getBoundingClientRect().height
   node.getAnimations().forEach(a => a.cancel())
   if (apply) apply()
-  if (calm) return done?.()
+  if (calm) {
+    if (hold && !apply) Object.assign(node.style, { height: "0px", marginBottom: "-4px", paddingTop: "0px", paddingBottom: "0px", overflow: "hidden", opacity: "0" })
+    return done?.()
+  }
   const end = apply ? node.getBoundingClientRect().height : 0
   const frames = [{ height: `${start}px` }, { height: `${end}px` }]
   if (fade || !apply) {
     frames[0].opacity = apply ? 0 : 1
     frames[1].opacity = apply ? 1 : 0
   }
-  // To or from nothing: its padding too, or it would stop at that (border-box) and pop
+  // To or from nothing: its padding and the 4px flex gap too, or it would stop at that and pop on removal
   const cs = getComputedStyle(node), pad = { paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom }
-  if (start === 0) Object.assign(frames[0], { paddingTop: "0px", paddingBottom: "0px" }, frames[0]) && Object.assign(frames[1], pad)
-  if (end === 0) Object.assign(frames[0], pad) && Object.assign(frames[1], { paddingTop: "0px", paddingBottom: "0px" })
+  const mb = cs.marginBottom || "0px"
+  if (start === 0) {
+    Object.assign(frames[0], { paddingTop: "0px", paddingBottom: "0px", marginBottom: "-4px" })
+    Object.assign(frames[1], { ...pad, marginBottom: mb })
+  }
+  if (end === 0) {
+    Object.assign(frames[0], { ...pad, marginBottom: mb })
+    Object.assign(frames[1], { paddingTop: "0px", paddingBottom: "0px", marginBottom: "-4px" })
+  }
   if (Math.abs(start - end) < 1 && !fade && apply) return done?.()
   node.style.overflow = "hidden"
-  const anim = node.animate(frames, { duration: 220, easing: "cubic-bezier(.2, .7, .3, 1)" })
-  anim.onfinish = () => { node.style.overflow = ""; done?.() }
-  anim.oncancel = () => { node.style.overflow = "" }
+  const anim = node.animate(frames, { duration: 220, easing: "cubic-bezier(.2, .7, .3, 1)", ...(hold && !apply ? { fill: "forwards" } : {}) })
+  anim.onfinish = () => { if (!hold || apply) node.style.overflow = ""; done?.() }
+  anim.oncancel = () => { if (!hold || apply) node.style.overflow = "" }
 }
 
 // A call's arguments as written, split at its top-level commas (not those inside brackets or strings)
@@ -6089,7 +6100,12 @@ export default class extends Controller {
     }
     // (its row, name and all, its clips, and any play that goes with it)
     const k = (this.laneData ?? []).findIndex(l => l.name === name)
-    this.fadeOut([this.lanesTarget.children[k], this.nameEls?.[k]?.el, ...(this.clipEls ?? []).filter(c => c.lane === name).map(c => c.el)].filter(Boolean))
+    const laneRow = this.lanesTarget.children[k], nameRow = this.nameEls?.[k]?.el
+    this.fadeOut((this.clipEls ?? []).filter(c => c.lane === name).map(c => c.el).filter(Boolean))
+    if (laneRow) laneRow.style.pointerEvents = "none"
+    if (nameRow) nameRow.style.pointerEvents = "none"
+    smoothHeight(laneRow, null, { hold: true })
+    smoothHeight(nameRow, null, { hold: true })
     for (const c of changes) {
       const from = doc.lineAt(c.from).number, to = doc.lineAt(Math.max(c.from, c.to - 1)).number
       if (c.to > c.from && (this.playEls ?? []).some(p => p.line >= from && p.line <= to)) this.fadeOut([], [from, to])
