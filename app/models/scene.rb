@@ -46,7 +46,6 @@ class Scene < ApplicationRecord
 
   scope :recent, -> { order(edited_at: :desc) }
   scope :making, -> { where(shipped_at: nil) }
-  scope :approved, -> { where.not(approved_at: nil) }
 
   class NotShippable < StandardError; end
 
@@ -101,6 +100,7 @@ class Scene < ApplicationRecord
     blocker = ship_blocker || video_problem(video) || version_problem(made_from)
     raise NotShippable, blocker if blocker
     blob = store(video)
+    attached = false
 
     with_lock do
       total = seconds
@@ -108,9 +108,10 @@ class Scene < ApplicationRecord
       raise NotShippable, blocker if blocker
       self.video.attach(blob)
       update!(shipped_at: Time.current, shipped_seconds: total, ship_note: note.to_s.strip.first(MAX_NOTE))
+      attached = true
     end
   rescue StandardError
-    blob&.purge_later # (keeps one that did get attached)
+    blob&.purge_later unless attached
     raise
   end
 
@@ -144,13 +145,15 @@ class Scene < ApplicationRecord
       errors.add(:frame, "isn't a JPEG")
     end
 
-    # The MP4, in storage. NotShippable if it can't be kept just now, with nothing left behind.
+    # The MP4, in storage (single-pass checksum + upload without re-unfurling). NotShippable if it can't be kept just now.
     def store(video)
       file = video.tempfile
+      file.rewind
       blob = ActiveStorage::Blob.create_before_direct_upload!(filename: video.original_filename, byte_size: video.size,
         checksum: Digest::MD5.file(file.path).base64digest, content_type: "video/mp4")
-      blob.upload(file)
-      blob.tap(&:save!)
+      blob.upload_without_unfurling(file)
+      blob.save!
+      blob
     rescue StandardError => error
       Rails.error.report(error, context: { scene_id: id })
       blob&.purge_later
@@ -168,9 +171,11 @@ class Scene < ApplicationRecord
       "It changed while its video was being made. Reload the page, then ship it again." if version != made_from
     end
 
-    # Shipped is final: the code, and so the video, stay as they were shipped.
+    # Shipped is final: code, frame, style, note, and ship timestamps stay as they were shipped.
     def stays_as_shipped
-      errors.add(:base, "is shipped, so it can't change") if code_changed? || frame_changed? || shipped_at_changed? || shipped_seconds_changed?
+      if code_changed? || frame_changed? || style_id_changed? || ship_note_changed? || shipped_at_changed? || shipped_seconds_changed?
+        errors.add(:base, "is shipped, so it can't change")
+      end
     end
 
     # A scene can only wear one of its owner's styles, not someone else's.

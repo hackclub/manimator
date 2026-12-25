@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/editor/segswitch.js, app/javascript/editor/reel.js, docs/decisions/0047-shared-ui-primitives.md -->
+<!-- sources: app/javascript/editor/segswitch.js, app/javascript/editor/reel.js, app/javascript/editor/axis_reveal.js, app/javascript/editor/reduced_motion.js, app/javascript/editor/el.js, docs/decisions/0047-shared-ui-primitives.md -->
 # Reusable components
 
 The custom UI primitives Manimator shares across surfaces — and the ones it *should* share but hasn't extracted yet. This section is for the components complex or unusual enough that a file-top comment can't carry the whole story: the choreography, the cross-file coupling, the millisecond handoffs. Simpler shared helpers stay documented at the top of their own file.

@@ -17,9 +17,11 @@ reviewer and prize accounting must see exactly what was shipped, not a later edi
 `NotShippable` exception** unless the scene has `MIN_SHIP_SECONDS` (= `Pledge::MIN_HOURS_TO_SHIP`
 = **3 h**) and a valid MP4 (`video/mp4`, ≤ 500 MB). On success it attaches the MP4, stamps
 `shipped_at`, and **freezes `shipped_seconds`** so time stops accruing. A `stays_as_shipped`
-validation then makes the record **permanently immutable**: once shipped, any change to code,
-frame, `shipped_at`, or `shipped_seconds` is rejected. `ShipsController` maps `NotShippable` to
-422.
+validation then makes the record **permanently immutable**: once shipped, any change to `code`,
+`frame`, `style_id`, `ship_note`, `shipped_at`, or `shipped_seconds` is rejected. Any `Style`
+used by a shipped scene is locked (`Style#locked_by_ship?`): `before_destroy :prevent_destroy_if_shipped, prepend: true`
+and an update validation reject edits/deletes, `StylesController` returns `403`, and the Style tab marks it read-only
+("Used by a shipped video — your changes save as a new style."). `ShipsController` maps `NotShippable` to 422.
 
 ## Alternatives considered
 

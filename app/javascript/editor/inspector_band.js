@@ -17,7 +17,13 @@ export const SLIDE_MS = 560 // across, over its row: a deliberate, unhurried swe
 export const SLIDE_EASE = "cubic-bezier(.4, 0, .2, 1)"
 export const SWAP_MS = 640 // sliding horizontally between two inspectors on the same visual row
 const FADE_SWAP_MS = 360
-const UNDER_MS = 300 // out from under a row (app.css .tl__row--under: the rows make room in the same time)
+const readCssMs = (prop, fallback) => {
+  const v = typeof getComputedStyle === "function" && typeof document !== "undefined"
+    ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue(prop))
+    : NaN
+  return Number.isFinite(v) && v > 0 ? v : fallback
+}
+const UNDER_MS = readCssMs("--ed-under-ms", 300) // out from under a row (app.css :root --ed-under-ms)
 const UNDER_EASE = "cubic-bezier(.3, .7, .2, 1)"
 const HAND_OVER_MS = 150 // closed by something else opening: it waits this long for it, rather than leaving and coming back
 const GAP = 4 // between rows (app.css .tl__lanes)
@@ -366,11 +372,11 @@ export class InspectorBand {
       if (b.el.inside) {
         const past = b.el.offsetWidth - b.el.parentElement.scrollLeft
         out = b.el.animate(plan.frames.map(f => ({ clipPath: `inset(0 ${px(Math.max(0, past - f.edge))} 0 0 round 0 ${cap}px ${cap}px 0)`, offset: f.offset })), time)
-        if (plan.catchX > 0) b.menu.leaving = b.menu.animate(plan.frames.map(f => ({ transform: `translateX(${px(f.menuWorldDx)})`, offset: f.offset })), time)
+        if (plan.catchX > 0) b.menu.animate(plan.frames.map(f => ({ transform: `translateX(${px(f.menuWorldDx)})`, offset: f.offset })), time)
       } else {
         if (plan.startRight > hostW + cap) b.el.style.width = `${Math.ceil(plan.startRight)}px`
         out = b.el.animate(plan.frames.map(f => ({ transform: `translateX(${px(f.bandDx)})`, offset: f.offset })), time)
-        if (plan.uCatch > 0) b.menu.leaving = b.menu.animate(plan.frames.map(f => ({ transform: `translateX(${px(f.menuLocalDx)})`, offset: f.offset })), time)
+        if (plan.uCatch > 0) b.menu.animate(plan.frames.map(f => ({ transform: `translateX(${px(f.menuLocalDx)})`, offset: f.offset })), time)
       }
     } else {
       const time = { ...this.timing(b.anchor), fill: "forwards" }
@@ -421,10 +427,11 @@ export class InspectorBand {
   place() {
     for (const b of [this.now, ...this.leaving]) {
       if (!b) continue
-      this.put(b.el, b.anchor)
+      const isNow = b === this.now
+      if (isNow) this.put(b.el, b.anchor)
       const r = this.rect(b.anchor)
       const height = b.el.offsetHeight
-      if (b === this.now) this.slot(b.anchor, height)
+      if (isNow) this.slot(b.anchor, height)
       if (!r) continue // (its row's gone, taken out: it stays where it was, till it's closed)
       const { inside } = b.el
       const at = inside ? { top: b.anchor.at === "under" ? r.within.bottom + GAP - (b.leavingUnder ? height : 0) : r.within.top } : bandPlace(b.anchor, { ...r, height })
@@ -433,8 +440,8 @@ export class InspectorBand {
       if (b.el.style.top !== top) b.el.style.top = top
       if (b.clip !== clip) b.el.style.clipPath = b.clip = clip
       if (b.left !== left) b.el.style.setProperty("--ins-left", b.left = left)
-      if (this.host && this.hostLeft !== left) this.host.style.setProperty("--ins-left", this.hostLeft = left)
-      if (b !== this.now) continue
+      if (isNow && this.host && this.hostLeft !== left) this.host.style.setProperty("--ins-left", this.hostLeft = left)
+      if (!isNow) continue
       // (never further back than the timeline can be scrolled to bring: its start is always there to go back to)
       b.shift = Math.max(b.shift, Math.min(0, b.origin ?? 0) - r.scrolled)
       // (in among them, the scroll takes it along by itself: this comes out the same, and changes only when it isn't to go)

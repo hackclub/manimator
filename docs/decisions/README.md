@@ -84,6 +84,9 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0051](0051-frame-clock-easing-and-recorder.md) — Frame-clock easing + a pointer-event recorder · accepted
 - [0070](0070-inspector-in-the-row.md) — The inspector is a light band in the timeline's rows, on what it's about · accepted
 - [0079](0079-zoom-and-fold-on-the-timeline.md) — The zoom and the fold are on the timeline, before 0s, and scroll with it · accepted
+- [0080](0080-optimistic-framestore-splicing.md) — Splice an optimistic empty play into FrameStore before the re-bake lands · accepted
+- [0081](0081-codemirror-undo-timeline-selection.md) — Mirror timeline selection into CodeMirror undo/redo via invertedEffects · accepted
+- [0082](0082-code-row-folding-disabled.md) — Keep automatic code-row folding disabled (`CODE_FOLDS = false`) · accepted
 - [0084](0084-semantic-timeline-colors.md) — Color timeline clips and gutter pips by semantic lifecycle role · accepted
 
 ## Product domain lifecycles
@@ -114,3 +117,4 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 ## Developer tooling
 - [0068](0068-dev-onboarding-step-control.md) — Dev-only ⋯ step/skip control for the onboarding story · accepted
 - [0069](0069-kb-viewer-file-inbox.md) — Dev-only /kb docs viewer with a file-inbox for comments · accepted
+- [0073](0073-node-tests-for-pure-modules.md) — Test pure browser modules directly on Node via importmap loader · accepted

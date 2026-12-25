@@ -11,7 +11,7 @@ The editor has three modal surfaces that all do the same thing: dim the page, ho
 | Ship | `editor_controller.js` | `openShip` | `closeShip` |
 | Sound | `sound_options_controller.js` | `open` | `close` |
 
-They share the `.ship` look, but not everything around it: only Sound closes on a backdrop click (`pressed` / `closeOutside`), and none has an enter/leave transition yet. This is the same family as the [docked menu](docked-menu.md), minus the anchor: a dialog is centred on the viewport, a menu docks to an element.
+They share the `.ship` look — including CSS `@starting-style` open/backdrop fade-and-scale transitions (disabled under `prefers-reduced-motion: reduce`) — though only Sound closes on a backdrop click (`pressed` / `closeOutside`). This is the same family as the [docked menu](docked-menu.md), minus the anchor: a dialog is centred on the viewport, a menu docks to an element.
 
 ## The plan (decided: low-risk extract first)
 

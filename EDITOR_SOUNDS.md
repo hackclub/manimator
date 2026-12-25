@@ -138,6 +138,16 @@ The pitches here are the ones each sound started with. Where [Musical, like the 
 | It booked | `chime([2,4,7])` (soft) | A date, three bells. |
 | Closing the card (×, Esc, the shade) | quiet `bell(0)` (whisper) | Keep going is a `.btn-sm`, which already sounds itself. |
 
+### Style tab (`style_controller.js`)
+
+| Interaction | Sound (level) | Why |
+|---|---|---|
+| Switching source ("Your video" \| "Feature demo") | `tick(0 \| 2)` (whisper) | Matches the editor's `play \| wait` switch. |
+| Clicking a style card | `tick(2)` (whisper; 90ms gap) | Gentle confirmation on apply. |
+| Opening the custom-style editor | `arrive()` (soft) | Drawer slides in. |
+| Backing out of the editor | `press()` (whisper) | Dismissal. |
+| Saving as new style / creating a new style | `chime([2,4,7])` (notable) | New style persisted. |
+
 ## Deliberately silent
 
 - **Continuous or automatic things:** typing, hovering, scrolling and wheel, zoom, dragging the playhead, timeline redraws, clips growing in, bakes, autosaves, playback looping or reaching the end.

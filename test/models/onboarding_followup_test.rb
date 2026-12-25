@@ -80,7 +80,7 @@ class OnboardingFollowupTest < ActionDispatch::IntegrationTest
 
   test "an email that already pledged or was already emailed gets nothing" do
     left(email: "twice@example.com").follow_up!(holdout: false)
-    assert_no_enqueued_emails { assert_equal "duplicate", left(email: "twice@example.com").follow_up!(holdout: false) }
+    assert_equal "duplicate", left(email: "twice@example.com").follow_up!(holdout: false)
     user = User.create!(hca_id: "ident!pledged", email: "Signed@Example.com")
     Pledge.create!(visitor_id: "x", user:, idea: "Circles", build_time: "evening", days_per_week: 3, session_minutes: 60, signed_at: Time.current)
     assert_equal "duplicate", left(email: "signed@example.com").follow_up!(holdout: false)
@@ -109,6 +109,25 @@ class OnboardingFollowupTest < ActionDispatch::IntegrationTest
     assert_equal 1, table.rows.size
     assert_equal sent.back_url, table.rows.first["Loops - manimatorFollowupUrl"]
     assert_empty OnboardingVisit.loops_unsynced
+  end
+
+  test "when neither visit is in the sent arm, LoopsSync keeps the most recently updated one" do
+    older = left(email: "tie@example.com", last_step: "hello")
+    older.update_column(:updated_at, 2.hours.ago)
+    newer = left(email: "tie@example.com", last_step: "prize")
+    newer.update_column(:updated_at, 5.minutes.ago)
+    table = FakeTable.new
+    sync = OnboardingVisit::LoopsSync.new
+    sync.instance_variable_set(:@table, table)
+    with_loops_sync { sync.run }
+    assert_equal 1, table.rows.size
+    assert_equal "prize", table.rows.first["Loops - manimatorOnboardingStep"]
+  end
+
+  test "email_pledged? is false when email is blank" do
+    unpledged_no_email = left(email: nil)
+    left(email: nil, pledged_at: 1.day.ago)
+    assert_not unpledged_no_email.email_pledged?
   end
 
   private

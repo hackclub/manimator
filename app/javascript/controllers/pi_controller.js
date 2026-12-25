@@ -1,11 +1,11 @@
 import { Controller } from "@hotwired/stimulus"
-import { WAVE, DANCE } from "mascot"
+import { WAVE } from "mascot"
+import { prefersReducedMotion } from "editor/reduced_motion"
 
 const POKE = ["surprised", "tease", "awe", "erm"]
 const LINES = ["Every line here is headed somewhere.", "Hey! That tickles.", "3.14159… where was I?", "I’m irrational, not unreasonable.", "Psst. The yellow button."]
 
-// π, the mascot. The hero variant idles and reacts to the particle field;
-// the end variant waves when the footer scrolls into view and dances when poked.
+// π, the hero mascot: idles and reacts to the particle field.
 export default class extends Controller {
   static targets = ["img", "bubble", "hop"]
   static values = { variant: String, poses: Object }
@@ -20,7 +20,8 @@ export default class extends Controller {
     this.pokes = 0
     Object.values(this.posesValue).forEach(src => { new Image().src = src })
 
-    if (this.isHero) {
+    this.still = prefersReducedMotion()
+    if (!this.still) {
       this.sequence(WAVE, 150, 900)
       const idle = () => {
         if (!this.timer && !this.hotNow) {
@@ -30,13 +31,6 @@ export default class extends Controller {
         this.idleTimer = setTimeout(idle, 6500 + Math.random() * 3500)
       }
       this.idleTimer = setTimeout(idle, 7000)
-    } else {
-      this.observer = new IntersectionObserver(entries => {
-        if (!entries[0].isIntersecting) return
-        this.observer.disconnect()
-        this.sequence(WAVE, 150, 200)
-      }, { threshold: .25 })
-      this.observer.observe(this.element)
     }
     this.render()
   }
@@ -46,10 +40,7 @@ export default class extends Controller {
     clearTimeout(this.idleTimer)
     clearTimeout(this.scatterTimer)
     clearTimeout(this.boomTimer)
-    this.observer?.disconnect()
   }
-
-  get isHero() { return this.variantValue === "hero" }
 
   hot() { this.hotNow = true; this.render() }
   cold() { this.hotNow = false; this.render() }
@@ -85,7 +76,6 @@ export default class extends Controller {
     this.hop()
     this.pokes++
     this.dispatch("poke", { detail: { variant: this.variantValue } })
-    if (!this.isHero) return this.sequence(DANCE, 190)
     this.flash(POKE[this.pokes % 4], 900)
     this.line = (this.line + 1) % LINES.length
     this.render()
@@ -111,6 +101,7 @@ export default class extends Controller {
   setPose(pose) { this.pose = pose; this.render() }
 
   hop() {
+    if (this.still) return
     this.hopTarget.animate([
       { transform: "translateY(0) scale(1,1)" }, { transform: "translateY(0) scale(1.08,.9)", offset: .15 },
       { transform: "translateY(-40px) scale(.96,1.05)", offset: .5 }, { transform: "translateY(0) scale(1.05,.94)", offset: .85 },
@@ -125,7 +116,6 @@ export default class extends Controller {
   }
 
   get bubbleText() {
-    if (!this.isHero) return this.hotNow ? "Go go go!" : "See you in the render queue."
     if (this.alarmNow) return "Uh. You can let go now. Please let go."
     if (this.boomedNow) return "…they always find their way back. Eventually."
     if (this.hotNow) return "Yes! That one."

@@ -21,7 +21,7 @@ Each card carries two controls:
 - The **swatch/name button** (`.style-card__pick` → `pick()`) *uses* that style for the video.
 - The **pencil** (`.style-card__edit` → `editStyle()`) opens the editor for it.
 
-Built-in styles are **read-only templates**. You cannot overwrite or delete them — `StylesController#update` and `#destroy` return `403` for any `built_in?` row. Editing one instead stages a *draft* that you commit with **Save as New Style** (below). Your own styles edit in place. This keeps one user's tweak from corrupting everyone's shared templates ([ADR-0045](/kb/decisions/0045-style-tab-two-pane-auto-apply)).
+Built-in styles and **styles used by a shipped scene** are **read-only templates**. You cannot overwrite or delete them — `StylesController#update` and `#destroy` return `403` for any `built_in?` or `locked_by_ship?` row (`Style#locked_by_ship?` enforces the same lock in the model, and `Scene#stays_as_shipped` seals `style_id` and `ship_note`). Editing one instead stages a *draft* that you commit with **Save as New Style** (below). Your own unlocked styles edit in place. This keeps one user's tweak from corrupting everyone's shared templates ([ADR-0045](/kb/decisions/0045-style-tab-two-pane-auto-apply)) or retroactively altering a shipped video ([ADR-0052](/kb/decisions/0052-ship-gate-and-seal)).
 
 ![The style catalogue: ten built-in templates plus a dashed “New style” card; the in-use style is ringed and checked.](images/selector-grid.png)
 

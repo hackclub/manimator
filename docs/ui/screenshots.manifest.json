@@ -237,7 +237,7 @@
     {
       "surface": "objects",
       "img": "editor/objects/images/gap.png",
-      "caption": "Pointing at a row fades in a \"+\" in the gaps above and below it, centred in the column as an overlay.",
+      "caption": "Pointing at a row fades in a \"+\" in the gaps above and below it, centred in the column above the scrolling clips.",
       "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
       "setup": "In a scene of your own holding docs/ui/inspector-demo.py, once it has baked: rest the pointer on the square row's label without clicking. Crop to the label column.",
       "viewport": "desktop",
@@ -309,7 +309,7 @@
     {
       "surface": "inspector",
       "img": "editor/inspector/images/row.png",
-      "caption": "A row's label pressed: the inspector over the row, with its type, its name, its properties, Delete and Done",
+      "caption": "A row's label pressed: the inspector over the row, with its type, its name, its properties, Done and Delete",
       "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
       "setup": "In a scene of your own holding docs/ui/inspector-demo.py, once it has baked: click the ball row's label. Capture the .app__timeline section.",
       "viewport": "desktop",

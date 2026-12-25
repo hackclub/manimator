@@ -15,6 +15,17 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none !important; use
   --ed-code: 520px;        /* code pane width (wide) */
   --ed-code-narrow: 420px; /* code pane width (≤1240px) */
   --ed-tl: 250px;          /* timeline height */
+  --ed-fold-ms: 180ms;     /* peek fold shrink/grow (code_editor.js FOLD_MS) */
+  --ed-room-ms: 300ms;     /* row room make/close (editor_controller.js ROOM_MS) */
+  --ed-under-ms: 300ms;    /* under-row inspector slide (inspector_band.js UNDER_MS) */
+  --tok-kw: var(--yellow);
+  --tok-str: var(--green);
+  --tok-num: var(--blue);
+  --tok-fn: var(--blue);
+  --tok-class: var(--teal);
+  --tok-self: var(--purple);
+  --tok-comment: var(--ink-faint);
+  --tok-punct: var(--ink-muted);
 }
 
 .app {
@@ -66,8 +77,7 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .app .btn-sm:disabled, .app .btn-xs:disabled { cursor: default; color: var(--ink-muted); border-color: var(--line-strong); }
 
 /* Top bar */
-.app__bar { height: var(--bar); flex: none; display: flex; align-items: center; gap: 16px; padding: 0 20px; border-bottom: 1px solid var(--line); }
-.app__bar { justify-content: space-between; position: relative; }
+.app__bar { position: relative; height: var(--bar); flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 20px; border-bottom: 1px solid var(--line); }
 .app__group { display: flex; align-items: center; gap: inherit; min-width: 0; }
 .app__group--left { flex: 0 1 auto; }
 .app__group--right { flex: none; }
@@ -293,12 +303,16 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__play-icon { display: inline-block; line-height: 1; }
 .tl__time { font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tl__transport { display: flex; align-items: center; gap: 14px; flex: none; }
+/* Shared custom range-slider base for timeline zoom and home scrubber */
+:is(.tl__zoom, .resume__scrub) { -webkit-appearance: none; appearance: none; cursor: pointer; }
+:is(.tl__zoom, .resume__scrub)::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; border: 0; border-radius: 50%; }
+:is(.tl__zoom, .resume__scrub)::-moz-range-thumb { border: 0; border-radius: 50%; }
 /* The timeline's zoom: a hairline track and a small knob */
-.tl__zoom { width: 96px; flex: 0 1 96px; min-width: 48px; height: 14px; margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: ew-resize; }
+.tl__zoom { width: 96px; flex: 0 1 96px; min-width: 48px; height: 14px; margin: 0; background: none; cursor: ew-resize; }
 .tl__zoom::-webkit-slider-runnable-track { height: 2px; border-radius: 1px; background: var(--line-hover); }
 .tl__zoom::-moz-range-track { height: 2px; border-radius: 1px; background: var(--line-hover); }
-.tl__zoom::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 10px; margin-top: -4px; border: 0; border-radius: 50%; background: var(--ink-muted); transition: background .15s, transform .15s; }
-.tl__zoom::-moz-range-thumb { width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--ink-muted); }
+.tl__zoom::-webkit-slider-thumb { width: 10px; height: 10px; margin-top: -4px; background: var(--ink-muted); transition: background .15s, transform .15s; }
+.tl__zoom::-moz-range-thumb { width: 10px; height: 10px; background: var(--ink-muted); }
 .tl__zoom:hover::-webkit-slider-thumb, .tl__zoom:active::-webkit-slider-thumb { background: var(--blue); transform: scale(1.2); }
 .tl__zoom:hover::-moz-range-thumb, .tl__zoom:active::-moz-range-thumb { background: var(--blue); }
 .tl__zoom:focus-visible { outline: none; }
@@ -369,18 +383,16 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 }
 .tl__playblock {
   position: absolute; top: 2px; height: 12px; box-sizing: border-box; min-width: 2px; padding: 0 10px 0 5px; border-radius: 3px;
-  background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .1); overflow: hidden;
-  display: flex; align-items: center; transition: transform .25s cubic-bezier(.2, .7, .3, 1);
+  background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .1); overflow: hidden; cursor: pointer;
+  display: flex; align-items: center; transition: transform .25s cubic-bezier(.2, .7, .3, 1), background-color .15s, border-color .15s;
 }
 .tl__playblock:hover, .tl__playblock--hover { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .22); }
 .tl__playblock--on { background: rgba(255, 255, 255, .1); }
 /* Its bar open: lit as a picked clip is */
 .tl__playblock.tl__playblock--picked { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 18%, transparent); }
-.tl__playblock { cursor: pointer; }
 /* The cursor's line in the code is this play's: lit as its clips are */
 .tl__playblock--cursor { border-color: var(--ink-muted); --ring: 0 0 0 1px color-mix(in srgb, var(--ink) 25%, transparent); box-shadow: var(--ring); }
 .tl__playblock--cursor .tl__playblock-dur { color: var(--ink); }
-.tl__playblock { transition: transform .25s cubic-bezier(.2, .7, .3, 1), background-color .15s, border-color .15s; }
 .tl__playblock--wait { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .05) 0 4px, transparent 4px 8px); border-style: dashed; }
 .tl__playblock-dur { font-size: 10px; line-height: 10px; color: var(--ink-muted); white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
 .tl__playblock-dur[hidden] { display: none; }
@@ -435,16 +447,16 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   box-shadow: 0 0 0 0 rgba(88, 196, 221, 0); opacity: 0; transform: translateX(-50%) scale(.2); transform-origin: 50% 100%;
   transition: transform .14s ease-in, opacity .12s ease-in, background .12s, box-shadow .2s;
 }
-.tl__pip--near::after, .tl__pip:hover::after, .tl__pip:focus-visible::after, .tl__pip--on::after {
+.tl__pip--near::after, .tl__pip:hover::after, .tl__pip:focus-visible::after {
   opacity: 1; transform: translateX(-50%) scale(1);
   transition: transform .32s cubic-bezier(.34, 1.7, .5, 1), opacity .1s ease-out, background .12s, box-shadow .2s;
 }
-.tl__pip--near::before, .tl__pip:hover::before, .tl__pip:focus-visible::before, .tl__pip--on::before {
+.tl__pip--near::before, .tl__pip:hover::before, .tl__pip:focus-visible::before {
   border-top-color: var(--blue); border-left-width: 5px; border-right-width: 5px; transform: translateX(-50%);
   transition: border-top-color .12s, border-width .2s cubic-bezier(.34, 1.7, .5, 1), transform .12s;
 }
-.tl__pip:hover::before, .tl__pip:focus-visible::before, .tl__pip--on::before { border-top-color: #8bd8ea; }
-.tl__pip:hover::after, .tl__pip:focus-visible::after, .tl__pip--on::after {
+.tl__pip:hover::before, .tl__pip:focus-visible::before { border-top-color: #8bd8ea; }
+.tl__pip:hover::after, .tl__pip:focus-visible::after {
   background: #8bd8ea; box-shadow: 0 0 0 3px rgba(88, 196, 221, .25), 0 0 10px rgba(88, 196, 221, .55); transform: translateX(-50%) scale(1.15);
 }
 .tl__pip:active::after { transform: translateX(-50%) scale(.95); transition-duration: .06s; }
@@ -581,7 +593,6 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__menu-words { display: none; margin-right: 6px; font-size: 12px; line-height: 1.3; }
 .tl__menu:not(.tl__menu--warn) .tl__menu-title:not(:has(> :not(.tl__menu-words):not([hidden]))) { display: none; }
 .tl__menu-subject { font-weight: 700; }
-.tl__menu-note { flex: none; font-size: 12px; white-space: nowrap; }
 .tl__menu-head { flex: none; font-size: 11px; font-weight: 600; white-space: nowrap; }
 /* Its pills: dark on the light, as the categories are */
 .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__drawer-btn, .tl__menu-item, .tl__menu-chip, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__name-input), .tl__arg {
@@ -671,24 +682,22 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app .segswitch--tl .segswitch-opt { min-width: 48px; padding: 2px 12px; color: var(--ink-muted); font: 12px/1 var(--mono); }
 .app .segswitch--tl .segswitch-opt:hover { color: #fff; }
 .app .segswitch--tl .segswitch-opt.is-on { color: var(--blue); cursor: default; }
-/* The add menu's choices, each group one switch (editor_controller choiceTo): a long pill, a thumb sliding in it to the one
-   picked. Muted where it starts (default), blue and glowing once picked (on) */
+/* Preview/commit mode for openAddMenu()'s Bring-in switch (editor/segswitch.js { preview: true, allowReselect: true }):
+   muted blue outline while previewing/default, filled glowing thumb once committed. */
+.segswitch--tl.segswitch--preview:not(.is-committed) .segswitch-thumb {
+  background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 40%, transparent);
+}
+.segswitch--tl.segswitch--preview.is-committed .segswitch-thumb {
+  background: color-mix(in srgb, var(--blue) 20%, var(--panel)); box-shadow: inset 0 0 0 1px var(--blue);
+}
+.app .segswitch--tl.segswitch--preview:not(.is-committed) .segswitch-opt.is-on {
+  color: color-mix(in srgb, var(--blue) 65%, var(--ink-muted)); cursor: pointer;
+}
+.app .segswitch--tl.segswitch--preview.is-committed .segswitch-opt.is-on {
+  color: var(--blue); text-shadow: var(--glow); cursor: default;
+}
 .tl__menu-group { flex: none; display: flex; align-items: center; gap: 7px; }
 .tl__menu-items { flex: none; display: flex; align-items: center; gap: 6px; }
-.tl__menu-items.tl__choice { position: relative; isolation: isolate; gap: 0; height: 20px; padding: 2px; box-sizing: border-box; border-radius: 999px; background: var(--pill); box-shadow: var(--pill-line); }
-.tl__choice-thumb {
-  position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: -1; border-radius: 999px; pointer-events: none; opacity: 0;
-  transition: left .28s cubic-bezier(.3, .8, .3, 1), top .28s cubic-bezier(.3, .8, .3, 1), width .28s cubic-bezier(.3, .8, .3, 1),
-    height .28s cubic-bezier(.3, .8, .3, 1), opacity .2s, background-color .25s, box-shadow .25s;
-}
-.tl__choice--set > .tl__choice-thumb { opacity: 1; }
-.tl__choice--default > .tl__choice-thumb { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 40%, transparent); }
-.tl__choice--on > .tl__choice-thumb { background: color-mix(in srgb, var(--blue) 20%, var(--panel)); box-shadow: inset 0 0 0 1px var(--blue); }
-.app .tl__inspector .tl__choice .tl__menu-item { position: relative; height: 16px; padding: 0 11px; background: none; box-shadow: none; }
-.app .tl__inspector .tl__choice .tl__menu-item:focus-visible { box-shadow: inset 0 0 0 2px var(--blue); }
-.app .tl__inspector .tl__choice--default .tl__menu-item[aria-pressed="true"] { color: color-mix(in srgb, var(--blue) 65%, var(--ink-muted)); }
-.app .tl__inspector .tl__choice--on .tl__menu-item[aria-pressed="true"] { color: var(--blue); text-shadow: var(--glow); }
-@media (prefers-reduced-motion: reduce) { .tl__choice-thumb { transition: opacity .2s; } }
 /* A clip being dragged to another play, and the play it would join */
 .clip.clip--moving { z-index: 5; opacity: .85; cursor: grabbing; box-shadow: 0 4px 14px rgb(0 0 0 / .45); transition: none; }
 /* …or, dropped on a wait or past the end, a new play just after it: a bright bar at its right edge */
@@ -741,8 +750,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* On a touch screen: the same row, each thing in it taking a finger over the row's whole height, and its fields' text big
    enough that iOS doesn't zoom the page in on them */
 @media (pointer: coarse) {
-  .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-chip, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm), .tl__arg-num, .tl__arg-code[tabindex], .segswitch--tl .segswitch-opt { position: relative; }
-  .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-chip, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm)::after,
+  .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-chip, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__drawer-btn), .tl__arg-num, .tl__arg-code[tabindex], .segswitch--tl .segswitch-opt { position: relative; }
+  .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-chip, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__drawer-btn)::after,
   .tl__arg-num::after, .tl__arg-code[tabindex]::after, .segswitch--tl .segswitch-opt::after { content: ""; position: absolute; inset: -5px -2px; }
   .tl__arg-num { display: inline-block; min-width: 24px; box-sizing: border-box; text-align: center; }
   .app .tl__inspector .tl__name-input, .tl__arg .tl__arg-input { font-size: 16px; } /* over .tl__arg-input's own, further down */
@@ -961,10 +970,10 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__lane, .tl__names > .tl__name {
   transition: opacity .16s, visibility .16s, background-color .25s ease, box-shadow .25s ease;
 }
-/* …but for a row making the inspector room, as it opens and closes (editor_controller bandSlot) */
+/* The row making room for the inspector as it opens and closes (editor_controller bandSlot) */
 .tl__lane.tl__row--room, .tl__names > .tl__name.tl__row--room {
   transition: opacity .16s, visibility .16s, background-color .25s ease, box-shadow .25s ease,
-    margin-bottom .3s cubic-bezier(.3, .7, .2, 1);
+    margin-bottom var(--ed-room-ms) cubic-bezier(.3, .7, .2, 1);
 }
 @media (prefers-reduced-motion: reduce) { .tl__lane, .tl__names > .tl__name { transition: opacity .16s, visibility .16s; } }
 /* Part folded (--fold: --o how open, 0 to 1; --s how much it's the strip where a run of folded rows was, 0 to 1;
@@ -1143,9 +1152,9 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .resume__preview { min-width: 0; display: flex; flex-direction: column; gap: 12px; justify-content: center; padding: 18px; border-right: 1px solid var(--line); }
 .resume__thumb { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; background: #000; border: 1px solid var(--line); }
 /* The scrubber: a slim track with a round handle, styled to match the timeline's zoom slider. */
-.resume__scrub { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: 3px; background: var(--line-strong); cursor: pointer; }
-.resume__scrub::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; border-radius: 50%; border: 0; background: var(--yellow); cursor: grab; box-shadow: 0 0 0 4px color-mix(in srgb, var(--yellow) 22%, transparent); }
-.resume__scrub::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; border: 0; background: var(--yellow); cursor: grab; }
+.resume__scrub { width: 100%; height: 4px; border-radius: 3px; background: var(--line-strong); }
+.resume__scrub::-webkit-slider-thumb { width: 16px; height: 16px; background: var(--yellow); cursor: grab; box-shadow: 0 0 0 4px color-mix(in srgb, var(--yellow) 22%, transparent); }
+.resume__scrub::-moz-range-thumb { width: 16px; height: 16px; background: var(--yellow); cursor: grab; }
 .resume__scrub:active::-webkit-slider-thumb { cursor: grabbing; }
 .resume__info { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 20px; }
 .resume__name { font: 600 26px var(--serif); color: var(--ink); line-height: 1.1; word-break: break-word; }
@@ -1197,13 +1206,14 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .home__pip--done { background: var(--yellow); }
 
 /* Syntax colors for read-only snippets, matching the editor */
-.app .tok-kw { color: var(--yellow); }
-.app .tok-str { color: var(--green); }
-.app .tok-num, .app .tok-fn { color: var(--blue); }
-.app .tok-class { color: var(--teal); }
-.app .tok-self { color: var(--purple); font-style: italic; }
-.app .tok-comment { color: var(--ink-faint); font-style: italic; }
-.app .tok-punct { color: var(--ink-muted); }
+.app .tok-kw { color: var(--tok-kw); }
+.app .tok-str { color: var(--tok-str); }
+.app .tok-num { color: var(--tok-num); }
+.app .tok-fn { color: var(--tok-fn); }
+.app .tok-class { color: var(--tok-class); }
+.app .tok-self { color: var(--tok-self); font-style: italic; }
+.app .tok-comment { color: var(--tok-comment); font-style: italic; }
+.app .tok-punct { color: var(--tok-punct); }
 
 /* Line marks in the code */
 .app .cm-value-scrub { background: rgba(88, 196, 221, .22); box-shadow: 0 0 0 1px var(--blue); border-radius: 3px; }
@@ -1214,8 +1224,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app .cm-line-hover { background: rgba(244, 211, 69, .14) !important; }
 /* A peek (code_editor peekFold): the lines between fold away to a thin strip, and grow back after; their line numbers
    with them. 180ms: FOLD_MS. */
-.app .cm-line.cm-peek-shrink, .app .cm-gutterElement.cm-peek-shrink { overflow: hidden; animation: peek-shrink 180ms ease-in forwards; }
-.app .cm-line.cm-peek-grow, .app .cm-gutterElement.cm-peek-grow { overflow: hidden; animation: peek-grow 180ms ease-out; }
+.app .cm-line.cm-peek-shrink, .app .cm-gutterElement.cm-peek-shrink { overflow: hidden; animation: peek-shrink var(--ed-fold-ms) ease-in forwards; }
+.app .cm-line.cm-peek-grow, .app .cm-gutterElement.cm-peek-grow { overflow: hidden; animation: peek-grow var(--ed-fold-ms) ease-out; }
 .app .cm-line.cm-peek-shrink { animation-name: peek-shrink-line; }
 .app .cm-line.cm-peek-grow { animation-name: peek-grow-line; }
 /* (--peek-rest: lines folding into a strip that isn't there yet go to their share of its height, not nothing:
@@ -1423,8 +1433,21 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app__ship[data-status="approved"] { border-color: var(--green); color: var(--green); }
 .app__ship--dev { background: transparent; border: 1px dashed var(--ink-faint); color: var(--ink-faint); font-weight: 400; }
 .app[data-view="home"] .app__ship { display: none; }
-.ship { width: min(460px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line-hover); border-radius: 14px; background: var(--bg-raised); color: var(--ink); }
-.ship::backdrop { background: rgb(0 0 0 / .55); }
+.ship {
+  width: min(460px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line-hover); border-radius: 14px;
+  background: var(--bg-raised); color: var(--ink);
+  opacity: 0; transform: translateY(8px) scale(.97);
+  transition: opacity .18s ease, transform .2s cubic-bezier(.2, .8, .2, 1), overlay .18s allow-discrete, display .18s allow-discrete;
+}
+.ship[open] { opacity: 1; transform: none; }
+@starting-style { .ship[open] { opacity: 0; transform: translateY(8px) scale(.97); } }
+.ship::backdrop {
+  background: rgb(0 0 0 / 0);
+  transition: background-color .18s ease, overlay .18s allow-discrete, display .18s allow-discrete;
+}
+.ship[open]::backdrop { background: rgb(0 0 0 / .55); }
+@starting-style { .ship[open]::backdrop { background: rgb(0 0 0 / 0); } }
+@media (prefers-reduced-motion: reduce) { .ship, .ship::backdrop { transition: none; transform: none; } }
 .ship__form { display: flex; flex-direction: column; gap: 12px; padding: 22px; }
 .ship__title { margin: 0; font-size: 20px; }
 .ship__rule { margin: 0; color: var(--ink-muted); font-size: 14px; line-height: 1.5; }
@@ -1597,9 +1620,6 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app--revealing .app__bar { animation-delay: 300ms; }
 .app--revealing .app__rail { animation-delay: 360ms; }
 .app--revealing .app__main > :nth-child(2) { animation-delay: 420ms; }
-.app--revealing .app__main > :nth-child(3) { animation-delay: 490ms; }
-.app--revealing .app__main > :nth-child(4) { animation-delay: 560ms; }
-.app--revealing .app__main > :nth-child(5) { animation-delay: 630ms; }
 @keyframes pane-rise {
   from { opacity: 0; transform: translateY(22px) scale(.975); filter: blur(8px) saturate(2.2) brightness(1.5); }
   60% { filter: blur(0) saturate(1.3) brightness(1.1); }
@@ -1818,8 +1838,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .style__ph-dot:nth-child(4) { animation-delay: .36s; }
 @keyframes ph-bounce { 0%, 55%, 100% { transform: translateY(0); } 27% { transform: translateY(-13px); } }
 @media (prefers-reduced-motion: reduce) {
-  .style__reel { transition: none; }
-  .style__ph-dot { animation: none; }
+  .style__reel, .style__placeholder, .style-card__edit, .tl__inspector, .tl__catsel, .tl__drawer-portal, .tl__pip::before, .tl__pip::after { transition: none; }
+  .style__ph-dot, .clip--answer { animation: none; }
 }
 /* Scrub bar: its own full-width row, above the controls. */
 .style__timeline { position: relative; height: 5px; border-radius: 2.5px; background: color-mix(in srgb, var(--ink-muted) 50%, var(--panel)); cursor: pointer; }

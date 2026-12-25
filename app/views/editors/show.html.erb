@@ -310,7 +310,7 @@
 
       <%# Style: pick a font and colours (a Style), with a preview you can scrub %>
       <section class="app__screen app__screen--style" style="--idx: 4">
-        <%= render "editors/style", styles: @styles, scene: @scene %>
+        <%= render "editors/style", styles: @styles, scene: @scene, locked_style_ids: @locked_style_ids %>
       </section>
     </div>
   </div>

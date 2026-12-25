@@ -26,8 +26,6 @@ class Activity < ApplicationRecord
   validates :activity_date, presence: true
   validates :seconds, numericality: { greater_than_or_equal_to: 0 }
 
-  scope :for_range, ->(range) { where(activity_date: range) }
-
   def first_day?
     !person_days.where(activity_date: ...activity_date, seconds: 1..).exists?
   end
