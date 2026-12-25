@@ -3131,7 +3131,7 @@ export default class extends Controller {
       // Any direct open — a new row, or clicking a category (including re-opening the edited element's own, its type chosen):
       // grow the pill to width and reveal the list in one motion.
       catPill.style.width = `${W}px`
-      catPill.animate([{ width: `${w0}px` }, { width: `${W}px` }], { duration: Math.round(REVEAL_OPEN_MS * 0.65), easing: DRAWER_EASE_OPEN })
+      catPill.animate([{ width: `${w0}px` }, { width: `${W}px` }], { duration: Math.round(REVEAL_OPEN_MS * 0.45), easing: DRAWER_EASE_OPEN })
       p.reveal.setCollapsed()
       p.reveal.open()
     }
@@ -3404,8 +3404,8 @@ export default class extends Controller {
       const startDx = originCenter - (cRect.left + cRect.width / 2)
       const a = c.animate([
         { transform: `translateX(${startDx}px) scale(.86)`, opacity: 0 },
-        { opacity: 0.15, offset: 0.18 },
-        { opacity: 1, offset: 0.48 },
+        { opacity: 0.15, offset: 0.30 },
+        { opacity: 1, offset: 0.54 },
         { transform: "translateX(0) scale(1)", opacity: 1 },
       ], { id: "fan", duration: REVEAL_OPEN_MS - sibDelay, delay: sibDelay, easing: DRAWER_EASE_OPEN, fill: "both" })
       a.onfinish = () => a.cancel()
@@ -3421,7 +3421,7 @@ export default class extends Controller {
       p.calmTimer = setTimeout(() => { if (this.picking === p) p.openSettled = true }, REVEAL_OPEN_MS)
     }, Math.round(REVEAL_OPEN_MS * CASCADE))
 
-    const fadeEnd = this.fadeMenu(menu, true, { skip: trigger, duration: 95, maxSpan: 12 })
+    const fadeEnd = this.fadeMenu(menu, true, { skip: trigger, duration: 75, maxSpan: 8 })
     setTimeout(() => { if (this.picking === p) menu.style.visibility = "hidden" }, Math.max(fadeEnd, REVEAL_OPEN_MS))
   }
 
@@ -3509,7 +3509,7 @@ export default class extends Controller {
     })
 
     menu.style.visibility = ""
-    this.fadeMenu(menu, false, { fromZero: fresh, skip: trigger, delayOffset: 175, duration: 150, maxSpan: 22 })
+    this.fadeMenu(menu, false, { fromZero: fresh, skip: trigger, delayOffset: 210, duration: 150, maxSpan: 22 })
   }
 
   clearMenuFade(menu) {
@@ -3678,7 +3678,7 @@ export default class extends Controller {
     if (p.drawerTimer) { clearTimeout(p.drawerTimer); p.drawerTimer = null }
     p.calm = p.openSettled = false
     p.typesel = p.typeselBody = p.opts = p.head = p.headRow = p.catEl = p.category = p.hovered = p.catPill = p.pillW0 = p.pillW = p.current = p.drawerUp = p.headH = p.parked = p.fullH = p.reveal = null
-    if (!instant && !still() && p.catsel?.isConnected && p.mode !== "edit" && p.mode !== "edit-anim") {
+    if (!instant && !still() && p.catsel?.isConnected) {
       const prevLeft = parseFloat(p.catsel.style.left) || 0
       this.placePicking()
       const jump = (parseFloat(p.catsel.style.left) || 0) - prevLeft
@@ -6778,14 +6778,16 @@ export default class extends Controller {
         if (to) { e.preventDefault(); to.focus({ preventScroll: true }) }
       } else if (e.key === "Escape") {
         e.preventDefault()
-        sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
-        if (this.menuDrawer && !this.menuDrawer.closing) {
+        if (this.menuDrawer) {
           e.stopPropagation()
+          if (this.menuDrawer.closing) return
+          sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
           const btn = this.menuDrawer.btn
           this.closeMenuDrawer()
           btn?.focus({ preventScroll: true })
           return
         }
+        sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
         close()
         // (unless the close put focus somewhere itself; the bar, fading, may still hold it)
         const now = document.activeElement, back = home()
@@ -10563,8 +10565,10 @@ export default class extends Controller {
     // just clicked keeps focus too: there Space still plays (a key press makes it :focus-visible, so that can't tell).
     const control = e.target.closest?.("button, a[href], summary, [role=button], [role=slider], [role=checkbox]")
     if (e.code === "Space" && control && !control.contains(this.clickFocused)) return
-    if (e.key === "Escape" && this.menuDrawer && !this.menuDrawer.closing) {
+    if (e.key === "Escape" && this.menuDrawer) {
       e.preventDefault()
+      e.stopPropagation()
+      if (this.menuDrawer.closing) return
       sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
       const btn = this.menuDrawer.btn
       this.closeMenuDrawer()
