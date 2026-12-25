@@ -55,6 +55,7 @@ export default class extends Controller {
     this.query.removeEventListener("change", this.onQuery)
     this.dial && this.dial.removeEventListener("click", this.onDial)
     document.removeEventListener("pointerdown", this.onElsewhere, true)
+    this.clearDefer()
     this.restore() // leave the DOM the way it started
     for (const m of this.movables) m.anchor.remove()
   }
@@ -62,19 +63,40 @@ export default class extends Controller {
   // Ship lives in the preview bar — narrow, and not on the home view.
   get inBar() { return this.query.matches && this.element.dataset.view !== "home" }
 
+  clearDefer() {
+    if (this.deferTimer) { clearTimeout(this.deferTimer); this.deferTimer = null }
+    if (this.deferStrip && this.onDeferEnd) this.deferStrip.removeEventListener("transitionend", this.onDeferEnd)
+    this.deferStrip = this.onDeferEnd = null
+  }
+
   relayout() {
+    const prev = this.state
     const narrow = this.query.matches
     const home = this.element.dataset.view === "home"
     const key = `${narrow}|${home}`
-    if (this.state === key) return
+    if (prev === key) return
+    const [prevNarrow, prevHome] = prev ? prev.split("|").map(x => x === "true") : [narrow, home]
     this.state = key
-    if (!this.inBar) this.closeShip()
-    for (const m of this.movables) {
-      const slot = m.dest(narrow, home)
-      const target = slot && this[`${slot}Target`]
-      if (target) target.appendChild(m.node)
-      else m.anchor.after(m.node) // back to its home spot, right after its anchor
+    this.clearDefer()
+    const apply = () => {
+      if (!this.inBar) this.closeShip()
+      for (const m of this.movables) {
+        const slot = m.dest(narrow, home)
+        const target = slot && this[`${slot}Target`]
+        if (target) target.appendChild(m.node)
+        else m.anchor.after(m.node) // back to its home spot, right after its anchor
+      }
     }
+    const strip = this.element.querySelector(".app__strip")
+    if (prev !== null && prevNarrow && narrow && prevHome !== home && strip && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const finish = () => { this.clearDefer(); apply() }
+      this.onDeferEnd = e => { if (e.target === strip && e.propertyName === "transform") finish() }
+      this.deferStrip = strip
+      strip.addEventListener("transitionend", this.onDeferEnd)
+      this.deferTimer = setTimeout(finish, 420)
+      return
+    }
+    apply()
   }
 
   restore() {

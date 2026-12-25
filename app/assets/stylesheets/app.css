@@ -1817,7 +1817,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* The "still rendering" placeholder: the previewed style's Aa + accent dots (like a style card), shown while a bake is
    in flight and faded out to reveal the finished render. On a style change it instead rides in on a transient vertical
    filmstrip (.style__slidereel, built by editor/reel.js slideSwap) alongside the outgoing view. Colours set inline. */
-.style__placeholder, .style__phview { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 10px; }
+.style__placeholder, .style__phview { position: absolute; inset: 0; margin: auto; width: var(--ph-w, 100%); height: var(--ph-h, 100%); display: flex; align-items: center; justify-content: center; border-radius: 10px; }
 .style__placeholder { z-index: 2; background: #000; opacity: 0; pointer-events: none; transition: opacity .35s ease; }
 .style__placeholder.is-shown { opacity: 1; }
 /* The filmstrip for a style change: a transient strip of two frame-sized cells (strip size + the gap between them set
@@ -1846,6 +1846,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .style__playhead { position: absolute; top: -2px; bottom: -2px; width: 4px; border-radius: 2px; background: var(--blue); box-shadow: 0 0 6px color-mix(in srgb, var(--blue) 70%, transparent); pointer-events: none; }
 /* Controls row: play, time, status, and the source switch pushed to the right. */
 .style__transport { display: flex; align-items: center; gap: 12px; }
+@media (max-width: 520px) { .style__transport { flex-wrap: wrap; row-gap: 8px; } }
 .style__status { flex: none; white-space: nowrap; }
 /* Source switch (segswitch --light): preview your own scene, or the feature demo. A light-grey thumb hugs the active
    label (so it grows/shrinks between the two widths) and the selected label darkens to read over it.
