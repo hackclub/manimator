@@ -440,6 +440,7 @@ test("inside under-row band shifts up by height on leave so removing it doesn't 
     band.show(menu, { at: "under", name: "ball" })
     const el = band.el
     assert.equal(el.style.top, "72px") // 68 + 4
+    el._anims.at(-1).finish()
     band.hide(menu)
     assert.equal(el.style.top, "46px") // 72 - 26
     assert.equal(el._anims.at(-1).kf[0].transform, "translateY(100%)")
@@ -582,6 +583,98 @@ test("InspectorBand respects non-zero host left for --ins-left and over slide di
   } finally {
     globalThis.document = prevDoc
     globalThis.innerWidth = prevIW
+  }
+})
+
+test("overLeaveFrames and underSlideFrames preserve live position when interrupted mid-open", () => {
+  const vw = 1000, cap = 13, contentRight = 500
+  const enter = overEnterFrames({ vw, cap, contentRight })
+  const midU = easeSlide(0.4)
+  const leave = overLeaveFrames({ vw, cap, contentRight, fromU: midU })
+  assert.ok(Math.abs(leave.frames[0].edge - enter.startRight * midU) < 0.01)
+  assert.ok(Math.abs(leave.frames[0].bandDx - -(enter.startRight - enter.startRight * midU)) < 0.01)
+  assert.ok(leave.duration < SLIDE_MS)
+  assert.equal(leave.frames.at(-1).edge, 0)
+
+  const uLeave = underSlideFrames({ height: 26, above: 0, below: 0, leave: true, fromU: 0.45 })
+  assert.equal(uLeave[0].transform, "translateY(-14px)") // -14.3 rounded by px() at dpr=1
+  assert.equal(uLeave.at(-1).transform, "translateY(-26px)")
+  assert.equal(uLeave.at(-1).opacity, 0)
+})
+
+test("swapInBand keeps exiting menu aligned on inside scroll and separates opacity", () => {
+  const prevDoc = globalThis.document, prevIW = globalThis.innerWidth
+  globalThis.innerWidth = 390
+  const body = { scrollLeft: 100 }
+  const makeNode = (tag, cls = "") => {
+    const anims = []
+    return {
+      tagName: tag.toUpperCase(),
+      className: cls,
+      children: [],
+      parentElement: null,
+      inert: false,
+      offsetHeight: 26,
+      offsetWidth: 390,
+      style: { setProperty(k, v) { this[k] = v } },
+      append(child) { child.parentElement = this; this.children.push(child) },
+      remove() { this.parentElement = null },
+      getAnimations() { return anims },
+      animate(kf, opts) { const a = { kf, opts, onfinish: null, cancel() {}, finish() { this.onfinish?.() } }; anims.push(a); return a },
+      _anims: anims,
+    }
+  }
+  body.append = child => { child.parentElement = body }
+  globalThis.document = { createElement: tag => makeNode(tag), activeElement: null }
+  try {
+    const band = new InspectorBand({
+      host: makeNode("div", "host"),
+      calm: () => false,
+      inside: () => body,
+      slot() {},
+      rect: () => ({ row: { top: 742, bottom: 768 }, within: { top: 42, bottom: 68 }, view, bar, left: 0, scrolled: body.scrollLeft }),
+    })
+    const m1 = makeNode("div", "m1"), m2 = makeNode("div", "m2")
+    band.show(m1, { at: "under", name: "ball" }, { pos: 10 })
+    band.carry(-40)
+    band.place()
+    band.show(m2, { at: "under", name: "ball" }, { pos: 60 })
+    const oldOut = m1._anims.at(-1), newIn = m2._anims.at(-1)
+    assert.equal(oldOut.kf[1].opacity, 0)
+    assert.equal(oldOut.kf[1].offset, 0.42)
+    assert.equal(newIn.kf[1].opacity, 0)
+    assert.equal(newIn.kf[1].offset, 0.22)
+    assert.equal(newIn.kf[2].opacity, 1)
+    assert.equal(newIn.kf[2].offset, 0.58)
+    body.scrollLeft = 180
+    band.place()
+    assert.equal(m1.style.left, "140px") // old shift (-40) + scrolled (180)
+  } finally {
+    globalThis.document = prevDoc
+    globalThis.innerWidth = prevIW
+  }
+})
+
+test("mid-open leave scales duration and avoids full-open snap", () => {
+  const prevDoc = globalThis.document, prevIW = globalThis.innerWidth, prevPerf = globalThis.performance
+  globalThis.innerWidth = 1000
+  let now = 1000
+  globalThis.performance = { now: () => now }
+  try {
+    withFakeDom(makeBand => {
+      const { host, band, makeMenu } = makeBand()
+      const m = makeMenu("A")
+      band.show(m, { at: "under", name: "a" })
+      now = 1090 // 30% of 300ms
+      band.hide(m)
+      const leaveAnim = host.children[0]._anims.at(-1)
+      assert.ok(leaveAnim.opts.duration < 300)
+      assert.notEqual(leaveAnim.kf[0].transform, "translateY(0px)")
+    })
+  } finally {
+    globalThis.document = prevDoc
+    globalThis.innerWidth = prevIW
+    globalThis.performance = prevPerf
   }
 })
 
