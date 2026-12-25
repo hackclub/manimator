@@ -87,7 +87,7 @@ const FOLD_RAMP_PX = 160 // a row folds over this far, its nearest thing going p
 // What a press does something on: a press anywhere else lets go of what's selected in the timeline (deselectOnPress)
 const PRESSABLE = "button, a[href], input, select, textarea, summary, label, [contenteditable=true], [role=button], " +
   "[role=slider], [role=checkbox], [role=menu], [role=dialog], [role=listbox], [role=option], canvas, video, " +
-  ".clip, .tl__lanes, .tl__strip, .tl__name, .tl__inspector, .tl__catsel, .app__split, .app__error, .tl__ghost, .tl__scroll"
+  ".clip, .tl__lanes, .tl__strip, .tl__name, .tl__inspector, .tl__catsel, .tl__drawer-portal, .app__split, .app__error, .tl__ghost, .tl__scroll"
 // Scrolling the timeline sideways pushes the playhead along (pushBy, pushShare): all of the scroll within PUSH_FULL of
 // the edge it's heading for (a share of the view); paused, none where it was when the scroll began, rising evenly from
 // there; playing, none further than PUSH_PLAYING from that edge. A scroll begins after PUSH_GESTURE_MS without one, or
@@ -1000,9 +1000,8 @@ export default class extends Controller {
   // Named one-shot timers in one map, so disconnect() clears every one by draining it (clearTimers) instead of a
   // hand-kept cascade a newly-added timer can be forgotten from — which is how a timer ends up firing on detached DOM
   // or a terminated worker. after(key, ms, fn) replaces any pending timer under that key; clearTimer cancels one.
-  // These are the one-shots whose whole life is to fire once or be cleared. The rest are still fields of their own,
-  // each cleared by hand in disconnect(): the typing and style debounces, saveTimer (save() clears it), stuckTimer,
-  // unpeekTimer, exportedTimer, the sentinel codeAwayTimer, and the two intervals (auraTimer, musing).
+  // Each cleared by hand in disconnect(): the typing debounce, saveTimer (save() clears it), unpeekTimer, and the two
+  // intervals (auraTimer, musing).
   after(key, ms, fn) {
     this._timers ||= new Map()
     clearTimeout(this._timers.get(key))
@@ -1026,14 +1025,14 @@ export default class extends Controller {
 
   disconnect() {
     this.stopCascade()
-    this.clearTimers() // every one-shot routed through after(): see the note on after()
     this.blockTip?.remove()
-    clearInterval(this.auraTimer); clearInterval(this.musing); clearTimeout(this.codeAwayTimer)
+    clearInterval(this.auraTimer); clearInterval(this.musing)
     if (this.touchElsewhere) document.removeEventListener("pointerdown", this.touchElsewhere, true)
     this.picker?.dispose()
     this.closeAddMenu(true)
     this.closeEditMenu(true)
     this.closeMakeMenu(true)
+    this.clearTimers() // after teardown so no onRestore -> endPreview timer survives disconnect
     this.zoomHeld?.abort()
     this.zoomHeld = null
     this.band?.destroy()
@@ -1174,15 +1173,7 @@ export default class extends Controller {
     if (this.timelineDirty && !this.renaming && !this.gapHeld) {
       this.renderTimeline() // not under a name being typed: it waits
       this.foldKey = null // new rows: folded again to what's in view
-      // A pip by each line of the code with something in the timeline: a play or wait, a clip, a row's thing made there
-      this.timelineLines = new Set([
-        ...(this.store?.sections ?? []).map(s => s.line),
-        ...(this.laneData ?? []).flatMap(l => [l.line, ...l.clips.map(c => c.line)]),
-      ].filter(Boolean))
-      // Each pip coloured as what it's for: a play's first clip (or clip's own kind for self.add()), a wait's
-      // grey, a row's thing made there white (the first of those that fits)
-      const kinds = timelineLineKinds(this.laneData, this.store?.sections)
-      this.editor?.setTimelineLines([...this.timelineLines].map(n => [n, kinds.get(n) ?? null]))
+      this.syncTimelineLines()
       if (this.folding || this.foldEasing) this.foldLanes()
       this.openNewClip()
       this.revealAdded()
@@ -2165,6 +2156,7 @@ export default class extends Controller {
         this.band.now.pos += spliced.len
       }
       this.renderTimeline()
+      this.syncTimelineLines()
       this.openPlayMenu(line, { again: true })
       this.animateNewPlayColumn(spliced.start, spliced.end, spliced.idx)
       clearTimeout(this.debounce)
@@ -2588,14 +2580,26 @@ export default class extends Controller {
   // A press on nothing you can press (the page's bare parts, the timeline's empty space), or in the code on a line
   // with nothing in the timeline (no pip): whatever's selected in the timeline lets go. Its open bar closes, the
   // picked spot goes, and the cursor's line's things aren't lit until the cursor moves on (or one is clicked).
+  syncTimelineLines() {
+    // A pip by each line of the code with something in the timeline: a play or wait, a clip, a row's thing made there
+    this.timelineLines = new Set([
+      ...(this.store?.sections ?? []).map(s => s.line),
+      ...(this.laneData ?? []).flatMap(l => [l.line, ...l.clips.map(c => c.line)]),
+    ].filter(Boolean))
+    // Each pip coloured as what it's for: a play's first clip (or clip's own kind for self.add()), a wait's
+    // grey, a row's thing made there white (the first of those that fits)
+    const kinds = timelineLineKinds(this.laneData, this.store?.sections)
+    this.editor?.setTimelineLines([...this.timelineLines].map(n => [n, kinds.get(n) ?? null]))
+  }
+
   deselectOnPress(e) {
-    if (this.view === "home" || e.button > 0 || this.picking) return // (the category selector has its own way out)
+    if (this.view === "home" || e.button > 0 || this.picking || this.menuDrawer || this.drawerOpenTimer != null) return // (the category selector or drawer has its own way out)
     const t = e.target
     if (!(t instanceof Element)) return
     if (t.closest(".cm-editor")) {
       // (after the code's own handling has put the cursor where the press was)
       if (this.editor?.pipAt?.(e) != null) return // (a pip picks something itself: pipClick)
-      if (t.closest(".cm-content, .cm-gutters")) setTimeout(() => { if (!this.timelineLines?.has(this.cursorLine)) this.deselect() })
+      if (t.closest(".cm-content, .cm-gutters")) this.after("deselectCode", 0, () => { if (!this.timelineLines?.has(this.cursorLine)) this.deselect() })
       return
     }
     if (t.closest(PRESSABLE)) return
@@ -3262,7 +3266,8 @@ export default class extends Controller {
         // Each method in the chain, the object named once: "slides square to (0, 0) and turns it yellow"
         const parts = x.methods.map((m, i) => {
           const entry = CATALOGUE.find(e => e.method === m.name || e.fn?.toLowerCase() === m.name), arg = METHOD_ARG[m.name] ?? m.name
-          const v = { [arg]: m.args.items.find(it => !it.name)?.text ?? null }
+          const it = m.args.items.find(a => a.name === arg) ?? m.args.items.find(a => !a.name)
+          const v = { [arg]: it?.text ?? null }
           return entry ? entry.does(i ? "it" : x.target, v) : `calls ${m.name} on ${i ? "it" : x.target}`
         })
         does = parts.length < 3 ? parts.join(" and ") : `${parts.slice(0, -1).join(", ")}, and ${parts.at(-1)}`
@@ -3328,11 +3333,17 @@ export default class extends Controller {
             const code = entryCode(entry, x.target ?? clip.lane, v)
             const sel = this.captureSelection()
             editor.change({ from: x.from, to: x.to, insert: code }, { isolate: true, historySel: { before: sel, after: sel } })
-            const live = this.clipEls?.find(c => c.lane === clip.lane && c.line === line && c.section === clip.section && c.start === clip.start) ?? clip
-            if (live) {
+            this.timelineSig = null
+            const matches = this.clipEls?.filter(c => c.lane === clip.lane && c.line === line && c.section === clip.section)
+            for (const live of (matches?.length ? matches : [clip])) {
               live.name = entry.fn
+              live.displayName = entry.fn
               if (live.label?.firstChild?.nodeType === 3) live.label.firstChild.data = entry.fn
-              if (live.propsEl) live.propsEl.textContent = ""
+              if (live.propsEl) { live.propsEl.textContent = ""; live.propsEl.hidden = true }
+              if (live.el) {
+                live.el.title = `line ${live.line}: ${entry.fn}`
+                live.el.setAttribute("aria-label", `${entry.fn} ${clip.lane}, line ${live.line}, ${(live.start / (this.store?.fps ?? 30)).toFixed(1)} to ${(live.end / (this.store?.fps ?? 30)).toFixed(1)} seconds`)
+              }
             }
             clearTimeout(this.debounce)
             this.requestRun(editor.code)
@@ -5070,6 +5081,7 @@ export default class extends Controller {
       } else if (e.key === "Escape") {
         e.preventDefault()
         if (this.menuDrawer?.menu === menu || this.drawerOpenTimer != null) {
+          if (this.menuDrawer?.committing) return
           const btn = this.menuDrawer?.btn ?? this.drawerOpenBtn
           sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
           this.closeMenuDrawer()
@@ -5194,6 +5206,9 @@ export default class extends Controller {
   pressedAway(ev, besides, close) {
     if (this.drawerOpenTimer != null && !ev.target.closest?.(".tl__inspector, .tl__drawer-portal")) {
       this.cancelPendingMenuDrawer()
+      ev.stopPropagation()
+      ev.preventDefault()
+      this.picker?.swallowNextClick()
       return
     }
     if (this.picking || this.menuDrawer || ev.target.closest?.(`.tl__inspector, .tl__catsel, .tl__drawer-portal, .tl__gap, .tl__fold, ${besides}`)) return
@@ -5496,16 +5511,16 @@ export default class extends Controller {
     // over the gaps between them leaves it playing
     this.clearTimer("unloop")
     const loop = this.loopRange
-    if (loop) this.after("unloop", 4000, () => {
+    if (loop) this.after("unloop", rerun ? 500 : 0, () => {
       if (this.previewKey != null || this.loopRange !== loop || (this.editMenu && !this.picked)) return // another preview, someone else's loop, or editing a clip
       this.loopRange = null
       this.setPlaying(false)
       this.showSpotMoment()
-    }, rerun ? 500 : 0)
+    })
     // What the preview drew in the timeline, not written after all: its clip fades out now, not when the run of the
     // code without it lands (a second or so later). (Taken, rerun is false: the clip stays, as what was written.)
     if (ran && rerun) this.fadeOut([...this.lanesTarget.querySelectorAll(".clip--pending")])
-    if (ran && rerun && this.editor) this.requestRun(this.editor.code)
+    if (ran && rerun && this.editor && this.bakeSession) this.requestRun(this.editor.code)
   }
 
   // Writes the chosen animation into the code: into the play, or as a new play (or self.add) after the block. The
@@ -6135,7 +6150,7 @@ export default class extends Controller {
     this.clearTimer("laneFollow")
     if (!s?.clips?.length) return
     const names = new Set(s.clips.map(c => c.lane))
-    this.after("laneFollow", 2000, () => {
+    this.after("laneFollow", FOLD_LANES_MS + 40, () => {
       if (this.laneFollowKey !== key) return // (gone on past it)
       const t = performance.now()
       if (t - (this.scrolledAt ?? -Infinity) < SCROLL_SETTLE_MS || t - (this.rowsScrolledAt ?? -Infinity) < ROW_SCROLL_HOLD_MS) return
@@ -6160,7 +6175,7 @@ export default class extends Controller {
         else this.laneTween = null
       }
       tween.raf = requestAnimationFrame(step)
-    }, FOLD_LANES_MS + 40)
+    })
   }
 
   // The new-play pips either side of the playhead's play (or wait) perk up into round + buttons (app.css
@@ -6213,7 +6228,6 @@ export default class extends Controller {
   // pointer leaves: never taken from under someone writing)
   codeIn() {
     this.clearTimer("codeAway")
-    this.codeAwayTimer = null
     this.codeEngaged = true
     this.editor?.stopFollowing?.()
     this.codePane.classList.remove("pane--fading")
@@ -6222,14 +6236,13 @@ export default class extends Controller {
   }
 
   codeOut() {
-    clearTimeout(this.codeAwayTimer)
+    this.clearTimer("codeAway")
     if (!this.codeEngaged || this.pointerInCode || this.codeByTouch) return
     this.codePane.classList.add("pane--fading")
     this.after("codeAway", 3000, () => this.codeLetGo())
   }
 
   codeLetGo() {
-    this.codeAwayTimer = null
     this.codeEngaged = false
     if (this.codePane.contains(document.activeElement)) document.activeElement.blur()
     this.codePane.classList.remove("pane--focus", "pane--fading") // (both at once: neither look showing, nothing to flash)
@@ -8189,7 +8202,7 @@ export default class extends Controller {
       button.dataset.armed = "1"
       button.textContent = "Reset? Click again"
       clearTimeout(button.disarm)
-      button.disarm = setTimeout(() => { button.dataset.armed = ""; button.textContent = label(button) })
+      button.disarm = setTimeout(() => { button.dataset.armed = ""; button.textContent = label(button) }, 4000)
       return
     }
     clearTimeout(button.disarm)
@@ -8228,7 +8241,7 @@ export default class extends Controller {
     if (done) {
       done.dataset.armed = ""
       done.textContent = "Reset ✓"
-      setTimeout(() => { done.textContent = label(done) })
+      setTimeout(() => { done.textContent = label(done) }, 2000)
     }
   }
 
@@ -8721,6 +8734,14 @@ export default class extends Controller {
     // just clicked keeps focus too: there Space still plays (a key press makes it :focus-visible, so that can't tell).
     const control = e.target.closest?.("button, a[href], summary, [role=button], [role=slider], [role=checkbox]")
     if (e.code === "Space" && control && !control.contains(this.clickFocused)) return
+    if (e.key === "Escape" && (this.menuDrawer || this.drawerOpenTimer != null)) {
+      if (this.menuDrawer?.committing) return
+      const btn = this.menuDrawer?.btn ?? this.drawerOpenBtn
+      sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
+      this.closeMenuDrawer()
+      btn?.focus({ preventScroll: true })
+      return
+    }
     if (e.key === "Escape" && this.picking && !this.picking.committing) { // a commit in flight can't be interrupted
       sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
       return this.picking.typesel ? this.closeTypeSelector() : this.closeCategorySelector()

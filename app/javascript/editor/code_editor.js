@@ -6,7 +6,7 @@ import { tags as t } from "@lezer/highlight"
 import { EditorState, Prec, RangeSet, StateEffect, StateField } from "@codemirror/state"
 import { BlockType, Decoration, GutterMarker, gutterLineClass, gutterWidgetClass, keymap, ViewPlugin, WidgetType } from "@codemirror/view"
 import { PART, partsOf } from "editor/parts"
-import { argListOf, partRanges, animationsAt as stateAnimationsAt, madeAt as stateMadeAt, computeRunTimeEdit, historySelEffect, historySelectionExtension } from "editor/code_ast"
+import { partRanges, animationsAt as stateAnimationsAt, madeAt as stateMadeAt, computeRunTimeEdit, historySelEffect, historySelectionExtension } from "editor/code_ast"
 import { detent, historyStep, play as sound } from "editor/sounds"
 import { prefersReducedMotion } from "editor/reduced_motion"
 import { indentWithTab, isolateHistory, redo, redoDepth, undo, undoDepth } from "@codemirror/commands"
@@ -32,7 +32,7 @@ const theme = EditorView.theme({
   ".cm-lineNumbers .cm-gutterElement": { position: "relative", paddingRight: "13px" },
   ".cm-lineNumbers .cm-gutterElement.cm-tl-line::after": {
     content: '""', position: "absolute", right: "4px", top: "calc(0.775em - 2.5px)", width: "5px", height: "5px",
-    borderRadius: "50%", backgroundColor: "color-mix(in srgb, var(--blue) 55%, transparent)", transition: "background-color .15s",
+    borderRadius: "50%", backgroundColor: "color-mix(in srgb, var(--blue) 55%, transparent)", transition: "background-color .15s, transform .15s, box-shadow .15s",
   },
   ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line::after": { backgroundColor: "var(--blue)" },
   // Coloured as what it's for in the timeline is (appear: green, animate: blue, depart: red; wait: grey; where a row's thing is made: white).
@@ -47,9 +47,12 @@ const theme = EditorView.theme({
   ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--depart::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--depart.cm-tl-line--hot::after": { backgroundColor: "var(--red)" },
   ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--muted::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--muted.cm-tl-line--hot::after": { backgroundColor: "var(--ink-muted)" },
   ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--ink::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--ink.cm-tl-line--hot::after": { backgroundColor: "var(--ink)" },
-  ".cm-lineNumbers .cm-gutterElement.cm-tl-line::after ": { transition: "background-color .15s, transform .15s, box-shadow .15s" },
   ".cm-lineNumbers .cm-gutterElement.cm-tl-line--hot": { cursor: "pointer" },
   ".cm-lineNumbers .cm-gutterElement.cm-tl-line--hot::after": { transform: "scale(1.6)", boxShadow: "0 0 0 2px rgba(255, 255, 255, .12)" },
+  "@media (prefers-reduced-motion: reduce)": {
+    ".cm-lineNumbers .cm-gutterElement.cm-tl-line::after": { transition: "none" },
+    ".cm-lineNumbers .cm-gutterElement.cm-tl-line--hot::after": { transform: "none" },
+  },
   ".cm-matchingBracket, &.cm-focused .cm-matchingBracket": { backgroundColor: "rgba(244, 211, 69, .16)", outline: "none" },
   ".cm-foldPlaceholder": { backgroundColor: "var(--line)", border: "none", color: "var(--ink-muted)" },
   // A part's heading (editor/parts.js) as the story's code pane draws it: a row you open, its size beside it.

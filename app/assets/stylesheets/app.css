@@ -643,15 +643,11 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 }
 .app .tl__inspector .tl__drawer-btn { font-weight: 700; }
 .app .tl__inspector .tl__drawer-btn:is(:hover, :focus-visible) { color: #fff; }
-.app .tl__inspector .tl__drawer-btn--open,
-.app .tl__inspector .tl__drawer-btn--open:is(:hover, :focus-visible) {
-  background: transparent; color: transparent; box-shadow: none; text-shadow: none;
-}
 .tl__drawer-portal { position: absolute; z-index: 2; pointer-events: auto; height: 20px; }
 .tl__drawer-portal .tl__typesel-inner .tl__typesel-opt { font-size: 12px; }
 .app .tl__inspector :is(.tl__menu-confirm, .tl__menu-delete) svg { flex: none; display: block; }
 @media (prefers-reduced-motion: reduce) {
-  .tl__frame, .tl__rulerbox, .tl__body, .tl__names, .tl__name::before, .tl__scroll--y, .tl__scroll--x, .tl__menu-delete, .tl__menu-delete-label { transition: none; }
+  .tl__frame, .tl__rulerbox, .tl__body, .tl__names, .tl__name::before, .tl__scroll--y, .tl__scroll--x, .tl__menu-delete, .tl__menu-delete-label, .tl__typesel-opt, .tl__drawer-btn, .tl__menu-chip, .tl__chain-add { transition: none; }
 }
 /* Segmented pill switch (editor/segswitch.js): one thumb slides AND resizes to hug the active option. Shared by the
    editor's play | wait switch (--tl variant, below) and the Style tab's source switch (--light, see .style section).
@@ -746,6 +742,10 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app .tl__inspector .tl__chain-add { justify-content: center; min-width: 22px; padding: 0 6px; color: var(--ink-muted); }
 .app .tl__inspector .tl__chain-add:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--blue) 14%, var(--pill)); color: var(--blue); }
 .app .tl__inspector .tl__chain-add svg { flex: none; display: block; }
+.app .tl__inspector :is(.tl__drawer-btn, .tl__menu-chip, .tl__chain-add).tl__drawer-btn--open,
+.app .tl__inspector :is(.tl__drawer-btn, .tl__menu-chip:not(.tl__menu-chip--fixed), .tl__chain-add).tl__drawer-btn--open:is(:hover, :focus-visible) {
+  background: transparent; color: transparent; box-shadow: none; text-shadow: none;
+}
 .tl__chain-time { margin-left: 6px; }
 .tl__arg-x.tl__menu-chip-x { margin-right: -7px; } /* a written run_time's: takes it out of the code again */
 .tl__arg-name { color: var(--ink-muted); user-select: none; -webkit-user-select: none; }
@@ -958,11 +958,6 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 }
 .tl__typesel-inner .tl__typesel-opt .tl__type-icon { color: inherit; opacity: .85; transition: color .18s ease; }
 .tl__typesel-inner .tl__typesel-opt svg { flex: none; display: block; }
-.tl__typesel-inner .tl__typesel-opt--danger { border-top: 1px solid rgba(255, 255, 255, .08); color: color-mix(in srgb, var(--red) 82%, var(--ink)); }
-.tl__typesel-body:not(.tl__typesel-body--calm) .tl__typesel-inner .tl__typesel-opt--danger:hover,
-.tl__typesel-inner .tl__typesel-opt--danger:focus-visible {
-  background: color-mix(in srgb, var(--red) 24%, var(--panel)); color: #ff8076;
-}
 /* A type lights up blue under the pointer — but NOT while the drawer is "calm" (just opened under a still cursor): the
    :hover highlight is gated on the body not carrying --calm, which JS removes on the first pointer move after the drawer is
    fully open. Keyboard focus (:focus-visible) is always intentional, so it is never gated. */
@@ -972,9 +967,15 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 }
 /* A chosen TYPE: a neutral dark chip with blue, softly-glowing text — the selection look. The transition (on
    .tl__typesel-opt above) carries it smoothly in on select and out on deselect. */
-.tl__typesel-inner .tl__typesel-opt--chosen:not(.tl__typesel-head) {
+.tl__typesel-inner .tl__typesel-opt--chosen:not(.tl__typesel-head):not(.tl__typesel-opt--danger) {
   background: color-mix(in srgb, var(--panel) 92%, var(--ink)); color: var(--blue);
   text-shadow: 0 0 10px rgba(130, 214, 242, .6), 0 0 18px rgba(130, 214, 242, .3);
+}
+.tl__typesel-inner .tl__typesel-opt--danger { border-top: 1px solid rgba(255, 255, 255, .08); color: color-mix(in srgb, var(--red) 82%, var(--ink)); }
+.tl__typesel-body:not(.tl__typesel-body--calm) .tl__typesel-inner .tl__typesel-opt.tl__typesel-opt--danger:not(.tl__typesel-head):hover,
+.tl__typesel-inner .tl__typesel-opt.tl__typesel-opt--danger:not(.tl__typesel-head):focus-visible,
+.tl__typesel-inner .tl__typesel-opt.tl__typesel-opt--danger.tl__typesel-opt--chosen {
+  outline: none; background: color-mix(in srgb, var(--red) 24%, var(--panel)); color: #ff8076; text-shadow: none;
 }
 .tl__typesel-opt--chosen .tl__type-icon,
 .tl__typesel-opt:not(.tl__typesel-head):hover .tl__type-icon,
@@ -1067,9 +1068,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .clip--appear { --c: var(--green); }
 .clip--animate { --c: var(--blue); }
 .clip--depart { --c: var(--red); }
-.clip--muted { --c: var(--ink-muted); }
 .clip__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* cut short to fit (sizeClip) */
-.clip__props { opacity: .68; } /* what's set on it (and a text's words, where it comes in): clipProps */
+.clip__props { color: color-mix(in srgb, var(--c) 30%, color-mix(in srgb, var(--ink-muted) 50%, var(--ink))); } /* what's set on it (and a text's words, where it comes in): clipProps */
 .clip--tiny { min-width: 3px; padding: 0; }
 /* A clip's own length, dragged by its right edge (retimeClip): a grip there. Out, unless its play's run_time sets its
    length whatever its own says (markTimed): then it comes out when the clip's pointed at, or held. */
@@ -1155,6 +1155,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   100% { scale: 1; box-shadow: var(--ring, 0 0 0 0 transparent), 0 0 0 0 transparent; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .clip::before, .tl__playblock::before { transition: none; }
   .clip--on::before, .tl__playblock--on::before { animation: none; }
   .clip--done, .tl__playblock--done, .clip--done::before, .tl__playblock--done::before { animation: none; }
 }

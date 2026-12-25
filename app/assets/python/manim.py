@@ -2505,6 +2505,10 @@ class Animation:
         self.rate_func = rate_func
         self.lag_ratio = lag_ratio
         self.suspend_updating = kwargs.get("suspend_mobject_updating", True)
+        if "introducer" in kwargs:
+            self.introducer = bool(kwargs["introducer"])
+        if "remover" in kwargs:
+            self.remover = bool(kwargs["remover"])
 
     def begin(self):
         self.starting_mobject = self.mobject.copy()
@@ -2864,6 +2868,7 @@ class Wiggle(Animation):
 
 class Circumscribe(Animation):
     introducer = True
+    remover = True
 
     def __init__(self, mobject, color=YELLOW, buff=SMALL_BUFF, run_time=1, **kwargs):
         rect = SurroundingRectangle(mobject, color=color, buff=buff)
@@ -2871,7 +2876,6 @@ class Circumscribe(Animation):
         rect._lane_from = (mobject, "box around")
         super().__init__(rect, run_time=run_time, rate_func=linear, **kwargs)
         self.lane_target = mobject  # on the timeline, a clip on what it circles, not on its box
-        self.remover = True
 
     def interpolate_mobject(self, alpha):
         a, b = max(0, 2 * alpha - 1), min(1, 2 * alpha)
@@ -2881,6 +2885,7 @@ class Circumscribe(Animation):
 class Flash(Animation):
     """Short lines that shoot out from a point (or from a mobject's centre) and vanish."""
     introducer = True
+    remover = True
 
     def __init__(self, point, line_length=0.2, num_lines=12, flash_radius=0.1, line_stroke_width=3, color=YELLOW,
                  time_width=1, run_time=1.0, **kwargs):
@@ -2895,7 +2900,6 @@ class Flash(Animation):
             line._src = lines._src
         self.time_width = time_width
         super().__init__(lines, run_time=run_time, **kwargs)
-        self.remover = True
         if isinstance(point, Mobject):
             self.lane_target = point  # flashing a thing: the clip is on its lane
 
@@ -2963,6 +2967,10 @@ class ShrinkToCenter(Transform):
     def create_target(self):
         return self.mobject.copy().scale(0)
 
+    def clean_up(self, scene):
+        self.interpolate_mobject(0)
+        super().clean_up(scene)
+
 
 class CyclicReplace(Transform):
     """Each moves to where the next one is, the last to where the first was, along an arc."""
@@ -2987,11 +2995,11 @@ class Swap(CyclicReplace):
 class ShowPassingFlash(Animation):
     """A short stretch of the outline that runs along it once, start to end: the shape itself isn't left behind."""
     introducer = True
+    remover = True
 
     def __init__(self, mobject, time_width=0.1, **kwargs):
         self.time_width = time_width
         super().__init__(mobject, **kwargs)
-        self.remover = True
 
     def interpolate_submobject(self, m, s, alpha):
         if len(s.points) == 0:
@@ -3005,6 +3013,7 @@ class ShowPassingFlash(Animation):
 class FocusOn(Animation):
     """A spotlight that closes in on a point (or a mobject's centre), from wider than the frame."""
     introducer = True
+    remover = True
 
     def __init__(self, focus_point, opacity=0.2, color=GREY, run_time=2, **kwargs):
         center = focus_point.get_center() if isinstance(focus_point, Mobject) else _vec(focus_point)
@@ -3012,7 +3021,6 @@ class FocusOn(Animation):
         dot._src = focus_point._src if isinstance(focus_point, Mobject) else _user_line()
         self.opacity = opacity
         super().__init__(dot, run_time=run_time, **kwargs)
-        self.remover = True
         if isinstance(focus_point, Mobject):
             self.lane_target = focus_point
 
@@ -3301,7 +3309,7 @@ class Scene:
             # Name the lane from construct()'s own variables, not a helper's locals (see play())
             name_frame = _construct_frame() or frame
             for m in mobs:
-                self._adds.append({**self._lane_info(m, name_frame), "frame": self._frame_count, "line": frame.f_lineno})
+                self._adds.append({**self._lane_info(m, name_frame), "kind": "appear", "frame": self._frame_count, "line": frame.f_lineno})
         for m in mobs:
             if m in self.mobjects:
                 self.mobjects.remove(m)

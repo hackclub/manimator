@@ -87,8 +87,9 @@ export function parsePlayCall(stmt, sliceDoc) {
     const methods = []
     for (let cur = node; ;) {
       const m = member(cur.firstChild)
-      if (!m || !m.prop) return { ...base, kind: "other" }
-      methods.unshift({ name: m.prop, from: m.object.to, dotFrom: m.dotFrom, to: cur.to, args: argList(cur.getChild("ArgList")) })
+      const aNode = cur.getChild("ArgList")
+      if (!m || !m.prop || !aNode) return { ...base, kind: "other" }
+      methods.unshift({ name: m.prop, from: m.object.to, dotFrom: m.dotFrom, to: cur.to, args: argList(aNode) })
       const obj = m.object
       const om = member(obj)
       if (om?.prop === "animate") return { ...base, kind: "animate", target: text(om.object), methods, animateEnd: obj.to }
@@ -119,7 +120,9 @@ export function parsePlayCall(stmt, sliceDoc) {
     const a = parse(node)
     return [group ? { ...a, group } : a]
   }
-  const play = argList(call.getChild("ArgList"))
+  const playNode = call.getChild("ArgList")
+  if (!playNode) return null
+  const play = argList(playNode)
   const anims = play.items.filter(i => !i.name).flatMap(i => flat(i.node))
   return { anims, groups, play }
 }
@@ -179,8 +182,15 @@ export function methodArgSpecs(method, methodArgMap) {
   return specs
 }
 
+export function chainSigOf(anim, methodArgMap = {}) {
+  return anim?.kind === "animate"
+    ? `${anim.target}|${anim.methods.map(m => `${m.name}:${methodArgSpecs(m, methodArgMap).map(s => `${s.argName}${s.positional ? "p" : "k"}`).join(",")}`).join(".")}`
+    : ""
+}
+
 export function methodArgChange(method, spec, code) {
   if (!method || !spec) return null
+  if (code == null && !spec.clearable) return null
   if (spec.positional) {
     if (code == null) return null
     const it = spec.item ?? method.args.items.find(i => !i.name)

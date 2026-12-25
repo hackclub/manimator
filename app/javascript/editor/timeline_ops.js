@@ -81,8 +81,9 @@ export function animMatch(catalog, a) {
       if (idx >= 0) return { category, entry: items[idx], index: idx }
     }
   } else if (a?.kind === "animate" && a.methods?.length === 1) {
+    const name = a.methods[0].name
     for (const [category, items] of catalog) {
-      const idx = items.findIndex(e => e.method === a.methods[0].name)
+      const idx = items.findIndex(e => e.method === name || (name === "rotate" && e.fn === "Rotate"))
       if (idx >= 0) return { category, entry: items[idx], index: idx }
     }
   }
@@ -110,7 +111,10 @@ export function spliceOptimisticPlay(store, line, insertAt, addedLines, code) {
   const onScreen = idx > 0 ? [...(store.sections[idx - 1].on_end ?? [])] : [...(store.sections[0]?.on_start ?? [])]
   for (const s of store.sections) {
     if (s.line >= line) s.line += addedLines
-    for (const c of s.clips ?? []) if (c.line >= line) c.line += addedLines
+    for (const c of s.clips ?? []) {
+      if (c.line >= line) c.line += addedLines
+      if (c.lane_line >= line) c.lane_line += addedLines
+    }
     if (s.start >= insertAt) {
       s.start += len
       s.end += len
@@ -124,6 +128,7 @@ export function spliceOptimisticPlay(store, line, insertAt, addedLines, code) {
   })
   for (const a of store.adds ?? []) {
     if (a.line >= line) a.line += addedLines
+    if (a.lane_line >= line) a.lane_line += addedLines
     if (a.frame > insertAt || (a.frame === insertAt && a.line >= line)) a.frame += len
   }
   for (const n of store.names ?? []) {

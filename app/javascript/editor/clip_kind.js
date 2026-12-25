@@ -43,6 +43,7 @@ export function clipKind(clipOrLabel) {
   if (clipOrLabel && typeof clipOrLabel === "object") {
     if (VALID_KINDS.has(clipOrLabel.kind)) return clipOrLabel.kind
     if (clipOrLabel.add) return "appear"
+    if (clipOrLabel.animate) return "animate"
     return clipKind(clipOrLabel.label)
   }
   const raw = typeof clipOrLabel === "string" ? clipOrLabel.trim() : ""
