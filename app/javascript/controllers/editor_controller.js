@@ -1640,6 +1640,18 @@ export default class extends Controller {
     const fresh = [] // the clip just added from the timeline's menu, which grows in
     // (the row picked by its name made picked, so nothing eases in again: draw's toggles find it so already)
     const pickedLane = this.pickedLane
+    // Snapshot any active row-room margin transition before replaceChildren wipes the DOM (e.g. a bake landing while an under-row band is opening or leaving)
+    const roomNow = new Map()
+    if (!still()) {
+      const fullRoom = (this.bandHeight ?? 26) + 4
+      for (const node of this.laneNamesTarget.querySelectorAll(":scope > .tl__name")) {
+        const name = node.dataset.editorNameParam
+        if (!name || node.classList.contains("tl__name--fold")) continue
+        const mb = parseFloat(getComputedStyle(node).marginBottom) || 0
+        const wantMb = this.band.anchor?.at === "under" && this.band.anchor.name === name ? fullRoom : 0
+        if (Math.abs(mb - wantMb) > 0.5) roomNow.set(name, mb)
+      }
+    }
     this.laneNamesTarget.replaceChildren(...lanes.map(l => {
       const name = this.nameButton(l)
       this.nameEls.push({ el: name, line: l.line })
@@ -1728,6 +1740,39 @@ export default class extends Controller {
     if (this.band.anchor) this.bandSlot(this.band.anchor, this.bandHeight)
     this.foldKey = null
     if (this.folding || this.foldEasing) this.foldLanes(null, { reapply: true })
+    if (roomNow.size) {
+      const rows = [...this.lanesTarget.children].filter(l => !l.classList.contains("tl__lane--newrow"))
+      const full = Math.max(1, (this.bandHeight ?? 26) + 4)
+      let maxRem = 0
+      for (const [name, fromMb] of roomNow) {
+        const idx = lanes.findIndex(l => l.name === name)
+        if (idx < 0) continue
+        const targetMb = this.band.anchor?.at === "under" && this.band.anchor.name === name ? full : 0
+        if (Math.abs(fromMb - targetMb) <= 0.5) continue
+        const rem = Math.max(40, Math.min(ROOM_MS, Math.round(ROOM_MS * Math.abs(targetMb - fromMb) / full)))
+        maxRem = Math.max(maxRem, rem)
+        for (const node of [this.nameEls[idx]?.el, rows[idx]]) {
+          if (!node || node.classList.contains("tl__lane--fold") || node.classList.contains("tl__name--fold")) continue
+          node.classList.add("tl__row--room")
+          for (const a of node.getAnimations()) if (a.id === "room-resume") a.cancel()
+          node.animate(
+            [{ marginBottom: `${fromMb}px` }, { marginBottom: `${targetMb}px` }],
+            { id: "room-resume", duration: rem, easing: "cubic-bezier(.3, .7, .2, 1)" }
+          )
+        }
+      }
+      if (maxRem > 0) {
+        this.roomMoving = true
+        this.laneNamesTarget.classList.add("tl__names--moving")
+        this.after("bandRoom", maxRem, () => {
+          if (!this.element.isConnected) return
+          for (const x of this.tlFrameTarget.querySelectorAll(".tl__row--room")) x.classList.remove("tl__row--room")
+          this.roomMoving = false
+          this.laneNamesTarget.classList.remove("tl__names--moving")
+          this.placePluses()
+        })
+      }
+    }
     this.band.place()
     this.placePluses()
     for (const c of this.clipEls) this.sizeClip(c, c.end - c.start)
@@ -6629,6 +6674,7 @@ export default class extends Controller {
     this.nameEls?.forEach((n, i) => {
       const under = anchor?.at === "under" && n.el.dataset.editorNameParam === anchor.name
       for (const x of [n.el, rows[i]]) {
+        if (moved && x) for (const a of x.getAnimations()) if (a.id === "room-resume") a.cancel()
         if (moved && !still() && (under || x?.matches(".tl__row--under"))) x?.classList.add("tl__row--room")
         x?.classList.toggle("tl__row--under", under)
       }
