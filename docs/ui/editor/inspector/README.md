@@ -9,7 +9,7 @@ something.
   left over the row ([ADR-0070](/kb/decisions/0070-inspector-in-the-row)).
 - **Element and play inspectors** (`at: "under"` and `at: "top"` — clips, `self.add()`, empty spots, groups, plays, and
   waits) are a **floating, content-sized pill** with a small top pip pointing at the inspected target's midpoint and a
-  subtle 3D parallax shadow driven by its position on screen ([ADR-0085](/kb/decisions/0085-floating-pill-inspector)).
+  subtle 3D parallax shadow driven by its position on screen ([ADR-0086](/kb/decisions/0086-floating-pill-inspector)).
   They hover directly over whatever sits underneath on the timeline without pushing rows down.
 
 ![A row's label pressed: the inspector over the row, with its type, its name, its properties, Done and Delete](images/row.png)
@@ -117,8 +117,9 @@ The selector and drawer are [the objects guide's](../objects/README.md).
 ## Going from one thing to another
 
 Press something else on a **different visual row** (including switching between a row inspector and a clip inspector on
-that same row) and the first inspector finishes its closing animation before the next one opens (`InspectorBand` queues
-the pending open until leaving animations end). Floating pills open and close with a 2D `clip-path` expansion/collapse
+that same row) and the incoming inspector staggers in at **50%** of the outgoing inspector's close animation
+(`SWITCH_CASCADE = 0.5`), while the leaving inspector stays `inert` with `pointer-events: none` until it finishes
+closing. Floating pills open and close with a 2D `clip-path` expansion/collapse
 emanating from the top pip (keeping inner text razor-sharp) and smoothly morph their width (`widthTween`) whenever fields
 enter or leave — such as arming Delete, adding or removing `.animate` links, toggling `play | wait`, clearing an arg, or
 showing a warning. Running child transitions (Delete arming, `menuDrawerButton`) are tracked 1:1 with no double-easing.
@@ -187,7 +188,7 @@ It's the same row, inside the scrolling rows so that it can't trail behind a swi
 ## Related
 
 - [ADR-0070 — The inspector in the timeline's rows](/kb/decisions/0070-inspector-in-the-row)
-- [ADR-0085 — Floating pill inspector for elements and plays](/kb/decisions/0085-floating-pill-inspector)
+- [ADR-0086 — Floating pill inspector for elements and plays](/kb/decisions/0086-floating-pill-inspector)
 - [ADR-0083 — Chained `.animate` methods inline in the inspector](/kb/decisions/0083-chained-animate-inspector)
 - [ADR-0041 — The in-place object selector](/kb/decisions/0041-in-place-object-selector)
 - [ADR-0040 — Direct manipulation rewrites the source](/kb/decisions/0040-direct-manipulation-rewrites-source)

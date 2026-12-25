@@ -82,14 +82,14 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0049](0049-soundtrack-pipeline.md) — Compressed soundtrack + YAML manifest, streamed bed · accepted
 - [0050](0050-section-comment-folding.md) — Section-heading comment convention that drives folding · accepted
 - [0051](0051-frame-clock-easing-and-recorder.md) — Frame-clock easing + a pointer-event recorder · accepted
-- [0070](0070-inspector-in-the-row.md) — The inspector is a light band in the timeline's rows, on what it's about · accepted, amended by [0085](0085-floating-pill-inspector.md)
+- [0070](0070-inspector-in-the-row.md) — The inspector is a light band in the timeline's rows, on what it's about · accepted, amended by [0086](0086-floating-pill-inspector.md)
 - [0079](0079-zoom-and-fold-on-the-timeline.md) — The zoom and the fold are on the timeline, before 0s, and scroll with it · accepted
 - [0080](0080-optimistic-framestore-splicing.md) — Splice an optimistic empty play into FrameStore before the re-bake lands · accepted
 - [0081](0081-codemirror-undo-timeline-selection.md) — Mirror timeline selection into CodeMirror undo/redo via invertedEffects · accepted
 - [0082](0082-code-row-folding-disabled.md) — Keep automatic code-row folding disabled (`CODE_FOLDS = false`) · accepted
 - [0083](0083-chained-animate-inspector.md) — Edit chained `.animate` methods inline as paired steps in the inspector · accepted
 - [0084](0084-semantic-timeline-colors.md) — Color timeline clips and gutter pips by semantic lifecycle role · accepted
-- [0085](0085-floating-pill-inspector.md) — Float element and play inspectors as content-sized pills with a top pip and parallax shadow · accepted (amends [0070](0070-inspector-in-the-row.md))
+- [0086](0086-floating-pill-inspector.md) — Float element and play inspectors as content-sized pills with a top pip and parallax shadow · accepted (amends [0070](0070-inspector-in-the-row.md))
 
 ## Product domain lifecycles
 - [0052](0052-ship-gate-and-seal.md) — Ship gate (3h) that seals the scene immutably · accepted
@@ -120,3 +120,4 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0068](0068-dev-onboarding-step-control.md) — Dev-only ⋯ step/skip control for the onboarding story · accepted
 - [0069](0069-kb-viewer-file-inbox.md) — Dev-only /kb docs viewer with a file-inbox for comments · accepted
 - [0073](0073-node-tests-for-pure-modules.md) — Test pure browser modules directly on Node via importmap loader · accepted
+- [0085](0085-transition-integrity-audit.md) — Verify UI transition smoothness with real-pointer telemetry and before/after clips · accepted

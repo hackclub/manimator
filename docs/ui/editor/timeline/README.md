@@ -42,7 +42,7 @@ each is always beside its row. The ruler row is a second scroller, brought level
 Press something in the timeline and [the inspector](../inspector/README.md) opens on it: a full-width light band over a
 row when its label is pressed ([ADR-0070](/kb/decisions/0070-inspector-in-the-row)), or a **floating, content-sized
 pill** with a top pip and subtle 3D parallax shadow hovering directly beneath a clip, spot, group, or play/wait
-([ADR-0085](/kb/decisions/0085-floating-pill-inspector)). Element and play pills never push rows below down — the timeline
+([ADR-0086](/kb/decisions/0086-floating-pill-inspector)). Element and play pills never push rows below down — the timeline
 layout stays still, pills keep their full natural width and move physically 1:1 with the timeline as you scroll sideways
 (clamped only at `0s` and clipped clear of `.app__rail`), and `.tl__body` keeps `58px` of bottom padding so bottom-row
 pills scroll cleanly above the horizontal scrollbar. `InspectorBand` mounts it outside the markup and tracks its row and
@@ -164,7 +164,7 @@ watches; it changes nothing.
 - [ADR-0038 — frames rendered in Manim coordinates](/kb/decisions/0038-canvas2d-manim-coordinates)
 - [ADR-0040 — direct manipulation rewrites the source](/kb/decisions/0040-direct-manipulation-rewrites-source)
 - [ADR-0070 — the inspector in the timeline's rows](/kb/decisions/0070-inspector-in-the-row)
-- [ADR-0085 — floating pill inspector for elements and plays](/kb/decisions/0085-floating-pill-inspector)
+- [ADR-0086 — floating pill inspector for elements and plays](/kb/decisions/0086-floating-pill-inspector)
 - [ADR-0079 — the zoom and the fold on the timeline](/kb/decisions/0079-zoom-and-fold-on-the-timeline)
 - [ADR-0080 — optimistic `FrameStore` splicing](/kb/decisions/0080-optimistic-framestore-splicing)
 - [ADR-0081 — CodeMirror undo/redo timeline selection](/kb/decisions/0081-codemirror-undo-timeline-selection)

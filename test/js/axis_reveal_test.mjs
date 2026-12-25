@@ -13,10 +13,10 @@ function makeItems(sizes, vert) {
 test("AxisReveal partitions base-near, selected, and base-far across all four directions", () => {
   const sizes = [26, 30, 24, 20] // total 100
   const cases = [
-    { grow: "up", vert: true, axis: "Y", sign: -1, baseAtEnd: true, si: 1, nearExt: 44, farExt: 26, selSize: 30, travel: [100, 44, 70, 70] },
-    { grow: "down", vert: true, axis: "Y", sign: 1, baseAtEnd: false, si: 1, nearExt: 26, farExt: 44, selSize: 30, travel: [70, 26, 100, 100] },
-    { grow: "left", vert: false, axis: "X", sign: -1, baseAtEnd: true, si: 2, nearExt: 20, farExt: 56, selSize: 24, travel: [100, 100, 20, 76] },
-    { grow: "right", vert: false, axis: "X", sign: 1, baseAtEnd: false, si: 2, nearExt: 56, farExt: 20, selSize: 24, travel: [76, 76, 56, 100] },
+    { grow: "up", vert: true, axis: "Y", sign: -1, baseAtEnd: true, si: 1, nearExt: 44, farExt: 26, selSize: 30, travel: [44, 44, 44, 44] },
+    { grow: "down", vert: true, axis: "Y", sign: 1, baseAtEnd: false, si: 1, nearExt: 26, farExt: 44, selSize: 30, travel: [26, 26, 26, 26] },
+    { grow: "left", vert: false, axis: "X", sign: -1, baseAtEnd: true, si: 2, nearExt: 20, farExt: 56, selSize: 24, travel: [20, 20, 20, 20] },
+    { grow: "right", vert: false, axis: "X", sign: 1, baseAtEnd: false, si: 2, nearExt: 56, farExt: 20, selSize: 24, travel: [56, 56, 56, 56] },
   ]
   for (const c of cases) {
     const clip = { style: {} }
@@ -67,4 +67,22 @@ test("AxisReveal setSelected recomputes partition and travel for commit collapse
   assert.deepEqual(r.travel, [50, 50, 50])
   assert.equal(r.clipSizeAt(0), 50)
   assert.equal(r.clipSizeAt(1), 100)
+})
+
+test("AxisReveal emits matching 2-keyframe WAAPI animations for items and clip", () => {
+  const calls = []
+  const animatable = s => ({
+    offsetHeight: s,
+    offsetWidth: 100,
+    style: {},
+    animate(kf, opts) { const a = { kf, opts, onfinish: null, cancel() {} }; calls.push(a); return a },
+  })
+  const clip = animatable(20)
+  const items = [26, 26, 26].map(animatable)
+  const r = new AxisReveal({ clip, items, selected: 2, grow: "up", collapsedSize: 20 })
+  const all = r.open()
+  assert.equal(all.length, 4)
+  for (const a of all) assert.equal(a.kf.length, 2)
+  assert.deepEqual(all[0].kf, [{ transform: "translateY(3px)" }, { transform: "translateY(0px)" }])
+  assert.deepEqual(all[3].kf, [{ height: "20px" }, { height: "78px" }])
 })

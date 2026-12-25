@@ -1,4 +1,4 @@
-# ADR-0085: Float element and play inspectors as content-sized pills with a top pip and parallax shadow
+# ADR-0086: Float element and play inspectors as content-sized pills with a top pip and parallax shadow
 
 - **Status:** accepted (amends [ADR-0070](0070-inspector-in-the-row.md))
 - **Date:** 2026-12-25
@@ -33,8 +33,8 @@ Key details:
 1. **No row pushing (`bandSlot`):** Element and play inspectors never add `.tl__row--under` or `.tl__frame--top` spacing.
    Rows below stay completely still when opening, switching, or closing a pill inspector. To keep bottom-most row pills
    fully visible and clickable above the horizontal scrollbar, `.tl__body` reserves `--tl-pad-b: 58px` (synced with
-   `.tl__body::before`'s negative bottom margin) and `seeBand()` / `keepLaneInView()` reserve `PILL_GAP + PILL_PIP_H +
-   height + 10` beneath the inspected row.
+   `.tl__body::before`'s and `.tl__scroll--y`'s negative bottom margins) and `seeBand()` reserves `PILL_GAP + PILL_PIP_H +
+   height + 6` beneath the inspected row.
 2. **Single light capsule with concentric geometry and top pip (`pillLayout`):**
    - Outer height is `28px` (`PILL_HEIGHT`), forming a concentric `4px` rim (`border-radius: 999px`) around `20px` inner
      chips (`padding: 0 4px`).
@@ -60,6 +60,10 @@ Key details:
    - Same-anchor swaps (`under ↔ under`, `top ↔ top`) slide old/new menus inside `.tl__pill-body` over
      `PILL_SWAP_MS = 380ms` while morphing width (`widthTween`) and gliding `left` from the old target midpoint to the
      new one (`swapTween`).
+   - Cross-anchor switches (`under → under` across different rows, `under ↔ top`, `over → over`, `over ↔ under`,
+     `over ↔ top`) stagger the incoming inspector to open at **50%** of the outgoing inspector's close duration
+     (`SWITCH_CASCADE = 0.5`), keeping leaving bands `inert` with `pointer-events: none` so clicks pass cleanly to the
+     incoming inspector during the overlap.
    - Discrete content changes (adding/removing chained `.animate` steps, `play | wait`, arg `×`, `warnMenu`) ease width
      via a frame-clock `widthTween` (`PILL_MORPH_MS = 260ms`, `easeOutPill` = `cubic-bezier(.22, .61, .36, 1)`).
    - Running CSS/WAAPI child width transitions (such as Delete arming's `grid-template-columns` or `menuDrawerButton`'s
@@ -106,11 +110,12 @@ Key details:
   shadow cleanly above the horizontal scrollbar.
 - All pill math (`isPillAnchor`, `pillEdge`, `pillLayout`, `pillShadow`, `easeOutPill`) lives in pure, Node-tested
   `app/javascript/editor/inspector_band.js` (`test/js/inspector_band_test.mjs`), keeping `editor_controller.js` thin.
+- Related decisions: [ADR-0070](0070-inspector-in-the-row.md), [ADR-0083](0083-chained-animate-inspector.md), [ADR-0084](0084-semantic-timeline-colors.md), [ADR-0085](0085-transition-integrity-audit.md).
 
 ## Evidence
 
 - `app/javascript/editor/inspector_band.js` (`isPillAnchor`, `pillLayout`, `pillShadow`, `easeOutPill`, `bandPlace`, `InspectorBand` pill lifecycle)
-- `app/javascript/controllers/editor_controller.js` (`dockMenu`, `bandRect`, `bandSlot`, `placeBand`, `carryBand`, `showInBand`, `seeBand`, `keepLaneInView`, `warnMenu`, `timelineScrolled`, `openGroupMenu`, `openAddMenu`, `openEditMenu`, `openMakeMenu`, `openPlayMenu`)
+- `app/javascript/controllers/editor_controller.js` (`dockMenu`, `bandRect`, `bandSlot`, `placeBand`, `carryBand`, `showInBand`, `seeBand`, `warnMenu`, `timelineScrolled`, `openGroupMenu`, `openAddMenu`, `openEditMenu`, `openMakeMenu`, `openPlayMenu`)
 - `app/javascript/editor/picking.js` (`buildCatsel`, `armRowScroll`, `placePicking`, `scrollPickingDrawerIntoView`, `collapseChooser`, `backToInspector`, `closeCategorySelector`, `openAnimChooser`, `openAnimAdder`, `menuDrawerButton`)
 - `app/assets/stylesheets/app.css` (`.tl__body --tl-pad-b`, `.tl__inspector--pill`, `.tl__pill-shell`, `.tl__pill-pip`, `.tl__pill-body`, `.tl__catsel--pill`)
 - `test/js/inspector_band_test.mjs`, `script/verify_editor_browser.mjs`

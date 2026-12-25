@@ -42,8 +42,7 @@ clip.
 between labels — above the first, below the last, centred in the column as an overlay
 so **nothing moves** when one brightens. They stay subtly visible at rest and brighten
 when you point at an adjacent name or at the "+" itself (folded runs hide redundant
-gaps so they never stack). When the inspector opens or closes they hide until
-the rows have moved, then are placed again. The "+" is pinned to a fixed
+gaps so they never stack). When rows make room for an `under` inspector they glide smoothly with the gaps (hiding only the slot occupied by the open inspector and gaps around folded strips so strip taps stay unobstructed). The "+" is pinned to a fixed
 pixel offset, not `left: 50%`, so it always stays centred down the column.
 
 Clicking a "+" deselects everything else on the timeline and calls `openCategorySelector(j, gap)`. While the selector is up,

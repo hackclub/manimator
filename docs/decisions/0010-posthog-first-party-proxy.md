@@ -29,8 +29,9 @@ Each analytics call holds a Rails request thread for the upstream round-trip —
 acceptable at current size, a known bottleneck later. Keeps analytics resilient to ad
 blockers. Pairs with the first-party funnel record in [ADR-0063](0063-first-party-funnel-mirror.md).
 
-The route takes a path from anyone, signed in or not, so **the path must never choose the host**: `IngestController.upstream`
-sets it on PostHog's own URL and never resolves it against one.
+The route takes a path from anyone, signed in or not, so **the path must never choose the host**: `IngestController`
+validates each path segment (rejecting traversal or URL-like paths with `404`) and opens connections only to PostHog's
+configured base host.
 
 ## Evidence
 

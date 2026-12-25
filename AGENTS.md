@@ -60,3 +60,14 @@ The `/kb` viewer is commentable (dev only): selecting text leaves a note in
   `.click()`** — verify editor interactions with a real pointer via
   `node script/verify_editor_browser.mjs [http://127.0.0.1:3027]` (or the `?rec=1`
   recorder). See `docs/decisions/0039` and `0051`.
+- **Transition integrity audit (non-blocking — never block other work):** Audits
+  must **never** stall edits, merges, user requests, or other work. Run
+  `bin/transition-audit` on demand or asynchronously in the background without
+  waiting on it, and allow new changes to go in freely while an audit is
+  running (cancelling or letting stale runs finish in the background). When
+  adding a new interactive timeline or inspector transition, still add a
+  scenario to `script/transition_audit/scenarios.mjs` in the same change. See
+  `docs/decisions/0085` and `.agents/skills/transition-audit/SKILL.md` for
+  `record --phase=before|after`, `gallery --open`, and the `<= 6` shard cap
+  (`--shard=k/6`).
+- Pure JS unit tests: `node --import ./test/js/register.mjs --test 'test/js/**/*_test.mjs'`.

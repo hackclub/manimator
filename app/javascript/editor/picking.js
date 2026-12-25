@@ -62,9 +62,9 @@ export class TimelinePicker {
     const same = this.picking?.anchor === anchorEl
     this.closeCategorySelector(true)
     // one interface at a time, and creating a new row deselects everything else
-    this.ctl.closeAddMenu(true)
-    this.ctl.closeEditMenu(true)
-    this.ctl.closeMakeMenu(true)
+    this.ctl.closeAddMenu(false)
+    this.ctl.closeEditMenu(false)
+    this.ctl.closeMakeMenu(false)
     this.ctl.clearPick()
     this.ctl.focusOn(null)
     this.ctl.cursorUnlit = true
@@ -86,6 +86,12 @@ export class TimelinePicker {
 
     this.picking = { mode: "new", at, anchor: anchorEl, nameRow, laneRow, rowEl: nameRow, catsel, cats: catsel._cats, catselW0: catsel.offsetWidth }
     this.startPickingPlacement()
+    const bodyRect = this.ctl.tlBodyTarget.getBoundingClientRect()
+    const rowBottom = Math.max(laneRow.getBoundingClientRect().bottom, laneRow.getBoundingClientRect().top + 26)
+    if (rowBottom > bodyRect.bottom - 16) {
+      this.ctl.tlBodyTarget.scrollTop += Math.ceil(rowBottom - (bodyRect.bottom - 16))
+      this.placePicking()
+    }
     const cats = catsel._cats
     anchorEl.classList.add("tl__gap--open")
     this.ctl.element.classList.add("app--picking")
@@ -106,6 +112,7 @@ export class TimelinePicker {
   // Returns the catsel with its buttons on `._cats`. `order` lets the edit flow put an element's own category first.
   buildCatsel(order = this.deps.INSERTABLE, { pill = false } = {}) {
     const catsel = el("div", pill ? "tl__catsel tl__catsel--pill" : "tl__catsel")
+    catsel._openedAt = performance.now()
     const cats = order.filter(Boolean).map(([category]) => {
       // A div (role=button), not a <button>, because when its drawer opens its type rows (role=menuitem buttons) become
       // descendants of it — and a <button> may not contain interactive descendants. activateCatKey handles Enter/Space.
@@ -118,7 +125,15 @@ export class TimelinePicker {
       const pill = el("span", "tl__pill")
       pill.append(el("span", "tl__category-label", category))
       cat.append(pill)
-      cat.addEventListener("click", e => { e.stopPropagation(); this.openTypeSelector(category, cat) })
+      cat.addEventListener("click", e => {
+        e.stopPropagation()
+        if (e.detail !== 0) {
+          const coarse = matchMedia("(pointer: coarse)").matches
+          const guardMs = coarse ? 240 : this.ctl.stacked ? 180 : 0
+          if (guardMs && performance.now() - catsel._openedAt < guardMs) return
+        }
+        this.openTypeSelector(category, cat)
+      })
       catsel.append(cat)
       return cat
     })
@@ -191,10 +206,10 @@ export class TimelinePicker {
   // types; Escape closes the open drawer first, then the whole thing. (A drawer's own keys are handled on it, and stop here.)
   armCatselKeys(catsel, cats) {
     catsel.addEventListener("keydown", e => {
-      if (this.picking?.committing) return // the commit choreography is playing — ignore keys
+      if (this.picking?.committing && !(this.picking.dismissing && e.key === "Escape")) return // the commit choreography is playing — ignore keys (except a second Escape during dismissal)
       if (e.key === "Escape") {
         e.preventDefault(); e.stopPropagation(); sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
-        return this.picking?.typesel ? this.closeTypeSelector() : this.closeCategorySelector()
+        return this.picking?.typesel && !this.picking.parked ? this.closeTypeSelector() : this.closeCategorySelector()
       }
       const cat = cats.find(c => c === document.activeElement)
       if ((e.key === "Enter" || e.key === " ") && cat) { // the category is a div (role=button): activate it ourselves
@@ -329,10 +344,13 @@ export class TimelinePicker {
   // category selector.
   dismissPicking() {
     const p = this.picking
-    if (!p || p.committing) return
+    if (!p) return
+    if (p.dismissing) return this.backToInspector(p, { instant: true })
+    if (p.committing) return
     if (p.mode === "add-anim") return this.closeCategorySelector()
-    if (p.mode !== "edit" && p.mode !== "edit-anim") return p.typesel ? this.closeTypeSelector() : this.closeCategorySelector()
+    if (p.mode !== "edit" && p.mode !== "edit-anim") return p.typesel && !p.parked ? this.closeTypeSelector() : this.closeCategorySelector()
     if (!p.typesel || p.parked || this.deps.still()) return this.backToInspector(p)
+    p.dismissing = true
     this.beginCommit(p)
     const own = p.catEl === p.originCatEl
     const targetRow = own ? (p.current ?? p.headRow) : p.headRow
@@ -629,7 +647,7 @@ export class TimelinePicker {
       // Any direct open — a new row, or clicking a category (including re-opening the edited element's own, its type chosen):
       // grow the pill to width and reveal the list in one motion.
       catPill.style.width = `${W}px`
-      catPill.animate([{ width: `${w0}px` }, { width: `${W}px` }], { duration: REVEAL_OPEN_MS, easing: DRAWER_EASE_OPEN })
+      catPill.animate([{ width: `${w0}px` }, { width: `${W}px` }], { duration: Math.round(REVEAL_OPEN_MS * 0.45), easing: DRAWER_EASE_OPEN })
       p.reveal.setCollapsed()
       p.reveal.open()
     }
@@ -842,7 +860,7 @@ export class TimelinePicker {
   // Staggered opacity transition for inspector values when trading with or expanding into the category selector:
   // out=true fades right-to-left (far right first, ending on the far left); out=false mirrors it left-to-right.
   // skipType leaves .tl__ins-type out of the fade (the in-place expansion hides and replaces it with the category pill).
-  fadeMenu(menu, out, { fromZero = false, skipType = false, skip = null } = {}) {
+  fadeMenu(menu, out, { fromZero = false, skipType = false, skip = null, duration = 180, maxSpan = 45, delayOffset = 0 } = {}) {
     const items = this.menuFadeItems(menu).filter(n => skip ? n !== skip : (!skipType || !n.classList.contains("tl__ins-type")))
     if (!items.length) return 0
     const mRect = menu.getBoundingClientRect()
@@ -855,8 +873,7 @@ export class TimelinePicker {
     // Compute stagger rank over items actually in the viewport so off-screen pills to the right don't delay visible ones
     const inView = resting.filter(x => x.left < innerWidth && x.right > 0)
     const ordered = (inView.length ? inView : resting)
-    const span = ordered.length > 1 ? Math.min(45, Math.floor(200 / (ordered.length - 1))) : 0
-    const FADE_MS = 180
+    const span = ordered.length > 1 ? Math.min(maxSpan, Math.floor(200 / (ordered.length - 1))) : 0
     let maxDelay = 0
     resting.forEach(({ el, left, right }) => {
       const prev = el.getAnimations().filter(a => a.id === "trade-fade")
@@ -871,11 +888,12 @@ export class TimelinePicker {
         // Left-to-right mirror on return
         delay = idx >= 0 ? idx * span : right <= 0 ? 0 : Math.max(0, ordered.length - 1) * span
       }
+      delay += delayOffset
       maxDelay = Math.max(maxDelay, delay)
-      const a = el.animate([{ opacity: cur }, { opacity: out ? 0 : 1 }], { id: "trade-fade", duration: FADE_MS, delay, easing: "ease", fill: "both" })
+      const a = el.animate([{ opacity: cur }, { opacity: out ? 0 : 1 }], { id: "trade-fade", duration, delay, easing: "ease", fill: "both" })
       if (!out) a.onfinish = () => a.cancel()
     })
-    return FADE_MS + maxDelay
+    return duration + maxDelay
   }
 
   // In-place type expansion: sibling category pills slide out from underneath the clicked type pill (left and right)
@@ -898,13 +916,15 @@ export class TimelinePicker {
     )
     selfAnim.onfinish = () => selfAnim.cancel()
 
+    const sibDelay = 55
     for (const [c, cRect] of siblingRects) {
       const startDx = originCenter - (cRect.left + cRect.width / 2)
       const a = c.animate([
         { transform: `translateX(${startDx}px) scale(.86)`, opacity: 0 },
-        { opacity: 1, offset: 0.25 },
+        { opacity: 0.15, offset: 0.30 },
+        { opacity: 1, offset: 0.54 },
         { transform: "translateX(0) scale(1)", opacity: 1 },
-      ], { id: "fan", duration: REVEAL_OPEN_MS, easing: DRAWER_EASE_OPEN, fill: "both" })
+      ], { id: "fan", duration: REVEAL_OPEN_MS - sibDelay, delay: sibDelay, easing: DRAWER_EASE_OPEN, fill: "both" })
       a.onfinish = () => a.cancel()
     }
 
@@ -918,7 +938,7 @@ export class TimelinePicker {
       p.calmTimer = this.later(() => { if (this.picking === p) p.openSettled = true }, REVEAL_OPEN_MS)
     }, Math.round(REVEAL_OPEN_MS * this.deps.CASCADE))
 
-    const fadeEnd = this.fadeMenu(menu, true, { skip: trigger })
+    const fadeEnd = this.fadeMenu(menu, true, { skip: trigger, duration: 75, maxSpan: 8 })
     this.later(() => { if (this.picking === p) menu.style.visibility = "hidden" }, Math.max(fadeEnd, REVEAL_OPEN_MS))
   }
 
@@ -1008,12 +1028,14 @@ export class TimelinePicker {
       const curOp = startOpacity.get(c) ?? 1
       c.animate([
         { transform: `translateX(${cStartDx}px) scale(1)`, opacity: curOp },
-        { opacity: curOp, offset: 0.75 },
+        { opacity: curOp, offset: 0.18 },
+        { opacity: 0, offset: 0.56 },
         { transform: `translateX(${cEndDx}px) scale(.86)`, opacity: 0 },
       ], { id: "fan", duration: REVEAL_CLOSE_MS, easing: DRAWER_EASE_CLOSE, fill: "both" })
     })
 
-    this.fadeMenu(menu, false, { fromZero: fresh, skip: trigger })
+    menu.style.visibility = ""
+    this.fadeMenu(menu, false, { fromZero: fresh, skip: trigger, delayOffset: 210, duration: 150, maxSpan: 22 })
   }
 
   clearMenuFade(menu) {
@@ -1176,7 +1198,7 @@ export class TimelinePicker {
     // committing or switching again) would overwrite the slots and orphan the first timer, which later fires on a
     // since-reopened pill — cancelling its open animation and clearing its width, collapsing a visibly-open drawer.
     this.flushTypeselClose()
-    const body = p.typesel, catPill = p.catPill, catEl = p.head, w0 = p.pillW0, reveal = p.reveal
+    const body = p.typesel, catPill = p.catPill, catEl = p.head, w0 = p.pillW0, reveal = p.reveal, parked = !!p.parked
     const hadFocus = body.contains(document.activeElement) // the focused type row is about to be removed
     this.restoreCategories()
     p.cats.forEach(c => c.classList.remove("tl__catsel-cat--open"))
@@ -1185,6 +1207,12 @@ export class TimelinePicker {
     if (p.drawerTimer) { this.clearLater(p.drawerTimer); p.drawerTimer = null }
     p.calm = p.openSettled = false
     p.typesel = p.typeselBody = p.opts = p.head = p.headRow = p.catEl = p.category = p.hovered = p.catPill = p.pillW0 = p.pillW = p.current = p.drawerUp = p.headH = p.parked = p.fullH = p.reveal = null
+    if (!instant && !this.deps.still() && p.catsel?.isConnected) {
+      const prevLeft = parseFloat(p.catsel.style.left) || 0
+      this.placePicking()
+      const jump = (parseFloat(p.catsel.style.left) || 0) - prevLeft
+      if (Math.abs(jump) > 0.5) p.catsel.animate([{ transform: `translateX(${-jump}px)` }, { transform: "translateX(0)" }], { duration: REVEAL_CLOSE_MS, easing: DRAWER_EASE_CLOSE })
+    }
     // (the placement listeners belong to the whole picking session — startPickingPlacement — not the drawer; they stay)
     const restore = () => {
       body.remove()
@@ -1197,7 +1225,8 @@ export class TimelinePicker {
     // Run the drawer's AxisReveal in reverse — collapse back to the current selection (the element's current type in the edit
     // flow, else the category label) — and narrow the pill back to its resting width alongside. The reveal holds the collapsed
     // state on finish; the deferred restore then removes the body and clears the pill width.
-    reveal?.close()
+    if (parked) reveal?.cancel()
+    else reveal?.close()
     if (catPill) {
       const curW = catPill.offsetWidth
       catPill.getAnimations().forEach(a => a.cancel())
@@ -1252,8 +1281,8 @@ export class TimelinePicker {
     const fadeEnd = CAT_FADE_MS + Math.max(0, p.cats.length - 1) * CAT_STAGGER
     p.cats.forEach((c, i) => c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CAT_FADE_MS, delay: i * CAT_STAGGER, easing: "ease", fill: "forwards" }))
     if (p.mode === "new") {
-      this.deps.smoothHeight(p.nameRow, null)
-      this.deps.smoothHeight(p.laneRow, null)
+      this.deps.smoothHeight(p.nameRow, null, { hold: true })
+      this.deps.smoothHeight(p.laneRow, null, { hold: true })
     }
     timer = this.later(finish, Math.max(fadeEnd, animated ? REVEAL_CLOSE_MS : 0)) // (not before the drawer's shut)
   }
@@ -1588,7 +1617,7 @@ export class TimelinePicker {
         if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); return }
         if (e.key === "Escape") {
           e.preventDefault(); e.stopPropagation()
-          if (this.menuDrawer?.committing) return
+          if (this.menuDrawer?.committing || d.closing) return
           sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
           this.closeMenuDrawer()
           btn.focus({ preventScroll: true })
@@ -1643,8 +1672,8 @@ export class TimelinePicker {
         portal.style.width = `${W}px`
         reveal.setExpanded()
       } else {
-        this.animatePillWidth(btn, W, REVEAL_OPEN_MS, DRAWER_EASE_OPEN)
-        this.animatePillWidth(portal, W, REVEAL_OPEN_MS, DRAWER_EASE_OPEN)
+        this.animatePillWidth(btn, W, Math.round(REVEAL_OPEN_MS * 0.45), DRAWER_EASE_OPEN)
+        this.animatePillWidth(portal, W, Math.round(REVEAL_OPEN_MS * 0.45), DRAWER_EASE_OPEN)
         reveal.setCollapsed()
         reveal.open()
       }
@@ -1776,6 +1805,8 @@ export class TimelinePicker {
     if (d.calmTimer != null) { this.clearLater(d.calmTimer); d.calmTimer = null }
     d.onRestore?.()
     d.closing = true
+    d.btn.classList.remove("tl__drawer-btn--open")
+    d.btn.setAttribute("aria-expanded", "false")
     d.closeStartedAt = performance.now()
     d.portal.style.pointerEvents = "none"
     this.menuDrawer = null
