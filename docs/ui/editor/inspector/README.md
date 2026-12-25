@@ -18,8 +18,8 @@ Why it's in the rows and not a bar of its own: [ADR-0070](/kb/decisions/0070-ins
 | an `add` clip | under its row, centered (`add` chip, Done, and Delete only) | `openAddClipMenu()` |
 | an empty spot in a play | under its row, centered, with what can go there | `openAddMenu()` |
 | a group's tab (`LaggedStart`…) | under the group's last row, centered | `openGroupMenu()` |
-| a play or a wait | under the plays bar, centered under the play (with a `Group` drawer when 2+ animations) | `openPlayMenu()` |
-| a `+` in the ruler | under the plays bar, centered under the new gap (`play`/`wait` and duration) | `openNewPlayMenu()` |
+| a play or a wait | under the plays bar, centered under the play (`play`/`wait` toggle when empty; `Group` drawer when 2+ animations) | `openPlayMenu()` |
+| a `+` in the ruler | inserts an empty `self.play()` immediately and selects it once baked | `newPlayClick()` → `openPlayMenu()` |
 
 Over a row, it stands in for the row. Under one, the rows below move down to make room, so the clip you're editing
 stays in sight. Selecting any timeline element scrolls it to the horizontal center of the visible tracks (within scroll
@@ -41,7 +41,8 @@ Left to right:
    field, with the reason under it.
 3. **What's chosen and what can be**: an animation chip (click anywhere on the pill or its `×` to open vertical category
    drawers and replace the animation type in place with the same cascaded animation as the row type selector, preserving
-   its target expression even inside helper functions or on unnamed/inline objects), a vertical **Group** drawer on plays
+   its target expression even inside helper functions or on unnamed/inline objects), a **`play | wait` switch** on empty
+   columns only (hiding once the column has animations), a vertical **Group** drawer on plays
    with 2+ animations (`LaggedStart` with default `lag_ratio=0.5`, `AnimationGroup`, `Succession`, moving selection and
    the inspector down under the group's last row), and the values. A value can be scrubbed, typed or stepped with the
    arrow keys (`argPanel`, `args.js`); dragging a value tracks pointer release on `window` and pauses row-following and
@@ -54,7 +55,7 @@ There are no descriptive sentences in the inspector (they live in tooltips); the
 such as deleting something another line uses, brought into view (`warnMenu`).
 
 Type and name appear **only** on the row inspector (`at: "over"`, `leadInspector`). Every timeline element inspector
-(clips, `self.add()`, empty spots, groups, plays, waits, and new plays) shows only that element's own properties.
+(clips, `self.add()`, empty spots, groups, plays, and waits) shows only that element's own properties.
 
 ![An empty spot pressed: what can go there, in the inspector under the row](images/animate.png)
 
@@ -95,9 +96,9 @@ Done, Escape, or a press on anything bare closes it smoothly even when scrolled 
 scrolling the rows doesn't: `unlessScrolling`). Space exits a playing loop without refocusing the clicked clip or play
 handle, so a second Space pauses directly rather than reopening it. Escape goes back to what opened it, or to the row's
 label if
-that's gone, so the keyboard keeps its place. Undoing a deletion of a selected item (Undo toast, `⌘/Ctrl+Z`, or stacked
-Undo button) re-selects and re-opens the inspector on it (immediately if the deletion bake hasn't landed, or once the
-undo bake lands). Tab past either end of the inspector goes there too, and leaves it open.
+that's gone, so the keyboard keeps its place. Undo and redo (`⌘/Ctrl+Z`, `⌘/Ctrl+⇧+Z`, `Ctrl+Y`, the Undo toast, or
+the stacked Undo/Redo buttons) restore the timeline selection and inspector from when each edit was done (immediately
+when the target is already drawn, or once its bake lands). Tab past either end of the inspector goes there too, and leaves it open.
 Going to another view closes it at once, and so does its row going from the code (`closeRowless`).
 
 ## How it's put together

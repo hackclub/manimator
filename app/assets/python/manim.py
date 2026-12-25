@@ -3370,8 +3370,18 @@ class Scene:
             if near:
                 raise TypeError(f"play() got an unexpected keyword argument '{key}'. Did you mean '{near[0]}'?")
         anims = [_to_animation(a) for a in args]
-        if not anims:  # as manim does: a play with nothing in it is a slip, not a step that silently isn't there
-            raise ValueError("self.play() has nothing to play: put an animation in it, like self.play(Create(circle))")
+        if not anims:
+            total = 1.0 if run_time is None else run_time
+            if isinstance(total, (int, float)) and total <= 0:
+                raise ValueError(f"self.play(run_time={total:g}) is {'no time at all' if total == 0 else 'less than no time'}: a play needs a run_time more than 0")
+            self._note_names()
+            frame = _user_frame()
+            line = frame.f_lineno if frame is not None else 0
+            start = self._frame_count
+            on_start = self._on_screen()
+            self._run([], total)
+            self._section(start, line, "play()", (), on_start, (), kind="play")
+            return
         for a in anims:
             if run_time is not None:
                 a.run_time = run_time
@@ -3415,7 +3425,7 @@ class Scene:
                     groups[i]["lanes"].append(c["lane"])
         on_start = self._on_screen()
         self._run(anims, total)
-        self._section(start, line, ", ".join(a.label() for a in anims), clips, on_start, groups)
+        self._section(start, line, ", ".join(a.label() for a in anims), clips, on_start, groups, kind="play")
 
     def wait(self, duration=1.0, stop_condition=None, frozen_frame=None):
         if isinstance(duration, (int, float)) and duration <= 0:  # manim too: no wait of no time, or less
@@ -3425,7 +3435,7 @@ class Scene:
         start = self._frame_count
         on_start = self._on_screen()
         self._run([], duration)
-        self._section(start, line, f"wait({duration:g})", (), on_start)
+        self._section(start, line, f"wait({duration:g})", (), on_start, kind="wait")
 
     pause = wait
 
@@ -3438,7 +3448,7 @@ class Scene:
             self._update(dt, set())
             self._capture()
             t += dt
-        self._section(start, line, "wait_until")
+        self._section(start, line, "wait_until", kind="wait")
 
     def _run(self, anims, total):
         anim_ids = set()
@@ -3557,11 +3567,11 @@ class Scene:
             self._flush()
             raise _SeekDone()
 
-    def _section(self, start, line, label, clips=(), on_start=None, groups=()):
+    def _section(self, start, line, label, clips=(), on_start=None, groups=(), kind="play"):
         # Which of construct()'s variables are on screen as it starts and as it ends: the timeline offers an animation
         # that brings one in, or one for something already there, to suit
-        self._sections.append({"start": start, "end": self._frame_count, "line": line, "label": label, "clips": list(clips),
-                               "groups": list(groups),
+        self._sections.append({"start": start, "end": self._frame_count, "line": line, "label": label, "kind": kind,
+                               "clips": list(clips), "groups": list(groups),
                                "on_start": on_start if on_start is not None else self._on_screen(), "on_end": self._on_screen()})
         self._flush()
 

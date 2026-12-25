@@ -66,8 +66,12 @@ the bar (only refusal warnings when a Delete would break another line; descripti
 - **A new row** ("+") still starts with the category selector, deselecting everything else on the timeline. Once a type is chosen the inspector is open on the new
   row, its name ready to type over, so the options a type showed while it was only pointed at are gone: the same
   properties are there a moment later.
-- **Centering timeline elements:** selecting any timeline element (clip, `self.add()`, picked spot, group, play/wait, or
-  new-play gap) scrolls that element to the horizontal center of the visible tracks (within scroll bounds) and centers the
+- **A new play** (`+` in the ruler) immediately inserts an empty `self.play()` into the code (no placeholder gap) and
+  selects that real column once baked. The `play | wait` switch appears only when a column is empty (`self.play()` or
+  `self.wait()` with no animations), flipping between the two in place while keeping its duration; once the column has
+  animations, the switch hides.
+- **Centering timeline elements:** selecting any timeline element (clip, `self.add()`, picked spot, group, or play/wait)
+  scrolls that element to the horizontal center of the visible tracks (within scroll bounds) and centers the
   inspector's properties right underneath it (clamped inside the timeline frame). While looping playback fits inside the
   view, `keepHead` holds the timeline still so the inspector never jumps around.
 - **Switching selections** completes the first inspector's closing animation before starting the next inspector's opening
@@ -90,9 +94,10 @@ the bar (only refusal warnings when a Delete would break another line; descripti
 - **Play-block progress fill clipping:** `.tl__playblock--picked` keeps `overflow: hidden` so the playback progress
   fill never spills left over preceding plays (and `.tl__playblock--tiny` hides `::before`).
 - **Expand/Collapse toggle (`.tl__fold`)** never clears or changes the active selection.
-- **Undoing a deletion** of a selected item (via the Undo toast, `⌘/Ctrl+Z`, or the stacked Undo button) restores the
-  selection and re-opens the inspector on that item (immediately if the bake hasn't landed yet, or once the undo bake
-  lands).
+- **Undo and redo restore selection state** (`historySelEffect` via CodeMirror `invertedEffects`): every edit records
+  the timeline selection before and after it, so pressing Undo (`⌘/Ctrl+Z`, toast, or stacked Undo button) or Redo
+  (`⌘/Ctrl+⇧+Z`, `Ctrl+Y`, or stacked Redo button) moves the selection and inspector back to the exact state when that
+  edit was made (immediately when the target is already drawn, or once its bake lands).
 - **Editing a row** in the inspector selects only that row (deselecting any plays or clips).
 
 **Labels, `+` buttons, and the vertical scrollbar sit above the timeline elements** (clips, groups, and playhead) and
