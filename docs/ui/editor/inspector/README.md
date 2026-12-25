@@ -39,9 +39,13 @@ Left to right:
 1. **The type** (row inspector only): shows both its icon and name at all times, keeping the chosen-type blue glow. Press it to [change what the thing is](#changing-the-type).
 2. **The name** (row inspector only). Press it and it's a text field; Enter renames it everywhere in the code. A name that won't do stays in the
    field, with the reason under it.
-3. **What's chosen and what can be**: an animation with an x to swap it, a vertical **Group** drawer on plays with 2+
-   animations (`LaggedStart`, `AnimationGroup`, `Succession`), and the values. A value can be scrubbed, typed or stepped
-   with the arrow keys (`argPanel`, `args.js`).
+3. **What's chosen and what can be**: an animation chip (click anywhere on the pill or its `×` to open vertical category
+   drawers and replace the animation type in place with the same cascaded animation as the row type selector, preserving
+   its target expression even inside helper functions or on unnamed/inline objects), a vertical **Group** drawer on plays
+   with 2+ animations (`LaggedStart` with default `lag_ratio=0.5`, `AnimationGroup`, `Succession`, moving selection and
+   the inspector down under the group's last row), and the values. A value can be scrubbed, typed or stepped with the
+   arrow keys (`argPanel`, `args.js`); dragging a value tracks pointer release on `window` and pauses row-following and
+   folding so the drag neither sticks after release nor jumps the timeline vertically.
 4. **Done** (with a checkmark) and **Delete** (a red trash-can glyph that expands to `"Delete?"` on first click and
    deletes on second click; or **Ungroup**), grouped right after the properties with a little extra margin rather than
    pushed to the far right. Blur or clicking elsewhere disarms Delete.
@@ -72,16 +76,25 @@ The selector and drawer are [the objects guide's](../objects/README.md).
 
 ## Going from one thing to another
 
-Press something else while it's open and the first inspector finishes its closing animation before the next one opens
-(`InspectorBand` queues the pending open until leaving animations end). In-place refreshes (`enter: "none"`, e.g. changing a
-thing's type) and reduced motion replace directly.
+Press something else on a **different visual row** (including switching between a row inspector and a clip inspector on
+that same row) and the first inspector finishes its closing animation before the next one opens (`InspectorBand` queues
+the pending open until leaving animations end). Press another element on the **same visual row** (two clips, spots, or
+groups on one row, or two plays/waits on the plays bar) and the band stays open while the old content slides out and the
+new content slides in horizontally: selecting something further right slides everything left; selecting something further
+left slides everything right (crossfading when positions match or are unknown). In-place refreshes (`enter: "none"`, e.g.
+changing a thing's type) and reduced motion replace directly.
 
 A row inspector (`at: "over"`) has a rounded pill right end visible while sliding on or off screen (tucked just past the
-right edge once settled at rest). When closing, it sweeps left until its cap meets the rightmost property pill, then
-pushes the pills off with it — starting off-screen if the row is wider than the viewport — so closing looks consistent at
-every horizontal scroll position.
+right edge once settled at rest). Opening and closing are exact physical reverses (`overEnterFrames` / `overLeaveFrames`):
+on open, the pills ride in flush behind the cap until they reach their resting position, then park while the cap sweeps
+off-screen right; on close, the cap sweeps left until it meets the rightmost property pill, then pushes the pills off
+with it — starting off-screen if the row is wider than the viewport — so both look consistent at every horizontal scroll
+position.
 
-Done, Escape, or a press on anything bare closes it (a finger scrolling the rows doesn't: `unlessScrolling`). Escape goes back to what opened it, or to the row's label if
+Done, Escape, or a press on anything bare closes it smoothly even when scrolled to the bottom of the timeline (a finger
+scrolling the rows doesn't: `unlessScrolling`). Space exits a playing loop without refocusing the clicked clip or play
+handle, so a second Space pauses directly rather than reopening it. Escape goes back to what opened it, or to the row's
+label if
 that's gone, so the keyboard keeps its place. Undoing a deletion of a selected item (Undo toast, `⌘/Ctrl+Z`, or stacked
 Undo button) re-selects and re-opens the inspector on it (immediately if the deletion bake hasn't landed, or once the
 undo bake lands). Tab past either end of the inspector goes there too, and leaves it open.

@@ -167,6 +167,17 @@ class ScenesTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_content
   end
 
+  test "opening the editor restores a missing FeatureDemo and lists it even with more than five scenes" do
+    user = sign_in
+    user.scenes.where(example: "feature_demo").destroy_all
+    6.times { |i| user.scenes.create!(code: CODE.sub("Orbit", "Mine#{i}"), edited_at: Time.current + i.seconds) }
+
+    get editor_path
+    assert_response :ok
+    assert_equal 1, user.scenes.making.where(example: "feature_demo").count
+    assert_includes response.body, "FeatureDemo"
+  end
+
   test "signed out, the editor's scene calls are a 401 and make nothing" do
     scene = User.create!(hca_id: "ident!someone").scenes.create!(code: CODE)
     post scenes_path, params: { scene: { code: CODE } }, headers: json_headers, as: :json

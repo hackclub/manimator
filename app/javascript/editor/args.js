@@ -320,34 +320,45 @@ export function scrubValue(name, code, start, { set, done }) {
     if (tick) detent(value / n.step) // (a key's step; a drag says nothing on the way: picked up, let go)
     set(write(values), live)
   }
+  const startScrub = (n, e, captureEl = n.s) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    e.stopPropagation()
+    const pid = e.pointerId
+    try { captureEl.setPointerCapture(pid) } catch { /* not a live pointer */ }
+    const x0 = e.clientX, from = values[n.i]
+    let moved = false, ended = false
+    document.documentElement.classList.add("scrubbing-value")
+    const move = ev => {
+      if (ev.pointerId !== pid) return
+      if (ev.pointerType === "mouse" && !(ev.buttons & 1)) return up({ type: "pointerup", pointerId: pid })
+      if (!moved && Math.abs(ev.clientX - x0) < 3) return
+      if (!moved) sound("whisper", s => s.grab()) // (picked up)
+      moved = true
+      change(n, from + Math.round((ev.clientX - x0) / n.px) * n.step, true, false)
+    }
+    const up = ev => {
+      if (ev && "pointerId" in ev && ev.pointerId !== pid) return
+      if (ended) return
+      ended = true
+      window.removeEventListener("pointermove", move)
+      window.removeEventListener("pointerup", up)
+      window.removeEventListener("pointercancel", up)
+      window.removeEventListener("blur", up)
+      try { if (captureEl?.hasPointerCapture?.(pid)) captureEl.releasePointerCapture(pid) } catch {}
+      document.documentElement.classList.remove("scrubbing-value")
+      if (moved && ev?.type === "pointerup") sound("whisper", s => s.release()) // let go: the press's own pluck
+      if (moved) done()
+      else if (ev?.type === "pointerup") type(n)
+    }
+    window.addEventListener("pointermove", move)
+    window.addEventListener("pointerup", up)
+    window.addEventListener("pointercancel", up)
+    window.addEventListener("blur", up)
+  }
   for (const n of nums) {
-    n.s.addEventListener("pointerdown", e => {
-      if (e.button) return
-      e.preventDefault()
-      e.stopPropagation()
-      try { n.s.setPointerCapture(e.pointerId) } catch { /* not a live pointer */ }
-      const x0 = e.clientX, from = values[n.i]
-      let moved = false
-      document.documentElement.classList.add("scrubbing-value")
-      const move = ev => {
-        if (!moved && Math.abs(ev.clientX - x0) < 3) return
-        if (!moved) sound("whisper", s => s.grab()) // (picked up)
-        moved = true
-        change(n, from + Math.round((ev.clientX - x0) / n.px) * n.step, true, false)
-      }
-      const up = ev => {
-        n.s.removeEventListener("pointermove", move)
-        n.s.removeEventListener("pointerup", up)
-        n.s.removeEventListener("pointercancel", up)
-        document.documentElement.classList.remove("scrubbing-value")
-        if (moved && ev.type === "pointerup") sound("whisper", s => s.release()) // let go: the press's own pluck
-        if (moved) done()
-        else if (ev.type === "pointerup") type(n)
-      }
-      n.s.addEventListener("pointermove", move)
-      n.s.addEventListener("pointerup", up)
-      n.s.addEventListener("pointercancel", up)
-    })
+    n.s.addEventListener("pointerdown", e => startScrub(n, e, n.s))
+    n.s._startScrub = (e, captureEl = n.s) => startScrub(n, e, captureEl)
     n.s.addEventListener("keydown", e => {
       const d = { ArrowUp: 1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key]
       const end = { Home: n.min, End: n.max }[e.key]

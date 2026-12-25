@@ -13,6 +13,7 @@ class EditorsController < ApplicationController
   # Opens ?scene= if it's yours, or the one you edited last. Someone who's never typed anything has none yet: the
   # editor makes one on their first edit.
   def show
+    current_user.ensure_feature_demo!
     scenes = current_user.scenes
     @scenes = scenes.recent.select(:id, :name, :edited_at, :example, :shipped_at).to_a
     @scene = (scenes.find_by(id: params[:scene]) if params[:scene]) || scenes.recent.first

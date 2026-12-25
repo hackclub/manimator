@@ -15,6 +15,8 @@ import { el } from "editor/el"
 
 export const SLIDE_MS = 560 // across, over its row: a deliberate, unhurried sweep
 export const SLIDE_EASE = "cubic-bezier(.4, 0, .2, 1)"
+export const SWAP_MS = 320 // sliding horizontally between two inspectors on the same visual row
+const FADE_SWAP_MS = 180
 const UNDER_MS = 300 // out from under a row (app.css .tl__row--under: the rows make room in the same time)
 const UNDER_EASE = "cubic-bezier(.3, .7, .2, 1)"
 const HAND_OVER_MS = 150 // closed by something else opening: it waits this long for it, rather than leaving and coming back
@@ -70,6 +72,32 @@ export function overLeaveFrames({ vw, cap, contentRight, pad = PUSH_PAD, steps =
   return { catchX, startRight, duration, uCatch, frames }
 }
 
+// Mirror of overLeaveFrames: pills ride in flush behind the rounded right cap until reaching catchX, then park while
+// the cap sweeps off-screen right.
+export function overEnterFrames({ vw, cap, contentRight, pad = PUSH_PAD, steps = SLIDE_SAMPLES }) {
+  const catchX = Number.isFinite(contentRight) ? Math.max(0, contentRight + pad) : 0
+  const restRight = vw + cap
+  const startRight = Math.max(restRight, catchX)
+  const duration = Math.round(SLIDE_MS * Math.min(MAX_LEAVE_SCALE, Math.max(1, startRight / restRight)))
+  const uCatch = startRight > 0 ? Math.max(0, Math.min(1, catchX / startRight)) : 0
+  const ts = []
+  for (let k = 0; k <= steps; k++) ts.push(k / steps)
+  const tCatch = uCatch > 0 && uCatch < 1 ? timeForEase(uCatch) : null
+  if (tCatch != null && !ts.some(t => Math.abs(t - tCatch) < 1e-4)) {
+    ts.push(tCatch)
+    ts.sort((a, b) => a - b)
+  }
+  const frames = ts.map(t => {
+    const u = t === tCatch ? uCatch : easeSlide(t)
+    const edge = startRight * u
+    const bandDx = -(startRight - edge)
+    const menuWorldDx = Math.min(0, edge - catchX)
+    const menuLocalDx = menuWorldDx - bandDx
+    return { offset: t, edge, bandDx, menuWorldDx, menuLocalDx }
+  })
+  return { catchX, startRight, duration, uCatch, frames }
+}
+
 const px = n => { const d = globalThis.devicePixelRatio || 1, at = Math.round(n * d) / d; return `${Object.is(at, -0) ? 0 : +at.toFixed(3)}px` } // (to a dot of the screen: whole pixels would step as it's scrolled)
 
 export const sameAnchor = (a, b) => !!a && !!b && a.at === b.at && (a.name ?? null) === (b.name ?? null)
@@ -102,15 +130,18 @@ export class InspectorBand {
   holds(menu) { return this.now?.menu === menu || this.queued?.menu === menu }
 
   // enter: how it comes. "slide", as its anchor says; "none", simply there (the caller moves what's in it).
+  // pos: horizontal timeline coordinate for same-anchor swap direction (higher pos slides left; lower slides right).
   // onOpen: runs once the band is actually mounted (after any prior band finishes closing).
-  show(menu, anchor, { enter = "slide", onOpen = null } = {}) {
-    if (enter === "none") {
+  show(menu, anchor, { enter = "slide", pos = null, onOpen = null } = {}) {
+    if (this.now && sameAnchor(this.now.anchor, anchor)) {
       this.queued = null
-      if (this.now && sameAnchor(this.now.anchor, anchor)) {
-        clearTimeout(this.now.waiting)
+      clearTimeout(this.now.waiting)
+      this.now.waiting = null
+      if (enter === "none" || this.calm() || this.now.menu === menu) {
+        this.flushExiting(this.now)
         const old = this.now.menu
-        this.now.waiting = null
         this.now.menu = menu
+        this.now.pos = pos
         this.now.el.inert = false
         if (old !== menu) old.remove()
         this.now.el.append(menu)
@@ -118,22 +149,27 @@ export class InspectorBand {
         onOpen?.()
         return
       }
+      this.swapInBand({ menu, anchor, pos, onOpen })
+      return
+    }
+    if (enter === "none") {
+      this.queued = null
       this.clearAll()
-      this.openNow({ menu, anchor, enter: "none", onOpen })
+      this.openNow({ menu, anchor, enter: "none", pos, onOpen })
       return
     }
     if (this.calm()) {
       this.queued = null
       this.clearAll()
-      this.openNow({ menu, anchor, enter, onOpen })
+      this.openNow({ menu, anchor, enter, pos, onOpen })
       return
     }
     if (this.now) this.leave(this.now)
     if (this.leaving.size > 0) {
-      this.queued = { menu, anchor, enter, onOpen }
+      this.queued = { menu, anchor, enter, pos, onOpen }
       return
     }
-    this.openNow({ menu, anchor, enter, onOpen })
+    this.openNow({ menu, anchor, enter, pos, onOpen })
   }
 
   contentRight(menu) {
@@ -146,12 +182,96 @@ export class InspectorBand {
     return right
   }
 
-  openNow({ menu, anchor, enter = "slide", onOpen = null }) {
+  contentWidth(menu) {
+    let left = Infinity, right = -Infinity
+    for (const child of menu?.children ?? []) {
+      if (child.hidden) continue
+      const r = child.getBoundingClientRect?.()
+      if (r && r.width > 0) {
+        if (r.left < left) left = r.left
+        if (r.right > right) right = r.right
+      }
+    }
+    return right > left ? right - left : 240
+  }
+
+  flushExiting(b) {
+    if (!b?.exiting) return
+    for (const ex of b.exiting) {
+      if (ex.out) { ex.out.onfinish = null; ex.out.cancel?.() }
+      ex.el.remove()
+    }
+    b.exiting.clear()
+  }
+
+  swapInBand({ menu, anchor, pos = null, onOpen = null }) {
+    const b = this.now
+    const band = b.el
+    if (b.enterAnims) {
+      b.enterAnims.forEach(a => a.cancel?.())
+      b.enterAnims = null
+    }
+    band.style.width = ""
+    this.flushExiting(b)
+    const old = b.menu
+    old.getAnimations?.().forEach(a => a.cancel?.())
+    const oldW = this.contentWidth(old)
+    const oldPos = b.pos ?? null
+    old.inert = true
+    old.style.position = "absolute"
+    old.style.top = "0"
+    old.style.left = old.style.left || "0px"
+    old.style.pointerEvents = "none"
+
+    b.menu = menu
+    b.anchor = anchor
+    b.pos = pos
+    b.waiting = null
+    b.shift = 0
+    b.origin = 0
+    b.exiting ??= new Set()
+    band.inert = false
+    band.append(menu)
+    this.place()
+    onOpen?.()
+
+    const newW = this.contentWidth(menu)
+    const hostLeft = band.inside ? 0 : Math.round(this.rect(anchor)?.left ?? 0)
+    const hostW = Math.max(0, innerWidth - hostLeft)
+    const dir = pos != null && oldPos != null && pos !== oldPos ? (pos > oldPos ? 1 : -1) : 0
+    let out
+    if (dir === 0) {
+      const opts = { duration: FADE_SWAP_MS, easing: "ease-out" }
+      out = old.animate([{ opacity: 1 }, { opacity: 0 }], { ...opts, fill: "forwards" })
+      menu.animate([{ opacity: 0 }, { opacity: 1 }], opts)
+    } else {
+      const dist = Math.round(Math.max(160, Math.min(hostW * 0.65, (oldW + newW) / 2 + 40)))
+      const opts = { duration: SWAP_MS, easing: "cubic-bezier(.22, .68, .28, 1)" }
+      out = old.animate([
+        { transform: "translateX(0px)", opacity: 1 },
+        { opacity: 0.9, offset: 0.25 },
+        { transform: `translateX(${px(-dir * dist)})`, opacity: 0 },
+      ], { ...opts, fill: "forwards" })
+      menu.animate([
+        { transform: `translateX(${px(dir * dist)})`, opacity: 0 },
+        { opacity: 1, offset: 0.45 },
+        { transform: "translateX(0px)", opacity: 1 },
+      ], opts)
+    }
+    const ex = { el: old, out }
+    b.exiting.add(ex)
+    out.onfinish = () => {
+      b.exiting?.delete(ex)
+      old.remove()
+    }
+  }
+
+  openNow({ menu, anchor, enter = "slide", pos = null, onOpen = null }) {
     const band = el("div", "tl__inspector")
     band.className = anchor.at === "over" ? "tl__inspector tl__inspector--over" : "tl__inspector"
     band.append(menu)
     this.put(band, anchor)
-    this.now = { el: band, menu, anchor, waiting: null, shift: 0, origin: 0 }
+    this.now = { el: band, menu, anchor, waiting: null, shift: 0, origin: 0, pos, exiting: new Set(), enterAnims: null }
     this.place()
     if (enter !== "none" && !this.calm()) {
       const time = this.timing(anchor)
@@ -159,16 +279,25 @@ export class InspectorBand {
         const cap = Math.ceil(band.offsetHeight / 2) || 13
         const hostLeft = band.inside ? 0 : Math.round(this.rect(anchor)?.left ?? 0)
         const hostW = Math.max(0, innerWidth - hostLeft)
-        const dist = hostW + cap
+        const plan = overEnterFrames({ vw: hostW, cap, contentRight: this.contentRight(menu) - hostLeft })
+        const eTime = { duration: plan.duration, easing: "linear" }
+        const anims = []
+        let bandAnim
         if (band.inside) {
           const past = band.offsetWidth - band.parentElement.scrollLeft
-          band.animate([
-            { clipPath: `inset(0 ${px(past)} 0 0 round 0 ${cap}px ${cap}px 0)` },
-            { clipPath: `inset(0 ${px(Math.max(0, past - dist))} 0 0 round 0 ${cap}px ${cap}px 0)` },
-          ], time)
-          menu.animate([{ transform: `translateX(${px(-dist)})` }, { transform: "none" }], time)
+          bandAnim = band.animate(plan.frames.map(f => ({ clipPath: `inset(0 ${px(Math.max(0, past - f.edge))} 0 0 round 0 ${cap}px ${cap}px 0)`, offset: f.offset })), eTime)
+          anims.push(bandAnim)
+          if (plan.catchX > 0) anims.push(menu.animate(plan.frames.map(f => ({ transform: `translateX(${px(f.menuWorldDx)})`, offset: f.offset })), eTime))
         } else {
-          band.animate([{ transform: `translateX(${px(-dist)})` }, { transform: "none" }], time)
+          if (plan.startRight > hostW + cap) band.style.width = `${Math.ceil(plan.startRight)}px`
+          bandAnim = band.animate(plan.frames.map(f => ({ transform: `translateX(${px(f.bandDx)})`, offset: f.offset })), eTime)
+          anims.push(bandAnim)
+          if (plan.uCatch > 0) anims.push(menu.animate(plan.frames.map(f => ({ transform: `translateX(${px(f.menuLocalDx)})`, offset: f.offset })), eTime))
+        }
+        this.now.enterAnims = anims
+        bandAnim.onfinish = () => {
+          band.style.width = ""
+          if (this.now?.el === band) this.now.enterAnims = null
         }
       } else {
         band.animate(this.slides(band, anchor).reverse(), time)
@@ -180,6 +309,8 @@ export class InspectorBand {
   clearAll() {
     if (this.now) {
       clearTimeout(this.now.waiting)
+      this.now.enterAnims?.forEach(a => a.cancel?.())
+      this.flushExiting(this.now)
       this.now.el.remove()
       this.now = null
       this.slot(null, 0)
@@ -214,6 +345,12 @@ export class InspectorBand {
 
   leave(b) {
     clearTimeout(b.waiting)
+    if (b.enterAnims) {
+      b.enterAnims.forEach(a => a.cancel?.())
+      b.enterAnims = null
+    }
+    b.el.style.width = ""
+    this.flushExiting(b)
     if (this.now === b) this.now = null
     b.el.inert = true
     if (!this.now) this.slot(null, 0)
@@ -237,7 +374,16 @@ export class InspectorBand {
       }
     } else {
       const time = { ...this.timing(b.anchor), fill: "forwards" }
-      out = b.el.animate(this.slides(b.el, b.anchor), time)
+      if (b.el.inside && b.anchor.at === "under") {
+        b.leavingUnder = true
+        this.place()
+        out = b.el.animate([
+          { transform: "translateY(100%)", clipPath: "inset(0)" },
+          { transform: "translateY(0%)", clipPath: "inset(100% 0 0 0)" },
+        ], time)
+      } else {
+        out = b.el.animate(this.slides(b.el, b.anchor), time)
+      }
     }
     b.out = out
     out.onfinish = () => {
@@ -281,7 +427,7 @@ export class InspectorBand {
       if (b === this.now) this.slot(b.anchor, height)
       if (!r) continue // (its row's gone, taken out: it stays where it was, till it's closed)
       const { inside } = b.el
-      const at = inside ? { top: b.anchor.at === "under" ? r.within.bottom + GAP : r.within.top } : bandPlace(b.anchor, { ...r, height })
+      const at = inside ? { top: b.anchor.at === "under" ? r.within.bottom + GAP - (b.leavingUnder ? height : 0) : r.within.top } : bandPlace(b.anchor, { ...r, height })
       const top = px(at.top), left = `${inside ? 0 : Math.round(r.left)}px`
       const clip = at.above || at.below ? `inset(${px(at.above)} 0 ${px(at.below)} 0)` : ""
       if (b.el.style.top !== top) b.el.style.top = top
@@ -322,6 +468,8 @@ export class InspectorBand {
     this.queued = null
     for (const b of [this.now, ...this.leaving]) if (b) {
       clearTimeout(b.waiting)
+      b.enterAnims?.forEach(a => a.cancel?.())
+      this.flushExiting(b)
       if (b.out) b.out.onfinish = null
       b.el.remove()
     }

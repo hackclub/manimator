@@ -410,12 +410,13 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__playblock--popping { overflow: visible; z-index: 3; }
 .tl__playblock--popping::before { opacity: 0; } /* (its fill, slid in from the left, isn't let out with it) */
 .tl__playblock-handle:hover::after, .tl__playblock-handle:active::after { background: var(--ink); }
-.tl__playblock--picked { overflow: visible; z-index: 2; }
+.tl__playblock--picked { z-index: 2; }
 
 .tl__playblock-handle:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; border-radius: 3px; }
 .tl__playblock-handle:focus-visible::after { background: var(--ink); }
 /* Too short for any padding: exactly as wide as its time, the grip on its right edge and the grab area over the gap */
 .tl__playblock--tiny { padding: 0; overflow: visible; }
+.tl__playblock--tiny::before { opacity: 0; }
 .tl__playblock--tiny .tl__playblock-handle { right: -5px; width: 10px; padding: 0 4px 0 0; z-index: 1; }
 @media (pointer: coarse) { .tl__playblock-handle { width: 18px; } .tl__playblock--tiny .tl__playblock-handle { right: -9px; width: 18px; padding-right: 8px; } }
 /* Where each play() or wait() ends: a faint line down the whole timeline, centred in the 2px gap between one play's
@@ -542,7 +543,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__gap::before { width: var(--plus); height: 2px; }
 .tl__gap::after { width: 2px; height: var(--plus); }
 .tl__gap--near { color: var(--ink-ghost) !important; }
-.tl__names--moving > .tl__gap { visibility: hidden; } /* (the rows making the inspector room: not between them till they have) */
+.tl__names--moving > .tl__gap { display: none; } /* (the rows making the inspector room: not between them till they have, nor propping scrollHeight) */
 .tl__gap:hover, .tl__gap--open, .tl__gap:focus-visible { color: var(--ink) !important; outline: none; }
 /* The inspector (editor/inspector_band): a light band the size of a row, right across the window as a new row's is,
    over the row it's about or out from under it. Placed on the page (its top and --ins-left set there each frame),
@@ -708,6 +709,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__menu-trail { flex: none; display: flex; align-items: center; gap: 6px; }
 .tl__menu-trail:empty { display: none; }
 .tl__menu-chip { gap: 3px; padding: 0 3px 0 11px; color: var(--blue); text-shadow: var(--glow); }
+.tl__menu-chip:not(.tl__menu-chip--fixed) { cursor: pointer; }
+.tl__menu-chip:not(.tl__menu-chip--fixed):hover { color: #fff; }
 .tl__menu-chip--fixed { padding-right: 11px; } /* (what's being edited: no x) */
 .tl__menu-chip-x {
   position: relative; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; color: var(--ink-muted);

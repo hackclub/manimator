@@ -11,7 +11,7 @@ Everything that matters runs in the browser. The Rails server stores the scene J
 
 One rail on the left (`.app__rail`) switches between five full-screen views. Each view is one of π's friends from the story, drawn as a glyph (`friend_glyph`, `FriendsHelper`):
 
-- **home** — pick up where you left off: a resume card with a self-playing preview and your other scenes.
+- **home** — pick up where you left off: a resume card with a self-playing preview and your other scenes (recent scenes, with example scenes like `FeatureDemo` always kept available).
 - **code** — the editor proper: resizable code / preview / timeline.
 - **docs** — the recipe and reference pane. See [code & docs](code-and-docs/README.md).
 - **proof** — what your video is about, step by step (`config/proofs.yml`).

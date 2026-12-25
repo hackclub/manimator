@@ -52,7 +52,17 @@ the bar (only refusal warnings when a Delete would break another line; descripti
   values fade back in left-to-right). Committing a type keeps the closing drawer alive through its full reverse animation
   before removing the selector.
 - **Grouping a play** (2+ animations side by side in `openPlayMenu`) uses a **Group** pill that opens a portalled
-  vertical `AxisReveal` drawer (matching the type selector) with `LaggedStart`, `AnimationGroup`, and `Succession`.
+  vertical `AxisReveal` drawer (matching the type selector) with `LaggedStart` (defaulting to `lag_ratio=0.5`),
+  `AnimationGroup`, and `Succession`, and moves the selection and inspector to the new group bracket under its last row.
+- **Animation choices** (both adding a new animation on an empty spot and replacing an existing clip's animation via
+  its chip) use the same portalled category pills and vertical `AxisReveal` drawers as the row type selector, with the
+  exact cascaded fan-out/drawer open and reverse-cascade close animations (`openAnimAdder`, `openAnimChooser`).
+- **Scrubbing `run_time`** (or any numeric argument) tracks pointer movement/release/cancel/blur on `window`, captures
+  directly on the pressed element, skips rebuilding the active argument during refresh, and pauses `followLanes` and
+  `foldLanes` while retiming so the timeline neither scrolls vertically nor gets stuck dragging after mouse release.
+- **Closing an inspector at the bottom of the timeline** hides moving `+` gaps with `display: none` and, on mobile
+  (`inside`), shifts the leaving under-row band up by its height before animating `translateY(100%) → 0%`, preventing
+  `scrollHeight` from shrinking after the closing animation completes.
 - **A new row** ("+") still starts with the category selector, deselecting everything else on the timeline. Once a type is chosen the inspector is open on the new
   row, its name ready to type over, so the options a type showed while it was only pointed at are gone: the same
   properties are there a moment later.
@@ -61,14 +71,24 @@ the bar (only refusal warnings when a Delete would break another line; descripti
   inspector's properties right underneath it (clamped inside the timeline frame). While looping playback fits inside the
   view, `keepHead` holds the timeline still so the inspector never jumps around.
 - **Switching selections** completes the first inspector's closing animation before starting the next inspector's opening
-  animation (`InspectorBand` queues the next open until leaving bands end). Only in-place refreshes (`enter: "none"`, e.g.
-  changing type) and reduced motion swap immediately.
+  animation (`InspectorBand` queues the next open until leaving bands end) whenever the visual row changes — including
+  switching between a row inspector (`at: "over"`) and an element inspector (`at: "under"`) on the same row. Switching
+  between two elements on the **same visual row** (`under` ↔ `under` on the same row, or `top` ↔ `top` on the plays bar)
+  keeps the band open and slides the content horizontally inside it: selecting something to the right slides everything
+  left, selecting something to the left slides everything right (crossfading when positions match or are unknown). Only
+  in-place refreshes (`enter: "none"`, e.g. changing type) and reduced motion swap immediately.
 - **Row inspector slide and rounded right end:** a row inspector (`at: "over"`) wears a rounded pill cap on its right
-  edge that sits just past the viewport at rest (invisible once slid in) and reappears as it slides on or off screen. On
-  close, it sweeps physically left until its cap contacts the rightmost property pill, then carries the pills off with it
-  consistently from any horizontal scroll position.
+  edge that sits just past the viewport at rest (invisible once slid in) and reappears as it slides on or off screen. Open
+  and close are exact physical reverses (`overEnterFrames` / `overLeaveFrames`): on open, the pills enter flush behind
+  the rounded cap, park once they reach their resting position, and let the cap sweep off-screen right; on close, the cap
+  sweeps left until it contacts the rightmost property pill, then carries the pills off with it consistently from any
+  horizontal scroll position.
 - **Selecting in the timeline** scrolls to and highlights the line in the code (`cm-line-picked`) without moving the
-  text cursor or taking focus, so Space still plays/pauses and clicking a clip loops its column.
+  text cursor or taking focus, so Space still plays/pauses and clicking a clip loops its column. Exiting a loop with
+  Space blurs the menu without refocusing the clicked clip or play handle, so a second Space pauses directly instead of
+  reopening it (and Space ignores click-focused clips and play handles).
+- **Play-block progress fill clipping:** `.tl__playblock--picked` keeps `overflow: hidden` so the playback progress
+  fill never spills left over preceding plays (and `.tl__playblock--tiny` hides `::before`).
 - **Expand/Collapse toggle (`.tl__fold`)** never clears or changes the active selection.
 - **Undoing a deletion** of a selected item (via the Undo toast, `⌘/Ctrl+Z`, or the stacked Undo button) restores the
   selection and re-opens the inspector on that item (immediately if the bake hasn't landed yet, or once the undo bake

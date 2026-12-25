@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { InspectorBand, SLIDE_MS, bandPlace, easeSlide, overLeaveFrames, sameAnchor } from "editor/inspector_band"
+import { InspectorBand, SLIDE_MS, SWAP_MS, bandPlace, easeSlide, overEnterFrames, overLeaveFrames, sameAnchor } from "editor/inspector_band"
 
 const view = { top: 700, bottom: 890 }, bar = 695, height = 26
 const at = (anchor, row) => bandPlace(anchor, { row, view, bar, height })
@@ -146,20 +146,77 @@ test("switching anchor A -> B completes A's close before mounting B or setting B
   })
 })
 
-test("switching selection 1 -> 2 at the same anchor closes 1 before opening 2", () => {
+test("switching selection 1 -> 2 at the same anchor slides horizontally inside the same band", () => {
   withFakeDom(makeBand => {
-    const { host, band, makeMenu } = makeBand()
+    const { host, slots, band, makeMenu } = makeBand()
     const m1 = makeMenu("1"), m2 = makeMenu("2")
     let opened2 = 0
-    band.show(m1, { at: "under", name: "ball" })
-    band.show(m2, { at: "under", name: "ball" }, { onOpen: () => opened2++ })
+    band.show(m1, { at: "under", name: "ball" }, { pos: 10 })
+    const bandEl = host.children[0]
+    slots.length = 0
+    band.show(m2, { at: "under", name: "ball" }, { pos: 40, onOpen: () => opened2++ })
     assert.equal(host.children.length, 1)
-    assert.equal(host.children[0].children[0], m1)
-    assert.equal(opened2, 0)
-    host.children[0]._anims.at(-1).finish()
-    assert.equal(host.children.length, 1)
-    assert.equal(host.children[0].children[0], m2)
+    assert.equal(host.children[0], bandEl)
     assert.equal(opened2, 1)
+    assert.equal(slots.some(s => s.a === null), false) // slot never resets to 0
+    assert.equal(m1.inert, true)
+    assert.equal(m1.style.position, "absolute")
+    assert.equal(m1._anims.at(-1).opts.duration, SWAP_MS)
+    // pos2 (40) > pos1 (10) -> slide LEFT (old goes negative, new enters from positive)
+    assert.ok(parseFloat(m1._anims.at(-1).kf.at(-1).transform.slice(11)) < 0)
+    assert.ok(parseFloat(m2._anims.at(-1).kf[0].transform.slice(11)) > 0)
+    m1._anims.at(-1).finish()
+    assert.deepEqual(bandEl.children, [m2])
+
+    // Reverse: pos3 (5) < pos2 (40) -> slide RIGHT (old goes positive, new enters from negative)
+    const m3 = makeMenu("3")
+    band.show(m3, { at: "under", name: "ball" }, { pos: 5 })
+    assert.equal(host.children[0], bandEl)
+    assert.ok(parseFloat(m2._anims.at(-1).kf.at(-1).transform.slice(11)) > 0)
+    assert.ok(parseFloat(m3._anims.at(-1).kf[0].transform.slice(11)) < 0)
+    m2._anims.at(-1).finish()
+    assert.deepEqual(bandEl.children, [m3])
+
+    // Equal / null pos -> crossfade (no horizontal transform)
+    const m4 = makeMenu("4")
+    band.show(m4, { at: "under", name: "ball" }, { pos: 5 })
+    assert.equal(m3._anims.at(-1).kf[0].transform, undefined)
+    assert.equal(m4._anims.at(-1).kf[0].transform, undefined)
+    m3._anims.at(-1).finish()
+    assert.deepEqual(bandEl.children, [m4])
+  })
+})
+
+test("rapid same-anchor swaps m1 -> m2 -> m3 flush m1 immediately and leave only m3", () => {
+  withFakeDom(makeBand => {
+    const { host, band, makeMenu } = makeBand()
+    const m1 = makeMenu("1"), m2 = makeMenu("2"), m3 = makeMenu("3")
+    band.show(m1, { at: "top" }, { pos: 10 })
+    const bandEl = host.children[0]
+    band.show(m2, { at: "top" }, { pos: 20 })
+    band.show(m3, { at: "top" }, { pos: 30 })
+    assert.equal(bandEl.children.includes(m1), false)
+    assert.equal(bandEl.children.includes(m2), true)
+    assert.equal(bandEl.children.includes(m3), true)
+    m2._anims.at(-1).finish()
+    assert.deepEqual(bandEl.children, [m3])
+  })
+})
+
+test("switching between over and under on the same row still closes the first band before opening the second", () => {
+  withFakeDom(makeBand => {
+    const { host, band, makeMenu } = makeBand()
+    const rowMenu = makeMenu("row"), clipMenu = makeMenu("clip")
+    let openedClip = 0
+    band.show(rowMenu, { at: "over", name: "ball" })
+    const firstBand = host.children[0]
+    band.show(clipMenu, { at: "under", name: "ball" }, { pos: 10, onOpen: () => openedClip++ })
+    assert.equal(openedClip, 0)
+    assert.equal(host.children[0], firstBand)
+    firstBand._anims.at(-1).finish()
+    assert.equal(openedClip, 1)
+    assert.notEqual(host.children[0], firstBand)
+    assert.equal(host.children[0].children[0], clipMenu)
   })
 })
 
@@ -231,6 +288,41 @@ test("easeSlide matches cubic-bezier(0.4, 0, 0.2, 1) endpoints and monotonicity"
     prev = v
   }
   assert.ok(Math.abs(easeSlide(0.35) - 0.5) < 0.08, `easeSlide(0.35) = ${easeSlide(0.35)}`)
+})
+
+test("overEnterFrames mirrors overLeaveFrames: pills ride flush behind cap until catchX, then park while cap sweeps out", () => {
+  for (const contentRight of [520, 370]) {
+    const plan = overEnterFrames({ vw: 1280, cap: 13, contentRight })
+    assert.equal(plan.startRight, 1293)
+    assert.equal(plan.duration, SLIDE_MS)
+    assert.equal(plan.catchX, contentRight + 6)
+    assert.ok(plan.uCatch > 0 && plan.uCatch < 1)
+    assert.equal(plan.frames[0].edge, 0)
+    assert.equal(plan.frames.at(-1).edge, 1293)
+    assert.equal(plan.frames.at(-1).menuWorldDx, 0)
+    assert.equal(plan.frames.at(-1).menuLocalDx, 0)
+    for (const f of plan.frames) {
+      if (f.edge <= plan.catchX + 1e-6) {
+        assert.ok(Math.abs((contentRight + f.menuWorldDx) - (f.edge - 6)) < 1e-6, `expected flush ride before catch at edge=${f.edge}`)
+      }
+      if (f.edge >= plan.catchX - 1e-6) {
+        assert.ok(Math.abs(f.menuWorldDx) < 1e-6, `expected parked menu after catch at edge=${f.edge}`)
+        assert.ok(Math.abs(f.bandDx + f.menuLocalDx) < 1e-6)
+      }
+    }
+  }
+  // Wider than viewport: caps duration at 1.35x and starts with cap at 0, pills flush behind
+  const wide = overEnterFrames({ vw: 390, cap: 13, contentRight: 650 })
+  assert.equal(wide.startRight, 656)
+  assert.equal(wide.uCatch, 1)
+  assert.equal(wide.duration, Math.round(SLIDE_MS * 1.35))
+  assert.equal(wide.frames[0].menuWorldDx, -656)
+  assert.equal(wide.frames.at(-1).menuWorldDx, 0)
+  // Scrolled off-screen left: pills stay at 0
+  const leftOff = overEnterFrames({ vw: 390, cap: 13, contentRight: -20 })
+  assert.equal(leftOff.catchX, 0)
+  assert.equal(leftOff.uCatch, 0)
+  for (const f of leftOff.frames) assert.equal(f.menuWorldDx, 0)
 })
 
 test("overLeaveFrames holds pills still until cap contacts them, then pushes them flush (desktop unscrolled & scrolled)", () => {
@@ -314,6 +406,52 @@ test("band.align preserves positive and negative offsets, carries with scroll, a
   assert.equal(menu.style.left, "80px")
 })
 
+test("inside under-row band shifts up by height on leave so removing it doesn't shrink scrollHeight", () => {
+  const prevDoc = globalThis.document, prevIW = globalThis.innerWidth
+  globalThis.innerWidth = 390
+  const body = { append() {}, children: [] }
+  const makeNode = (tag, cls = "") => {
+    const anims = []
+    return {
+      tagName: tag.toUpperCase(),
+      className: cls,
+      children: [],
+      parentElement: null,
+      inert: false,
+      offsetHeight: 26,
+      offsetWidth: 390,
+      style: { setProperty(k, v) { this[k] = v } },
+      append(child) { child.parentElement = this; this.children.push(child) },
+      remove() { this.parentElement = null },
+      animate(kf, opts) { const a = { kf, opts, onfinish: null, cancel() {}, finish() { this.onfinish?.() } }; anims.push(a); return a },
+      _anims: anims,
+    }
+  }
+  globalThis.document = { createElement: tag => makeNode(tag), activeElement: null }
+  try {
+    const band = new InspectorBand({
+      host: makeNode("div", "host"),
+      calm: () => false,
+      inside: () => body,
+      slot() {},
+      rect: () => ({ row: { top: 742, bottom: 768 }, within: { top: 42, bottom: 68 }, view, bar, left: 0, scrolled: 0 }),
+    })
+    const menu = makeNode("div", "menu")
+    band.show(menu, { at: "under", name: "ball" })
+    const el = band.el
+    assert.equal(el.style.top, "72px") // 68 + 4
+    band.hide(menu)
+    assert.equal(el.style.top, "46px") // 72 - 26
+    assert.equal(el._anims.at(-1).kf[0].transform, "translateY(100%)")
+    assert.equal(el._anims.at(-1).kf[1].transform, "translateY(0%)")
+    el._anims.at(-1).finish()
+    assert.equal(band.open, false)
+  } finally {
+    globalThis.document = prevDoc
+    globalThis.innerWidth = prevIW
+  }
+})
+
 test("InspectorBand respects non-zero host left for --ins-left and over slide distance", () => {
   const prevDoc = globalThis.document, prevIW = globalThis.innerWidth
   globalThis.innerWidth = 1000
@@ -347,6 +485,7 @@ test("InspectorBand respects non-zero host left for --ins-left and over slide di
     assert.equal(host.style["--ins-left"], "64px")
     const enterAnim = host.children[0]._anims[0]
     assert.equal(enterAnim.kf[0].transform, "translateX(-949px)") // (1000 - 64) + 13
+    assert.equal(enterAnim.kf.at(-1).transform, "translateX(0px)")
     assert.equal(band.away({ at: "over", name: "title" })[1].transform, "translateX(-949px)")
   } finally {
     globalThis.document = prevDoc
