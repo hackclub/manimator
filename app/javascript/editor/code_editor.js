@@ -1151,12 +1151,14 @@ export function createEditor(parent, doc, hooks) {
     rowAnim.follow = ride // (folds settling leave the code to it meanwhile: hold)
     glideOn()
   }
-  new ResizeObserver(() => view.dom.style.setProperty("--view-h", `${view.scrollDOM.clientHeight}px`)).observe(view.scrollDOM)
+  const viewRO = new ResizeObserver(() => view.dom.style.setProperty("--view-h", `${view.scrollDOM.clientHeight}px`))
+  viewRO.observe(view.scrollDOM)
   // (--gutter-w: how far a strip reaches left over the line numbers, to the code's edge: app.css .cm-peek-gap)
   const gutters = view.dom.querySelector(".cm-gutters")
-  if (gutters) new ResizeObserver(() => {
+  const gutterRO = gutters ? new ResizeObserver(() => {
     view.dom.style.setProperty("--gutter-w", `${Math.max(0, view.contentDOM.getBoundingClientRect().left - gutters.getBoundingClientRect().left)}px`)
-  }).observe(gutters)
+  }) : null
+  gutterRO?.observe(gutters)
   const stopFollow = glideStop
   view.scrollDOM.addEventListener("wheel", stopFollow, { passive: true })
   view.scrollDOM.addEventListener("pointerdown", stopFollow)
@@ -1189,7 +1191,8 @@ export function createEditor(parent, doc, hooks) {
     pipHot.g = g
     g.classList.add("cm-tl-line--hot")
   }
-  new MutationObserver(relight).observe(view.dom.querySelector(".cm-gutters") ?? view.dom, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] })
+  const gutterMO = new MutationObserver(relight)
+  gutterMO.observe(view.dom.querySelector(".cm-gutters") ?? view.dom, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] })
   view.dom.addEventListener("mousemove", e => {
     const p = pipAt(e)
     if (p && pipHot && p.line === pipHot.line) { if (p.g !== pipHot.g || !p.g.classList.contains("cm-tl-line--hot")) { pipHot.g = p.g; p.g.classList.add("cm-tl-line--hot") } return }
@@ -2494,6 +2497,20 @@ export function createEditor(parent, doc, hooks) {
       view.contentDOM.setAttribute("aria-readonly", String(on))
     },
     destroy() {
+      stopFoldAnim()
+      glideStop()
+      clearTimeout(bar.timer)
+      clearTimeout(bar.calm)
+      cancelAnimationFrame(wheel.raf); wheel.raf = 0
+      cancelAnimationFrame(opening?.raf); opening = null
+      cancelAnimationFrame(rowAnim.raf); clearTimeout(rowAnim.timer); clearTimeout(rowAnim.near)
+      if (erasing) { clearTimeout(erasing.timer); erasing = null }
+      if (glide) { cancelAnimationFrame(glide.raf); glide = null }
+      const sw = sideways.get(view)
+      if (sw) cancelAnimationFrame(sw.raf)
+      viewRO.disconnect()
+      gutterRO?.disconnect()
+      gutterMO.disconnect()
       view.destroy()
     },
   }

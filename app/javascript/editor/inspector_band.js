@@ -421,10 +421,11 @@ export class InspectorBand {
   place() {
     for (const b of [this.now, ...this.leaving]) {
       if (!b) continue
-      this.put(b.el, b.anchor)
+      const isNow = b === this.now
+      if (isNow) this.put(b.el, b.anchor)
       const r = this.rect(b.anchor)
       const height = b.el.offsetHeight
-      if (b === this.now) this.slot(b.anchor, height)
+      if (isNow) this.slot(b.anchor, height)
       if (!r) continue // (its row's gone, taken out: it stays where it was, till it's closed)
       const { inside } = b.el
       const at = inside ? { top: b.anchor.at === "under" ? r.within.bottom + GAP - (b.leavingUnder ? height : 0) : r.within.top } : bandPlace(b.anchor, { ...r, height })
@@ -433,8 +434,8 @@ export class InspectorBand {
       if (b.el.style.top !== top) b.el.style.top = top
       if (b.clip !== clip) b.el.style.clipPath = b.clip = clip
       if (b.left !== left) b.el.style.setProperty("--ins-left", b.left = left)
-      if (this.host && this.hostLeft !== left) this.host.style.setProperty("--ins-left", this.hostLeft = left)
-      if (b !== this.now) continue
+      if (isNow && this.host && this.hostLeft !== left) this.host.style.setProperty("--ins-left", this.hostLeft = left)
+      if (!isNow) continue
       // (never further back than the timeline can be scrolled to bring: its start is always there to go back to)
       b.shift = Math.max(b.shift, Math.min(0, b.origin ?? 0) - r.scrolled)
       // (in among them, the scroll takes it along by itself: this comes out the same, and changes only when it isn't to go)

@@ -34,7 +34,8 @@ export default class extends Controller {
 
   connect() {
     this.styles = this.stylesValue.map(s => ({ ...s, palette: { ...s.palette } }))
-    this.appliedId = this.resolveStyleId(this.currentIdValue) // the style your video uses (persisted on the scene); rings its card
+    this.sceneStyleId = this.currentIdValue || null           // what's actually persisted on the scene (null = plain Manim)
+    this.appliedId = this.resolveStyleId(this.sceneStyleId)  // visual ring on the grid (falls back to first card when null)
     this.edit = null                               // the open edit session, or null (see openEditor)
     this.sceneId = this.sceneIdValue || null       // the open scene, which a pick is saved on (null until its first save)
     this.mine = this.mineValue                     // its code as it is now, which "Your video" previews (codeChanged)
@@ -114,6 +115,11 @@ export default class extends Controller {
   // Another scene's open (editor:switched), or this one has just been saved for the first time: picks go to it from
   // here on, and it's its own style that's in use.
   sceneSwitched({ detail }) {
+    if (detail.tabOnly) {
+      if (detail.code != null) this.mine = detail.code
+      this.revealAppliedCard()
+      return
+    }
     this.sceneId = detail.id
     if (detail.made) { // (a style picked before there was a scene to keep it on)
       if (this.unkeptId) this.persistSceneStyle(this.unkeptId)
@@ -121,7 +127,8 @@ export default class extends Controller {
     }
     this.unkeptId = null
     if (this.edit) this.closeEditor({ restore: true })
-    this.appliedId = this.resolveStyleId(detail.styleId)
+    this.sceneStyleId = detail.styleId || null
+    this.appliedId = this.resolveStyleId(this.sceneStyleId)
     this.markCards()
     if (this.shown && !this.edit) {
       this.cancelSlide()
@@ -135,6 +142,8 @@ export default class extends Controller {
 
   disconnect() {
     this.flushNow()
+    clearTimeout(this.savedTimer)
+    this._endScrub?.()
     this.app?.removeEventListener("shell:changed", this.onView)
     window.removeEventListener("resize", this.onResize)
     document.removeEventListener("click", this.onNav, true)
@@ -265,7 +274,8 @@ export default class extends Controller {
     // one comes in from the top.
     const fromIndex = opts.fromIndex != null ? opts.fromIndex : this.styleIndex(this.appliedId)
     const toIndex = this.styles.indexOf(style)
-    const changed = this.appliedId !== id
+    const changed = this.appliedId !== id || this.sceneStyleId !== id
+    this.sceneStyleId = id
     this.appliedId = id
     this.markCards()
     this.persistSceneStyle(id)
@@ -296,9 +306,9 @@ export default class extends Controller {
 
   // ---- editing (the pencil → the sliding editor) -----------------------------------------------------------------
 
-  // The pencil: if this style isn't the one in use, switch to it first (so the preview animates to it), then edit it.
+  // The pencil: if this style isn't the one persisted on the scene (even when pre-ringed on a nil scene), apply it first.
   editStyle(id) {
-    if (id !== this.appliedId) this.applyStyle(id)
+    if (id !== this.sceneStyleId) this.applyStyle(id)
     this.openEditor(id)
   }
 
@@ -439,7 +449,8 @@ export default class extends Controller {
     const body = { name: style.name, font: style.font, palette: pick(style.palette, ROLES) }
     const res = await this.api(`${this.stylesUrlValue}/${style.id}`, "PATCH", { style: body })
     this.savedTarget.textContent = res?.ok ? "saved" : "couldn't save"
-    if (res?.ok) setTimeout(() => { if (this.savedTarget.textContent === "saved") this.savedTarget.textContent = "" }, 1500)
+    clearTimeout(this.savedTimer)
+    if (res?.ok) this.savedTimer = setTimeout(() => { if (this.element.isConnected && this.savedTarget.textContent === "saved") this.savedTarget.textContent = "" }, 1500)
   }
 
   // Persist a debounced edit at once — before leaving the editor, or on teardown — so a quick back-out doesn't lose it.
@@ -498,7 +509,7 @@ export default class extends Controller {
     // …and switch to a random remaining style, which animates the preview over to it (there are always built-ins).
     const pool = this.styles
     if (pool.length) this.applyStyle(pool[Math.floor(Math.random() * pool.length)].id, { fromIndex })
-    else { this.appliedId = null; this.persistSceneStyle(null); this.dispatch("changed", { detail: { style: null, apply: true } }) }
+    else { this.sceneStyleId = null; this.appliedId = null; this.persistSceneStyle(null); this.dispatch("changed", { detail: { style: null, apply: true } }) }
   }
 
   // ---- preview bake + playback ----------------------------------------------------------------------------------
@@ -738,6 +749,7 @@ export default class extends Controller {
     this.bakeId = (this.bakeId || 0) + 1
     this.bakeFor = src
     this.bakingKey = this.keyFor(src)
+    this.bakingStyle = this.previewStyle()
     this.incoming = new FrameStore(this.bakeId)
     if (src === this.source) { this.statusTarget.textContent = "rendering…"; this.noteTarget.hidden = true }
     this.worker.postMessage({ type: "run", id: this.bakeId, code: this.codeFor(src), fps: 30, scene: null, style: this.styleKey() })
@@ -787,16 +799,17 @@ export default class extends Controller {
       chan.frame = Math.min(chan.frame, Math.max(0, this.incoming.length - 1))
       this.cacheStore(src, chan.key, chan.store)   // keep it, so flipping back to this style later is instant
       this.baking = false
-      this.land(src)
+      this.land(src, this.bakingStyle)
       this.pump()   // bake the other source next (or re-bake this one, if the style moved on while it ran)
     }
   }
 
   // A finished bake for a source: load its font, then draw it into its canvas; if it's the active one, clear "rendering".
-  async land(src) {
+  async land(src, style = this.previewStyle()) {
     const chan = this.chans[src]
     const store = chan.store
-    await loadStyleFont(this.previewStyle(), { onLate: () => {
+    await loadStyleFont(style, { onLate: () => {
+      if (!this.element.isConnected || chan.store !== store) return
       this.rends[src].widthCache.clear() // measured in the font standing in for it
       if (chan.key === this.keyFor(src)) this.drawChan(src)
     } })
@@ -907,7 +920,7 @@ export default class extends Controller {
     const step = now => {
       if (!this.playing) return
       const a = this.active()   // playback pauses on a source switch, so this stays the channel we started on
-      a.frame += ((now - this.last) / 1000) * a.store.fps
+      a.frame += (Math.max(0, now - this.last) / 1000) * a.store.fps
       this.last = now
       if (a.frame >= a.store.length - 1) a.frame = 0   // loop the selected preview rather than stopping at the end
       this.draw()
@@ -937,9 +950,19 @@ export default class extends Controller {
       this.draw()
     }
     move(e)
-    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up) }
+    this._endScrub?.()
+    const up = () => {
+      window.removeEventListener("pointermove", move)
+      window.removeEventListener("pointerup", up)
+      window.removeEventListener("pointercancel", up)
+      window.removeEventListener("blur", up)
+      this._endScrub = null
+    }
+    this._endScrub = up
     window.addEventListener("pointermove", move)
     window.addEventListener("pointerup", up)
+    window.addEventListener("pointercancel", up)
+    window.addEventListener("blur", up)
   }
 
   // ---- helpers ---------------------------------------------------------------------------------------------------

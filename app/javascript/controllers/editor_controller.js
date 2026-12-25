@@ -1017,7 +1017,10 @@ export default class extends Controller {
     this.editor = createEditor(this.codeTarget, this.sceneValue.code ?? local ?? FIRST_EXAMPLE, {
       onChange: (code, u, restoredSelection) => {
         this.dispatch("changed", { detail: { code } })
-        if (this.editNewPlay && this.editNewPlay.code !== code) this.editNewPlay = null
+        if (this.editNewPlay && this.editNewPlay.code !== code) {
+          this.editNewPlay = null
+          this.clearInertMenus()
+        }
         // The timeline's lines follow the code till the next bake draws it again; back to the code it was drawn from
         // (an undo), it's as it was drawn, anything taken out meanwhile back too
         if (code === this.drawnCode) this.backToDrawn()
@@ -1136,13 +1139,25 @@ export default class extends Controller {
     this._timers?.clear()
   }
 
+  clearInertMenus() {
+    if (this.makeMenu?.inert) this.closeMakeMenu(true)
+    if (this.editMenu?.inert) this.closeEditMenu(true)
+  }
+
   disconnect() {
     this.stopCascade()
     this.clearTimers() // every one-shot routed through after(): see the note on after()
     this.blockTip?.remove()
     clearInterval(this.auraTimer); clearInterval(this.musing); clearTimeout(this.codeAwayTimer)
     if (this.touchElsewhere) document.removeEventListener("pointerdown", this.touchElsewhere, true)
+    if (this.picking) this.dropPicking()
     this.closeMenuDrawer?.(true)
+    this.closeAddMenu(true)
+    this.closeEditMenu(true)
+    this.closeMakeMenu(true)
+    this.pan?.stop()
+    this.zoomHeld?.abort()
+    this.zoomHeld = null
     this.band?.destroy()
     this.bandHost?.remove()
     this.aura?.remove() // (over the page, not in the editor: it'd stay)
@@ -1156,15 +1171,20 @@ export default class extends Controller {
     this.rec?.stop()
     if (window.tlRecord?.rec === this.rec) delete window.tlRecord
     cancelAnimationFrame(this.raf)
+    cancelAnimationFrame(this.retimeEase)
+    cancelAnimationFrame(this.laneTween?.raf)
+    cancelAnimationFrame(this.tlGlide?.raf)
+    cancelAnimationFrame(this.seeBandRaf)
     clearTimeout(this.debounce) // the typing-bake debounce stays explicit (hot path, many clear sites)
     clearTimeout(this.styleDebounce); clearTimeout(this.stuckTimer); clearTimeout(this.exportedTimer)
+    clearTimeout(this.laneViewTimer); clearTimeout(this.laneFollowTimer); clearTimeout(this.foldPlusTimer)
+    clearTimeout(this.pipTimer); clearTimeout(this.previewTimer); clearTimeout(this.unloopTimer); clearTimeout(this.undoTimer)
+    clearTimeout(this.pickingCloseFlush); clearTimeout(this.typeselCloseTimer)
     this.stopUnpeek()
     this.resizeObserver.disconnect()
     this.zoomObserver?.disconnect()
     this.groupRowsObserver?.disconnect()
     window.removeEventListener("resize", this.fitSizes)
-    this.closeAddMenu()
-    this.closeEditMenu()
     window.removeEventListener("pagehide", this.onPageHide)
     window.removeEventListener("online", this.onOnline)
     window.removeEventListener("beforeunload", this.onBeforeUnload)
@@ -1855,7 +1875,6 @@ export default class extends Controller {
     this.closeMakeMenu(true)
     this.clearPick()
     this.dirty = true
-    this.clearPick()
     const group = () => editor.animationsAt(line)?.groups?.[index] ?? null
     const ran = () => this.store.sections.find(s => s.line === line)?.groups?.[index] ?? null
     const g0 = group(), r0 = ran()
@@ -5362,7 +5381,6 @@ export default class extends Controller {
     this.closeMakeMenu(true)
     this.clearPick()
     this.dirty = true
-    this.clearPick()
     const section = () => this.store.sections.findIndex(s => s.line === line)
     const secsNow = () => {
       const s = this.store.sections[section()]
@@ -5550,6 +5568,12 @@ export default class extends Controller {
       }
       renderArgs()
       this.menuStage(menu, [head])
+      const prevRefresh = menu.refreshArgs
+      menu.refreshArgs = () => {
+        const k = kindOf()
+        if (k) sw.set(k)
+        prevRefresh?.()
+      }
     } else {
       this.menuStage(menu, [...makeArgs(), ...groupRow()])
     }
@@ -5628,6 +5652,7 @@ export default class extends Controller {
     })
     b.addEventListener("blur", reset)
     b.deleteNow = () => { reset(); act() }
+    ;(menu.onUndock ||= []).push(reset)
     menu.heading.append(b) // after Done, so Done sits to the left of Delete
   }
 
@@ -6005,7 +6030,7 @@ export default class extends Controller {
   applyPendingRestore({ immediate = false } = {}) {
     const want = this.pendingRestore
     if (!want) return
-    if (this.editor?.code !== want.code) { this.pendingRestore = null; return }
+    if (this.editor?.code !== want.code) { this.pendingRestore = null; this.clearInertMenus(); return }
     if (want.kind === "none") {
       this.pendingRestore = null
       if (this.picking) this.dropPicking()
@@ -6052,6 +6077,7 @@ export default class extends Controller {
         }
       } else {
         this.pendingRestore = null
+        this.clearInertMenus()
       }
       return
     }
@@ -6570,25 +6596,30 @@ export default class extends Controller {
   // Sideways is left alone, or to a glide already going there (glideTimeline), which this only gives its height.
   seeBand() {
     const menu = this.band.now?.menu, body = this.tlBodyTarget
+    cancelAnimationFrame(this.seeBandRaf)
+    this.seeBandRaf = 0
     const past = () => { // how far to scroll
       const { anchor, el: band } = this.band.now, r = anchor.name && this.bandRect(anchor)
       if (!r?.row) return 0
       const room = anchor.at === "under" ? 4 + band.offsetHeight : 0
       return Math.min(r.row.top - r.view.top, Math.max(0, r.row.bottom + room - r.view.bottom))
     }
-    const ms = still() ? 0 : 340, t0 = performance.now(), from = body.scrollTop
-    const step = () => {
+    const ms = still() ? 0 : 340, from = body.scrollTop
+    let t0 = null
+    const step = now => {
+      this.seeBandRaf = 0
       if (this.band.now?.menu !== menu || !this.element.isConnected) return
-      const by = past(), t = ms ? Math.min(1, (performance.now() - t0) / ms) : 1
+      if (t0 == null) t0 = now
+      const by = past(), t = ms ? Math.min(1, Math.max(0, (now - t0) / ms)) : 1
       if (Math.abs(by) >= 1) {
         const to = body.scrollTop + by, e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
         this.laneTween = null
         if (this.tlGlide) this.tlGlide.top = to
         else { body.scrollTop = t < 1 ? from + (to - from) * e : to; this.placeBand() }
       }
-      if (t < 1) requestAnimationFrame(step)
+      if (t < 1) this.seeBandRaf = requestAnimationFrame(step)
     }
-    requestAnimationFrame(step)
+    this.seeBandRaf = requestAnimationFrame(step)
   }
 
   // A press that lets go of what's open: not on the inspector (or the category selector on it), nor on what's given
@@ -6795,6 +6826,7 @@ export default class extends Controller {
 
   // instant: something else is opening, which may take its place (InspectorBand.hide)
   undockMenu(menu, instant = false) {
+    if (menu.onUndock) { menu.onUndock.forEach(fn => fn()); menu.onUndock = null }
     if (this.picking?.menu === menu) this.dropPicking()
     if (this.menuDrawer?.menu === menu) this.closeMenuDrawer(true)
     this.endPreview()
@@ -8142,7 +8174,10 @@ export default class extends Controller {
     // (the browser pulling it back as the rows get shorter, at the bottom, isn't you: the row stays held)
     const body0 = this.tlBodyTarget
     const clamped = body0.scrollTop < (this.foldScrollTop ?? 0) && body0.scrollTop >= body0.scrollHeight - body0.clientHeight - 1
-    if (this.foldHold && !clamped && Math.abs(body0.scrollTop - (this.foldScrollTop ?? body0.scrollTop)) > 0.5) this.foldHold = null
+    if (this.foldHold && !clamped && Math.abs(body0.scrollTop - (this.foldScrollTop ?? body0.scrollTop)) > 0.5) {
+      this.foldHold = null
+      cancelAnimationFrame(this.seeBandRaf); this.seeBandRaf = 0
+    }
     this.foldScrollTop = body0.scrollTop
     if (this.folding) this.foldLanes()
     const body = this.tlBodyTarget
@@ -9348,7 +9383,10 @@ export default class extends Controller {
         this.busy = false
         this.unstuck()
         if (this.runSeek) { this.runSeek = null; return this.dispatchRun() } // a value mid-scrub that doesn't run: the bake says why
-        if (msg.id === this.runSeq || msg.id === -1) this.showErrorWhenQuiet(msg)
+        if (msg.id === this.runSeq || msg.id === -1) {
+          this.showErrorWhenQuiet(msg)
+          if (this.pendingRestore || this.editNewPlay) { this.pendingRestore = null; this.editNewPlay = null; this.clearInertMenus() }
+        }
         // (a scene that doesn't run: shown as it is, the error saying why; not the last scene's, as the shroud went up)
         if (this.shrouded() && (msg.id === -1 || (msg.id === this.runSeq && this.runCode === this.editor?.code))) this.liftShroud()
         this.dispatchRun()
@@ -9519,11 +9557,14 @@ export default class extends Controller {
   viewChanged({ detail: { view } }) {
     this.view = view
     // The inspector belongs to the code view's timeline: it goes with it, at once (there's nothing left to slide over)
+    if (this.picking) this.dropPicking()
+    this.closeMenuDrawer?.(true)
     this.closeAddMenu(true)
     this.closeEditMenu(true)
     this.closeMakeMenu(true)
+    this.clearPick()
     if (view === "code") requestAnimationFrame(() => this.placePluses()) // laid out again now the timeline shows
-    if (view === "style") this.dispatch("switched", { detail: { id: this.scene.id, styleId: this.styleId, code: this.editor?.code ?? null } })
+    if (view === "style") this.dispatch("switched", { detail: { id: this.scene.id, styleId: this.styleId, code: this.editor?.code ?? null, tabOnly: true } })
     if (view === "proof") this.endProofAura()
     // Home hides the video: it stops there, so going back into the scene doesn't find it playing on by itself
     if (view === "home") { if (this.playing) this.setPlaying(false); this.renderHome() }
@@ -9976,6 +10017,8 @@ export default class extends Controller {
     if (this.scene.status !== "making") { this.unsaved = this.cursorMoved = false; return this.saving }
     const scene = this.scene
     const edit = { code: this.editor.code, cursor_line: this.cursorLine }
+    // On creation (POST), carry any style picked before the first save atomically; PATCH stays outside the save guard (ADR-0074).
+    if (!scene.id && this.styleId != null) edit.style_id = this.styleId
     this.unsaved = this.cursorMoved = false
     const turn = this.saveTurn = (this.saveTurn || 0) + 1
     this.saving = this.saving.then(async () => {
@@ -10174,7 +10217,7 @@ export default class extends Controller {
   }
 
   key(e) {
-    if (this.view === "home" || this.shrouded() || e.target.closest(".cm-editor, select, input, textarea")) return
+    if (this.view !== "code" || this.shrouded() || e.target.closest(".cm-editor, select, input, textarea")) return
     // A dialog open (Sound, Export, Ship): its keys are its own, not the timeline's behind it
     if (document.querySelector("dialog[open]:modal")) return
     // A key a control took for itself (a docs number's arrows) isn't also a step of the video
@@ -10310,7 +10353,7 @@ export default class extends Controller {
     // A press on the row-creation UI (the category-selector, the type-selector drawer, or anywhere on the provisional
     // new row) belongs to that interaction. Bail before setPointerCapture, or the track would swallow the pointer and
     // the category/type button's own click would retarget to the track and never fire.
-    if (this.picking && (this.picking.mode === "edit" || e.target.closest(".tl__catsel, .tl__typesel, .tl__lane--newrow"))) return
+    if (this.picking && (this.picking.mode !== "new" || e.target.closest(".tl__catsel, .tl__lane--newrow"))) return
     if (this.stilled != null && this.stilled === e.pointerId) return // (stopCoast)
     const track = this.timelineTarget
     this.viewSpring = null // (the view stays put under a press)

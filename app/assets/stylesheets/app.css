@@ -741,8 +741,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* On a touch screen: the same row, each thing in it taking a finger over the row's whole height, and its fields' text big
    enough that iOS doesn't zoom the page in on them */
 @media (pointer: coarse) {
-  .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-chip, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm), .tl__arg-num, .tl__arg-code[tabindex], .segswitch--tl .segswitch-opt { position: relative; }
-  .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-chip, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm)::after,
+  .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-chip, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__drawer-btn), .tl__arg-num, .tl__arg-code[tabindex], .segswitch--tl .segswitch-opt { position: relative; }
+  .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-chip, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__drawer-btn)::after,
   .tl__arg-num::after, .tl__arg-code[tabindex]::after, .segswitch--tl .segswitch-opt::after { content: ""; position: absolute; inset: -5px -2px; }
   .tl__arg-num { display: inline-block; min-width: 24px; box-sizing: border-box; text-align: center; }
   .app .tl__inspector .tl__name-input, .tl__arg .tl__arg-input { font-size: 16px; } /* over .tl__arg-input's own, further down */
