@@ -1279,7 +1279,6 @@ export default class extends Controller {
     this.stepHome(now)
     if (this.timelineDirty && !this.renaming && !this.gapHeld) {
       this.renderTimeline() // not under a name being typed: it waits
-      this.foldKey = null // new rows: folded again to what's in view
       // A pip by each line of the code with something in the timeline: a play or wait, a clip, a row's thing made there
       this.timelineLines = new Set([
         ...(this.store?.sections ?? []).map(s => s.line),
@@ -1292,7 +1291,6 @@ export default class extends Controller {
       for (const s of this.store?.sections ?? []) if (s.line && !kinds.has(s.line)) kinds.set(s.line, s.clips.length ? clipKind(s.clips[0].label) : "muted")
       for (const l of this.laneData ?? []) if (l.line && !kinds.has(l.line)) kinds.set(l.line, "ink")
       this.editor?.setTimelineLines([...this.timelineLines].map(n => [n, kinds.get(n) ?? null]))
-      if (this.folding || this.foldEasing) this.foldLanes()
       this.openNewClip()
       this.revealAdded()
     }
@@ -1724,11 +1722,13 @@ export default class extends Controller {
       return row
     }))
     // The inspector's room among the new rows as it was among the old, before anything measures them: no easing in
-    if (this.band.anchor) this.bandSlot(this.band.anchor, this.bandHeight)
-    this.band.place()
-    this.placePluses()
     this.trackWidth = null
     this.sizeTrack()
+    if (this.band.anchor) this.bandSlot(this.band.anchor, this.bandHeight)
+    this.foldKey = null
+    if (this.folding || this.foldEasing) this.foldLanes(null, { reapply: true })
+    this.band.place()
+    this.placePluses()
     for (const c of this.clipEls) this.sizeClip(c, c.end - c.start)
     for (const b of this.playEls) this.sizePlay(b, b.end - b.start)
     this.markTimed()
@@ -7328,8 +7328,9 @@ export default class extends Controller {
   // open whatever's in view (keptOpen). Folding off: every row open. A change that isn't the view moving (the toggle,
   // a row picked, new rows) eases there instead (FOLD_LANES_MS). anchor: a row (or its name) that stays where it is
   // on screen while the rows above it open or close.
-  foldLanes(anchor = null) {
-    if (this.picking?.mode === "edit" || this.picking?.mode === "edit-anim" || this.picking?.mode === "add-anim" || this.retiming?.bar) return // edit/anim drawer or run_time drag: keep rows steady
+  foldLanes(anchor = null, { reapply = false } = {}) {
+    const locked = this.picking?.mode === "edit" || this.picking?.mode === "edit-anim" || this.picking?.mode === "add-anim" || this.retiming?.bar
+    if (locked && !reapply) return // edit/anim drawer or run_time drag: keep rows steady
     // Skip the provisional new-row lane (it has no laneData): folding pairs rows with laneData by index, so with the provisional
     // filtered out the pairing holds and folding stays LIVE while a new row is being created (and as scroll-to-fit scrolls).
     const rows = [...this.lanesTarget.children].filter(r => !r.classList.contains("tl__lane--newrow"))
@@ -7337,27 +7338,33 @@ export default class extends Controller {
     const body = this.tlBodyTarget
     const data = this.laneData ?? []
     const now = performance.now()
-    const target = this.laneOpenness()
     // How open each row is drawn: kept by name across redraws (a bake rebuilds the rows), so a row the same as before
     // carries on from where it was, and a new one starts as it should be
     const open = (this.laneOpen ??= new Map())
-    const left = body.scrollLeft, view = `${left}|${this.tlViewWidth()}|${this.pps}`
-    const moved = view !== this.foldView
-    this.foldView = view
-    const dt = Math.min(100, now - (this.foldAt ?? now))
-    this.foldAt = now
-    const ease = still() ? 1 : 1 - Math.exp(-dt / (FOLD_LANES_MS / 4)) // (nine tenths of the way in a little over half of it)
-    let easing = false
-    const o = data.map((l, i) => {
-      const want = target[i]
-      const was = open.get(l.name)
-      if (was == null || moved) return want // (the view moving drives it: exactly where it puts it)
-      const v = Math.abs(want - was) < 0.002 ? want : was + (want - was) * ease
-      if (v !== want) easing = true
-      return v
-    })
-    this.foldEasing = easing
-    data.forEach((l, i) => open.set(l.name, o[i]))
+    let o
+    if (locked && reapply) {
+      o = data.map(l => open.get(l.name) ?? 1)
+      this.foldEasing = false
+    } else {
+      const target = this.laneOpenness()
+      const left = body.scrollLeft, view = `${left}|${this.tlViewWidth()}|${this.pps}`
+      const moved = view !== this.foldView
+      this.foldView = view
+      const dt = Math.min(100, now - (this.foldAt ?? now))
+      this.foldAt = now
+      const ease = still() ? 1 : 1 - Math.exp(-dt / (FOLD_LANES_MS / 4)) // (nine tenths of the way in a little over half of it)
+      let easing = false
+      o = data.map((l, i) => {
+        const want = target[i]
+        const was = open.get(l.name)
+        if (was == null || moved) return want // (the view moving drives it: exactly where it puts it)
+        const v = Math.abs(want - was) < 0.002 ? want : was + (want - was) * ease
+        if (v !== want) easing = true
+        return v
+      })
+      this.foldEasing = easing
+      data.forEach((l, i) => open.set(l.name, o[i]))
+    }
     // A run of rows folded away leaves a thin strip where it was (as the code's folded lines do), at its first row,
     // saying how many. Smoothly: each row is as much a strip as it's more folded than the row above it (a row closing
     // under an open one turns into the strip as it goes; one opening in the middle of a run splits it in two as it does).
@@ -8628,6 +8635,11 @@ export default class extends Controller {
     body.scrollLeft = Math.max(0, at * this.pps - anchor)
     this.sizeTrack()
     this.ownScrolled()
+    if (this.folding || this.foldEasing) {
+      this.foldLanes()
+      this.placeBand()
+      this.placeGroups()
+    }
     this.draw()
   }
 
