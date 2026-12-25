@@ -215,27 +215,21 @@ class AxisReveal {
     // the selected is centred in it and overflows by `pad` on each side (clipped away in the resting pill).
     this.cs = Math.min(this.collapsedSize ?? this.selSize, this.selSize)
     this.pad = Math.max(0, (this.selSize - this.cs) / 2)
-    this.travel = this.items.map((_, i) => {
-      if (i === si) return this.nearExt + this.pad                 // selected: shortest, parks first (centred in collapsed pill)
-      const isNear = this.baseAtEnd ? i > si : i < si
-      return isNear ? this.farExt + this.nearExt : this.full       // near parks next, far (== full) parks last
-    })
-    this.C = Math.max(this.selSize, ...this.travel) || 1           // shared velocity coeff = longest travel
+    // Unified slab travel: every item rides together by the exact same distance so rows never separate or cross over
+    // each other, and clip + items share matching 2-keyframe WAAPI easing with zero phase drift.
+    this.slabTravel = this.nearExt + this.pad
+    this.travel = this.items.map(() => this.slabTravel)
+    this.C = Math.max(1, this.slabTravel)
   }
-  // the clip's main-axis size at master progress t∈[0,1]: tracks the furthest (growth-most) visible edge, so nothing clips.
-  clipSizeAt(t) {
-    const C = this.C
-    const selEdge = this.nearExt + this.selSize - Math.max(0, this.nearExt + this.pad - C * t)
-    const farEdge = this.farExt > 0 ? this.full - Math.max(0, this.full - C * t) : 0
-    const fade = Math.max(0, 1 - t / 0.25)                         // the clipped pad (selected shown as a short pill) blends out as the drawer opens
-    return Math.max(this.cs, selEdge - this.pad * fade, farEdge)
-  }
+  // the clip's main-axis size at master progress t∈[0,1]: interpolates linearly between collapsed and full size.
+  clipSizeAt(t) { return this.cs + (this.full - this.cs) * t }
   _xf(px) { return `translate${this.axis}(${px}px)` }
   _raiseSelected() { this.items.forEach(el => { el.style.zIndex = "" }); this.items[this.si].style.zIndex = "5" }
   setCollapsed() {
-    this.items.forEach((el, i) => { el.style.transform = this._xf(-this.sign * this.travel[i]) })
+    const shift = this._xf(-this.sign * this.slabTravel)
+    this.items.forEach(el => { el.style.transform = shift })
     this._raiseSelected()
-    this.clip.style[this.sizeProp] = `${this.clipSizeAt(0)}px`
+    this.clip.style[this.sizeProp] = `${this.cs}px`
   }
   setExpanded() {
     this.items.forEach(el => { el.style.transform = this._xf(0); el.style.zIndex = "" })
@@ -245,18 +239,11 @@ class AxisReveal {
   _run(reverse, done) {
     const ms = reverse ? this.closeMs : this.openMs, ease = reverse ? this.closeEase : this.openEase
     this._raiseSelected()
-    const anims = this.items.map((el, i) => {
-      const from = this._xf(-this.sign * this.travel[i]), to = this._xf(0), pk = this.travel[i] / this.C
-      const kf = !reverse
-        ? (pk >= 1 ? [{ transform: from }, { transform: to }]
-                   : [{ transform: from, offset: 0 }, { transform: to, offset: pk }, { transform: to, offset: 1 }])
-        : (pk >= 1 ? [{ transform: to }, { transform: from }]
-                   : [{ transform: to, offset: 0 }, { transform: to, offset: 1 - pk }, { transform: from, offset: 1 }])
-      return el.animate(kf, { duration: ms, easing: ease, fill: "both" })
-    })
-    const n = 24, ck = []
-    for (let j = 0; j <= n; j++) { const o = j / n, t = reverse ? 1 - o : o; ck.push({ [this.sizeProp]: `${this.clipSizeAt(t)}px`, offset: o }) }
-    const clipAnim = this.clip.animate(ck, { duration: ms, easing: ease, fill: "both" })
+    const collapsed = this._xf(-this.sign * this.slabTravel), expanded = this._xf(0)
+    const from = reverse ? expanded : collapsed, to = reverse ? collapsed : expanded
+    const anims = this.items.map(el => el.animate([{ transform: from }, { transform: to }], { duration: ms, easing: ease, fill: "both" }))
+    const cFrom = `${reverse ? this.full : this.cs}px`, cTo = `${reverse ? this.cs : this.full}px`
+    const clipAnim = this.clip.animate([{ [this.sizeProp]: cFrom }, { [this.sizeProp]: cTo }], { duration: ms, easing: ease, fill: "both" })
     const all = [...anims, clipAnim]
     clipAnim.onfinish = () => { all.forEach(a => a.cancel()); reverse ? this.setCollapsed() : this.setExpanded(); done && done() }
     this.anims = all
@@ -3051,7 +3038,7 @@ export default class extends Controller {
       // Any direct open — a new row, or clicking a category (including re-opening the edited element's own, its type chosen):
       // grow the pill to width and reveal the list in one motion.
       catPill.style.width = `${W}px`
-      catPill.animate([{ width: `${w0}px` }, { width: `${W}px` }], { duration: REVEAL_OPEN_MS, easing: DRAWER_EASE_OPEN })
+      catPill.animate([{ width: `${w0}px` }, { width: `${W}px` }], { duration: Math.round(REVEAL_OPEN_MS * 0.65), easing: DRAWER_EASE_OPEN })
       p.reveal.setCollapsed()
       p.reveal.open()
     }
@@ -5868,8 +5855,8 @@ export default class extends Controller {
         portal.style.width = `${W}px`
         reveal.setExpanded()
       } else {
-        this.animatePillWidth(btn, W, REVEAL_OPEN_MS, DRAWER_EASE_OPEN)
-        this.animatePillWidth(portal, W, REVEAL_OPEN_MS, DRAWER_EASE_OPEN)
+        this.animatePillWidth(btn, W, Math.round(REVEAL_OPEN_MS * 0.65), DRAWER_EASE_OPEN)
+        this.animatePillWidth(portal, W, Math.round(REVEAL_OPEN_MS * 0.65), DRAWER_EASE_OPEN)
         reveal.setCollapsed()
         reveal.open()
       }
