@@ -3,12 +3,12 @@ import { clipKind, timelineLineKinds } from "editor/clip_kind"
 import { el } from "editor/el"
 import { EXAMPLES } from "editor/examples"
 import { FrameStore } from "editor/frames"
-import { InspectorBand, SLIDE_EASE, SLIDE_MS } from "editor/inspector_band"
-import { Pan } from "editor/pan"
+import { InspectorBand } from "editor/inspector_band"
 import { OutsideDock } from "editor/menu_dock"
 import { advance, projectFrame } from "editor/playback"
 import { BakeSession } from "editor/bake_session"
 import { TimelinePicker } from "editor/picking"
+import { mountAnimateChainInspector, trashSvg } from "editor/animate_chain_inspector"
 import { Recorder } from "editor/recorder"
 import { auraOn } from "aura"
 import { Renderer } from "editor/renderer"
@@ -16,11 +16,10 @@ import { frameFromX } from "editor/scrub"
 import { renderPayload, loadStyleFont } from "editor/style_fonts"
 import { segswitch } from "editor/segswitch"
 import { prefersReducedMotion } from "editor/reduced_motion"
-import { AxisReveal, DRAWER_EASE_OPEN, DRAWER_EASE_CLOSE, REVEAL_OPEN_MS, REVEAL_CLOSE_MS } from "editor/axis_reveal"
 import { detent, midiOf, panAt, phrase, play as sound, stepAt, wake as wakeSound } from "editor/sounds"
 import { CALL_ARGS, CALL_POSITIONAL, MAKE_ARGS, MAKE_POSITIONAL, METHOD_ARG, TEXT_ARG, callItem, defaultOf, makeDefaultOf, evaluate, kwargChange, scrubValue, summary, vectorCode } from "editor/args"
-import { chainMethodByName, chainMethodsFor, chainMethodLabel, formatClipChainLabel, appendChainMethod, replaceChainMethod, removeChainMethod, animateRunTimeChange, methodArgSpecs, methodArgChange } from "editor/animate_chain"
-import { isWaitSection, BRING_IN, APPEAR, CATALOGUE, transformInto, entryArgs, entryValues, entryCode, animCatalog as buildAnimCatalog, animMatch as matchAnim, spotAllowed as isSpotAllowed, spliceOptimisticPlay as splicePlay } from "editor/timeline_ops"
+import { chainMethodLabel, formatClipChainLabel, animateRunTimeChange } from "editor/animate_chain"
+import { isWaitSection, BRING_IN, APPEAR, CATALOGUE, transformInto, entryValues, entryCode, spotAllowed as isSpotAllowed, spliceOptimisticPlay as splicePlay } from "editor/timeline_ops"
 
 // Where the editor kept your code before scenes were saved on the server: read once, to save it as your first scene.
 const STORAGE_KEY = "manimator:code"
@@ -3191,7 +3190,6 @@ export default class extends Controller {
     const fn = a.kind === "call" ? a.fn : null
     const isBringIn = a.kind === "call" && !!a.target && BRING_IN.some(e => e.fn === a.fn)
     const madeLine = this.laneData?.find(l => l.name === clip.lane)?.line
-    const method = name => anim()?.methods?.find(m => (METHOD_ARG[m.name] ?? m.name) === name)
     // run_time: the animation's own if it has one; with none but the play's (which wins), the play's
     const playsTime = () => {
       const x = now(), own = x?.anims[index]
@@ -3205,7 +3203,7 @@ export default class extends Controller {
       if (name === "run_time" && playsTime()) return now().play.items.find(i => i.name === "run_time").text
       if (x.kind === "call") return callItem(x, name)?.text ?? null // by name, or in its place (Rotate(star, TAU))
       if (name === "run_time") return x.animateArgs?.items.find(i => i.name === "run_time")?.text ?? null
-      return method(name)?.args.items.find(i => !i.name)?.text ?? null
+      return null
     }
     const set = (name, code, live = false) => {
       const x = now(), y = x?.anims[index]
@@ -3225,11 +3223,7 @@ export default class extends Controller {
         } else change = kwargChange(y.args, name, code)
       } else if (name === "run_time") {
         change = animateRunTimeChange(y, code)
-      } else {
-        const m = method(name), first = m?.args.items.find(i => !i.name)
-        if (code == null || !m) return
-        change = first ? { from: first.from, to: first.to, insert: code } : { from: m.args.open, to: m.args.open, insert: code }
-      }
+      } else return
       if (!change) return
       const before = get(name)
       // A length of its own, in a play that has a run_time: the play's would set this one too, so it goes (breakPlayTime)
@@ -3287,13 +3281,11 @@ export default class extends Controller {
     const methodLabel = m => chainMethodLabel(m.name)
     const makeArgs = () => {
       const cur = anim()
-      const curFn = cur?.kind === "call" ? cur.fn : null
-      const curNames = cur?.kind === "call"
-        ? [...new Set([...(CALL_ARGS[curFn] ?? []), ...cur.args.items.filter(i => i.name).map(i => i.name), "run_time"])]
-        : [...new Set([...(cur?.methods ?? []).map(m => METHOD_ARG[m.name] ?? m.name), "run_time"])]
+      if (cur?.kind !== "call") return []
+      const curFn = cur.fn
+      const curNames = [...new Set([...(CALL_ARGS[curFn] ?? []), ...cur.args.items.filter(i => i.name).map(i => i.name), "run_time"])]
       return this.argPanel(menu, {
         names: curNames, get, set,
-        // Unset, a value shows manim's own default (an .animate's duration, 1s, as a call's is)
         base: name => defaultOf(anim()?.kind === "call" ? anim().fn : null, name),
         fallback: name => defaultOf(anim()?.kind === "call" ? anim().fn : null, name),
         note: name => (name === "run_time" && playsTime() ? "This is the whole play's run_time, which sets every animation in it." : null),
@@ -3306,10 +3298,7 @@ export default class extends Controller {
             const it = x.play.items.find(i => i.name === "run_time")
             return { from: it.from, to: it.to }
           }
-          let it = null
-          if (y.kind === "call") it = y.args.items.find(i => i.name === name)
-          else if (name === "run_time") it = y.animateArgs?.items.find(i => i.name === "run_time")
-          else it = method(name)?.args.items.find(i => !i.name)
+          const it = y.args.items.find(i => i.name === name)
           return it ? { from: it.from, to: it.to } : { from: y.from, to: y.to }
         },
       })
@@ -3371,320 +3360,7 @@ export default class extends Controller {
       renderArgs()
       this.menuStage(menu, [head])
     } else if (a.kind === "animate") {
-      const plusSvg = () => {
-        const s = document.createElementNS("http://www.w3.org/2000/svg", "svg")
-        s.setAttribute("viewBox", "0 0 12 12")
-        s.setAttribute("width", "11")
-        s.setAttribute("height", "11")
-        s.setAttribute("aria-hidden", "true")
-        s.setAttribute("fill", "none")
-        s.setAttribute("stroke", "currentColor")
-        s.setAttribute("stroke-width", "1.7")
-        s.setAttribute("stroke-linecap", "round")
-        s.innerHTML = `<path d="M6 2.2v7.6M2.2 6h7.6"/>`
-        return s
-      }
-      const trashSvg = () => {
-        const s = document.createElementNS("http://www.w3.org/2000/svg", "svg")
-        s.setAttribute("viewBox", "0 0 12 12")
-        s.setAttribute("width", "11")
-        s.setAttribute("height", "11")
-        s.setAttribute("aria-hidden", "true")
-        s.setAttribute("fill", "none")
-        s.setAttribute("stroke", "currentColor")
-        s.setAttribute("stroke-width", "1.35")
-        s.setAttribute("stroke-linecap", "round")
-        s.setAttribute("stroke-linejoin", "round")
-        s.innerHTML = `<path d="M2 3.2h8M4.5 3.2V2.1a.6.6 0 0 1 .6-.6h1.8a.6.6 0 0 1 .6.6v1.1M3.2 3.2l.5 6.8a.8.8 0 0 0 .8.7h3a.8.8 0 0 0 .8-.7l.5-6.8M5 5.4v3.4M7 5.4v3.4"/>`
-        return s
-      }
-      const syncClipLabel = (cur = anim()) => {
-        if (!cur || cur.kind !== "animate") return
-        const newChain = cur.methods.map(m => m.name).join(".")
-        const live = this.clipEls?.find(c => c.lane === clip.lane && c.line === line && c.section === clip.section && c.start === clip.start) ?? clip
-        if (!live) return
-        live.name = newChain
-        live.displayName = formatClipChainLabel(newChain, true)
-        if (live.label?.firstChild?.nodeType === 3) live.label.firstChild.data = live.displayName
-        const props = this.clipProps({ ...live, label: newChain }, clip.lane)
-        live.parts = props ? props.split(" · ") : []
-        if (props) {
-          if (!live.propsEl) {
-            live.propsEl = el("span", "clip__props", ` ${props}`)
-            live.label?.append(live.propsEl)
-          } else {
-            live.propsEl.textContent = ` ${props}`
-            live.propsEl.hidden = false
-          }
-        } else if (live.propsEl) {
-          live.propsEl.textContent = ""
-          live.propsEl.hidden = true
-        }
-        if (live.el) {
-          live.el.title = `line ${live.line}: ${live.displayName}${props ? ` ${props}` : ""}`
-          this.sizeClip(live, live.end - live.start)
-        }
-      }
-      const bakeNow = () => {
-        clearTimeout(this.debounce)
-        this.requestRun(editor.code)
-        if (!this.playing) this.requestSeek(editor.code, this.frame)
-      }
-      const previewPlan = plan => {
-        if (!plan) return this.endPreview()
-        this.previewChange({ ...plan, line }, { section: clip.section })
-      }
-      const restorePreview = () => {
-        this.endPreview()
-        this.editor?.showRange(null)
-      }
-      let unshowChain = null
-      let renderedSig = ""
-      const chainSigOf = cur => cur?.kind === "animate"
-        ? `${cur.target}|${cur.methods.map(m => `${m.name}:${methodArgSpecs(m, METHOD_ARG).map(s => `${s.argName}${s.positional ? "p" : "k"}`).join(",")}`).join(".")}`
-        : ""
-      const renderChain = ({ animateIndex = null, animateKind = null, initial = false } = {}) => {
-        const cur = anim()
-        if (!cur || cur.kind !== "animate") return
-        if (!initial) this.closeMenuDrawer(true)
-        unshowChain?.()
-        renderedSig = chainSigOf(cur)
-        const row = el("div", "tl__menu-items tl__args tl__chain")
-        const state = { chips: new Map(), labels: new Map(), pointed: null, held: null, show: null }
-        const whereByKey = new Map()
-        state.show = () => this.editor?.showRange(state.held ?? state.pointed ? whereByKey.get(state.held ?? state.pointed)?.() ?? null : null)
-        unshowChain = () => { state.pointed = state.held = null; this.editor?.showRange(null) }
-        menu.unshowArgs = unshowChain
-        const isCamera = cur.target === "self.camera.frame"
-        const multi = cur.methods.length >= 2
-
-        cur.methods.forEach((m, mi) => {
-          if (mi > 0) row.append(el("span", "tl__chain-sep", "+"))
-          const step = el("span", "tl__chain-step")
-          step.dataset.methodIndex = String(mi)
-          const label = methodLabel(m)
-          const linkRange = () => {
-            const lm = anim()?.methods?.[mi]
-            return lm ? { from: lm.dotFrom ?? lm.from, to: lm.to } : null
-          }
-          let chip
-          if (!multi && !isCamera) {
-            chip = el("button", "tl__menu-chip")
-            chip.type = "button"
-            chip.setAttribute("aria-haspopup", "menu")
-            chip.title = `Change ${label}`
-            chip.setAttribute("aria-label", `Change ${label}`)
-            chip.append(el("span", "tl__menu-chip-label", label))
-            chip.addEventListener("click", () => { sound("whisper", s => s.tick(0)); this.openAnimChooser(menu, clip) })
-          } else {
-            const matched = chainMethodByName(m.name)
-            chip = this.menuDrawerButton(menu, {
-              label,
-              headLabel: matched ? "Change It" : m.name,
-              title: multi ? `Change or remove ${label}` : `Change ${label}`,
-              className: "tl__menu-chip",
-              onRestore: restorePreview,
-              options: () => {
-                const liveAnim = anim()
-                const liveMethod = liveAnim?.methods?.[mi]
-                if (!liveAnim || !liveMethod) return []
-                const opts = chainMethodsFor(liveAnim.target).map(entry => ({
-                  label: entry.label,
-                  title: `.${entry.method}(${entry.defaultCode})`,
-                  current: entry.method === liveMethod.name,
-                  onPreview: entry.method === liveMethod.name ? null : () => previewPlan(replaceChainMethod(anim(), mi, entry.method, entry.defaultCode)),
-                  act: () => {
-                    const y = anim()
-                    const change = replaceChainMethod(y, mi, entry.method, entry.defaultCode)
-                    if (!change) return
-                    const sel = this.captureSelection()
-                    editor.change(change, { isolate: true, historySel: { before: sel, after: sel } })
-                    sound("soft", s => s.arrive())
-                    syncClipLabel()
-                    menu.say(said())
-                    bakeNow()
-                    renderChain({ animateIndex: mi, animateKind: "swap" })
-                    const nextChip = menu.querySelector(`.tl__chain-step[data-method-index="${mi}"] .tl__menu-chip`)
-                    nextChip?.focus({ preventScroll: true })
-                  },
-                }))
-                if (liveAnim.methods.length >= 2) {
-                  opts.push({
-                    label: "Remove",
-                    title: `Remove .${liveMethod.name}(…) from this chain`,
-                    danger: true,
-                    icon: trashSvg(),
-                    onPreview: () => previewPlan(removeChainMethod(anim(), mi)),
-                    act: () => {
-                      const y = anim()
-                      const change = removeChainMethod(y, mi)
-                      if (!change) return
-                      const sel = this.captureSelection()
-                      editor.change(change, { isolate: true, historySel: { before: sel, after: sel } })
-                      sound("soft", s => s.drop([4, 2]))
-                      syncClipLabel()
-                      menu.say(said())
-                      bakeNow()
-                      renderChain()
-                      const focusMi = Math.max(0, Math.min(mi, (anim()?.methods?.length ?? 1) - 1))
-                      menu.querySelector(`.tl__chain-step[data-method-index="${focusMi}"] .tl__menu-chip`)?.focus({ preventScroll: true })
-                    },
-                  })
-                }
-                return opts
-              },
-            })
-          }
-          chip.addEventListener("pointerenter", () => { if (!this.menuDrawer && this.drawerOpenTimer == null) this.editor?.showRange(linkRange()) })
-          chip.addEventListener("pointerleave", () => { if (!this.menuDrawer && this.drawerOpenTimer == null && !state.held && !state.pointed) this.editor?.showRange(null) })
-          chip.addEventListener("focus", () => { if (!this.menuDrawer && this.drawerOpenTimer == null) this.editor?.showRange(linkRange()) })
-          chip.addEventListener("blur", () => { if (!this.menuDrawer && this.drawerOpenTimer == null && !state.held && !state.pointed) this.editor?.showRange(null) })
-          step.append(chip)
-
-          const specs = methodArgSpecs(m, METHOD_ARG)
-          for (const spec of specs) {
-            const key = `m:${mi}:${spec.argName}:${spec.positional ? "p" : "k"}`
-            const whereFn = () => {
-              const lm = anim()?.methods?.[mi]
-              if (!lm) return null
-              const it = spec.positional ? lm.args.items.find(i => !i.name) : lm.args.items.find(i => i.name === spec.argName)
-              return it ? { from: it.from, to: it.to } : { from: lm.dotFrom ?? lm.from, to: lm.to }
-            }
-            whereByKey.set(key, whereFn)
-            const argChip = this.buildArgChip(menu, {
-              key,
-              name: spec.argName,
-              get: () => {
-                const lm = anim()?.methods?.[mi]
-                if (!lm) return null
-                return (spec.positional ? lm.args.items.find(i => !i.name) : lm.args.items.find(i => i.name === spec.argName))?.text ?? null
-              },
-              set: (code, live = false) => {
-                const lm = anim()?.methods?.[mi]
-                if (!lm) return
-                const liveSpec = spec.positional ? { ...spec, item: lm.args.items.find(i => !i.name) ?? null } : spec
-                const change = methodArgChange(lm, liveSpec, code)
-                if (!change) return
-                editor.change(change)
-                syncClipLabel()
-                if (!this.playing) this.requestSeek(editor.code, this.frame)
-                else if (!this.busy) { clearTimeout(this.debounce); this.requestRun(editor.code) }
-                this.editing.tag = `${spec.argName} → ${summary(spec.argName, code) ?? "default"}`
-                this.focusOn(menu.focusLine, this.editing.tag)
-                menu.say(said())
-              },
-              base: () => {
-                const lm = anim()?.methods?.[mi]
-                if (!lm) return null
-                return spec.argName === (METHOD_ARG[lm.name] ?? lm.name) ? chainMethodByName(lm.name)?.defaultCode ?? null : defaultOf(null, spec.argName)
-              },
-              fallback: () => {
-                const lm = anim()?.methods?.[mi]
-                if (!lm) return null
-                return spec.argName === (METHOD_ARG[lm.name] ?? lm.name) ? chainMethodByName(lm.name)?.defaultCode ?? null : defaultOf(null, spec.argName)
-              },
-              note: () => null,
-              settle: () => {},
-              where: whereFn,
-              clearable: () => spec.clearable,
-            }, state)
-            step.append(argChip)
-          }
-          row.append(step)
-        })
-
-        if (!this.store?.values?.[clip.lane]) {
-          const addBtn = this.menuDrawerButton(menu, {
-            label: "Add change",
-            headLabel: "Add change",
-            ariaLabel: "Add chained change",
-            title: "Also change another property at the same time",
-            className: "tl__drawer-btn tl__chain-add",
-            content: [plusSvg()],
-            onRestore: restorePreview,
-            options: () => chainMethodsFor(anim()?.target).map((entry, idx) => ({
-              label: entry.label,
-              title: `Chain .${entry.method}(${entry.defaultCode})`,
-              onPreview: () => previewPlan(appendChainMethod(anim(), entry.method, entry.defaultCode)),
-              act: () => {
-                const y = anim()
-                const change = appendChainMethod(y, entry.method, entry.defaultCode)
-                if (!change) return
-                const newIdx = y.methods.length
-                const sel = this.captureSelection()
-                editor.change(change, { isolate: true, historySel: { before: sel, after: sel } })
-                sound("soft", s => s.plink(idx % 3))
-                syncClipLabel()
-                menu.say(said())
-                bakeNow()
-                renderChain({ animateIndex: newIdx, animateKind: "add" })
-                const newStep = menu.querySelector(`.tl__chain-step[data-method-index="${newIdx}"]`)
-                if (newStep) this.showInBand(newStep)
-                newStep?.querySelector(".tl__menu-chip")?.focus({ preventScroll: true })
-              },
-            })),
-          })
-          row.append(addBtn)
-        }
-
-        const rtWhere = () => {
-          const x = now(), y = x?.anims[index]
-          if (!y) return null
-          if (playsTime()) {
-            const it = x.play.items.find(i => i.name === "run_time")
-            return { from: it.from, to: it.to }
-          }
-          const it = y.animateArgs?.items.find(i => i.name === "run_time")
-          return it ? { from: it.from, to: it.to } : { from: y.from, to: y.to }
-        }
-        whereByKey.set("run_time", rtWhere)
-        const rtChip = this.buildArgChip(menu, {
-          key: "run_time",
-          name: "run_time",
-          className: "tl__chain-time",
-          get: () => get("run_time"),
-          set: (c, live) => set("run_time", c, live),
-          base: () => "1",
-          fallback: () => "1",
-          note: () => (playsTime() ? "This is the whole play's run_time, which sets every animation in it." : null),
-          settle: () => { if (this.retiming?.dragging) { this.retiming.dragging = false; this.endRetime() } },
-          where: rtWhere,
-          clearable: () => true,
-        }, state)
-        row.append(rtChip)
-
-        menu.refreshArgs = () => {
-          const next = anim()
-          if (!next) return
-          if (next.kind !== "animate") return this.openEditMenu(clip, { again: true, enter: "none", forceIndex: index })
-          if (chainSigOf(next) !== renderedSig) {
-            if (!this.menuDrawer && this.drawerOpenTimer == null && !this.hasClosingDrawers && !this.picking) renderChain()
-            return
-          }
-          for (const [k, labelFn] of state.labels) if (k !== state.held) labelFn()
-        }
-
-        if (initial) {
-          this.menuStage(menu, [row])
-        } else {
-          menu.stage.replaceChildren(row)
-        }
-
-        if (!still() && animateIndex != null) {
-          const stepEl = row.querySelector(`.tl__chain-step[data-method-index="${animateIndex}"]`)
-          if (animateKind === "add" && stepEl) {
-            const prevSep = stepEl.previousElementSibling?.classList.contains("tl__chain-sep") ? stepEl.previousElementSibling : null
-            for (const target of [prevSep, stepEl].filter(Boolean)) {
-              target.animate([{ opacity: 0, transform: "translateX(-8px) scale(.94)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(.2, .7, .3, 1)" })
-            }
-          } else if (animateKind === "swap" && stepEl) {
-            for (const argEl of stepEl.querySelectorAll(".tl__arg")) {
-              argEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" })
-            }
-          }
-        }
-      }
-      renderChain({ initial: true })
+      mountAnimateChainInspector({ ctl: this, menu, clip, line, index, editor, now, anim, playsTime, get, set, said, methodLabel, isStill: still })
     } else {
       const isTransform = a.kind === "call" && (a.fn === "Transform" || /Transform/.test(a.fn))
       const transformTarget = isTransform ? a.args?.items?.filter(i => !i.name)[1]?.text ?? null : null
@@ -3694,7 +3370,7 @@ export default class extends Controller {
         const chip = this.menuChip(menu, 0, chipLabel, null, () => this.openAnimChooser(menu, clip), chipContent)
         chip.dataset.transformTarget = transformTarget
       } else {
-        this.menuChip(menu, 0, a.kind === "call" ? fn : a.methods.map(methodLabel).join(" + "), null, () => this.openAnimChooser(menu, clip))
+        this.menuChip(menu, 0, fn, null, () => this.openAnimChooser(menu, clip))
       }
       this.menuStage(menu, makeArgs())
     }
@@ -4408,7 +4084,7 @@ export default class extends Controller {
     b.type = "button"
     b.title = title
     b.setAttribute("aria-label", text)
-    b.innerHTML = `<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.2h8M4.5 3.2V2.1a.6.6 0 0 1 .6-.6h1.8a.6.6 0 0 1 .6.6v1.1M3.2 3.2l.5 6.8a.8.8 0 0 0 .8.7h3a.8.8 0 0 0 .8-.7l.5-6.8M5 5.4v3.4M7 5.4v3.4"/></svg>`
+    b.append(trashSvg())
     const label = el("span", "tl__menu-delete-label")
     label.append(el("span", "", "Delete?"))
     b.append(label)
@@ -4922,6 +4598,7 @@ export default class extends Controller {
       chip.querySelector(".tl__arg-x")?.remove()
       const put = (c, live) => {
         set(c, live)
+        if (!chip.isConnected) return
         if (this.rec?.on) this.rec.note("arg-set", { name, code: c, now: get(), live, menu: menu === this.editMenu ? "edit" : "make", retiming: this.retiming ? { section: this.retiming.section, dragging: !!this.retiming.dragging } : null })
         state.held = live ? key : null
         if (!live) label()
@@ -4931,7 +4608,9 @@ export default class extends Controller {
         set: put,
         done: () => {
           if (this.rec?.on) this.rec.note("arg-done", { name, dragging: !!this.retiming?.dragging })
-          settle(); label(); state.held = null; state.show()
+          settle()
+          if (!chip.isConnected) return
+          label(); state.held = null; state.show()
         },
       }))
       if (clearable() && code != null) {
@@ -4945,7 +4624,7 @@ export default class extends Controller {
           const back = document.activeElement === x
           put(null, false)
           this.markTimed()
-          if (back) chip.querySelector(".tl__arg-num, .tl__arg-code[tabindex]")?.focus()
+          if (back && chip.isConnected) chip.querySelector(".tl__arg-num, .tl__arg-code[tabindex]")?.focus()
         })
         chip.append(x)
       }
