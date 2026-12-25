@@ -396,7 +396,7 @@ export function scrubValue(name, code, start, { set, done }) {
       input.addEventListener("blur", () => finish(true))
       input.addEventListener("pointerdown", e => e.stopPropagation())
       one.s.replaceWith(input)
-      input.focus()
+      input.focus({ preventScroll: true })
       input.select()
       return
     }
@@ -440,7 +440,7 @@ export function scrubValue(name, code, start, { set, done }) {
     input.addEventListener("pointerdown", e => e.stopPropagation())
     wrap.replaceChildren(input)
     wrap.classList.remove("tl__arg-val--unset")
-    input.focus()
+    input.focus({ preventScroll: true })
     input.select()
   }
   wrap.addEventListener("click", e => { if (!e.target.closest(".tl__arg-num, .tl__arg-input")) type() })

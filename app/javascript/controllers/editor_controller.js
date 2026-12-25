@@ -2606,6 +2606,12 @@ export default class extends Controller {
 
     this.picking = { mode: "new", at, anchor: anchorEl, nameRow, laneRow, rowEl: nameRow, catsel, cats: catsel._cats, catselW0: catsel.offsetWidth }
     this.startPickingPlacement()
+    const bodyRect = this.tlBodyTarget.getBoundingClientRect()
+    const rowBottom = Math.max(laneRow.getBoundingClientRect().bottom, laneRow.getBoundingClientRect().top + 26)
+    if (rowBottom > bodyRect.bottom - 16) {
+      this.tlBodyTarget.scrollTop += Math.ceil(rowBottom - (bodyRect.bottom - 16))
+      this.placePicking()
+    }
     const cats = catsel._cats
     anchorEl.classList.add("tl__gap--open")
     this.element.classList.add("app--picking")
@@ -6182,6 +6188,7 @@ export default class extends Controller {
     this.fadeOut((this.clipEls ?? []).filter(c => c.lane === name).map(c => c.el).filter(Boolean))
     if (laneRow) laneRow.style.pointerEvents = "none"
     if (nameRow) nameRow.style.pointerEvents = "none"
+    if (this.band.now?.anchor.at === "over" && this.band.now.anchor.name === name) this.band.now.freezeTop = true
     smoothHeight(laneRow, null, { hold: true })
     smoothHeight(nameRow, null, { hold: true })
     for (const c of changes) {
@@ -6214,6 +6221,10 @@ export default class extends Controller {
     note.append(undo)
     this.element.querySelector(".app__timeline")?.append(note)
     this.undoNote = note
+    note.style.transition = "none"
+    this.liftUndo()
+    void note.offsetHeight
+    note.style.transition = ""
     undo.focus({ preventScroll: true })
     this.undoTimer = setTimeout(() => this.dropUndo(), 8000)
   }

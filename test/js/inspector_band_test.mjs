@@ -786,3 +786,41 @@ test("leave prefers animation currentTime over wall clock and blurs focused chil
     globalThis.performance = prevPerf
   }
 })
+
+test("place skips top and clipPath updates when freezeTop is set", () => {
+  const prevDoc = globalThis.document, prevIW = globalThis.innerWidth
+  globalThis.innerWidth = 1000
+  let rowTop = 742
+  const makeNode = (tag, cls = "") => ({
+    tagName: tag.toUpperCase(),
+    className: cls,
+    children: [],
+    parentElement: null,
+    inert: false,
+    offsetHeight: 26,
+    offsetWidth: 1000,
+    style: { top: "", setProperty(k, v) { this[k] = v } },
+    append(child) { child.parentElement = this; this.children.push(child) },
+    remove() { this.parentElement = null },
+    contains() { return false },
+    animate() { return { onfinish: null, cancel() {} } },
+  })
+  globalThis.document = { createElement: tag => makeNode(tag), activeElement: null }
+  try {
+    const band = new InspectorBand({
+      host: makeNode("div", "host"),
+      calm: () => true,
+      slot() {},
+      rect: () => ({ row: { top: rowTop, bottom: rowTop + 26 }, view, bar, left: 0, scrolled: 0 }),
+    })
+    band.show(makeNode("div", "menu"), { at: "over", name: "club" })
+    assert.equal(band.now.el.style.top, "742px")
+    band.now.freezeTop = true
+    rowTop = 860
+    band.place()
+    assert.equal(band.now.el.style.top, "742px")
+  } finally {
+    globalThis.document = prevDoc
+    globalThis.innerWidth = prevIW
+  }
+})

@@ -586,8 +586,10 @@ export class InspectorBand {
       const at = inside ? { top: b.anchor.at === "under" ? r.within.bottom + GAP - (b.leavingUnder ? height : 0) : r.within.top } : bandPlace(b.anchor, { ...r, height })
       const top = px(at.top), left = `${inside ? 0 : Math.round(r.left)}px`
       const clip = at.above || at.below ? `inset(${px(at.above)} 0 ${px(at.below)} 0)` : ""
-      if (b.el.style.top !== top) b.el.style.top = top
-      if (!b.insideOverAnim && b.clip !== clip) b.el.style.clipPath = b.clip = clip
+      if (!b.freezeTop) {
+        if (b.el.style.top !== top) b.el.style.top = top
+        if (!b.insideOverAnim && b.clip !== clip) b.el.style.clipPath = b.clip = clip
+      }
       if (b.left !== left) b.el.style.setProperty("--ins-left", b.left = left)
       if (this.host && this.hostLeft !== left) this.host.style.setProperty("--ins-left", this.hostLeft = left)
       if (b !== this.now) continue
