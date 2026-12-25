@@ -151,8 +151,8 @@ still lights its whole row so focus isn't lost.
 
 - One place to look, on what was pressed. The panes above never resize for it, on a phone either.
 - Rows move while something in one is open. Anything that measures rows must do it now, not remember it: the band is placed
-  again each frame, `renderTimeline` gives fresh rows their room before anything measures them, and the "+"s between labels are
-  placed again once the rows have stopped.
+  again each frame, `renderTimeline` gives fresh rows their room before anything measures them, and the "+"s between labels track
+  the row gaps smoothly per frame (hiding around folded strips and the slot occupied by an open `under` inspector).
 - A row's height and margins belong to the fold, which sets them outright each frame. They ease only on a row making room
   (`.tl__row--room`), and only while it does.
 - A bake can land between an edit here and the rows that show it, so what the inspector says is read again when the rows are

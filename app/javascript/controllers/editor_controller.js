@@ -1300,6 +1300,7 @@ export default class extends Controller {
     if (this.folding || this.foldEasing) this.foldLanes() // (each frame: what's in view, and what's picked, change with no redraw; and while one eases)
     this.closeRowless()
     this.placeBand() // (with its row, wherever this frame's put it)
+    if (this.roomMoving || this.band.leaving.size > 0 || this.foldEasing) this.positionPluses()
     if (this.undoNote) this.liftUndo()
     this.raf = requestAnimationFrame(this.tick)
     if (this.rec.on) { try { this.rec.frame() } catch (err) { this.rec.failed(err) } }
@@ -1773,13 +1774,11 @@ export default class extends Controller {
       }
       if (maxRem > 0) {
         this.roomMoving = true
-        this.laneNamesTarget.classList.add("tl__names--moving")
         this.after("bandRoom", maxRem, () => {
           if (!this.element.isConnected) return
           for (const x of this.tlFrameTarget.querySelectorAll(".tl__row--room")) x.classList.remove("tl__row--room")
           this.roomMoving = false
-          this.laneNamesTarget.classList.remove("tl__names--moving")
-          this.placePluses()
+          this.positionPluses()
         })
       }
     }
@@ -2271,34 +2270,56 @@ export default class extends Controller {
     const names = this.laneNamesTarget
     names.querySelectorAll(":scope > .tl__gap").forEach(g => g.remove())
     const rows = [...names.querySelectorAll(":scope > .tl__name")]
-    // Exact positions (rows can sit between pixels, which offsetTop rounds), down the column
-    const origin = names.getBoundingClientRect().top
-    const top = r => r.getBoundingClientRect().top - origin, bottom = r => r.getBoundingClientRect().bottom - origin
-    const hidden = r => r?.classList.contains("tl__name--folded")
-    let lastVisible = null
     for (let j = 0; j <= rows.length && rows.length; j++) {
-      const below = rows[j]
       const gap = el("button", "tl__gap") // a heavy plus, drawn in CSS so it sits dead centre (app.css)
       gap.type = "button"
-      if (hidden(below)) {
+      gap.addEventListener("pointerdown", () => this.holdGap(gap))
+      gap.addEventListener("click", e => { e.stopPropagation(); this.gapHeld = null; this.openCategorySelector(j, gap) })
+      names.append(gap)
+    }
+    this.positionPluses()
+  }
+
+  // Update existing "+" gap buttons in place from live row positions (called each frame while rows move or fold,
+  // avoiding DOM rebuilds and skipping folded strips and open under-row inspector slots).
+  positionPluses() {
+    if (this.picking || this.gapHeld) return
+    const names = this.laneNamesTarget
+    const rows = [...names.querySelectorAll(":scope > .tl__name")]
+    const gaps = [...names.querySelectorAll(":scope > .tl__gap")]
+    if (!rows.length) { gaps.forEach(g => g.remove()); return }
+    if (gaps.length !== rows.length + 1) return this.placePluses()
+    const origin = names.getBoundingClientRect().top
+    const top = r => r.getBoundingClientRect().top - origin, bottom = r => r.getBoundingClientRect().bottom - origin
+    const isFolded = r => r?.classList.contains("tl__name--folded")
+    const isTight = r => r?.classList.contains("tl__name--fold-strip") || (r?.classList.contains("tl__name--fold") && r.getBoundingClientRect().height < 18)
+    const left = `${this.namesBase / 2}px`
+    const name = r => r?.dataset.editorNameParam ?? r?.value
+    let lastVisible = null
+    for (let j = 0; j <= rows.length; j++) {
+      const below = rows[j], gap = gaps[j]
+      if (isFolded(below) || isTight(below) || isTight(lastVisible) || (!lastVisible && !below)) {
         gap.hidden = true
-        names.append(gap)
+        if (below && !isFolded(below)) lastVisible = below
+        continue
+      }
+      if (lastVisible && below && top(below) - bottom(lastVisible) > 16) {
+        gap.hidden = true
+        lastVisible = below
         continue
       }
       const y = !lastVisible ? top(below) / 2
         : !below ? bottom(lastVisible) + 6
         : (bottom(lastVisible) + top(below)) / 2
+      gap.hidden = false
       gap.style.top = `${y}px`
       // Pin it to the centre of the column's BASE width, not left:50% — else hovering a name widens the column (--names) and
       // the + drifts right with the moving 50%. A fixed px keeps it put while the row expands. (translate(-50%) still centres.)
-      gap.style.left = `${this.namesBase / 2}px`
+      gap.style.left = left
       gap.title = "Add something here"
-      const name = r => r?.dataset.editorNameParam ?? r?.value
-      gap.setAttribute("aria-label", lastVisible ? `Add something after ${name(lastVisible)}` : `Add something before ${name(below)}`)
-      gap.addEventListener("pointerdown", () => this.holdGap(gap))
-      gap.addEventListener("click", e => { e.stopPropagation(); this.gapHeld = null; this.openCategorySelector(j, gap) })
-      names.append(gap)
-      lastVisible = below
+      const aria = lastVisible ? `Add something after ${name(lastVisible)}` : `Add something before ${name(below)}`
+      if (gap.getAttribute("aria-label") !== aria) gap.setAttribute("aria-label", aria)
+      if (below) lastVisible = below
     }
   }
 
@@ -6735,7 +6756,9 @@ export default class extends Controller {
   // till they've stopped, then placed again.
   bandSlot(anchor, height) {
     const frame = this.tlFrameTarget, was = this.bandAt
-    const moved = (anchor?.at ?? null) !== (was?.at ?? null) || (anchor?.name ?? null) !== (was?.name ?? null) || !!anchor && height !== was.height
+    const wasUnder = was?.at === "under" ? was.name : null
+    const nowUnder = anchor?.at === "under" ? anchor.name : null
+    const rowsShifted = wasUnder !== nowUnder || (!!nowUnder && height !== was?.height)
     this.bandAt = anchor ? { at: anchor.at, name: anchor.name, height } : null
     if (anchor && height !== this.bandHeight) frame.style.setProperty("--ins-h", `${this.bandHeight = height}px`)
     frame.classList.toggle("tl__frame--top", anchor?.at === "top")
@@ -6743,20 +6766,20 @@ export default class extends Controller {
     this.nameEls?.forEach((n, i) => {
       const under = anchor?.at === "under" && n.el.dataset.editorNameParam === anchor.name
       for (const x of [n.el, rows[i]]) {
-        if (moved && x) for (const a of x.getAnimations()) if (a.id === "room-resume") a.cancel()
-        if (moved && !still() && (under || x?.matches(".tl__row--under"))) x?.classList.add("tl__row--room")
+        if (rowsShifted && x) for (const a of x.getAnimations()) if (a.id === "room-resume") a.cancel()
+        if (rowsShifted && !still() && (under || x?.matches(".tl__row--under"))) x?.classList.add("tl__row--room")
         x?.classList.toggle("tl__row--under", under)
       }
     })
-    if (!moved) return
-    this.laneNamesTarget.classList.add("tl__names--moving")
+    if (!rowsShifted) return
+    this.roomMoving = true
     const settle = () => {
       if (!this.element.isConnected) return
       // (folded away till now, its row takes the room only once the fold's done with it: foldLanes)
       if (!still() && frame.querySelector(".tl__row--room:is(.tl__lane--fold, .tl__name--fold).tl__row--under")) return this.after("bandRoom", ROOM_MS, settle)
       for (const x of frame.querySelectorAll(".tl__row--room")) x.classList.remove("tl__row--room")
-      this.laneNamesTarget.classList.remove("tl__names--moving")
-      this.placePluses()
+      this.roomMoving = false
+      this.positionPluses()
     }
     this.after("bandRoom", still() ? 0 : ROOM_MS, settle)
   }
@@ -7561,9 +7584,9 @@ export default class extends Controller {
       this.lanesTarget.style.minHeight = ""
     }
     this.foldScrollTop = body.scrollTop // (timelineScrolled: this scroll is the fold's, not yours)
-    // The +s between names go where the names end up, once they've stopped moving
+    // The +s between names follow the rows smoothly as they move
     clearTimeout(this.foldPlusTimer)
-    this.foldPlusTimer = setTimeout(() => this.placePluses(), 120)
+    this.positionPluses()
   }
 
   // How open each row should be (0 to 1), from how far its nearest thing (a clip, or its always_redraw line) is from

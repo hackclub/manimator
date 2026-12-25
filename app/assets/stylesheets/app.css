@@ -537,7 +537,6 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__gap::before { width: var(--plus); height: 2px; }
 .tl__gap::after { width: 2px; height: var(--plus); }
 .tl__gap--near { color: var(--ink-ghost) !important; }
-.tl__names--moving > .tl__gap { display: none; } /* (the rows making the inspector room: not between them till they have, nor propping scrollHeight) */
 .tl__gap:hover, .tl__gap--open, .tl__gap:focus-visible { color: var(--ink) !important; outline: none; }
 /* The inspector (editor/inspector_band): a light band the size of a row, right across the window as a new row's is,
    over the row it's about or out from under it. Placed on the page (its top and --ins-left set there each frame),
