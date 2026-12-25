@@ -252,6 +252,7 @@ function hasChildWidthAnim(node) {
   try { anims = node.getAnimations({ subtree: true }) } catch { return false }
   for (const a of anims) {
     if (a.playState !== "running") continue
+    if (a.effect?.target?.classList?.contains?.("segswitch-thumb")) continue
     if (a.transitionProperty && WIDTH_ANIM_PROPS.has(a.transitionProperty)) return true
     const kfs = a.effect?.getKeyframes?.()
     if (kfs) {

@@ -705,7 +705,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 }
 .segswitch-opt:hover { color: var(--ink); }
 .segswitch-opt:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
-@media (prefers-reduced-motion: reduce) { .segswitch.is-ready .segswitch-thumb, .segswitch-opt { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .segswitch.is-ready .segswitch-thumb, .segswitch-opt, .segswitch--tl.segswitch--collapsible.is-collapsed { transition: none; } }
 
 /* --tl: the editor's play | wait switch — a blue-tinted thumb on a sunken track, selected label in full ink. As tall as
    the inspector's other pills. */
@@ -715,6 +715,17 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app .segswitch--tl .segswitch-opt { min-width: 48px; padding: 2px 12px; color: var(--ink-muted); font: 12px/1 var(--mono); }
 .app .segswitch--tl .segswitch-opt:hover { color: #fff; }
 .app .segswitch--tl .segswitch-opt.is-on { color: var(--blue); cursor: default; }
+/* Collapsible mode (openEditMenu Bring-in switch): starts as one clickable property chip and expands into the full
+   slider switch when clicked. */
+.segswitch-track { position: relative; display: inline-flex; align-items: center; flex: none; height: 100%; }
+.segswitch--collapsible .segswitch-thumb { top: 0; bottom: 0; }
+.segswitch--collapsible.is-animating { overflow: clip; }
+.segswitch--collapsible.is-collapsed .segswitch-thumb { opacity: 0; transition: none; }
+.segswitch--collapsible.is-collapsed .segswitch-opt:not(.is-on) { display: none; }
+.app .segswitch--tl.segswitch--collapsible.is-collapsed { transition: background-color .15s ease; }
+.app .segswitch--tl.segswitch--collapsible.is-collapsed .segswitch-opt.is-on { color: var(--blue); text-shadow: var(--glow); cursor: pointer; }
+.app .segswitch--tl.segswitch--collapsible.is-collapsed:has(.segswitch-opt.is-on:is(:hover, :focus-visible)) { background: color-mix(in srgb, var(--blue) 14%, var(--pill)); }
+.app .segswitch--tl.segswitch--collapsible.is-expanded .segswitch-opt.is-on { cursor: pointer; }
 /* Preview/commit mode for openAddMenu()'s Bring-in switch (editor/segswitch.js { preview: true, allowReselect: true }):
    muted blue outline while previewing/default, filled glowing thumb once committed. */
 .segswitch--tl.segswitch--preview:not(.is-committed) .segswitch-thumb {

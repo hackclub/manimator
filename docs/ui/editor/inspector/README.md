@@ -50,8 +50,9 @@ Left to right:
    field, with the reason under it.
 3. **What's chosen and what can be**: an animation chip (no `×` on type/method chips — click the pill to open vertical
    category drawers and replace the animation type in place with the same cascaded animation as the row type selector,
-   preserving its target expression even inside helper functions or on unnamed/inline objects), a **Bring-in `segswitch`**
-   toggle (`Create` | `Write` | `FadeIn` | `GrowFromCenter` | `SpinIn`) on Bring-in clips, a **`play | wait` switch**
+   preserving its target expression even inside helper functions or on unnamed/inline objects), a **collapsible Bring-in
+   `segswitch`** that starts as a compact clickable property chip and expands into the slider switch (`Create` | `Write` |
+   `FadeIn` | `GrowFromCenter` | `SpinIn`) when clicked (collapsing back on active-option click or `Escape`), a **`play | wait` switch**
    on empty columns only (hiding once the column has animations), a vertical **Group** drawer on plays with 2+ animations
    (`LaggedStart` with default `lag_ratio=0.5`, `AnimationGroup`, `Succession`, moving selection and the inspector down
    under the group's last row), and the values. For **`.animate` clips** (single or chained), each method chip sits beside

@@ -162,8 +162,8 @@ test("filterBySeverity and summarizeResults enforce fail thresholds", () => {
   assert.equal(summarizeResults(results, "none").ok, true)
 })
 
-test("SCENARIOS catalog is well-formed and 6-way sharding partitions all 53 cleanly", () => {
-  assert.equal(SCENARIOS.length, 53)
+test("SCENARIOS catalog is well-formed and 6-way sharding partitions all 55 cleanly", () => {
+  assert.equal(SCENARIOS.length, 55)
   const ids = new Set()
   const groupSet = new Set(GROUPS)
   const validVps = new Set(["desktop", "laptop", "mobile", "reduced"])

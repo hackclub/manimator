@@ -6,7 +6,7 @@
 `app/javascript/editor/segswitch.js` is the reference shared primitive: a two-or-more-option **segmented pill** with a single thumb that *slides and resizes* to hug the active option's label. It is the model every other extraction should follow.
 
 ```
-segswitch(options, { value, onChange, ariaLabel, sound, variant, preview, onPreview, onLeave, allowReselect }) → { el, set(v, {silent}), value(), dispose() }
+segswitch(options, { value, onChange, ariaLabel, sound, variant, preview, onPreview, onLeave, allowReselect, collapsible, onToggle }) → { el, set(v, {silent}), value(), expand, collapse, isExpanded, dispose }
 ```
 
 It owns everything that makes the control correct, so callers don't:
@@ -22,12 +22,24 @@ It owns everything that makes the control correct, so callers don't:
 |---|---|---|---|
 | `editor_controller.js` `playWaitSwitch()` | `tl` (blue, inset ring) | `s.tick` | play \| wait |
 | `editor_controller.js` `openAddMenu()` (`!on` Bring-in) | `tl` (`preview: true`, `allowReselect: true`) | `s.place` | Create \| Fade in \| … |
-| `editor_controller.js` `openEditMenu()` (`isBringIn`) | `tl` | `s.tick` | Create \| Write \| FadeIn \| GrowFromCenter \| SpinIn |
+| `editor_controller.js` `openEditMenu()` (`isBringIn`) | `tl` (`collapsible: true`) | `s.tick` | Create \| Write \| FadeIn \| GrowFromCenter \| SpinIn |
 | `style_controller.js` `buildSourceSwitch()` | `light` (grey thumb on footer) | `s.tick` | Your video \| Feature demo |
 
 > **The "slider-switch" is this.** The control that picks the style preview video *is* `segswitch` variant `light` — not a slider, and not a separate component. The only thing that *slides* when you flip it is the preview itself, a persistent two-cell CSS strip (`.style__reel`); changing the *style* is what uses the [filmstrip](filmstrip.md) (`reel.js`). No hand-rolled segmented pills remain anywhere else; binary on/off buttons (`sound__all`, `toggleShip`) are correctly *not* segswitches — they have no thumb travel.
 
-CSS: `.segswitch` base, `.segswitch--tl`, `.segswitch--tl.segswitch--preview` / `.is-committed`, `.segswitch--light`.
+CSS: `.segswitch` base, `.segswitch-track`, `.segswitch--tl`, `.segswitch--tl.segswitch--preview` / `.is-committed`, `.segswitch--collapsible` / `.is-collapsed` / `.is-expanded` / `.is-animating` / `.is-collapsing`, `.segswitch--light`.
+
+## Collapsible mode
+
+With `collapsible: true`, `segswitch` renders as a compact clickable property chip (`is-collapsed`, showing only the
+active option with `aria-expanded="false"` and no thumb). Clicking it smoothly expands the pill horizontally out from
+under the active option into the full segmented `radiogroup` (`is-expanded`, `expand()`, `collapse()`,
+`isExpanded()`), firing `onToggle(expanded, { user })`. While expanded, picking another option updates the value and
+stays open; clicking the active option again (when `!allowReselect`) or pressing `Escape` (via the host's
+`collapseExpanded` hook) collapses it smoothly back to the chip. Arrow keys pass through to the surrounding inspector
+while collapsed and step across options (with `stopPropagation()`) while expanded. `openEditMenu()` uses this for
+Bring-in clips so a clip inspector starts calm and compact; `openAddMenu()` (`preview: true`) and `play | wait`
+stay open immediately.
 
 ## Preview / commit mode (resolved)
 

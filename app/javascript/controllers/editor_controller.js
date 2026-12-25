@@ -1572,8 +1572,7 @@ export default class extends Controller {
         const name = node.dataset.editorNameParam
         if (!name || node.classList.contains("tl__name--fold")) continue
         const mb = parseFloat(getComputedStyle(node).marginBottom) || 0
-        const wantMb = 0
-        if (Math.abs(mb - wantMb) > 0.5) roomNow.set(name, mb)
+        if (mb > 0.5) roomNow.set(name, mb)
       }
     }
     this.laneNamesTarget.replaceChildren(...lanes.map(l => {
@@ -3559,6 +3558,8 @@ export default class extends Controller {
         BRING_IN.map(e => ({ value: e.fn, label: e.label, title: `${e.fn}(${a.target ?? clip.lane})` })),
         {
           value: a.fn, variant: "tl", ariaLabel: "How to bring it in",
+          collapsible: true,
+          onToggle: (_open, { user } = {}) => { if (user) sound("whisper", s => s.tick(0)) },
           sound: v => sound("whisper", s => s.tick(BRING_IN.findIndex(e => e.fn === v))),
           onChange: nextFn => {
             const x = anim()
@@ -3609,6 +3610,12 @@ export default class extends Controller {
         })
       }
       renderArgs()
+      menu.collapseExpanded = () => {
+        if (!sw.isExpanded()) return false
+        sw.collapse()
+        sw.el.querySelector(".segswitch-opt.is-on")?.focus({ preventScroll: true })
+        return true
+      }
       this.menuStage(menu, [head])
     } else if (a.kind === "animate") {
       mountAnimateChainInspector({ ctl: this, menu, clip, line, index, editor, now, anim, playsTime, get, set, said, methodLabel, isStill: still })
@@ -4286,6 +4293,12 @@ export default class extends Controller {
         })
       }
       renderArgs()
+      menu.collapseExpanded = () => {
+        if (!sw.isExpanded()) return false
+        sw.collapse()
+        sw.el.querySelector(".segswitch-opt.is-on")?.focus({ preventScroll: true })
+        return true
+      }
       this.menuStage(menu, [head])
       const prevRefresh = menu.refreshArgs
       menu.refreshArgs = () => {
@@ -5119,6 +5132,11 @@ export default class extends Controller {
           sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
           this.closeMenuDrawer()
           btn?.focus({ preventScroll: true })
+          return
+        }
+        if (menu.collapseExpanded?.()) {
+          e.stopPropagation()
+          sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
           return
         }
         sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
@@ -8892,6 +8910,12 @@ export default class extends Controller {
       sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
       this.closeMenuDrawer()
       btn?.focus({ preventScroll: true })
+      return
+    }
+    if (e.key === "Escape" && (this.editMenu?.collapseExpanded?.() || this.makeMenu?.collapseExpanded?.())) {
+      e.preventDefault()
+      e.stopPropagation()
+      sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
       return
     }
     if (e.key === "Escape" && this.picking && (!this.picking.committing || this.picking.dismissing)) { // a commit in flight can't be interrupted (except a second Escape during dismissal)

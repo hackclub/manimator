@@ -1333,3 +1333,46 @@ test("floating pill open, close, and same-anchor swap stagger property items (sk
     assert.ok(items.every(it => it._anims.length === 0))
   })
 })
+
+test("floating pill ignores segswitch-thumb width transitions but tracks .segswitch width animations 1:1", () => {
+  // 1) Running width transition on .segswitch-thumb does NOT suppress widthTween
+  withFakeDom(makeBand => {
+    let now = 0
+    const { band, makeMenu } = makeBand({
+      clock: () => now,
+      rect: () => ({ row: { top: 742, bottom: 768 }, view, bar, left: 64, frameWidth: 936, vw: 1000, vh: 800, scrolled: 0, target: { left: 480, right: 520, center: 500 } }),
+    })
+    const m = makeMenu("m-thumb", 220)
+    const thumbTarget = { classList: { contains: c => c === "segswitch-thumb" } }
+    m.getAnimations = () => [{ playState: "running", transitionProperty: "width", effect: { target: thumbTarget } }]
+    band.show(m, { at: "under", name: "ball" })
+    assert.equal(band.now.displayW, 220)
+
+    now = 100
+    m.offsetWidth = 340
+    band.place(now)
+    assert.ok(band.now.widthTween, "expected widthTween when only .segswitch-thumb animates width")
+    assert.equal(band.now.widthTween.from, 220)
+    assert.equal(band.now.widthTween.to, 340)
+  })
+
+  // 2) Running width animation on .segswitch itself IS tracked 1:1 without widthTween
+  withFakeDom(makeBand => {
+    let now = 0
+    const { band, makeMenu } = makeBand({
+      clock: () => now,
+      rect: () => ({ row: { top: 742, bottom: 768 }, view, bar, left: 64, frameWidth: 936, vw: 1000, vh: 800, scrolled: 0, target: { left: 480, right: 520, center: 500 } }),
+    })
+    const m = makeMenu("m-sw", 220)
+    const swTarget = { classList: { contains: c => c === "segswitch" } }
+    m.getAnimations = () => [{ playState: "running", effect: { target: swTarget, getKeyframes: () => [{ width: "80px" }, { width: "360px" }] } }]
+    band.show(m, { at: "under", name: "ball" })
+    assert.equal(band.now.displayW, 220)
+
+    now = 100
+    m.offsetWidth = 340
+    band.place(now)
+    assert.equal(band.now.widthTween, null, "expected 1:1 tracking when .segswitch animates width")
+    assert.equal(band.now.displayW, 340)
+  })
+})
