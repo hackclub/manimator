@@ -481,13 +481,18 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
    browser's own, nudging the names as the rows above change height, was read as a scroll of yours and let go of it.) */
 .tl__body { overflow-anchor: none; }
 .tl__body {
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--bar) - 6px), transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--bar) - 6px), transparent 100%);
+  -webkit-mask-image:
+    linear-gradient(to right, #000 var(--bar), transparent var(--bar)),
+    linear-gradient(to bottom, #000 calc(100% - var(--bar) - 6px), transparent 100%);
+  mask-image:
+    linear-gradient(to right, #000 var(--bar), transparent var(--bar)),
+    linear-gradient(to bottom, #000 calc(100% - var(--bar) - 6px), transparent 100%);
 }
 .tl__scroll { position: absolute; z-index: 4; touch-action: none; }
 /* Up-and-down scrollbar inside .tl__body so it sits over the clips and playhead, under the inspector, while staying
-   sticky at the far left and stopping just above the bottom fade mask (16px = --bar + 6px) */
-.tl__scroll--y { position: sticky; grid-area: 1 / 1 / 2 / -1; left: 0; top: 0; z-index: 4; width: var(--bar); height: calc(100cqh - var(--bar) - 6px); }
+   sticky at the far left and spanning the full visible height of .tl__body (100cqh is the content box, excluding
+   .tl__body's 16px bottom padding; margin-bottom: -16px keeps grid row 1's height and sticky bottom clamp exact). */
+.tl__scroll--y { position: sticky; grid-area: 1 / 1 / 2 / -1; left: 0; top: 0; z-index: 4; width: var(--bar); height: calc(100cqh + 16px); margin-bottom: -16px; }
 .tl__scroll--x { left: var(--names); right: 0; bottom: 0; height: var(--bar); } /* under the lanes */
 .tl__thumb {
   position: absolute; border-radius: 3px; background: #34373c; cursor: grab; /* solid: nothing behind it shows through */
