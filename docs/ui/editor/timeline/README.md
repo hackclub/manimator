@@ -97,11 +97,11 @@ while the slider's held either (`holdForZoom`). Worked from the keyboard once it
 playhead when that's in view, else about the centre of the view. Tab to it from further along and the timeline
 comes back to the start (`rulerFocused`). The slider position is remembered per scene in `localStorage`.
 
-The fold toggle (`.tl__fold`) folds away rows that have nothing in the visible slice of the
+The fold toggle (`.tl__fold`) is a borderless colored pill reading **Expand** (blue, outward chevrons,
+when rows are folded) or **Collapse** (neutral, inward chevrons, when all rows are open). It folds away rows that have nothing in the visible slice of the
 timeline — like a code peek — and opens them again as their clips scroll into view, the
 scroll itself driving how open each row is (`foldLanes`, `laneOpenness`). A row being worked
-on stays open. Pointing at the toggle previews what a click would do (`foldEnter`/`foldLeave`,
-the dashed `.tl__fold--preview` state).
+on stays open.
 
 ## The playhead
 

@@ -2089,9 +2089,9 @@ export default class extends Controller {
   // for typing, the generic one (square2, say) selected.
   // ---------------------------------------------------------------------------
 
-  // A "+" in every gap between lane names, above the first and below the last too, centred in the column (an overlay:
-  // nothing moves). Hidden until you point at a name, when the two around it show. Drawn again when the rows change, and
-  // once they've made the inspector room or taken it back (bandSlot).
+  // A "+" in each gap between lane names, above the first and below the last too, centred in the column (an overlay:
+  // nothing moves). Subtly visible at rest, brightening when you point at a name around it or at the + itself. Drawn
+  // again when the rows change, and once they've made the inspector room or taken it back (bandSlot).
   placePluses() {
     if (this.picking) return // the category-selector is up in place of the +s; they come back when it closes
     if (this.gapHeld) return // (holdGap's end places them)
@@ -2101,23 +2101,31 @@ export default class extends Controller {
     // Exact positions (rows can sit between pixels, which offsetTop rounds), down the column
     const origin = names.getBoundingClientRect().top
     const top = r => r.getBoundingClientRect().top - origin, bottom = r => r.getBoundingClientRect().bottom - origin
+    const hidden = r => r?.classList.contains("tl__name--folded")
+    let lastVisible = null
     for (let j = 0; j <= rows.length && rows.length; j++) {
-      const above = rows[j - 1], below = rows[j]
-      const y = !above ? top(below) / 2
-        : !below ? bottom(above) + 6
-        : (bottom(above) + top(below)) / 2
+      const below = rows[j]
       const gap = el("button", "tl__gap") // a heavy plus, drawn in CSS so it sits dead centre (app.css)
       gap.type = "button"
+      if (hidden(below)) {
+        gap.hidden = true
+        names.append(gap)
+        continue
+      }
+      const y = !lastVisible ? top(below) / 2
+        : !below ? bottom(lastVisible) + 6
+        : (bottom(lastVisible) + top(below)) / 2
       gap.style.top = `${y}px`
       // Pin it to the centre of the column's BASE width, not left:50% — else hovering a name widens the column (--names) and
       // the + drifts right with the moving 50%. A fixed px keeps it put while the row expands. (translate(-50%) still centres.)
       gap.style.left = `${this.namesBase / 2}px`
       gap.title = "Add something here"
       const name = r => r?.dataset.editorNameParam ?? r?.value
-      gap.setAttribute("aria-label", above ? `Add something after ${name(above)}` : `Add something before ${name(below)}`)
+      gap.setAttribute("aria-label", lastVisible ? `Add something after ${name(lastVisible)}` : `Add something before ${name(below)}`)
       gap.addEventListener("pointerdown", () => this.holdGap(gap))
       gap.addEventListener("click", e => { e.stopPropagation(); this.gapHeld = null; this.openCategorySelector(j, gap) })
       names.append(gap)
+      lastVisible = below
     }
   }
 
@@ -4091,7 +4099,7 @@ export default class extends Controller {
     const own = evaluate(this.ownTime(its.anim)?.text ?? "")
     const was = held ? held.was : typeof own === "number" && own > 0 ? own : d0
     const anim = () => this.editor.animationsAt(line)?.anims[index]
-    const light = () => { const it = this.ownTime(anim()); this.editor.showRange(it ? { from: it.from, to: it.to } : null, { peek: false }) }
+    const light = () => { const it = this.ownTime(anim()); this.editor.showRange(it ? { from: it.from, to: it.to } : null) }
     // (the change that writes it, null if it can't be; unchanged, an empty one)
     const writing = v => {
       const change = this.ownTimeChange(anim(), Number.isInteger(v) ? String(v) : v.toFixed(1))
@@ -4104,7 +4112,6 @@ export default class extends Controller {
       return true
     }
     this.unpeek(false)
-    this.cursorToHeld(line)
     this.clearTimer("value")
     const f0 = frameAt(e.clientX), x0 = e.clientX, y0 = e.clientY
     let moved = false, broke = !!held?.broke
@@ -5947,7 +5954,7 @@ export default class extends Controller {
   // Sizes the row-label column to fit every row's full name (at least the base width for the corner's zoom and fold)
   fitNames() {
     if (!this.hasTlFrameTarget || !this.hasLaneNamesTarget) return
-    const base = this.stacked ? 84 : 120
+    const base = this.stacked ? 96 : 120
     const col = getComputedStyle(this.laneNamesTarget), px = s => parseFloat(s) || 0
     const pad = px(col.paddingLeft) - 6 + px(col.paddingRight) + 2
     let need = base
@@ -7056,9 +7063,6 @@ export default class extends Controller {
   // The toggle by the zoom: rows with nothing in view fold away, or every row shows. Kept for next time. The row at
   // the top of the view stays there while the others open or close (or anchor: foldLanes's, held instead).
   toggleFold(anchor = null) {
-    // It's what it previewed now: no preview of the other until the pointer leaves and comes back
-    this.foldTarget.classList.remove("tl__fold--preview")
-    this.foldHeld = true
     this.folding = !this.folding
     sound("whisper", s => s.tick(this.folding ? 0 : 2)) // (lower folding up, higher opening out)
     try { localStorage.setItem(FOLD_KEY, this.folding ? "on" : "off") } catch { /* not kept: fine */ }
@@ -7100,21 +7104,13 @@ export default class extends Controller {
     return true
   }
 
-  // Pointed at: the toggle shows what a click would make it (unless it's just been clicked and the pointer hasn't left)
-  foldEnter(e) {
-    if (e.pointerType === "touch" || this.foldHeld) return
-    this.foldTarget.classList.add("tl__fold--preview")
-  }
-
-  foldLeave() {
-    this.foldHeld = false
-    this.foldTarget.classList.remove("tl__fold--preview")
-  }
-
   showFold() {
     if (!this.hasFoldTarget) return
     const b = this.foldTarget
     b.setAttribute("aria-pressed", String(this.folding))
+    b.setAttribute("aria-label", this.folding ? "Expand all rows" : "Collapse rows with nothing in view")
+    const label = b.querySelector(".tl__fold-label")
+    if (label) label.textContent = this.folding ? "Expand" : "Collapse"
     b.title = this.folding ? "Rows with nothing in view are folded away: click to show every row" : "Every row shows: click to fold away rows with nothing in view"
   }
 
@@ -7550,7 +7546,7 @@ export default class extends Controller {
 
   // The labels' width (app.css --names, grown by fitNames so long names are never hidden)
   get namesBase() {
-    return this.namesWidth || (this.stacked ? 84 : 120)
+    return this.namesWidth || (this.stacked ? 96 : 120)
   }
 
   // The view's width as if the labels had their resting width. A name widening (on hover) pushes time 0 along, but that
@@ -7626,20 +7622,13 @@ export default class extends Controller {
     this.tlGlide = this.pageSlide = this.viewSpring = this.pipHome = null
   }
 
-  // The cursor to the line of what's just been grabbed in the timeline (a play's or a clip's handle). It's in sight
-  // already, over the labels maybe, which isn't in view as revealCursorClips has it: a glide would move it under the drag.
-  cursorToHeld(line) {
-    this.holding = true
-    try { this.editor.placeCursor(line) } finally { this.holding = false }
-  }
-
   // The cursor moved to a line the timeline has clips for, all of them out of sight: bring the first into view
   // Code -> timeline: the cursor's line brings what it made into view, gliding sideways and up or down as needed: the
   // clips its play() made, or, on the line that makes a mobject, that mobject's lane (empty or not). Left alone if
   // one of them is already in view.
   revealCursorClips({ instant = false } = {}) {
     const line = this.cursorLine
-    if (!line || !this.clipEls || this.holding) return
+    if (!line || !this.clipEls) return
     const body = this.tlBodyTarget
     const clips = this.clipEls.filter(c => c.line === line)
     const rows = clips.length
@@ -7815,9 +7804,8 @@ export default class extends Controller {
     this.retiming = held
       ? { dragging: true, section: e.params.section, preview: d0, shown: d0, mix: held.mix ?? 1 }
       : { dragging: true, section: e.params.section, preview: null, mix: 0 }
-    // Grabbing the handle selects the clip, as clicking it does: the cursor goes to its line, and the code stays there
+    // Dragging the handle only resizes the play; clicking without dragging selects it on pointerup
     this.unpeek(false)
-    this.cursorToHeld(sec.line)
     this.clearTimer("value")
     this.editor.showValue(sec.line) // its run_time, lit up and in view while it changes
     const f0 = frameAt(e.clientX), line = sec.line, x0 = e.clientX
@@ -9392,7 +9380,7 @@ export default class extends Controller {
   }
 
   // An animation out of its play (or its group) and into another, or into a new play after a line, as one edit (one
-  // undo puts it back): the play it left goes if it's left empty, and its clip's bar opens where it landed
+  // undo puts it back): the play it left goes if it's left empty, and dropping it leaves selection alone
   moveAnimation(clip, { line: toLine, after = false }) {
     const editor = this.editor, doc = editor?.view.state.doc
     const from = editor?.animationsAt(clip.line)
@@ -9416,11 +9404,11 @@ export default class extends Controller {
       landed = toLine
     }
     const leftLast = doc.lineAt(from.play.close).number
+    const unlit = this.cursorUnlit
     editor.change([out.empty ? this.dropStatement(from.line, leftLast) : out, put].sort((x, y) => x.from - y.from))
-    // Where it landed now: lines fewer if the play it left, above it, went
-    if (out.empty && from.line < landed) landed -= leftLast - from.line + 1
-    this.editNewClip = { lane: clip.lane, line: landed }
-    this.after("newClip", NEW_CLIP_MS, () => { this.newClip = this.editNewClip = null })
+    if (unlit) this.cursorUnlit = true
+    // Close a stale inspector if this very clip was open on the old play
+    if (this.editing?.lane === clip.lane && this.editing?.line === clip.line) this.closeEditMenu(true)
     return true
   }
 
@@ -9478,9 +9466,11 @@ export default class extends Controller {
       if (!drag.moved) { this.stageDrag = null; return }
       this.stageDragged = true
       setTimeout(() => { this.stageDragged = false }, 0) // a click comes straight after, or not at all
+      const unlit = this.cursorUnlit
       if (ev.type !== "pointerup" || (!drag.dx && !drag.dy) || !this.moveThing(drag)) { this.stageDrag = null; this.dirty = true; return }
+      if (unlit) this.cursorUnlit = true
       drag.code = this.editor.code // held where it was let go until a bake of this code is on screen
-      this.openMakeMenu(drag.name, drag.line)
+      if (this.makeMenu?.laneOf?.() === drag.name) this.makeMenu.refreshArgs?.()
       if (!this.playing) this.requestSeek(this.editor.code, this.frame)
     }
     this.stageDrag = drag

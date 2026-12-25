@@ -39,17 +39,17 @@ its whole row (`tl__lane--named`), and → goes from it to the row's first clip.
 
 `placePluses()` lays a `.tl__gap` button (a heavy CSS-drawn "+") into every gap
 between labels — above the first, below the last, centred in the column as an overlay
-so **nothing moves** when one appears. They sit at `opacity: 0` until you point at a
-name, when the two gaps around it fade in. When the inspector opens or closes they hide until
+so **nothing moves** when one brightens. They stay subtly visible at rest and brighten
+when you point at an adjacent name or at the "+" itself (folded runs hide redundant
+gaps so they never stack). When the inspector opens or closes they hide until
 the rows have moved, then are placed again. The "+" is pinned to a fixed
-pixel offset, not `left: 50%`, so a hovering name widening the column can't drag it
-sideways.
+pixel offset, not `left: 50%`, so it always stays centred down the column.
 
 Clicking a "+" deselects everything else on the timeline and calls `openCategorySelector(j, gap)`. While the selector is up,
 `placePluses()` bails (`if (this.picking) return`) — the selector stands *in place of*
 the pluses, which return when it closes.
 
-![Pointing at a row fades in a "+" in the gaps above and below it, centred in the column as an overlay.](images/gap.png)
+![The "+" gap buttons sit subtly visible between rows and brighten around the pointed-at row.](images/gap.png)
 
 ## The selector: a category pill grown in place
 

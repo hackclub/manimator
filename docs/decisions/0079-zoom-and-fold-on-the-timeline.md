@@ -44,7 +44,7 @@ the slider once it's scrolled away still zoom about the playhead.
 - Focus can scroll the ruler's row by itself (the browser does it, in Safari a little after), so whatever scrolls that row but
   `levelRuler` takes the lanes with it (`rulerScrolled`).
 - A play's length handle can be reached over the labels, so a drag on one stops at the timeline's own left edge, not the labels'. Grabbing one
-  doesn't bring its clips into view (`cursorToHeld`): that would move it under the pointer.
+  doesn't select it or move the cursor to it, so nothing glides out from under the pointer.
 
 ## Evidence
 

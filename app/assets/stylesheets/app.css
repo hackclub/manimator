@@ -334,44 +334,39 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* Two lines, as the ruler beside it: the zoom, the whole width, level with the seconds; the fold under it, level with
    the plays bar */
 .tl__corner {
-  position: relative; display: grid; grid-template-rows: 24px 17px; align-items: center; height: 42px; box-sizing: border-box;
-  min-width: 0; padding: 0 10px 0 12px;
+  position: relative; display: grid; grid-template-rows: 20px 1fr; align-items: center; height: 42px; box-sizing: border-box;
+  min-width: 0; padding: 0 8px 4px 10px;
   background: var(--bg-footer); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
 }
 .tl__corner > .tl__zoom { width: 100%; min-width: 0; }
 .tl__corner > * { scroll-margin-left: var(--names); } /* (reached with Tab from further along: all the way back to the start) */
-.app .tl__corner > .tl__fold { margin: 0; height: 16px; justify-self: start; }
-/* Beside it, folding rows with nothing in view: a small button with an edge. On (the default): blue, its chevrons
-   meeting (rows closed up). Off: grey, its chevrons parting (every row open). Pointed at, it shows what a click would
-   make it, dashed and paler (.tl__fold--preview, editor_controller foldEnter); clicked, it's that, solid, and doesn't
-   show the other again until the pointer leaves and comes back. */
+.app .tl__corner > .tl__fold { margin: 0; height: 16px; justify-self: start; align-self: center; }
+/* Beside it, folding rows with nothing in view: a borderless colored pill reading Expand (when rows are collapsed,
+   blue, chevrons parting) or Collapse (when all rows are open, neutral pill, chevrons meeting). */
 .app .tl__fold {
-  flex: none; display: grid; place-items: center; width: 24px; height: 18px; margin: -2px 0 0 8px; padding: 0;
-  border: 1px solid var(--line-hover); border-radius: 5px; background: var(--bg-raised); color: var(--ink-faint); cursor: pointer;
-  transition: color .15s, border-color .15s, background-color .15s, opacity .15s;
+  flex: none; display: inline-flex; align-items: center; gap: 4px; width: auto; height: 16px; margin: 0; padding: 0 7px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--ink) 11%, var(--bg-raised)); color: var(--ink-muted);
+  font: 10px/1 var(--mono); white-space: nowrap; cursor: pointer;
+  transition: color .15s, background-color .15s;
 }
-.app .tl__fold:hover { background: rgba(255, 255, 255, .05); }
+.app .tl__fold svg { flex: none; display: block; }
+.app .tl__fold:hover { background: color-mix(in srgb, var(--ink) 17%, var(--bg-raised)); color: var(--ink); }
 .app .tl__fold:active { transform: translateY(.5px); }
-.app .tl__fold[aria-pressed="true"] { color: var(--blue); border-color: color-mix(in srgb, var(--blue) 45%, transparent); background: color-mix(in srgb, var(--blue) 8%, var(--bg-raised)); }
-.app .tl__fold:focus-visible { outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 40%, transparent); }
-/* On a touch screen, easier for a finger without moving anything: the zoom takes its whole row (24px), its knob a size
-   up; the fold button reaches past its sides, unseen, and to its row's edges (no further: the zoom's just above it,
-   the row names just under it) */
+.app .tl__fold[aria-pressed="true"] { color: var(--blue); background: color-mix(in srgb, var(--blue) 18%, var(--bg-raised)); }
+.app .tl__fold[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--blue) 26%, var(--bg-raised)); }
+.app .tl__fold:focus-visible { outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 45%, transparent); }
+/* On a touch screen, easier for a finger without moving anything: the zoom takes its whole row (20px), its knob a size
+   up; the fold pill reaches past its sides and edges, unseen */
 @media (pointer: coarse) {
-  .tl__corner > .tl__zoom { height: 24px; }
+  .tl__corner > .tl__zoom { height: 20px; }
   .tl__zoom::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -7px; }
   .tl__zoom::-moz-range-thumb { width: 16px; height: 16px; }
   .app .tl__fold { position: relative; }
-  .app .tl__fold::before { content: ""; position: absolute; inset: -1px -6px; }
+  .app .tl__fold::before { content: ""; position: absolute; inset: -2px -6px -4px; }
 }
 .tl__fold path { transform-box: fill-box; transform-origin: center; transition: transform .2s cubic-bezier(.2, .7, .3, 1); }
-/* Parted: each chevron turned to point away from the middle. Shown while off, or while on and previewing off. */
-.tl__fold[aria-pressed="false"]:not(.tl__fold--preview) path,
-.tl__fold[aria-pressed="true"].tl__fold--preview path { transform: rotate(180deg); }
-/* The preview: what a click makes it, in that state's colour, dashed and paler */
-.app .tl__fold.tl__fold--preview { border-style: dashed; opacity: .8; }
-.app .tl__fold[aria-pressed="true"].tl__fold--preview { color: var(--ink-faint); border-color: var(--line-hover); background: var(--bg-raised); }
-.app .tl__fold[aria-pressed="false"].tl__fold--preview { color: var(--blue); border-color: color-mix(in srgb, var(--blue) 45%, transparent); background: color-mix(in srgb, var(--blue) 8%, var(--bg-raised)); }
+/* Outward chevrons beside "Expand" (rows currently collapsed); inward beside "Collapse" */
+.tl__fold[aria-pressed="true"] path { transform: rotate(180deg); }
 /* The plays bar: a slim block per play() (and wait()), its length in it, its right edge the handle that changes it.
    It's in the ruler's row, so it never scrolls out of sight; it moves sideways with the lanes. */
 .tl__plays {
@@ -533,11 +528,11 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__name:focus-visible { outline: none; }
 .tl__name:focus-visible::before { box-shadow: inset 0 0 0 1.5px var(--blue); }
 /* A "+" in each gap between lane names (editor_controller placePluses), centred in the column over the gap so nothing
-   moves. Hidden until you point at a name (the two around it show) or at the + itself */
+   moves. Subtly visible at rest, brightening when you point at a name around it or at the + itself */
 .tl__gap {
   position: absolute; left: 50%; z-index: 1; width: 24px; height: 10px; padding: 0; transform: translate(-50%, -50%);
   border: 0; background: none; color: var(--ink-ghost) !important; cursor: pointer; --plus: 7px;
-  opacity: 0; transition: opacity .12s, color .12s, transform .15s ease;
+  opacity: .42; transition: opacity .12s, color .12s, transform .15s ease;
 }
 /* The heavy plus: two 2px bars, centred by construction (a "+" or "➕" glyph sits off-centre, or as a dark emoji) */
 .tl__gap::before, .tl__gap::after {
@@ -1336,7 +1331,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   .app__timeline { border-bottom: 1px solid var(--line); }
   /* Stacked: the lanes that don't fit its third scroll inside, by the labels or the track */
   .tl__body { padding-right: 14px; }
-  .tl__frame { --names: 84px; }
+  .tl__frame { --names: 96px; }
   .tl__names { padding-left: 18px; padding-right: 4px; }
   .tl__track { touch-action: pan-x pan-y; }
   /* (the category selector up: the rows go only as far as keeps it in view, and it's held to them by the editor, so their
