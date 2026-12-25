@@ -795,7 +795,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app .tl__group-tab {
   position: absolute; top: -7px; right: 8px; height: 13px; padding: 0 5px; border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent);
   border-radius: 4px; background: var(--panel); color: var(--ink-muted); font: 9.5px/11px var(--mono); cursor: pointer; pointer-events: auto;
-  white-space: nowrap;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .tl__group-tab:hover, .tl__group-tab:focus-visible { color: var(--ink); border-color: var(--ink-muted); outline: none; }
 .tl__group--picked { border-style: solid; border-color: var(--blue); background: color-mix(in srgb, var(--blue) 6%, transparent); }

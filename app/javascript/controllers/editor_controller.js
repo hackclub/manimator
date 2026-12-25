@@ -1902,12 +1902,17 @@ export default class extends Controller {
     }
     const store = this.store
     this.groupEls = []
-    if (!store) return layer.replaceChildren()
+    if (!store) { this.seenGroupKeys = new Set(); return layer.replaceChildren() }
+    const hadGroups = this.seenGroupKeys != null
+    const nextKeys = new Set()
+    const freshBoxes = []
     const rowOf = name => (this.laneData ?? []).findIndex(l => l.name === name)
     const boxes = []
     store.sections.forEach((s, si) => (s.groups ?? []).forEach((g, gi) => {
       const at = g.lanes.map(rowOf).filter(r => r >= 0)
       if (!at.length) return
+      const key = `${s.line}:${gi}:${g.fn}`
+      nextKeys.add(key)
       const pad = 0 // its dashed edge lies right on its clips' edges, over them (not a margin out)
       const picked = `${s.line}:${gi}` === this.makeMenu?.groupKey
       const box = el("div", `tl__group tl__group--d${Math.min(g.depth, 2)}${picked ? " tl__group--picked" : ""}`)
@@ -1921,9 +1926,12 @@ export default class extends Controller {
       tab.title = `${g.fn} on line ${s.line}: click to edit it`
       box.append(tab)
       boxes.push(box)
+      if (hadGroups && !this.seenGroupKeys.has(key)) freshBoxes.push(box)
       this.groupEls.push({ el: box, line: s.line, index: gi, section: si, rows: [Math.min(...at), Math.max(...at)], pad })
     }))
+    this.seenGroupKeys = nextKeys
     layer.replaceChildren(...boxes)
+    if (!still()) for (const box of freshBoxes) box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" })
     this.placeGroups()
     // A group's bar opened before the bake that has it: its clips answer now it's here (cascadeGroup)
     const p = this.pendingCascade
@@ -1942,6 +1950,7 @@ export default class extends Controller {
   placeGroups() {
     const rows = [...this.lanesTarget.children].filter(r => !r.classList.contains("tl__lane--newrow")) // (a row being added: not one of theirs)
     const origin = this.timelineTarget.getBoundingClientRect().top
+    const tabs = []
     for (const g of this.groupEls ?? []) {
       const first = rows[g.rows[0]], last = rows[g.rows[1]]
       if (!first || !last) continue
@@ -1952,6 +1961,20 @@ export default class extends Controller {
       } else {
         g.el.style.top = `${fr.top - origin - g.pad}px`
         g.el.style.height = `${lr.bottom - fr.top + 2 * g.pad}px`
+      }
+      const tab = g.el.querySelector(".tl__group-tab")
+      if (tab) {
+        tab.style.maxWidth = ""
+        tabs.push(tab)
+      }
+    }
+    if (tabs.length > 1) {
+      const rects = tabs.map(el => ({ el, r: el.getBoundingClientRect() })).filter(x => x.r.width > 0).sort((a, b) => a.r.left - b.r.left)
+      for (let i = 0; i < rects.length - 1; i++) {
+        const a = rects[i], b = rects[i + 1]
+        if (Math.abs(a.r.top - b.r.top) < 14 && b.r.left < a.r.right + 2) {
+          a.el.style.maxWidth = `${Math.max(24, Math.floor(b.r.left - a.r.left - 4))}px`
+        }
       }
     }
   }
@@ -2015,6 +2038,8 @@ export default class extends Controller {
           const last = g.args.items.filter(i => !i.name).at(-1)
           if (!last) return
           const inner = editor.view.state.doc.sliceString(g.args.open, last.to).trim().replace(/,\s*$/, "")
+          const gEl = this.groupEls?.find(x => x.line === line && x.index === index)?.el
+          if (gEl) this.fadeOut([gEl])
           editor.change({ from: g.from, to: g.to, insert: inner }, {
             isolate: true,
             historySel: { before: { kind: "group", line, index }, after: { kind: "none" } },
@@ -2490,6 +2515,9 @@ export default class extends Controller {
       node?.animate([{ transform: `translateX(${-w}px)` }, { transform: "translateX(0px)" }], opts)
     }
     scaleIn(this.playEls?.[sectionIdx]?.el)
+    if (this.makeMenu?.playLine === this.store?.sections?.[sectionIdx]?.line) {
+      for (const cp of this.colPicks ?? []) scaleIn(cp)
+    }
     for (const n of this.blockedEls ?? []) {
       if (n.section === sectionIdx) scaleIn(n.el)
       else if (n.section > sectionIdx || n.start >= end) slideRight(n.el)
@@ -5716,6 +5744,11 @@ export default class extends Controller {
           if (wasSynced) this.store.code = editor.code
           this.timelineSig = `${timelineSig(this.store)}|${this.clipsSaid()}`
           this.renderTimeline()
+          if (nextKind === "wait" && !still()) {
+            for (const wEl of this.waitEls ?? []) {
+              if (this.store?.sections?.[wEl.section]?.line === line) wEl.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" })
+            }
+          }
           this.dirty = true
         }
         if (!wasSynced || !touched) {
