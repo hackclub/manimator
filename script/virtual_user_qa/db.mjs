@@ -174,6 +174,15 @@ export function verifyShippedScene({ hcaId, sceneId }) {
   }
 }
 
+export function getTakenQuestionSlugs() {
+  return runRailsJson(`
+    taken = Pledge.taken
+    limit = Pledge::PER_QUESTION
+    full = taken.select { |_, count| count >= limit }.keys.sort
+    { perQuestion: limit, fullSlugs: full, taken: taken }
+  `)
+}
+
 export function inspectUser({ hcaId }) {
   assertSafeVirtualUserIdentity(hcaId)
   return runRailsJson(`

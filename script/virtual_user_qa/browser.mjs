@@ -7,6 +7,8 @@ import {
   resolveChromiumPath,
   resolveFfmpeg,
   resolveFfprobe,
+  defaultMaxSlots,
+  isRemoteEnvironment,
   checkServerUp,
   withEphemeralServer,
 } from "../transition_audit/env.mjs"
@@ -23,6 +25,8 @@ export {
   resolveChromiumPath,
   resolveFfmpeg,
   resolveFfprobe,
+  defaultMaxSlots,
+  isRemoteEnvironment,
   checkServerUp,
   withEphemeralServer,
 }
@@ -31,11 +35,11 @@ export const QA_SLOTS_DIR = path.join(QA_ROOT, "slots")
 
 /**
  * Cross-process browser slot semaphore shared by parallel virtual-user subagents.
- * Caps simultaneous Chromium + Pyodide instances (default: 2) to avoid OOM and Puma starvation.
+ * Caps simultaneous Chromium + Pyodide instances (default: 6 on remote/32GB+ hosts, 2 locally).
  */
 export async function withQaBrowserSlot(
   fn,
-  { maxSlots = 2, pollMs = 500, staleMs = 360_000, slotsDir = QA_SLOTS_DIR } = {}
+  { maxSlots = defaultMaxSlots(), pollMs = 500, staleMs = 360_000, slotsDir = QA_SLOTS_DIR } = {}
 ) {
   fs.mkdirSync(slotsDir, { recursive: true })
   let held = null
@@ -573,9 +577,28 @@ export async function setEditorCode(page, code, { waitForSave = true, timeoutMs 
   }
 }
 
+const SHIP_BTN_SEL = '[data-editor-target="shipButton"], .app__ship:not(.app__ship--dev)'
+
+async function ensureShipButtonVisible(page) {
+  const hidden = await page.evaluate(sel => {
+    const btn = document.querySelector(sel)
+    if (!btn) return true
+    const r = btn.getBoundingClientRect()
+    return r.width < 10 || getComputedStyle(btn).opacity === "0"
+  }, SHIP_BTN_SEL)
+  if (!hidden) return
+  const dial = page.locator(".goal__dial").first()
+  if (await dial.isVisible().catch(() => false)) {
+    const box = await dial.boundingBox()
+    if (box) await realClick(page, box)
+    await page.waitForTimeout(300)
+  }
+}
+
 export async function verifyShipGateBlocked(page, { sceneId, checkApi = true } = {}) {
-  const ui = await page.evaluate(() => {
-    const btn = document.querySelector(".app__ship")
+  await ensureShipButtonVisible(page)
+  const ui = await page.evaluate(sel => {
+    const btn = document.querySelector(sel)
     return {
       exists: !!btn,
       hidden: btn?.hidden ?? true,
@@ -583,7 +606,7 @@ export async function verifyShipGateBlocked(page, { sceneId, checkApi = true } =
       label: (btn?.textContent || "").trim(),
       title: btn?.getAttribute("title") || "",
     }
-  })
+  }, SHIP_BTN_SEL)
   const uiBlocked = ui.exists && !ui.hidden && ui.disabled && /to go/i.test(ui.label)
 
   let apiStatus = null
@@ -630,12 +653,13 @@ export async function exportAndShipViaUI(
     if (ctl?.fpsTarget) ctl.fpsTarget.value = String(fps)
   }, { resolution, fps })
 
-  const shipBtn = page.locator(".app__ship").first()
+  const shipBtn = page.locator(SHIP_BTN_SEL).first()
+  await ensureShipButtonVisible(page)
   await shipBtn.waitFor({ state: "visible", timeout: 10_000 })
-  await page.waitForFunction(() => {
-    const b = document.querySelector(".app__ship")
+  await page.waitForFunction(sel => {
+    const b = document.querySelector(sel)
     return b && !b.disabled && /^Ship$/i.test((b.textContent || "").trim())
-  }, null, { timeout: 15_000 })
+  }, SHIP_BTN_SEL, { timeout: 15_000 })
 
   await shipBtn.click()
   const dialog = page.locator("dialog.ship:not(.export)").first()
@@ -643,14 +667,14 @@ export async function exportAndShipViaUI(
   await page.locator("#ship-note").fill(note)
   await page.locator("dialog.ship:not(.export) .ship__go").click()
 
-  await page.waitForFunction(() => {
+  await page.waitForFunction(sel => {
     const dlg = document.querySelector("dialog.ship:not(.export)")
-    const btn = document.querySelector(".app__ship")
+    const btn = document.querySelector(sel)
     return (!dlg || !dlg.open) && btn && btn.disabled && /in review/i.test(btn.textContent || "")
-  }, null, { timeout: timeoutMs })
+  }, SHIP_BTN_SEL, { timeout: timeoutMs })
 
-  const postState = await page.evaluate(() => {
-    const btn = document.querySelector(".app__ship")
+  const postState = await page.evaluate(sel => {
+    const btn = document.querySelector(sel)
     const docsAdds = [...document.querySelectorAll('[data-action~="docs-live#insert"]')]
     const app = document.querySelector(".app")
     const ctl = window.Stimulus?.getControllerForElementAndIdentifier?.(app, "editor")
@@ -661,7 +685,7 @@ export async function exportAndShipViaUI(
       docsAddDisabledCount: docsAdds.filter(b => b.disabled).length,
       docsAddTotalCount: docsAdds.length,
     }
-  })
+  }, SHIP_BTN_SEL)
 
   return postState
 }

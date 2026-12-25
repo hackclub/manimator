@@ -145,26 +145,31 @@ export function evaluateExitCriteria({ run, activities = [], issues = [], existi
     return existingClips.has(path.basename(name))
   }
 
+  const requireShip = run?.requireShip !== false
   let shippedCount = 0
   for (const p of personas) {
     const act = byUser.get(p.id)
-    const shipOk =
-      !!act?.ship?.shipped &&
-      act?.ship?.status === "in_review" &&
-      !!act?.ship?.videoAttached &&
-      !!act?.ship?.immutableVerified &&
-      !!act?.gateCheck?.uiBlocked
-    if (shipOk) {
+    const userOk = requireShip
+      ? !!act?.ship?.shipped &&
+        act?.ship?.status === "in_review" &&
+        !!act?.ship?.videoAttached &&
+        !!act?.ship?.immutableVerified &&
+        !!act?.gateCheck?.uiBlocked
+      : !!act && Array.isArray(act.steps) && act.steps.length > 0 && (act.pageErrors?.length || 0) === 0
+    if (userOk) {
       shippedCount++
     } else {
       const missing = []
       if (!act) missing.push("no activity log")
-      else {
+      else if (requireShip) {
         if (!act.gateCheck?.uiBlocked) missing.push("3h UI gate unverified")
         if (!act.ship?.shipped) missing.push("not shipped")
         if (act.ship?.status !== "in_review") missing.push(`status=${act.ship?.status || "none"}`)
         if (!act.ship?.videoAttached) missing.push("MP4 missing")
         if (!act.ship?.immutableVerified) missing.push("immutability unverified")
+      } else {
+        if (!act.steps?.length) missing.push("no recorded workflow steps")
+        if ((act.pageErrors?.length || 0) > 0) missing.push(`${act.pageErrors.length} page error(s)`)
       }
       unshippedUsers.push({ id: p.id, missing })
     }
@@ -173,7 +178,11 @@ export function evaluateExitCriteria({ run, activities = [], issues = [], existi
   if (personas.length === 0) {
     reasons.push("No personas defined in run.json")
   } else if (shippedCount < personas.length) {
-    reasons.push(`Only ${shippedCount}/${personas.length} virtual users shipped with full gate + immutability verification`)
+    reasons.push(
+      requireShip
+        ? `Only ${shippedCount}/${personas.length} virtual users shipped with full gate + immutability verification`
+        : `Only ${shippedCount}/${personas.length} virtual users completed clean smoke verification`
+    )
   }
 
   const openIssues = issues.filter(i => i.status === "open")
@@ -400,7 +409,18 @@ export function withRunLockSync(runDir, fn, { timeoutMs = 15000, staleMs = 30000
   }
 }
 
-export function initRun({ runId, baseUrl, personas, gitSha, qaRoot = QA_ROOT }) {
+export function initRun({
+  runId,
+  baseUrl,
+  personas,
+  gitSha,
+  intensity = "full",
+  focus = "",
+  focusHints = [],
+  changedFiles = [],
+  requireShip = true,
+  qaRoot = QA_ROOT,
+}) {
   const runDir = resolveRunDir(runId, qaRoot)
   ensureRunDirs(runDir)
   for (const p of personas) {
@@ -410,6 +430,11 @@ export function initRun({ runId, baseUrl, personas, gitSha, qaRoot = QA_ROOT }) 
     runId,
     baseUrl,
     gitSha,
+    intensity,
+    focus,
+    focusHints,
+    changedFiles,
+    requireShip,
     createdAt: new Date().toISOString(),
     personas,
   }

@@ -88,6 +88,13 @@ test("selectPersonaPrompts assigns 6 distinct slugs across distinct areas and vi
   assert.ok(runA.some(p => p.viewport === "desktop"))
   assert.ok(runA.some(p => p.viewport === "mobile"))
   for (const p of runA) assert.doesNotThrow(() => assertSafeVirtualUserIdentity(p.hcaId))
+
+  const subset = selectPersonaPrompts(catalog.questions, {
+    personaIds: ["vuser-3", "vuser-5"],
+    demoSlugs: catalog.demoSlugs,
+    proofSlugs: catalog.proofSlugs,
+  })
+  assert.deepEqual(subset.map(p => p.id), ["vuser-3", "vuser-5"])
 })
 
 test("allocateIssueId and mergeIssue track reporters and enforce question text", () => {
@@ -197,4 +204,25 @@ test("evaluateExitCriteria enforces 6 shipped users, 0 open issues, and clip evi
   assert.ok(html.includes("Sync Play"))
   assert.ok(html.includes("Open Questions (1)"))
   assert.equal((html.match(/class="user-card"/g) || []).length, 6)
+
+  // Smoke tier (requireShip: false) passes on clean workflow steps with 0 page errors without shipping an MP4.
+  const smokeRun = { ...run, intensity: "smoke", requireShip: false, personas: personas.slice(0, 1) }
+  const smokePass = evaluateExitCriteria({
+    run: smokeRun,
+    activities: [{ persona: personas[0], userId: personas[0].id, steps: [{ action: "checked picker", ok: true }], pageErrors: [] }],
+    issues: [],
+  })
+  assert.equal(smokePass.complete, true)
+  const smokeFail = evaluateExitCriteria({
+    run: smokeRun,
+    activities: [{ persona: personas[0], userId: personas[0].id, steps: [{ action: "checked picker", ok: true }], pageErrors: ["boom"] }],
+    issues: [],
+  })
+  assert.equal(smokeFail.complete, false)
+  const smokeEmpty = evaluateExitCriteria({
+    run: smokeRun,
+    activities: [{ persona: personas[0], userId: personas[0].id, steps: [], pageErrors: [] }],
+    issues: [],
+  })
+  assert.equal(smokeEmpty.complete, false)
 })

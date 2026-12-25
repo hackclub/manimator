@@ -11,13 +11,15 @@ import {
   resolveChromiumPath,
   resolveFfmpeg,
   resolveFfprobe,
+  defaultMaxSlots,
+  isRemoteEnvironment,
   ensureAuditScene,
   resetSceneDb,
   checkServerUp,
   withEphemeralServer,
   currentGitSha,
 } from "./env.mjs"
-import { groupsForChangedFiles, listChangedFiles } from "./changed.mjs"
+import { classifyAuditScope, groupsForChangedFiles, listChangedStats } from "./changed.mjs"
 import {
   launchBrowser,
   openEditorPage,
@@ -50,6 +52,7 @@ function printHelp() {
 
 Commands:
   setup    Ensure throwaway dev!ui-transitions user + FeatureDemo scene, reset it, verify server & tools
+  scope    Classify changed files into focused groups, risk-scaled intensity tier, and shard count
   list     Print curated FeatureDemo transition scenarios
   check    Run real-pointer rAF telemetry checks across selected scenarios (writes report.json)
   record   Record 60fps H.264 before/after MP4 clips (updates manifest-<phase>.json)
@@ -59,15 +62,19 @@ Common options:
   --base-url=URL         Editor server URL (default: http://127.0.0.1:3022)
   --boot-server          Spawn a temporary Rails server on a free port and stop it on exit
   --changed[=REF]        Scope to groups affected by changed files (vs REF, indy-main, or HEAD~1)
+  --intensity=TIER       auto|skip|smoke|targeted|full (default: auto when --changed is passed)
+  --max-agents=1..6      Cap parallel subagent shards (tunable resource knob; default: 6)
+  --focus=TEXT           Task/change focus hint surfaced in scope output
   --ids=F01,F22,...      Filter to specific scenario IDs
   --group=NAME,...       Filter by group (${GROUPS.join(", ")})
   --vp=NAME,...          Filter by viewport (desktop, laptop, mobile, reduced)
-  --shard=k/n            Run deterministic shard k of n (use <= 6 shards to stay within RAM limits)
+  --shard=k/n            Run deterministic shard k of n (use up to 6 shards; e.g., --shard=k/4 or k/6)
 
 check options:
   --fail-on=LEVEL        Exit non-zero on findings >= high|med|low|none (default: high)
   --bursts               Save contact sheets (tmp/transition-audit/sheets/) for scenarios with findings
-  --max-slots=N          Concurrent browser semaphore slots (default: 2)
+  --no-bursts            Disable contact sheets even when auto intensity enables them
+  --max-slots=N          Concurrent browser semaphore slots (default: ${defaultMaxSlots()} on this host)
   --out=PATH             Output JSON path (default: tmp/transition-audit/report.json)
 
 record options:
@@ -91,22 +98,31 @@ function groupByViewport(scenarios) {
 
 function resolveTargetGroups(flags) {
   const explicitGroups = csv(flags.group)
+  const requestedIntensity = typeof flags.intensity === "string" ? flags.intensity : "auto"
+  const maxAgents = flags["max-agents"] !== undefined ? Number(flags["max-agents"]) : 6
   if (!flags.changed) {
-    return { skip: false, groups: explicitGroups, changedInfo: null }
+    return { skip: false, groups: explicitGroups, changedInfo: null, scope: null }
   }
   const base = typeof flags.changed === "string" ? flags.changed : null
-  const files = listChangedFiles({ base })
-  const changedInfo = groupsForChangedFiles(files)
-  if (changedInfo.matchedFiles.length === 0) {
-    return { skip: true, groups: [], changedInfo }
+  const stats = listChangedStats({ base })
+  const fullScope = classifyAuditScope(stats, {
+    intensity: requestedIntensity,
+    maxAgents,
+    focus: typeof flags.focus === "string" ? flags.focus : "",
+    allTransitionGroups: GROUPS,
+  })
+  const tScope = fullScope.transition
+  const changedInfo = groupsForChangedFiles(stats.map(s => s.file))
+  if (tScope.intensity === "skip") {
+    return { skip: true, groups: [], changedInfo, scope: tScope }
   }
   const groups = explicitGroups
-    ? changedInfo.groups.filter(g => explicitGroups.includes(g))
-    : changedInfo.groups
+    ? tScope.groups.filter(g => explicitGroups.includes(g))
+    : tScope.groups
   if (groups.length === 0) {
-    return { skip: true, groups: [], changedInfo }
+    return { skip: true, groups: [], changedInfo, scope: tScope }
   }
-  return { skip: false, groups, changedInfo }
+  return { skip: false, groups, changedInfo, scope: tScope }
 }
 
 async function withResolvedServer(flags, fn) {
@@ -138,6 +154,34 @@ async function main() {
 
   if (cmd === "help" || cmd === "--help" || flags.help) {
     printHelp()
+    return
+  }
+
+  if (cmd === "scope") {
+    const base = typeof flags.changed === "string" ? flags.changed : null
+    const stats = listChangedStats({ base })
+    const maxAgents = flags["max-agents"] !== undefined ? Number(flags["max-agents"]) : 6
+    const scope = classifyAuditScope(stats, {
+      intensity: typeof flags.intensity === "string" ? flags.intensity : "auto",
+      maxAgents,
+      focus: typeof flags.focus === "string" ? flags.focus : "",
+      allTransitionGroups: GROUPS,
+    })
+    const out = {
+      remoteRecommended: !isRemoteEnvironment(),
+      defaultMaxSlots: defaultMaxSlots(),
+      changedFiles: scope.changedFiles,
+      totalLines: scope.totalLines,
+      ...scope.transition,
+    }
+    if (flags.json) {
+      console.log(JSON.stringify(out, null, 2))
+    } else {
+      console.log(`[transition-audit] intensity=${out.intensity} shards=${out.recommendedShards}/${out.maxAgents} bursts=${out.bursts} slots=${out.defaultMaxSlots} remoteRecommended=${out.remoteRecommended}`)
+      console.log(`  reason: ${out.reason}`)
+      if (out.groups.length) console.log(`  groups: ${out.groups.join(", ")}`)
+      for (const h of out.focusHints) console.log(`  focus:  ${h}`)
+    }
     return
   }
 
@@ -226,8 +270,8 @@ async function main() {
 
     ensureAuditDirs()
     const failOn = flags["fail-on"] || "high"
-    const bursts = !!flags.bursts
-    const maxSlots = Number(flags["max-slots"] || 2)
+    const bursts = flags["no-bursts"] ? false : (flags.bursts != null ? !!flags.bursts : !!target.scope?.bursts)
+    const maxSlots = Number(flags["max-slots"] || defaultMaxSlots())
     const outPath = flags.out ? path.resolve(flags.out) : path.join(AUDIT_DIR, "report.json")
     const byVp = groupByViewport(selected)
 
@@ -328,7 +372,7 @@ async function main() {
     const outDir = flags["out-dir"] ? path.resolve(flags["out-dir"]) : CLIPS_DIR
     fs.mkdirSync(outDir, { recursive: true })
     const manifestPath = path.join(outDir, `manifest-${phase}.json`)
-    const maxSlots = Number(flags["max-slots"] || 2)
+    const maxSlots = Number(flags["max-slots"] || defaultMaxSlots())
     const byVp = groupByViewport(selected)
 
     await withResolvedServer(flags, async baseUrl => {

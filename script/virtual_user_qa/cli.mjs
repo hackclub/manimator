@@ -8,9 +8,12 @@ import {
   resolveChromiumPath,
   resolveFfmpeg,
   resolveFfprobe,
+  defaultMaxSlots,
+  isRemoteEnvironment,
   checkServerUp,
   currentGitSha,
 } from "../transition_audit/env.mjs"
+import { classifyAuditScope, listChangedStats } from "../audit_scope.mjs"
 import { loadRepoCatalog, selectPersonaPrompts, assertSafeVirtualUserIdentity } from "./prompts.mjs"
 import {
   QA_ROOT,
@@ -24,7 +27,13 @@ import {
   evaluateExitCriteria,
 } from "./store.mjs"
 import { syncRunReports } from "./gallery.mjs"
-import { seedSceneHours, verifyShippedScene, inspectUser, cleanupVirtualUsers } from "./db.mjs"
+import {
+  seedSceneHours,
+  verifyShippedScene,
+  inspectUser,
+  getTakenQuestionSlugs,
+  cleanupVirtualUsers,
+} from "./db.mjs"
 
 function parseArgs(argv) {
   const cmd = argv[0] || "help"
@@ -43,8 +52,9 @@ function printHelp() {
 
 Commands:
   check-env    Verify Playwright, Chromium, ffmpeg, ffprobe, and optional server URL
-  init         Create a new 6-persona QA run with distinct puzzle prompts (tmp/virtual-user-qa/<run-id>/)
-  plan         Print the 6 virtual users, viewports, workflows, and assigned puzzle prompts for a run
+  scope        Classify changed files into focused virtual users, risk-scaled intensity, and ship gate
+  init         Create a risk-scaled QA run with distinct puzzle prompts (tmp/virtual-user-qa/<run-id>/)
+  plan         Print the assigned virtual users, focus hints, viewports, workflows, and puzzle prompts
   seed-hours   Seed real 60s Heartbeat rows for a throwaway dev!vuser-* scene (dev only, after gate check)
   verify-ship  Verify shipped scene in DB, ActiveStorage MP4 via ffprobe, and immutability
   inspect-user Print summary of a throwaway dev!vuser-* user, pledge, scenes, and styles
@@ -57,6 +67,11 @@ Commands:
 Common options:
   --run-id=ID          Run identifier under tmp/virtual-user-qa/ (default: latest or dogfood-1)
   --base-url=URL       Target server URL (default: http://127.0.0.1:3026; never use localhost)
+  --changed[=REF]      Scope personas & intensity to changed files (vs REF, indy-main, or HEAD~1)
+  --intensity=TIER     auto|skip|smoke|targeted|full (default: auto with --changed, else full)
+  --max-agents=1..6    Cap parallel virtual-user subagents (tunable resource knob; default: 6)
+  --focus=TEXT         Task/change focus hint injected into run.json and subagent plans
+  --offline            Skip querying Pledge.taken during init
   --seed=N             Deterministic prompt rotation seed (default: 0)
   --json               Print machine-readable JSON output
 `)
@@ -155,6 +170,33 @@ async function main() {
     return
   }
 
+  if (cmd === "scope") {
+    const base = typeof flags.changed === "string" ? flags.changed : null
+    const stats = listChangedStats({ base })
+    const maxAgents = flags["max-agents"] !== undefined ? Number(flags["max-agents"]) : 6
+    const scope = classifyAuditScope(stats, {
+      intensity: typeof flags.intensity === "string" ? flags.intensity : "auto",
+      maxAgents,
+      focus: typeof flags.focus === "string" ? flags.focus : "",
+    })
+    const out = {
+      remoteRecommended: !isRemoteEnvironment(),
+      defaultMaxSlots: defaultMaxSlots(),
+      changedFiles: scope.changedFiles,
+      totalLines: scope.totalLines,
+      ...scope.virtualUser,
+    }
+    if (flags.json) {
+      console.log(JSON.stringify(out, null, 2))
+    } else {
+      console.log(`[virtual-user-qa] intensity=${out.intensity} agents=${out.recommendedAgents}/${out.maxAgents} requireShip=${out.requireShip} slots=${out.defaultMaxSlots} remoteRecommended=${out.remoteRecommended}`)
+      console.log(`  reason:   ${out.reason}`)
+      if (out.personaIds.length) console.log(`  personas: ${out.personaIds.join(", ")}`)
+      for (const h of out.focusHints) console.log(`  focus:    ${h}`)
+    }
+    return
+  }
+
   if (cmd === "init") {
     const runId = flags["run-id"] || `run-${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}`
     const baseUrl = resolveBaseUrl(flags["base-url"] || "http://127.0.0.1:3026")
@@ -162,14 +204,57 @@ async function main() {
       throw new Error(`Refusing localhost URL "${baseUrl}". Always use http://127.0.0.1:<port>.`)
     }
     const seed = Number(flags.seed || 0)
+    const focus = typeof flags.focus === "string" ? flags.focus : ""
+    const maxAgents = flags["max-agents"] !== undefined ? Number(flags["max-agents"]) : 6
+    const requestedIntensity = typeof flags.intensity === "string" ? flags.intensity : (flags.changed ? "auto" : "full")
+
+    let scope = null
+    if (flags.changed || requestedIntensity !== "full" || flags["max-agents"] !== undefined) {
+      const base = typeof flags.changed === "string" ? flags.changed : null
+      const stats = flags.changed ? listChangedStats({ base }) : []
+      scope = classifyAuditScope(stats, { intensity: requestedIntensity, maxAgents, focus }).virtualUser
+      if (scope.intensity === "skip") {
+        console.log("[virtual-user-qa] No relevant files changed — skipping run init.")
+        return
+      }
+    }
+
+    let excludeSlugs = []
+    if (!flags.offline) {
+      try {
+        excludeSlugs = getTakenQuestionSlugs().fullSlugs || []
+      } catch {
+        // DB may be unavailable when planning offline; proceed with catalog defaults.
+      }
+    }
+
     const { questions, demoSlugs, proofSlugs } = loadRepoCatalog(ROOT)
-    const personas = selectPersonaPrompts(questions, { count: 6, demoSlugs, proofSlugs, seed })
-    const { runDir, run } = initRun({ runId, baseUrl, personas, gitSha: currentGitSha() })
+    const personaIds = scope?.personaIds?.length ? scope.personaIds : null
+    const personas = selectPersonaPrompts(questions, {
+      count: personaIds ? personaIds.length : 6,
+      personaIds,
+      demoSlugs,
+      proofSlugs,
+      seed,
+      excludeSlugs,
+    })
+    const { runDir, run } = initRun({
+      runId,
+      baseUrl,
+      personas,
+      gitSha: currentGitSha(),
+      intensity: scope?.intensity || "full",
+      focus,
+      focusHints: scope?.focusHints || (focus ? [`Task focus: ${focus}`] : []),
+      changedFiles: scope?.matchedFiles || [],
+      requireShip: scope ? scope.requireShip : true,
+    })
     syncRunReports(runDir)
     if (flags.json) {
       console.log(JSON.stringify({ ok: true, runDir, run }, null, 2))
     } else {
-      console.log(`Initialized virtual-user QA run: ${runId} (${runDir})`)
+      console.log(`Initialized virtual-user QA run: ${runId} (intensity=${run.intensity}, agents=${personas.length}, requireShip=${run.requireShip})`)
+      for (const h of run.focusHints || []) console.log(`  focus: ${h}`)
       for (const p of personas) {
         console.log(`  ${p.id.padEnd(8)} ${p.viewport.padEnd(8)} ${p.puzzle.slug.padEnd(22)} (${p.puzzle.area})`)
       }

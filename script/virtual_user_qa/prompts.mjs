@@ -182,8 +182,14 @@ function rotate(arr, offset) {
  */
 export function selectPersonaPrompts(
   questions,
-  { count = 6, demoSlugs = null, proofSlugs = null, seed = 0, excludeSlugs = [] } = {}
+  { count = 6, personaIds = null, demoSlugs = null, proofSlugs = null, seed = 0, excludeSlugs = [] } = {}
 ) {
+  const profiles = personaIds?.length
+    ? PERSONA_PROFILES.filter(p => personaIds.includes(p.id))
+    : PERSONA_PROFILES.slice(0, count)
+  const needed = profiles.length
+  if (needed === 0) return []
+
   const excluded = new Set(excludeSlugs)
   let pool = (questions || []).filter(q => {
     if (!q?.slug || excluded.has(q.slug)) return false
@@ -191,8 +197,8 @@ export function selectPersonaPrompts(
     return true
   })
 
-  if (pool.length < count) {
-    throw new Error(`Not enough eligible puzzle prompts (${pool.length} available, need ${count})`)
+  if (pool.length < needed) {
+    throw new Error(`Not enough eligible puzzle prompts (${pool.length} available, need ${needed})`)
   }
 
   // Prefer prompts with written proofs first while preserving deterministic ordering.
@@ -210,7 +216,6 @@ export function selectPersonaPrompts(
 
   const usedSlugs = new Set()
   const usedAreas = new Set()
-  const profiles = PERSONA_PROFILES.slice(0, count)
 
   return profiles.map((profile, idx) => {
     assertSafeVirtualUserIdentity(profile.hcaId)

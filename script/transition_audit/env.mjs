@@ -80,6 +80,18 @@ export function resolvePlaywrightPath() {
   )
 }
 
+export function isRemoteEnvironment() {
+  return (
+    process.env.CODESPACES === "true" ||
+    process.env.AUDIT_REMOTE === "1" ||
+    os.totalmem() >= 32 * 1024 ** 3
+  )
+}
+
+export function defaultMaxSlots() {
+  return isRemoteEnvironment() ? 6 : 2
+}
+
 export function resolveChromiumPath(playwright) {
   if (process.env.CHROMIUM_PATH && fs.existsSync(process.env.CHROMIUM_PATH)) {
     return process.env.CHROMIUM_PATH
@@ -88,6 +100,14 @@ export function resolveChromiumPath(playwright) {
     const exe = playwright?.chromium?.executablePath?.()
     if (exe && fs.existsSync(exe)) return exe
   } catch {}
+
+  for (const sysChrome of [
+    "/opt/google/chrome/chrome",
+    "/usr/bin/google-chrome",
+    "/usr/bin/google-chrome-stable",
+  ]) {
+    if (fs.existsSync(sysChrome)) return sysChrome
+  }
 
   const cacheRoots = [
     path.join(os.homedir(), "Library/Caches/ms-playwright"),
