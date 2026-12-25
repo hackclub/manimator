@@ -4670,14 +4670,28 @@ export default class extends Controller {
     return true
   }
 
-  // The pop of a play's handle as its run_time breaks: it swells and is gone
+  // The pop of a play's handle as its run_time breaks: it swells and is gone, then recovers smoothly instead of popping 0→1
   popHandle(line, section = null) {
     const b = this.playEls?.find(p => p.section === section && p.line === line) ?? this.playEls?.find(p => p.line === line)
     const h = b?.el.querySelector(".tl__playblock-handle")
     if (!h || still()) return
     b.el.classList.add("tl__playblock--popping")
-    // (held gone past the grip's own fade, so it doesn't flash back whole)
-    const off = () => { b.el.classList.remove("tl__playblock--popping"); setTimeout(() => pop.cancel(), 220) }
+    // (held gone past the grip's own fade, then eased back to resting state so hover/touch never flashes 0→1)
+    let ended = false
+    const off = () => {
+      if (ended) return
+      ended = true
+      b.el.classList.remove("tl__playblock--popping")
+      setTimeout(() => {
+        if (!h.isConnected || still()) return pop.cancel()
+        const cs = getComputedStyle(h)
+        const curOp = parseFloat(cs.opacity)
+        const curTf = cs.transform && cs.transform !== "none" ? cs.transform : "scale(1)"
+        pop.cancel()
+        h.animate([{ transform: curTf, opacity: Number.isFinite(curOp) ? curOp : 0 }, { transform: "scale(1)", opacity: 1 }],
+          { duration: 160, easing: "ease-out" })
+      }, 220)
+    }
     const pop = h.animate([{ transform: "scale(1)", opacity: 1 }, { transform: "scale(3, 1.8)", opacity: 1, offset: .35 }, { transform: "scale(.2)", opacity: 0 }],
       { duration: 420, easing: "cubic-bezier(.3, 1.5, .5, 1)", fill: "forwards" })
     pop.finished.then(off, off)
@@ -9182,7 +9196,7 @@ export default class extends Controller {
     if (!step && e.key !== "Home") return
     e.preventDefault()
     e.stopPropagation()
-    const i = e.params.section, sec = this.store?.sections[i]
+    const i = e.params.section, sec = this.tlSections?.[i] ?? this.store?.sections[i]
     if (!sec || !this.editor) return
     const now = this.retimeTo?.section === i ? this.retimeTo.secs : Math.round(((sec.end - sec.start) / this.store.fps) * 10) / 10
     const next = e.key === "Home" ? 0.1 : Math.max(0.1, Math.round((now + step * (e.shiftKey ? 1 : 0.1)) * 10) / 10)
@@ -9191,6 +9205,7 @@ export default class extends Controller {
     else detent(next * 10)
     this.retimeTo = { section: i, secs: next } // keys faster than the bakes count from what was last written
     this.retimeFocus = i
+    this.stretchTo(i, next, false)
     const h = e.currentTarget
     h.setAttribute("aria-valuenow", String(next))
     h.setAttribute("aria-valuetext", `${next} second${next === 1 ? "" : "s"}`)
