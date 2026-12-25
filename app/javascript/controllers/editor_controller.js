@@ -2396,11 +2396,14 @@ export default class extends Controller {
 
   newPlayClick(e) {
     e.stopPropagation()
+    if (this.newPlayBusy) return
     const pip = e.currentTarget, before = e.params.where === "before", section = e.params.section
     const secs = this.store?.sections
     const range = this.editor?.statementLines(secs?.[section]?.line, { helpers: true })
     const at = range && { line: before ? range[0] : range[1], where: before ? "before" : "after" }
     if (!at || !this.editor || !this.store) return
+    this.newPlayBusy = true
+    const unlock = () => { this.newPlayBusy = false }
     let insertAt = null
     if (before && range) {
       const s0 = secs.find(x => x.line >= range[0] && x.line <= range[1]) ?? secs[section]
@@ -2432,6 +2435,7 @@ export default class extends Controller {
     })
     if (!line || this.editor.code === beforeCode) {
       if (keepTop && this.makeMenu) this.makeMenu.inert = false
+      unlock()
       return
     }
     // Something new made: a glassy plink, at the note of where in the video it goes
@@ -2449,11 +2453,13 @@ export default class extends Controller {
       this.animateNewPlayColumn(spliced.start, spliced.end, spliced.idx)
       clearTimeout(this.debounce)
       this.requestRun(this.editor.code)
+      setTimeout(unlock, 340)
       return
     }
     this.editNewPlay = { line, code: this.editor.code, insertAt }
     clearTimeout(this.debounce)
     this.requestRun(this.editor.code)
+    setTimeout(unlock, 340)
   }
 
   // Optimistically splice a newly inserted empty self.play() (1.0s) into this.store so the timeline and inspector
@@ -2561,9 +2567,9 @@ export default class extends Controller {
     const same = this.picking?.anchor === anchorEl
     this.closeCategorySelector(true)
     // one interface at a time, and creating a new row deselects everything else
-    this.closeAddMenu(true)
-    this.closeEditMenu(true)
-    this.closeMakeMenu(true)
+    this.closeAddMenu(false)
+    this.closeEditMenu(false)
+    this.closeMakeMenu(false)
     this.clearPick()
     this.focusOn(null)
     this.cursorUnlit = true
@@ -2690,7 +2696,7 @@ export default class extends Controller {
   // types; Escape closes the open drawer first, then the whole thing. (A drawer's own keys are handled on it, and stop here.)
   armCatselKeys(catsel, cats) {
     catsel.addEventListener("keydown", e => {
-      if (this.picking?.committing) return // the commit choreography is playing — ignore keys
+      if (this.picking?.committing && !(this.picking.dismissing && e.key === "Escape")) return // the commit choreography is playing — ignore keys (except a second Escape during dismissal)
       if (e.key === "Escape") {
         e.preventDefault(); e.stopPropagation(); sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
         return this.picking?.typesel ? this.closeTypeSelector() : this.closeCategorySelector()
@@ -2821,10 +2827,13 @@ export default class extends Controller {
   // category selector.
   dismissPicking() {
     const p = this.picking
-    if (!p || p.committing) return
+    if (!p) return
+    if (p.dismissing) return this.backToInspector(p, { instant: true })
+    if (p.committing) return
     if (p.mode === "add-anim") return this.closeCategorySelector()
     if (p.mode !== "edit" && p.mode !== "edit-anim") return p.typesel ? this.closeTypeSelector() : this.closeCategorySelector()
     if (!p.typesel || p.parked || still()) return this.backToInspector(p)
+    p.dismissing = true
     this.beginCommit(p)
     const own = p.catEl === p.originCatEl
     const targetRow = own ? (p.current ?? p.headRow) : p.headRow
@@ -6527,18 +6536,20 @@ export default class extends Controller {
     const stage = menu.stage, token = (menu.stageToken ?? 0) + 1
     menu.stageToken = token
     const keys = menu.pointer === "key" && menu.contains(document.activeElement)
-    const show = () => {
+    const show = (animate = true) => {
       if (menu.stageToken !== token) return
       stage.classList.remove("tl__menu-stage--out")
       const had = document.activeElement, made = typeof nodes === "function" ? nodes() : nodes
       stage.replaceChildren(...made)
       if (had !== document.activeElement && had?.isConnected && menu.contains(had)) had.focus({ preventScroll: true })
       stage.classList.remove("tl__menu-stage--in")
-      void stage.offsetWidth // restart its fade in
-      stage.classList.add("tl__menu-stage--in")
+      if (animate) {
+        void stage.offsetWidth // restart its fade in
+        stage.classList.add("tl__menu-stage--in")
+      }
       if (keys) (stage.querySelector(".tl__menu-item:not([aria-pressed='true'])") ?? stage.querySelector(".tl__menu-item") ?? menu.confirm)?.focus({ preventScroll: true })
     }
-    if (!stage.childElementCount || still()) return show()
+    if (!stage.childElementCount || still()) return show(false)
     stage.classList.add("tl__menu-stage--out")
     setTimeout(show, 120)
   }
@@ -10524,7 +10535,7 @@ export default class extends Controller {
       btn?.focus({ preventScroll: true })
       return
     }
-    if (e.key === "Escape" && this.picking && !this.picking.committing) { // a commit in flight can't be interrupted
+    if (e.key === "Escape" && this.picking && (!this.picking.committing || this.picking.dismissing)) { // a commit in flight can't be interrupted (except a second Escape during dismissal)
       sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
       return this.picking.typesel ? this.closeTypeSelector() : this.closeCategorySelector()
     }
