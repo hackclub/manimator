@@ -308,6 +308,15 @@
     },
     {
       "surface": "inspector",
+      "img": "editor/inspector/images/chained.png",
+      "caption": "A chained .animate clip pressed: each method chip sits beside its own value, joined by +, with a + pill to chain another change",
+      "url": "/editor?view=code&scene=<a scene holding db/scenes/feature_demo.py>",
+      "setup": "In a scene of your own holding db/scenes/feature_demo.py, once it has baked: click the shift + set_color clip on the circle row (line 38). Capture the .app__timeline section.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "inspector",
       "img": "editor/inspector/images/row.png",
       "caption": "A row's label pressed: the inspector over the row, with its type, its name, its properties, Delete and Done",
       "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
@@ -442,6 +451,6 @@
       "captured": false
     }
   ],
-  "captured_count": 40,
-  "total_count": 49
+  "captured_count": 41,
+  "total_count": 50
 }

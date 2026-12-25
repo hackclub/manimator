@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/editor/inspector_band.js, app/javascript/editor/pan.js, app/javascript/controllers/editor_controller.js, app/javascript/editor/args.js, app/javascript/editor/python_string.js, app/javascript/editor/parts.js -->
+<!-- sources: app/javascript/editor/inspector_band.js, app/javascript/editor/animate_chain.js, app/javascript/editor/pan.js, app/javascript/controllers/editor_controller.js, app/javascript/editor/args.js, app/javascript/editor/python_string.js, app/javascript/editor/parts.js -->
 # The inspector
 
 The **inspector** is where everything in [the timeline](../timeline/README.md) is edited: a light band, a row
@@ -39,12 +39,14 @@ Left to right:
 1. **The type** (row inspector only): shows both its icon and name at all times, keeping the chosen-type blue glow. Press it to [change what the thing is](#changing-the-type).
 2. **The name** (row inspector only). Press it and it's a text field; Enter renames it everywhere in the code. A name that won't do stays in the
    field, with the reason under it.
-3. **What's chosen and what can be**: an animation chip (click anywhere on the pill or its `×` to open vertical category
-   drawers and replace the animation type in place with the same cascaded animation as the row type selector, preserving
-   its target expression even inside helper functions or on unnamed/inline objects), a **`play | wait` switch** on empty
-   columns only (hiding once the column has animations), a vertical **Group** drawer on plays
-   with 2+ animations (`LaggedStart` with default `lag_ratio=0.5`, `AnimationGroup`, `Succession`, moving selection and
-   the inspector down under the group's last row), and the values. A value can be scrubbed, typed or stepped with the
+3. **What's chosen and what can be**: an animation chip (no `×` on type/method chips — click the pill to open vertical
+   category drawers and replace the animation type in place with the same cascaded animation as the row type selector,
+   preserving its target expression even inside helper functions or on unnamed/inline objects), a **`play | wait` switch**
+   on empty columns only (hiding once the column has animations), a vertical **Group** drawer on plays with 2+ animations
+   (`LaggedStart` with default `lag_ratio=0.5`, `AnimationGroup`, `Succession`, moving selection and the inspector down
+   under the group's last row), and the values. For **`.animate` clips** (single or chained), each method chip sits beside
+   its own argument pill(s) — joined by `+` — with a **`+` pill** to chain another change and the shared `run_time` pill
+   after it; see [Chained `.animate` edits](#chained-animate-edits). A value can be scrubbed, typed or stepped with the
    arrow keys (`argPanel`, `args.js`); dragging a value tracks pointer release on `window` and pauses row-following and
    folding so the drag neither sticks after release nor jumps the timeline vertically.
 4. **Done** (with a checkmark) and **Delete** (a red trash-can glyph that expands to `"Delete?"` on first click and
@@ -58,6 +60,30 @@ Type and name appear **only** on the row inspector (`at: "over"`, `leadInspector
 (clips, `self.add()`, empty spots, groups, plays, and waits) shows only that element's own properties.
 
 ![An empty spot pressed: what can go there, in the inspector under the row](images/animate.png)
+
+### Chained `.animate` edits
+
+Manim lets a single `.animate` expression chain several methods that run simultaneously, like
+`circle.animate.shift(DOWN * 1.5).set_color(TEAL)`. In the inspector each link renders inline as a paired step — the
+method chip tightly paired with its own argument pill(s), separated by quiet `+` markers — followed by a compact `+` pill
+and the shared `run_time` pill (`animate_chain.js`).
+
+![A chained .animate clip pressed: each method chip sits beside its own value, joined by +, with a + pill to chain another change](images/chained.png)
+
+- **Add a change (`+`):** Opens an `Add change` vertical `AxisReveal` drawer offering `Move`, `Move to`, `Rotate`,
+  `Scale`, `Color`, and `Opacity` (`set_opacity`). Camera frames (`self.camera.frame`) offer only camera-valid methods
+  (`Move`, `Move to`, `Rotate`, `Scale`); `ValueTracker` lanes hide `+`. Works on single `.animate` clips too, so you can
+  start a chain directly from `Move`.
+- **Swap or remove a link:** On a 2+ method chain (or `self.camera.frame`), clicking any method chip opens a `Change It`
+  drawer parked on that link's current method to swap just that link in place — or pick the red **`Remove`** option at the
+  bottom (when 2+ links exist) to drop only that link. Method chips carry no `×` button (`×` stays on removable written
+  argument pills like `run_time`).
+- **Single `.animate` chip:** On a 1-method non-camera `.animate`, clicking the method chip still opens the full
+  4-category cascading chooser (`Change It`, `Highlight It`, `Transform It`, `Remove It`) to replace the entire animation.
+- **Live previews & clamping:** Hovering or focusing options in `Add change` or a link's drawer shows inline CodeMirror
+  ghost text (`.scale(1.5)`) or strikethrough removal (`.set_opacity(0.3)`) and runs a canvas preview without stopping
+  the clip's loop. Pressing Escape closes the open drawer first before dismissing the inspector, and drawers clamp inside
+  the timeline frame on desktop (past `.app__rail`) and within the viewport on phones.
 
 ### Words in a value
 
@@ -139,6 +165,7 @@ It's the same row, inside the scrolling rows so that it can't trail behind a swi
 ## Related
 
 - [ADR-0070 — The inspector in the timeline's rows](/kb/decisions/0070-inspector-in-the-row)
+- [ADR-0080 — Chained `.animate` methods inline in the inspector](/kb/decisions/0080-chained-animate-inspector)
 - [ADR-0041 — The in-place object selector](/kb/decisions/0041-in-place-object-selector)
 - [ADR-0040 — Direct manipulation rewrites the source](/kb/decisions/0040-direct-manipulation-rewrites-source)
 - [The objects guide](../objects/README.md) and [the timeline guide](../timeline/README.md)

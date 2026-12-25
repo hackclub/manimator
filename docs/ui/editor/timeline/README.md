@@ -59,7 +59,9 @@ scrolled clips while the inspector passes cleanly above it. Each is a track with
 Every mobject your `construct()` names gets a lane, **even if nothing ever animates it** —
 the bake reports named mobjects (`FrameStore.names`) precisely so the lane is there to drag
 onto. Each `play(...)` animation becomes a `.clip` on its target's lane, coloured by its
-kind. A `ValueTracker` plots its value as a curve along its own lane. This metadata all comes
+kind; chained `.animate` calls join their method names with ` + ` (e.g. `shift + set_color`)
+while keeping canonical dot names internally for source matching and optimistic updates.
+A `ValueTracker` plots its value as a curve along its own lane. This metadata all comes
 out of the Pyodide engine at bake time ([ADR-0040](/kb/decisions/0040-direct-manipulation-rewrites-source)); the
 timeline is rebuilt from it, never hand-maintained.
 
