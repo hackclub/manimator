@@ -7436,15 +7436,17 @@ export default class extends Controller {
     // carries on from where it was, and a new one starts as it should be
     const open = (this.laneOpen ??= new Map())
     let o
-    if (locked && reapply) {
+    if (reapply) {
+      const target = locked ? null : this.laneOpenness()
       o = data.map(l => open.get(l.name) ?? 1)
-      this.foldEasing = false
+      this.foldAt = now
+      this.foldEasing = !locked && data.some((l, i) => Math.abs(o[i] - target[i]) >= 0.002)
     } else {
       const target = this.laneOpenness()
       const left = body.scrollLeft, view = `${left}|${this.tlViewWidth()}|${this.pps}`
       const moved = view !== this.foldView
       this.foldView = view
-      const dt = Math.min(100, now - (this.foldAt ?? now))
+      const dt = Math.min(24, now - (this.foldAt ?? now))
       this.foldAt = now
       const ease = still() ? 1 : 1 - Math.exp(-dt / (FOLD_LANES_MS / 4)) // (nine tenths of the way in a little over half of it)
       let easing = false
