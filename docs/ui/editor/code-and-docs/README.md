@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/code_editor.js, app/javascript/editor/highlight.js, app/javascript/editor/parts.js -->
+<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/clip_kind.js, app/javascript/editor/code_editor.js, app/javascript/editor/highlight.js, app/javascript/editor/parts.js -->
 # The code view
 
 The **code** view is the editor proper: a Python code pane on the left, the playing video on the right, the timeline below. This page is about the code pane itself and the section-comment convention that gives a scene its shape. Its companion, [the Docs pane](docs.md), is the reference you pull recipes from; together they are how you get Python into a scene.
@@ -15,7 +15,7 @@ Long lines **wrap** rather than scroll off a hidden right edge: `wrapIndented` t
 
 ## The gutter pips tie code to the timeline
 
-Every line number keeps room for a small pip to its right (`.cm-tl-line`, driven by the `timelineLinesField` state field). A line that makes or animates something shown in the timeline gets a coloured dot — the clip's own colour, grey for a `wait`, white where a row's object is first created. Pointing at a pip enlarges it and, on click, selects that thing in the timeline. The room is always reserved so the numbers never shift as pips come and go. This is the quiet link between the two halves of the editor: the code is the source of truth, and the timeline is a view onto it.
+Every line number keeps room for a small pip to its right (`.cm-tl-line`, driven by the `timelineLinesField` state field). A line that makes or animates something shown in the timeline gets a coloured dot matching the timeline's semantic clip colors (`editor/clip_kind.js`, [ADR-0084](/kb/decisions/0084-semantic-timeline-colors)): green for appearances, blue for animations, red for departures, grey for a `wait` or empty `play()`, and white where a row's object is created. A multi-clip `self.play(...)` takes the kind of its first animation in source order. Pointing at a pip enlarges it and, on click, selects that thing in the timeline. The room is always reserved so the numbers never shift as pips come and go. This is the quiet link between the two halves of the editor: the code is the source of truth, and the timeline is a view onto it.
 
 ## Section comments give a scene its shape
 

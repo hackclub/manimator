@@ -205,7 +205,7 @@
       "url": "/editor?view=code&scene=27",
       "setup": "After the scene bakes, hover the pointer over one .tl__playblock in the ruler's .tl__plays row so its right-edge grip handle (.tl__playblock-handle) becomes visible. Capture a cropped region around that play block and the clips directly below it on the lane, including a dashed .tl__playblock--wait block if one is in view.",
       "viewport": "desktop",
-      "captured": false
+      "captured": true
     },
     {
       "surface": "timeline",
@@ -442,6 +442,6 @@
       "captured": false
     }
   ],
-  "captured_count": 40,
+  "captured_count": 41,
   "total_count": 49
 }

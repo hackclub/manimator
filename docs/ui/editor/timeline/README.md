@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/inspector_band.js, app/javascript/editor/reel.js, app/javascript/editor/frames.js -->
+<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/clip_kind.js, app/javascript/editor/inspector_band.js, app/javascript/editor/reel.js, app/javascript/editor/frames.js -->
 # The timeline
 
 The timeline is the bottom third of the **code** view — the band under the preview where the
@@ -63,7 +63,7 @@ kind. A `ValueTracker` plots its value as a curve along its own lane. This metad
 out of the Pyodide engine at bake time ([ADR-0040](/kb/decisions/0040-direct-manipulation-rewrites-source)); the
 timeline is rebuilt from it, never hand-maintained.
 
-Cells where an animation can't be added (waits, plays before an object is created, unnamed rows, or plays the object already animates in) are shaded in the dark inter-row background color (`--bg-footer`) with no hover highlight; clicking one opens a tooltip explaining why. Valid empty cells wear a lighter shade (`rgba(255, 255, 255, .048)`) so they stand out cleanly against blocked cells. All creation and bring-in clips (`Create`, `Write`, `FadeIn`, `GrowFromCenter`, `SpinIn`, `self.add()`, or any object's first clip) share one consistent blue color (`clip--blue`); exits are teal, highlights are purple, and transforms/changes are yellow.
+Cells where an animation can't be added (waits, plays before an object is created, unnamed rows, or plays the object already animates in) are shaded in the dark inter-row background color (`--bg-footer`) with no hover highlight; clicking one opens a tooltip explaining why. Valid empty cells wear a lighter shade (`rgba(255, 255, 255, .048)`) so they stand out cleanly against blocked cells. Clips are colored by their **lifecycle role**, read from the baked engine metadata (`Animation.clip_kind()` in `manim.py`) through `editor/clip_kind.js` ([ADR-0084](/kb/decisions/0084-semantic-timeline-colors)): **appearances** are green (`clip--appear`: `Create`, `Write`, `FadeIn`, `GrowFromCenter`, `SpinIn`, `self.add()`, …), **animations** are blue (`clip--animate`: `.animate.*`, `Transform`, `Rotate`, `Indicate`, `Wiggle`, `Circumscribe`, `Flash`, …), and **departures** are red (`clip--depart`: `FadeOut`, `Uncreate`, `Unwrite`, `ShrinkToCenter`). Waits, play blocks, group brackets, and `always_redraw` spans remain neutral.
 
 Clicking a timeline element (a clip, row label, play, wait, or group) scrolls to and highlights its line in the code
 (`.cm-line-picked`) without moving the text cursor or stealing focus, so Space still plays/pauses and clicking a clip loops
@@ -159,4 +159,5 @@ watches; it changes nothing.
 - [ADR-0040 — direct manipulation rewrites the source](/kb/decisions/0040-direct-manipulation-rewrites-source)
 - [ADR-0070 — the inspector in the timeline's rows](/kb/decisions/0070-inspector-in-the-row)
 - [ADR-0079 — the zoom and the fold on the timeline](/kb/decisions/0079-zoom-and-fold-on-the-timeline)
+- [ADR-0084 — semantic colors on the timeline](/kb/decisions/0084-semantic-timeline-colors)
 - [ADR-0051 — frame-clock easing and the recorder](/kb/decisions/0051-frame-clock-easing-and-recorder)

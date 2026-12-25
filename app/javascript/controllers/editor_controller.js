@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { clipKind, timelineLineKinds } from "editor/clip_kind"
 import { el } from "editor/el"
 import { EXAMPLES } from "editor/examples"
 import { FrameStore } from "editor/frames"
@@ -785,14 +786,6 @@ function ago(ms) {
   return `${Math.floor(m / 60 / 24)}d ago`
 }
 
-// Clip colors follow what an animation does: creation/bring-in (blue), take-out (teal), highlight (purple), or change (yellow).
-function clipKind(label, creates = false) {
-  if (creates || label === "add" || /^(Create|Write|FadeIn|Grow|SpinIn|DrawBorderThenFill|ShowCreation|SpiralIn|AddText)/.test(label)) return "blue"
-  if (/^(FadeOut|Uncreate|Unwrite|ShrinkToCenter)/.test(label)) return "teal"
-  if (/^(Indicate|Circumscribe|Wiggle|Flash|ShowPassingFlash|FocusOn|ApplyWave)/.test(label)) return "purple"
-  return "yellow"
-}
-
 function isWaitSection(s) {
   return !!s && (s.kind ? s.kind === "wait" : !s.clips?.length)
 }
@@ -1285,12 +1278,9 @@ export default class extends Controller {
         ...(this.store?.sections ?? []).map(s => s.line),
         ...(this.laneData ?? []).flatMap(l => [l.line, ...l.clips.map(c => c.line)]),
       ].filter(Boolean))
-      // Each pip coloured as what it's for: a clip's line its clip's colour, a play's its first clip's, a wait's
+      // Each pip coloured as what it's for: a play's first clip (or clip's own kind for self.add()), a wait's
       // grey, a row's thing made there white (the first of those that fits)
-      const kinds = new Map()
-      for (const l of this.laneData ?? []) for (const c of l.clips) if (c.line && !kinds.has(c.line)) kinds.set(c.line, clipKind(c.label))
-      for (const s of this.store?.sections ?? []) if (s.line && !kinds.has(s.line)) kinds.set(s.line, s.clips.length ? clipKind(s.clips[0].label) : "muted")
-      for (const l of this.laneData ?? []) if (l.line && !kinds.has(l.line)) kinds.set(l.line, "ink")
+      const kinds = timelineLineKinds(this.laneData, this.store?.sections)
       this.editor?.setTimelineLines([...this.timelineLines].map(n => [n, kinds.get(n) ?? null]))
       if (this.folding || this.foldEasing) this.foldLanes()
       this.openNewClip()
@@ -1386,12 +1376,12 @@ export default class extends Controller {
     }
     this.store.sections.forEach((s, i) => s.clips.forEach(c => {
       const l = lane(c)
-      l.clips.push({ label: c.label.replace(/^\.animate\./, ""), start: c.start, end: c.end, line: s.line, section: i, group: c.group ?? null })
+      l.clips.push({ label: c.label.replace(/^\.animate\./, ""), kind: clipKind(c), start: c.start, end: c.end, line: s.line, section: i, group: c.group ?? null })
       l.first = Math.min(l.first, c.start)
     }))
     for (const a of this.store.adds) {
       const l = lane(a)
-      l.clips.push({ label: "add", start: a.frame, end: this.store.length, line: a.line, add: true })
+      l.clips.push({ label: "add", kind: "appear", start: a.frame, end: this.store.length, line: a.line, add: true })
       l.first = Math.min(l.first, a.frame)
     }
     // An add has no length of its own: it takes only the column it happens in (the play or wait it comes on at), so
@@ -1673,9 +1663,9 @@ export default class extends Controller {
         row.append(r)
         this.redrawEls.push({ el: r, lane: l.name, from: firstEnd, to: onUntil })
       }
-      const first = l.clips.reduce((a, c) => (!a || c.start < a.start ? c : a), null) // where it comes in
+      const first = l.clips.reduce((a, c) => (!a || c.start < a.start ? c : a), null) // first clip on the lane (for startCenter)
       for (const c of l.clips) {
-        const clip = el("div", `clip clip--${clipKind(c.label, c === first || !!c.add)}`)
+        const clip = el("div", `clip clip--${c.kind ?? clipKind(c)}`)
         clip.style.left = px(c.start)
         clip.dataset.editorLineParam = c.line
         const label = el("span", "clip__label", c.label) // its length is in the plays bar, with its play's
