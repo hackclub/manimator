@@ -51,7 +51,7 @@ to the far right). Everything about a named row starts with the type and name, a
 
 **Labels, `+` buttons, and the vertical scrollbar sit above the timeline elements** (clips, groups, and playhead) and
 under the inspector, in a darker far-left column (`--tl-col: #060708`) that separates it from the top ruler strip
-(`--bg-raised`). Empty space in the label column passes clicks through to clips underneath. A covered label focused with Tab
+(`--bg`). Empty space in the label column passes clicks through to clips underneath. A covered label focused with Tab
 still lights its whole row so focus isn't lost.
 
 **The cases the design left open**

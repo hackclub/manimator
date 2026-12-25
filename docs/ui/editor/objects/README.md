@@ -18,7 +18,7 @@ reported, in source order. It is never a parallel model. Each row is a
 `.tl__name-text`. The icon is rendered in `currentColor`, so it follows the label.
 Labels are small and faint at rest (`--label`, 10px: smaller than the clips' words), each set inside a subtle,
 vertically narrow dark pill matching the darker far-left column (`--tl-col: #060708`, darker than the top ruler corner's
-`--bg-raised`) so it stays legible over scrolled lanes and waits; one pointed at, or its row being worked on, lights up. The
+`--bg`) so it stays legible over scrolled lanes and waits; one pointed at, or its row being worked on, lights up. The
 column grows to fit the longest name (`fitNames`) and never shrinks to hide long names.
 
 Rows carry derived affordances: a mobject that nothing ever puts on screen gets
