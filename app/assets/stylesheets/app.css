@@ -661,7 +661,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 }
 .segswitch-opt:hover { color: var(--ink); }
 .segswitch-opt:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
-@media (prefers-reduced-motion: reduce) { .segswitch.is-ready .segswitch-thumb { transition: opacity .2s ease; } }
+@media (prefers-reduced-motion: reduce) { .segswitch.is-ready .segswitch-thumb, .segswitch-opt { transition: none; } }
 
 /* --tl: the editor's play | wait switch — a blue-tinted thumb on a sunken track, selected label in full ink. As tall as
    the inspector's other pills. */
