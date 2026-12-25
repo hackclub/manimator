@@ -117,3 +117,4 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0068](0068-dev-onboarding-step-control.md) — Dev-only ⋯ step/skip control for the onboarding story · accepted
 - [0069](0069-kb-viewer-file-inbox.md) — Dev-only /kb docs viewer with a file-inbox for comments · accepted
 - [0073](0073-node-tests-for-pure-modules.md) — Test pure browser modules directly on Node via importmap loader · accepted
+- [0085](0085-transition-integrity-audit.md) — Verify UI transition smoothness with real-pointer telemetry and before/after clips · accepted

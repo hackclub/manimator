@@ -57,3 +57,10 @@ The `/kb` viewer is commentable (dev only): selecting text leaves a note in
 - The editor's pointer-capture + frame-clock bug class is **invisible to synthetic
   `.click()`** — verify editor interactions with a real pointer (or the `?rec=1`
   recorder). See `docs/decisions/0039` and `0051`.
+- **Transition integrity audit:** Run `bin/transition-audit setup` then
+  `bin/transition-audit check --base-url=http://127.0.0.1:<port>` (see
+  `docs/decisions/0085` and `.agents/skills/transition-audit/SKILL.md`).
+  Use `bin/transition-audit record --phase=before|after` and
+  `bin/transition-audit gallery --open` for side-by-side 60fps MP4 clips under
+  gitignored `tmp/transition-audit/`. Cap parallel shards at `<= 6` (`--shard=k/6`).
+- Pure JS unit tests: `node --import ./test/js/register.mjs --test 'test/js/**/*_test.mjs'`.
