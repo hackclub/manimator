@@ -3626,6 +3626,12 @@ export default class extends Controller {
     if (p.drawerTimer) { clearTimeout(p.drawerTimer); p.drawerTimer = null }
     p.calm = p.openSettled = false
     p.typesel = p.typeselBody = p.opts = p.head = p.headRow = p.catEl = p.category = p.hovered = p.catPill = p.pillW0 = p.pillW = p.current = p.drawerUp = p.headH = p.parked = p.fullH = p.reveal = null
+    if (!instant && !still() && p.catsel?.isConnected && p.mode !== "edit" && p.mode !== "edit-anim") {
+      const prevLeft = parseFloat(p.catsel.style.left) || 0
+      this.placePicking()
+      const jump = (parseFloat(p.catsel.style.left) || 0) - prevLeft
+      if (Math.abs(jump) > 0.5) p.catsel.animate([{ transform: `translateX(${-jump}px)` }, { transform: "translateX(0)" }], { duration: REVEAL_CLOSE_MS, easing: DRAWER_EASE_CLOSE })
+    }
     // (the placement listeners belong to the whole picking session — startPickingPlacement — not the drawer; they stay)
     const restore = () => {
       body.remove()
@@ -6285,10 +6291,16 @@ export default class extends Controller {
     return false
   }
 
-  // What it says is why something won't do: shown, and brought into view
+  // What it says is why something won't do: shown smoothly with sibling FLIP, and brought into view
   warnMenu(menu) {
-    menu.classList.add("tl__menu--warn")
-    this.showInBand(menu.heading.querySelector(".tl__menu-words"))
+    const words = menu.heading.querySelector(".tl__menu-words")
+    if (menu.classList.contains("tl__menu--warn")) {
+      this.showInBand(words)
+      return
+    }
+    this.flipMenuArgs(menu, () => menu.classList.add("tl__menu--warn"))
+    if (words && !still()) words.animate([{ opacity: 0, transform: "translateX(-4px)" }, { opacity: 1, transform: "translateX(0px)" }], { duration: 180, easing: "ease-out" })
+    this.showInBand(words)
   }
 
   closeEditMenu(instant = false) {
