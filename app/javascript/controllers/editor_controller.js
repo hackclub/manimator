@@ -4993,19 +4993,21 @@ export default class extends Controller {
         }
       )
       const renderArgs = () => {
-        unshowArg?.()
-        const panel = makeArgs()
-        unshowArg = menu.unshowArgs
-        const refresh = menu.refreshArgs
-        if (!sw.el.parentElement) head.append(sw.el)
-        for (const c of [...head.children]) if (c !== sw.el) c.remove()
-        head.append(...(panel[0]?.childNodes ?? []))
-        menu.refreshArgs = () => {
-          const curFn = anim()?.kind === "call" ? anim().fn : null
-          if (curFn && BRING_IN.some(e => e.fn === curFn)) sw.set(curFn)
-          refresh?.()
-        }
-        menu.unshowArgs = () => { unshowArg?.(); sw.dispose() }
+        this.flipMenuArgs(menu, () => {
+          unshowArg?.()
+          const panel = makeArgs()
+          unshowArg = menu.unshowArgs
+          const refresh = menu.refreshArgs
+          if (!sw.el.parentElement) head.append(sw.el)
+          for (const c of [...head.children]) if (c !== sw.el) c.remove()
+          head.append(...(panel[0]?.childNodes ?? []))
+          menu.refreshArgs = () => {
+            const curFn = anim()?.kind === "call" ? anim().fn : null
+            if (curFn && BRING_IN.some(e => e.fn === curFn)) sw.set(curFn)
+            refresh?.()
+          }
+          menu.unshowArgs = () => { unshowArg?.(); sw.dispose() }
+        })
       }
       renderArgs()
       this.menuStage(menu, [head])
@@ -5693,13 +5695,15 @@ export default class extends Controller {
         renderArgs()
       })
       const renderArgs = () => {
-        unshowArg?.()
-        const panel = makeArgs()
-        unshowArg = menu.unshowArgs
-        if (!sw.el.parentElement) head.append(sw.el)
-        for (const c of [...head.children]) if (c !== sw.el) c.remove()
-        head.append(...(panel[0]?.childNodes ?? []))
-        menu.unshowArgs = () => { unshowArg?.(); sw.dispose() }
+        this.flipMenuArgs(menu, () => {
+          unshowArg?.()
+          const panel = makeArgs()
+          unshowArg = menu.unshowArgs
+          if (!sw.el.parentElement) head.append(sw.el)
+          for (const c of [...head.children]) if (c !== sw.el) c.remove()
+          head.append(...(panel[0]?.childNodes ?? []))
+          menu.unshowArgs = () => { unshowArg?.(); sw.dispose() }
+        })
       }
       renderArgs()
       this.menuStage(menu, [head])
@@ -6470,6 +6474,35 @@ export default class extends Controller {
   //   when nothing's written; fallback(name) → manim's default; note(name) → a word on it, in its tooltip
   // where(name): the stretch of code a value is (or, unwritten, what it would go in), lit up and glided to while it's
   // pointed at, scrubbed or typed in
+  // FLIP-animate persistent pills and fade newly appearing arg chips when an inspector's argument row swaps in place.
+  flipMenuArgs(menu, mutate) {
+    if (!menu?.isConnected || still() || document.documentElement.classList.contains("scrubbing-value")) { mutate(); return }
+    const sel = ".tl__arg, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__menu-title, .tl__menu-item"
+    const argKey = el => el.classList.contains("tl__arg") ? (el.querySelector(".tl__arg-name")?.textContent ?? null) : null
+    const elLefts = new Map(), argLefts = new Map()
+    for (const node of menu.querySelectorAll(sel)) {
+      const r = node.getBoundingClientRect()
+      if (!r.width) continue
+      elLefts.set(node, r.left)
+      const k = argKey(node)
+      if (k) argLefts.set(k, r.left)
+    }
+    mutate()
+    const ease = { duration: 180, easing: "cubic-bezier(.22, .68, .28, 1)" }
+    for (const node of menu.querySelectorAll(sel)) {
+      const r = node.getBoundingClientRect()
+      if (!r.width) continue
+      const k = argKey(node)
+      const before = elLefts.has(node) ? elLefts.get(node) : (k && argLefts.has(k) ? argLefts.get(k) : null)
+      if (before == null) {
+        if (k) node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" })
+      } else {
+        const dx = before - r.left
+        if (Math.abs(dx) >= 1) node.animate([{ transform: `translateX(${dx}px)` }, { transform: "translateX(0px)" }], ease)
+      }
+    }
+  }
+
   argPanel(menu, { names, get, set, base, fallback = () => null, note = () => null, settle = () => {}, where = () => null, clearable = name => name === "run_time" }) {
     if (!names.length) return []
     const row = el("div", "tl__menu-items tl__args")
@@ -6492,7 +6525,7 @@ export default class extends Controller {
           set(name, c, live)
           if (this.rec?.on) this.rec.note("arg-set", { name, code: c, now: get(name), live, menu: menu === this.editMenu ? "edit" : "make", retiming: this.retiming ? { section: this.retiming.section, dragging: !!this.retiming.dragging } : null })
           held = live ? name : null
-          if (!live) label(name)
+          if (!live) this.flipMenuArgs(menu, () => label(name))
           show()
       }
       chip.append(scrubValue(name, code, code ?? base(name) ?? def, {
