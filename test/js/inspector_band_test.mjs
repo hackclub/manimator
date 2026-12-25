@@ -739,3 +739,50 @@ test("InspectorBand resets host --ins-left to 0px when switching to inside mode"
     globalThis.innerWidth = prevIW
   }
 })
+
+test("leave prefers animation currentTime over wall clock and blurs focused child before inert", () => {
+  const prevDoc = globalThis.document, prevIW = globalThis.innerWidth, prevPerf = globalThis.performance
+  globalThis.innerWidth = 1000
+  let now = 1000, blurred = 0
+  globalThis.performance = { now: () => now }
+  const makeNode = (tag, cls = "") => {
+    const anims = []
+    return {
+      tagName: tag.toUpperCase(),
+      className: cls,
+      children: [],
+      parentElement: null,
+      inert: false,
+      offsetHeight: 26,
+      offsetWidth: 1000,
+      style: { setProperty(k, v) { this[k] = v } },
+      append(child) { child.parentElement = this; this.children.push(child) },
+      remove() { this.parentElement = null },
+      contains(target) { return target === this || this.children.some(c => c.contains(target)) },
+      blur() { blurred++ },
+      animate(kf, opts) { const a = { kf, opts, currentTime: 60, onfinish: null, cancel() {}, finish() { this.onfinish?.() } }; anims.push(a); return a },
+      _anims: anims,
+    }
+  }
+  const menu = makeNode("div", "menu")
+  globalThis.document = { createElement: tag => makeNode(tag), activeElement: menu }
+  try {
+    const host = makeNode("div", "host")
+    const band = new InspectorBand({
+      host,
+      calm: () => false,
+      slot() {},
+      rect: () => ({ row: { top: 742, bottom: 768 }, view, bar, left: 0, scrolled: 0 }),
+    })
+    band.show(menu, { at: "under", name: "a" })
+    now = 1270 // wall clock says 90%, but compositor currentTime is 60ms (20%)
+    band.hide(menu)
+    const leaveAnim = host.children[0]._anims.at(-1)
+    assert.equal(blurred, 1)
+    assert.equal(leaveAnim.kf[0].transform, "translateY(-12px)") // 20% currentTime (not wall clock 90% -> -1px)
+  } finally {
+    globalThis.document = prevDoc
+    globalThis.innerWidth = prevIW
+    globalThis.performance = prevPerf
+  }
+})

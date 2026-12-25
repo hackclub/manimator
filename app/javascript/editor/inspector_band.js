@@ -483,7 +483,9 @@ export class InspectorBand {
     if (b.enterAnims?.length) {
       const first = b.enterAnims[0]
       if (typeof first?.progress === "number") enterP = first.progress
-      else if (b.enterStart != null && b.enterDuration > 0) {
+      else if (typeof first?.currentTime === "number" && b.enterDuration > 0) {
+        enterP = Math.max(0.05, Math.min(1, first.currentTime / b.enterDuration))
+      } else if (b.enterStart != null && b.enterDuration > 0) {
         const now = typeof performance !== "undefined" ? performance.now() : Date.now()
         enterP = Math.max(0.05, Math.min(1, (now - b.enterStart) / b.enterDuration))
       }
@@ -495,6 +497,7 @@ export class InspectorBand {
     b.el.style.width = ""
     this.flushExiting(b)
     if (this.now === b) this.now = null
+    if (typeof document !== "undefined" && b.el.contains?.(document.activeElement)) document.activeElement?.blur?.()
     b.el.inert = true
     if (!this.now) this.slot(null, 0)
     if (this.calm()) return b.el.remove()
