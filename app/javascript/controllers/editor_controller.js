@@ -244,6 +244,7 @@ class AxisReveal {
   }
   clear() { this.items.forEach(el => { el.style.transform = ""; el.style.zIndex = "" }); this.clip.style[this.sizeProp] = "" }
   _run(reverse, done) {
+    this.cancel()
     const ms = reverse ? this.closeMs : this.openMs, ease = reverse ? this.closeEase : this.openEase
     this._raiseSelected()
     const anims = this.items.map((el, i) => {
@@ -265,7 +266,7 @@ class AxisReveal {
   }
   open(done) { return this._run(false, done) }
   close(done) { return this._run(true, done) }
-  cancel() { this.anims?.forEach(a => a.cancel()); this.anims = null }
+  cancel() { this.anims?.forEach(a => { a.onfinish = null; a.cancel() }); this.anims = null }
 }
 
 // A span holding a type's icon, in currentColor so it takes the colour of whatever it sits in
@@ -2815,10 +2816,11 @@ export default class extends Controller {
     const inner = el("div", "tl__typesel-inner") // the rigid slab (label on top, then types) that slides up
     inner.setAttribute("role", "menu")
     inner.setAttribute("aria-label", p.kind === "anim" ? `${category}: pick an animation` : `${category}: pick a type`)
-    // The category label is the drawer's top row — the pill risen to the top. (It's decorative; the focusable handle is the
-    // catEl spacer behind it, and clicking it bubbles to catEl, which toggles the drawer shut.)
+    // The category label is the drawer's top row — a non-selectable presentation header risen to the top.
     const head = el("div", "tl__typesel-opt tl__typesel-head")
+    head.setAttribute("role", "presentation")
     head.append(el("span", "tl__typesel-label", category))
+    head.addEventListener("click", e => e.stopPropagation())
     const opts = items.map((item) => {
       const b = el("button", "tl__typesel-opt")
       b.type = "button"
@@ -3636,6 +3638,8 @@ export default class extends Controller {
   }
 
   openAnimChooser(menu, clip) {
+    this.cancelPendingMenuDrawer()
+    if (this.menuDrawer) this.closeMenuDrawer()
     const index = this.editing?.index
     const r = this.laneData?.findIndex(l => l.name === clip.lane) ?? -1
     const s = this.store?.sections[clip.section]
@@ -5026,10 +5030,10 @@ export default class extends Controller {
               },
             })
           }
-          chip.addEventListener("pointerenter", () => { if (!this.menuDrawer) this.editor?.showRange(linkRange()) })
-          chip.addEventListener("pointerleave", () => { if (!this.menuDrawer && !state.held && !state.pointed) this.editor?.showRange(null) })
-          chip.addEventListener("focus", () => { if (!this.menuDrawer) this.editor?.showRange(linkRange()) })
-          chip.addEventListener("blur", () => { if (!this.menuDrawer && !state.held && !state.pointed) this.editor?.showRange(null) })
+          chip.addEventListener("pointerenter", () => { if (!this.menuDrawer && this.drawerOpenTimer == null) this.editor?.showRange(linkRange()) })
+          chip.addEventListener("pointerleave", () => { if (!this.menuDrawer && this.drawerOpenTimer == null && !state.held && !state.pointed) this.editor?.showRange(null) })
+          chip.addEventListener("focus", () => { if (!this.menuDrawer && this.drawerOpenTimer == null) this.editor?.showRange(linkRange()) })
+          chip.addEventListener("blur", () => { if (!this.menuDrawer && this.drawerOpenTimer == null && !state.held && !state.pointed) this.editor?.showRange(null) })
           step.append(chip)
 
           const specs = methodArgSpecs(m, METHOD_ARG)
@@ -5149,7 +5153,7 @@ export default class extends Controller {
           if (!next) return
           if (next.kind !== "animate") return this.openEditMenu(clip, { again: true, enter: "none", forceIndex: index })
           if (chainSigOf(next) !== renderedSig) {
-            if (!this.menuDrawer && !this.picking) renderChain()
+            if (!this.menuDrawer && this.drawerOpenTimer == null && !this.closingDrawers?.size && !this.picking) renderChain()
             return
           }
           for (const [k, labelFn] of state.labels) if (k !== state.held) labelFn()
@@ -5957,15 +5961,14 @@ export default class extends Controller {
   menuDrawerButton(menu, { label, headLabel = label, title, ariaLabel = null, className = "tl__drawer-btn", content = null, selected = 0, options, onRestore = null }) {
     const btn = el("button", className)
     btn.type = "button"
+    btn.dataset.menuDrawer = "1"
     if (content) btn.append(...content)
     else btn.append(el("span", "tl__menu-chip-label", label))
     btn.title = title
     if (ariaLabel) btn.setAttribute("aria-label", ariaLabel)
     btn.setAttribute("aria-haspopup", "menu")
     btn.setAttribute("aria-expanded", "false")
-    const open = () => {
-      if (this.menuDrawer?.btn === btn && !this.menuDrawer.closing) return this.closeMenuDrawer()
-      this.closeMenuDrawer(true)
+    const openNow = ({ focusMenu = false } = {}) => {
       const optsList = typeof options === "function" ? options() : options
       if (!optsList?.length) return
       const curIdx = optsList.findIndex(o => o.current)
@@ -5976,9 +5979,10 @@ export default class extends Controller {
       const inner = el("div", "tl__typesel-inner")
       inner.setAttribute("role", "menu")
       inner.setAttribute("aria-label", label)
-      const head = el("div", `tl__typesel-opt tl__typesel-head${selIdx === 0 ? " tl__typesel-opt--chosen" : ""}`)
+      const head = el("div", "tl__typesel-opt tl__typesel-head")
+      head.setAttribute("role", "presentation")
       head.append(el("span", "tl__typesel-label", headLabel))
-      head.addEventListener("click", e => { e.stopPropagation(); this.closeMenuDrawer() })
+      head.addEventListener("click", e => e.stopPropagation())
       const optEls = optsList.map((opt, idx) => {
         const b = el("button", `tl__typesel-opt${opt.current ? " tl__typesel-opt--chosen" : ""}${opt.danger ? " tl__typesel-opt--danger" : ""}`)
         b.type = "button"
@@ -6003,9 +6007,11 @@ export default class extends Controller {
         if (pr.left + W > innerWidth - PICK_EDGE) {
           this.band.align((this.band.now.shift ?? 0) - (pr.left + W - (innerWidth - PICK_EDGE)))
           pr = btn.getBoundingClientRect()
+          this.placeMenuDrawer()
         } else if (pr.left < hostLeft + PICK_EDGE) {
           this.band.align((this.band.now.shift ?? 0) + (hostLeft + PICK_EDGE - pr.left))
           pr = btn.getBoundingClientRect()
+          this.placeMenuDrawer()
         }
       }
       portal.style.left = `${pr.left - hostLeft}px`
@@ -6020,7 +6026,7 @@ export default class extends Controller {
       const reveal = new AxisReveal({ clip: body, items: [head, ...optEls], selected: selIdx, grow: down ? "down" : "up", collapsedSize: btn.offsetHeight })
       btn.classList.add("tl__drawer-btn--open")
       btn.setAttribute("aria-expanded", "true")
-      const d = { menu, btn, portal, body, reveal, w0, W, selIdx, onRestore, onDown: null, calmTimer: null, calm: true, openSettled: still(), committing: false, closing: false }
+      const d = { menu, btn, portal, body, reveal, w0, W, selIdx, onRestore, onDown: null, calmTimer: null, calm: true, openSettled: still(), committing: false, closing: false, done: false, closeStartedAt: null }
       body.classList.add("tl__typesel-body--calm")
       const previewOpt = optEl => {
         if (this.menuDrawer !== d || d.calm || d.committing || d.closing) return
@@ -6049,6 +6055,8 @@ export default class extends Controller {
       d.onDown = ev => {
         if (this.menuDrawer !== d || d.committing || d.closing) return
         if (portal.contains(ev.target) || btn.contains(ev.target) || ev.target.closest?.(".tl__fold")) return
+        const otherDrawer = ev.target.closest?.("[data-menu-drawer]")
+        if (otherDrawer && menu.contains(otherDrawer)) return
         if (ev.target.closest?.(".tl__inspector")) { this.closeMenuDrawer(); return }
         ev.stopPropagation()
         ev.preventDefault()
@@ -6078,10 +6086,9 @@ export default class extends Controller {
           e.stopPropagation()
           if (this.menuDrawer !== d || d.committing || d.closing) return
           d.committing = true
-          document.removeEventListener("pointerdown", d.onDown, true)
+          if (d.onDown) { document.removeEventListener("pointerdown", d.onDown, true); d.onDown = null }
           if (d.calmTimer) { clearTimeout(d.calmTimer); d.calmTimer = null }
           if (opt.onPreview) this.endPreview(false)
-          head.classList.remove("tl__typesel-opt--chosen")
           optEls.forEach(o => o.classList.toggle("tl__typesel-opt--chosen", o === optEl))
           if (still()) { this.closeMenuDrawer(true); opt.act(); return }
           reveal.setSelected(i + 1)
@@ -6102,54 +6109,123 @@ export default class extends Controller {
         reveal.setCollapsed()
         reveal.open()
       }
+      if (focusMenu) {
+        const target = portal.querySelector(".tl__typesel-opt--chosen[role='menuitem']")
+          ?? portal.querySelector(".tl__typesel-opt[role='menuitem']")
+        if (target) setTimeout(() => { if (this.menuDrawer === d) target.focus({ preventScroll: true }) }, 0)
+      }
       sound("soft", s => s.arrive())
+    }
+    const open = ({ focusMenu = false } = {}) => {
+      if (this.menuDrawer?.btn === btn && !this.menuDrawer.closing) { this.closeMenuDrawer(); return }
+      if (this.drawerOpenBtn === btn && this.drawerOpenTimer != null) return
+      this.cancelPendingMenuDrawer()
+      for (const cd of [...(this.closingDrawers ?? [])]) if (cd.btn === btn) this.finishMenuDrawer(cd)
+      if (still()) {
+        this.closeMenuDrawer(true)
+        openNow({ focusMenu })
+        return
+      }
+      if (this.menuDrawer && this.menuDrawer.btn !== btn) this.closeMenuDrawer(false)
+      let latestCloseStart = null
+      for (const cd of this.closingDrawers ?? []) {
+        if (cd.btn !== btn && cd.menu === menu && cd.closeStartedAt != null) {
+          if (latestCloseStart == null || cd.closeStartedAt > latestCloseStart) latestCloseStart = cd.closeStartedAt
+        }
+      }
+      const delay = latestCloseStart != null
+        ? Math.max(0, Math.round(REVEAL_CLOSE_MS * CASCADE) - Math.round(performance.now() - latestCloseStart))
+        : 0
+      if (delay > 0) {
+        this.drawerOpenBtn = btn
+        this.drawerOpenTimer = setTimeout(() => {
+          this.drawerOpenTimer = null
+          this.drawerOpenBtn = null
+          if (!btn.isConnected || menu.inert) return
+          for (const cd of [...(this.closingDrawers ?? [])]) if (cd.btn === btn) this.finishMenuDrawer(cd)
+          openNow({ focusMenu })
+        }, delay)
+        return
+      }
+      openNow({ focusMenu })
     }
     btn.addEventListener("click", e => { e.stopPropagation(); open() })
     btn.addEventListener("keydown", e => {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault(); e.stopPropagation()
-        if (this.menuDrawer?.btn !== btn || this.menuDrawer.closing) open()
-        const target = this.menuDrawer?.portal?.querySelector(".tl__typesel-opt--chosen[role='menuitem']")
-          ?? this.menuDrawer?.portal?.querySelector(".tl__typesel-opt[role='menuitem']")
-        if (target) setTimeout(() => target.focus({ preventScroll: true }), 0)
+        if (this.menuDrawer?.btn === btn && !this.menuDrawer.closing) {
+          const target = this.menuDrawer.portal?.querySelector(".tl__typesel-opt--chosen[role='menuitem']")
+            ?? this.menuDrawer.portal?.querySelector(".tl__typesel-opt[role='menuitem']")
+          if (target) setTimeout(() => target.focus({ preventScroll: true }), 0)
+        } else {
+          open({ focusMenu: true })
+        }
       }
     })
     return btn
   }
 
+  cancelPendingMenuDrawer() {
+    if (this.drawerOpenTimer != null) {
+      clearTimeout(this.drawerOpenTimer)
+      this.drawerOpenTimer = null
+    }
+    this.drawerOpenBtn = null
+  }
+
+  finishMenuDrawer(d) {
+    if (!d || d.done) return
+    d.done = true
+    if (d.onDown) { document.removeEventListener("pointerdown", d.onDown, true); d.onDown = null }
+    if (d.calmTimer) { clearTimeout(d.calmTimer); d.calmTimer = null }
+    d.reveal?.cancel()
+    d.btn.getAnimations().forEach(a => a.cancel())
+    d.portal.getAnimations().forEach(a => a.cancel())
+    d.portal.remove()
+    d.btn.style.width = ""
+    d.btn.classList.remove("tl__drawer-btn--open")
+    d.btn.setAttribute("aria-expanded", "false")
+    this.closingDrawers?.delete(d)
+    if (this.menuDrawer === d) this.menuDrawer = null
+  }
+
   placeMenuDrawer() {
-    const d = this.menuDrawer
-    if (!d) return
-    const pr = d.btn.getBoundingClientRect()
-    if (!d.btn.isConnected || pr.width === 0) return this.closeMenuDrawer(true)
+    const active = this.menuDrawer
+    const closing = this.closingDrawers ? [...this.closingDrawers] : []
+    if (!active && !closing.length) return
     const hostLeft = this.syncBandHostLeft()
-    d.portal.style.left = `${pr.left - hostLeft}px`
-    d.portal.style.top = `${pr.top}px`
+    for (const d of [...closing, ...(active ? [active] : [])]) {
+      const pr = d.btn.getBoundingClientRect()
+      if (!d.btn.isConnected || pr.width === 0) { this.finishMenuDrawer(d); continue }
+      d.portal.style.left = `${pr.left - hostLeft}px`
+      d.portal.style.top = `${pr.top}px`
+    }
   }
 
   closeMenuDrawer(instant = false) {
+    this.cancelPendingMenuDrawer()
     const d = this.menuDrawer
+    if (instant || still()) {
+      if (d && !d.committing) d.onRestore?.()
+      if (d) this.finishMenuDrawer(d)
+      for (const cd of [...(this.closingDrawers ?? [])]) this.finishMenuDrawer(cd)
+      return
+    }
     if (!d) return
     if (d.onDown) { document.removeEventListener("pointerdown", d.onDown, true); d.onDown = null }
     if (d.calmTimer) { clearTimeout(d.calmTimer); d.calmTimer = null }
     if (!d.committing) d.onRestore?.()
-    if (instant || still()) {
-      d.reveal?.cancel()
-      d.btn.getAnimations().forEach(a => a.cancel())
-      d.portal.getAnimations().forEach(a => a.cancel())
-      d.portal.remove()
-      d.btn.style.width = ""
-      d.btn.classList.remove("tl__drawer-btn--open")
-      d.btn.setAttribute("aria-expanded", "false")
-      this.menuDrawer = null
-      return
-    }
     if (d.closing) return
     d.closing = true
+    d.closeStartedAt = performance.now()
+    d.portal.style.pointerEvents = "none"
+    this.menuDrawer = null
+    if (!this.closingDrawers) this.closingDrawers = new Set()
+    this.closingDrawers.add(d)
     d.reveal.setSelected(d.selIdx ?? 0)
     this.animatePillWidth(d.btn, d.w0, REVEAL_CLOSE_MS, DRAWER_EASE_CLOSE)
     this.animatePillWidth(d.portal, d.w0, REVEAL_CLOSE_MS, DRAWER_EASE_CLOSE)
-    d.reveal.close(() => { if (this.menuDrawer === d) this.closeMenuDrawer(true) })
+    d.reveal.close(() => this.finishMenuDrawer(d))
   }
 
   // Stacked-view Undo/Redo buttons beside the preview: kept in step with CodeMirror's history stack
@@ -6850,8 +6926,8 @@ export default class extends Controller {
         if (to) { e.preventDefault(); to.focus({ preventScroll: true }) }
       } else if (e.key === "Escape") {
         e.preventDefault()
-        if (this.menuDrawer?.menu === menu && !this.menuDrawer.closing) {
-          const btn = this.menuDrawer.btn
+        if (this.menuDrawer?.menu === menu || this.drawerOpenTimer != null) {
+          const btn = this.menuDrawer?.btn ?? this.drawerOpenBtn
           sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
           this.closeMenuDrawer()
           btn?.focus({ preventScroll: true })
@@ -6892,7 +6968,7 @@ export default class extends Controller {
   placeBand() {
     this.carryBand()
     this.band.place()
-    if (this.menuDrawer) this.placeMenuDrawer()
+    if (this.menuDrawer || this.closingDrawers?.size) this.placeMenuDrawer()
     if (this.picking) this.placePicking()
   }
 
@@ -6968,7 +7044,11 @@ export default class extends Controller {
   // (besides), whose presses go on from it. Nor on a + between the labels: its click closes this and opens its own, and the
   // rows moving under the press would take the + from under the pointer. The category selector up, its own way out has it (armPickingOutside).
   pressedAway(ev, besides, close) {
-    if (this.picking || (this.menuDrawer && !this.menuDrawer.closing) || ev.target.closest?.(`.tl__inspector, .tl__catsel, .tl__drawer-portal, .tl__gap, .tl__fold, ${besides}`)) return
+    if (this.drawerOpenTimer != null && !ev.target.closest?.(".tl__inspector, .tl__drawer-portal")) {
+      this.cancelPendingMenuDrawer()
+      return
+    }
+    if (this.picking || this.menuDrawer || ev.target.closest?.(`.tl__inspector, .tl__catsel, .tl__drawer-portal, .tl__gap, .tl__fold, ${besides}`)) return
     const cur = this.band.now?.menu ?? this.band.queued?.menu
     this.unlessScrolling(ev, () => { if ((this.band.now?.menu ?? this.band.queued?.menu) === cur) close() })
   }
@@ -7169,7 +7249,7 @@ export default class extends Controller {
   // instant: something else is opening, which may take its place (InspectorBand.hide)
   undockMenu(menu, instant = false) {
     if (this.picking?.menu === menu) this.dropPicking()
-    if (this.menuDrawer?.menu === menu) this.closeMenuDrawer(true)
+    if (this.menuDrawer?.menu === menu || this.drawerOpenTimer != null || [...(this.closingDrawers ?? [])].some(d => d.menu === menu)) this.closeMenuDrawer(true)
     this.endPreview()
     this.focusOn(null)
     const had = menu.contains(document.activeElement)
@@ -10580,7 +10660,7 @@ export default class extends Controller {
     // Delete or Backspace takes out what's selected: the animation, or the thing, whose bar is open (one undo puts it back)
     // (not from the category selector, the inspector out of sight behind it)
     if ((e.key === "Backspace" || e.key === "Delete") && !mod) {
-      if (this.picking || this.menuDrawer) return
+      if (this.picking || this.menuDrawer || this.drawerOpenTimer != null) return
       const del = (this.editMenu ?? this.makeMenu)?.querySelector(".tl__menu-delete")
       if (del) { e.preventDefault(); if (!e.repeat) (del.deleteNow ? del.deleteNow() : del.click()) } // (held, once: not a "no" over and over)
       return

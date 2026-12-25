@@ -61,7 +61,12 @@ And we will support the full chain lifecycle using the inspector's existing prim
 6. **Shared drawer & keyboard polish.** `menuDrawerButton` now supports dynamic `options()` functions, `current` parking,
    `danger` styling, calm-gated hover/focus previews, horizontal band alignment clamping for both `top` and `under`
    anchors (staying clear of `.app__rail` on desktop and inside `[0, 390]` on mobile), two-step Escape (closing the drawer
-   before the inspector), and guarding global Backspace/Delete while a drawer is open.
+   before the inspector), and guarding global Backspace/Delete while a drawer is open. Vertical drawer top labels
+   (`.tl__typesel-head`) render bold, bright, and non-selectable (`role="presentation"`, `cursor: default`,
+   `user-select: none`, subtle horizontal `text-shadow` reinforcing synthetic bold on `Computer Modern Typewriter`,
+   excluded from hover/focus highlights). Switching between `menuDrawerButton` drawers animates the previous drawer shut
+   while staggering the next drawer's open by 50% (`CASCADE = 0.5` of `REVEAL_CLOSE_MS`), tracking closing portals in
+   lockstep via `closingDrawers` and cancelling any stale `AxisReveal` `onfinish` callback.
 
 ## Alternatives considered
 

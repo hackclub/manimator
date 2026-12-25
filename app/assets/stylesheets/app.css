@@ -917,14 +917,22 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   background: color-mix(in srgb, var(--panel) 72%, var(--ink));
   border-radius: 12px;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08);
+  user-select: none; -webkit-user-select: none;
 }
-/* The drawer's top row: the category label, risen to the top. Bold (a touch stronger than a type). Its COLOUR is left to
-   the base .tl__typesel-opt rule (muted) or, when the head is the drawer's current selection, to --chosen (the darker
-   "chosen" shade + bright text) — the head is the resting selection (category, no type picked) so by default it wears the
-   chosen look; in the edit flow the selection moves to the element's current type instead. No colour is set here, which
-   would beat --chosen. The head carries BOTH .tl__typesel-opt and .tl__typesel-head, so this selector is scoped through
-   both classes to out-specify the .tl__typesel-opt rule's `font:` shorthand, which would otherwise reset the weight to 400. */
-.tl__typesel-inner .tl__typesel-opt.tl__typesel-head { font-weight: 700; cursor: pointer; }
+/* The drawer's top row: a bold, bright, non-selectable header label risen to the top. The head carries BOTH .tl__typesel-opt
+   and .tl__typesel-head, so this selector is scoped through both classes to out-specify the .tl__typesel-opt rule's `font:`
+   shorthand (which would otherwise reset the weight to 400). Computer Modern Typewriter only ships at 400, so a subtle
+   horizontal text-shadow reinforces the synthetic bold cleanly at 12–13px. */
+.tl__typesel-inner .tl__typesel-opt.tl__typesel-head {
+  font-weight: 700;
+  color: #fff;
+  background: color-mix(in srgb, var(--panel) 92%, var(--ink));
+  border-bottom: 1px solid rgba(255, 255, 255, .08);
+  text-shadow: 0.45px 0 0 currentColor;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
 .tl__typesel-inner .tl__typesel-head .tl__typesel-label { padding-left: 0; }
 /* One kind of row per type: icon + label, muted text on the drawer fill (a touch darker than the standard --ink-muted so
    unselected types sit back a little). Two looks sit on top (scoped two classes deep so they beat `.app button { color:
@@ -950,22 +958,19 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* A type lights up blue under the pointer — but NOT while the drawer is "calm" (just opened under a still cursor): the
    :hover highlight is gated on the body not carrying --calm, which JS removes on the first pointer move after the drawer is
    fully open. Keyboard focus (:focus-visible) is always intentional, so it is never gated. */
-.tl__typesel-body:not(.tl__typesel-body--calm) .tl__typesel-inner .tl__typesel-opt:hover,
-.tl__typesel-inner .tl__typesel-opt:focus-visible {
+.tl__typesel-body:not(.tl__typesel-body--calm) .tl__typesel-inner .tl__typesel-opt:not(.tl__typesel-head):hover,
+.tl__typesel-inner .tl__typesel-opt:not(.tl__typesel-head):focus-visible {
   outline: none; background: color-mix(in srgb, var(--blue) 24%, var(--panel)); color: var(--blue);
 }
-/* The category-label head, when it is the resting selection (new-row flow, no type picked yet): a neutral dark chip with
-   bright text — the blue "selection" look is for TYPES only (it must not apply to the category label). */
-.tl__typesel-inner .tl__typesel-opt--chosen.tl__typesel-head {
-  background: color-mix(in srgb, var(--panel) 92%, var(--ink)); color: #fff; text-shadow: none;
-}
-/* A chosen TYPE: a neutral dark chip (the same background as the resting category label) with blue, softly-glowing text —
-   the selection look. The transition (on .tl__typesel-opt above) carries it smoothly in on select and out on deselect. */
+/* A chosen TYPE: a neutral dark chip with blue, softly-glowing text — the selection look. The transition (on
+   .tl__typesel-opt above) carries it smoothly in on select and out on deselect. */
 .tl__typesel-inner .tl__typesel-opt--chosen:not(.tl__typesel-head) {
   background: color-mix(in srgb, var(--panel) 92%, var(--ink)); color: var(--blue);
   text-shadow: 0 0 10px rgba(130, 214, 242, .6), 0 0 18px rgba(130, 214, 242, .3);
 }
-.tl__typesel-opt--chosen .tl__type-icon, .tl__typesel-opt:hover .tl__type-icon, .tl__typesel-opt:focus-visible .tl__type-icon { opacity: 1; }
+.tl__typesel-opt--chosen .tl__type-icon,
+.tl__typesel-opt:not(.tl__typesel-head):hover .tl__type-icon,
+.tl__typesel-opt:not(.tl__typesel-head):focus-visible .tl__type-icon { opacity: 1; }
 /* A play picked: a band behind its whole column, every row (editor_controller drawColumnPick) */
 .tl__colpick {
   position: absolute; top: 0; bottom: 0; pointer-events: none; opacity: 0; transition: opacity .25s ease;
