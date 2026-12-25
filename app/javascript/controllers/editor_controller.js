@@ -854,7 +854,7 @@ export default class extends Controller {
     this.dock = new OutsideDock(document)
     // Which control focus came to with a press of the pointer (not Tab): Space there still plays (key)
     // and which of the two ways of playing it's in now (noteMode)
-    this.notePointer = e => { this.stopCoast(e); this.pointerAt = performance.now(); this.loopAtPress = !!this.loopShown && this.playTarget.contains(e.target); this.noteMode(e.target); this.noteAnchor(e.target, e); this.deselectOnPress(e) }
+    this.notePointer = e => { this.stopCoast(e); this.pointerAt = performance.now(); this.loopAtPress = !!this.loopShown && this.playTarget.contains(e.target); this.noteMode(e.target); this.deselectOnPress(e) }
     this.noteFocus = e => {
       this.clickFocused = performance.now() - (this.pointerAt ?? -Infinity) < 600 ? e.target : null
       this.noteMode(e.target)
@@ -1710,6 +1710,10 @@ export default class extends Controller {
       if (spot && (spot.join || spot.after)) {
         spot.mode = spot[this.picked.mode === "join" ? "join" : "after"] ? this.picked.mode : spot.join ? "join" : "new"
         spot.at = this.picked.at // the moment clicked
+        if (spot.after && this.picked.after?.duration != null) {
+          spot.after.duration = this.picked.after.duration
+          spot.after.runTime = this.picked.after.runTime ?? null
+        }
         this.picked = spot
         this.drawGhost()
       } else this.clearPick()
@@ -2185,10 +2189,9 @@ export default class extends Controller {
     ).el
   }
 
-  // A picked play's +: a new play goes after it (after its whole statement: a loop plays all its turns first), or
-  // before it (before that statement). The gap opens where it goes, and the bar asks what to animate in it; picking a
-  // thing goes on to that thing's animations, for the new play, as a click on its row there would. Its switch makes it
-  // a wait instead: how long, then Add.
+  // A picked play's +: opens a new column in the timeline and presents an inspector with play/wait and the duration.
+  // In play mode, clicking a row's cell inside the column adds an animation there (carrying the chosen duration); in
+  // wait mode, Add writes self.wait(...).
   openNewPlayMenu(section, anchorEl, before = false) {
     const same = this.menuAnchor === anchorEl && this.insertMenu
     if (this.insertMenu) this.closeInsertMenu(true)
@@ -2199,117 +2202,77 @@ export default class extends Controller {
     this.drawGhost()
     if (same || !this.store) return // its handle again: just closes
     let spots = (this.laneData ?? []).map((l, r) => (l.unnamed ? null : this.spotFor(r, l, section))).filter(s => s?.after)
-    const range = this.editor?.statementLines(this.store.sections[section]?.line, { helpers: true })
+    const secs = this.store.sections
+    const range = this.editor?.statementLines(secs[section]?.line, { helpers: true })
+    let gapAt = spots[0]?.after?.at ?? null
     if (before && range) {
       // Before the statement: at the start of its first block, with what's on screen then
-      const secs = this.store.sections, s0 = secs.find(x => x.line >= range[0] && x.line <= range[1]) ?? secs[section]
-      spots = spots.map(sp => ({ ...sp, after: { line: range[0], where: "before", at: s0.start, onScreen: !!s0.on_start?.includes(sp.name), shown: s0.on_start ?? null } }))
+      const s0 = secs.find(x => x.line >= range[0] && x.line <= range[1]) ?? secs[section]
+      gapAt = s0?.start ?? 0
+      spots = spots.map(sp => ({ ...sp, after: { line: range[0], where: "before", at: gapAt, onScreen: !!s0?.on_start?.includes(sp.name), shown: s0?.on_start ?? null } }))
+    } else if (gapAt == null && range) {
+      let j = section
+      while (secs[j + 1] && secs[j + 1].line >= range[0] && secs[j + 1].line <= range[1]) j++
+      gapAt = secs[j]?.end ?? 0
     }
     const word = before ? "before" : "after"
-    const first = spots[0]?.after ?? (range && { line: before ? range[0] : range[1] })
     const at = range && { line: before ? range[0] : range[1], where: before ? "before" : "after" }
-    const menu = this.menuShell(`New play or wait ${word} line ${first?.line ?? ""}`)
-    let kind = "play", waitFor = null // a wait's length, as code (null: the default, 1 second)
-    const waitCode = () => `self.wait(${waitFor ?? 1})`
-    menu.settled = () => kind === "wait"
-      ? `A new wait ${word} line ${first?.line}: nothing moves for ${waitFor ?? 1}s.`
-      : spots.length
-        ? `A new play ${word} line ${first.line}. What should it animate?`
-        : "Nothing made yet can be animated here: make something new for it."
+    const gapAfter = spots[0]?.after
+      ? { ...spots[0].after }
+      : at ? { line: at.line, where: at.where, at: gapAt ?? 0 } : null
+    const menu = this.menuShell(`New play or wait ${word} line ${at?.line ?? ""}`, "tl__menu--edit")
+    let kind = "play", durCode = null // shared across play/wait (null: the default, 1 second)
+    const durSecs = () => {
+      const v = evaluate(durCode ?? "")
+      return typeof v === "number" && v > 0 ? v : 1
+    }
+    const waitCode = () => `self.wait(${durCode ?? 1})`
     menu.newPlay = true
     menu.spots = spots // (a row's cell in its gap, clicked, is that row's: gapSpot)
-    const gap = spots[0] ? { after: spots[0].after } : null
+    menu.kind = kind
+    menu.runTime = () => durCode
+    menu.duration = durSecs
+    const gap = gapAfter ? { after: gapAfter } : null
+    const syncGap = () => {
+      if (!gapAfter) return
+      gapAfter.runTime = durCode
+      gapAfter.duration = durSecs()
+      if (this.insertMenu === menu) this.drawMark()
+    }
+    menu.settled = () => kind === "wait"
+      ? `A new wait ${word} line ${at?.line ?? ""}: nothing moves for ${seconds(durSecs())}.`
+      : `A new play ${word} line ${at?.line ?? ""}, taking ${seconds(durSecs())}.`
     menu.unlook = () => this.markMode(gap, "new")
-    const rows = spots.length ? [this.menuGroup("Animate", spots.map(spot => {
-      const b = this.menuButton(spot.name, `Animate ${spot.name} in the new play`)
-      this.menuOption(menu, b, () => {
-        menu.say(`Animate ${spot.name} in a new play ${word} line ${spot.after.line}.`)
-        this.markMode({ ...spot, mode: "new" }, "new")
-        this.drawGhost({ ...spot, mode: "new" }, true)
-      }, () => {
-        sound("whisper", s => s.tick(this.laneStep(spot.name)))
-        this.closeInsertMenu(true)
-        this.picked = { ...spot, mode: "new", at: spot.after.at }
-        this.showSpotMoment()
-        this.drawGhost()
-        this.drawGhost(null, true)
-        this.openAddMenu()
-      })
-      return b
-    }))] : []
-    // …or something new, made just for it: written in with the play that brings it in (Write for text and math, Create
-    // for the rest), and that play's clip opened to edit once the scene has baked with it
-    let making = false
-    const bringIn = group => (group === "Text & math" ? "Write" : "Create")
-    const newLines = (group, [, base, code]) => {
-      const name = this.uniqueName(base)
-      return { name, text: `${name} = ${code}\nself.play(${bringIn(group)}(${name}))` }
-    }
-    const makeNew = (group, thing) => {
-      if (!at || !this.editor || menu.making) return
-      menu.making = true
-      const { name, text } = newLines(group, thing)
-      this.endPreview(false) // the edit itself runs the scene
-      const line = this.editor.insertStatement(text, at.line, at.where)
-      this.closeInsertMenu()
-      if (!line) return
-      sound("soft", s => s.arrive()) // a new thing in the scene, and a play for it
-      this.newClip = this.editNewClip = { lane: name, line: line + 1 }
-      this.after("newClip", NEW_CLIP_MS, () => { this.newClip = this.editNewClip = null })
-      this.timelineDirty = true
-      this.unpeek(false)
-      this.editor.placeCursor(line + 1)
-    }
-    // The play/wait switch's row, with a wait's length beside it: made as the choices change (menuStage), so the
-    // switch is taken from the row on show only then
+    menu.restore = () => { menu.unlook(); this.drawGhost(null, true); menu.say(menu.settled()) }
+    // The play/wait switch's row, with its duration beside it
     const row = (...nodes) => { const head = el("div", "tl__menu-items tl__args"); head.append(...nodes); return head }
-    const newPrompt = () => `Something new for the new play ${word} line ${first?.line ?? at?.line}: what should it be?`
-    const showNew = () => {
-      making = true
-      const groups = INSERTABLE.filter(([group]) => group !== "Groups & values").map(([group, items]) => this.menuGroup(group, items.map(thing => {
-        const b = this.menuButton(thing[0], thing[2])
-        this.menuOption(menu, b, () => {
-          const { name } = newLines(group, thing)
-          menu.say(`Makes ${thing[3]}, called ${name}, and ${bringIn(group) === "Write" ? "writes it on" : "draws it on"} in a new play ${word} line ${first?.line ?? at?.line}.`)
-          // (the preview plays the new play, so it's seen being drawn or written on)
-          const plan = at && this.editor.planStatement(newLines(group, thing).text, at.line, at.where)
-          if (plan) this.previewChange(plan, { line: plan.line + 1 })
-        }, () => makeNew(group, thing))
-        return b
-      })))
-      this.menuStage(menu, () => [row(sw), ...groups])
-      menu.say(newPrompt())
-      // Its chip's x goes back to what can be animated
-      this.menuChip(menu, 0, "Something new", newButton, () => { making = false; this.endPreview(); show() })
-      // (the button clicked has gone with the old choices: focus stays in the bar, for its Escape and arrow keys)
-      if (!menu.contains(document.activeElement) || document.activeElement === newButton) menu.focus({ preventScroll: true })
-    }
-    const newButton = this.menuButton("Something new…", "Make something new, brought in by this play")
-    newButton.addEventListener("click", () => { sound("whisper", s => s.tick(phrase())); showNew() })
-    if (at) rows.push(this.menuGroup(spots.length ? "Or make" : "Make", [newButton]))
-    menu.restore = () => { menu.unlook(); this.drawGhost(null, true); if (making) this.endPreview(); menu.say(making ? newPrompt() : menu.settled()) }
     const sw = this.playWaitSwitch("play", k => {
-      making = false
-      kind = k
+      kind = menu.kind = k
       menu.confirm.hidden = k !== "wait" || !at
-      if (k === "play") this.endPreview()
-      else if (at) this.previewChange(this.editor.planStatement(waitCode(), at.line, at.where))
+      if (k === "play") {
+        this.endPreview()
+        syncGap()
+      } else {
+        syncGap()
+        if (at) this.previewChange(this.editor.planStatement(waitCode(), at.line, at.where))
+      }
       show()
     })
     const show = () => {
-      menu.trail.replaceChildren() // (a "Something new" chip: gone with its list)
-      if (kind === "wait") {
-        const panel = this.argPanel(menu, {
-          names: ["duration"], get: () => waitFor, base: () => "1", fallback: () => "1", // (self.wait's own name)
-          set: (n, code) => {
-            waitFor = code
-            if (at) this.previewChange(this.editor.planStatement(waitCode(), at.line, at.where))
-            menu.say(menu.settled())
-          },
-          note: () => "How long it waits.",
-        })
-        this.menuStage(menu, () => [row(sw, ...panel[0].childNodes)])
-      } else this.menuStage(menu, () => [row(sw), ...rows])
+      const panel = this.argPanel(menu, {
+        names: [kind === "wait" ? "duration" : "run_time"],
+        get: () => durCode,
+        base: () => "1",
+        fallback: () => "1",
+        set: (n, code) => {
+          durCode = code
+          syncGap()
+          if (kind === "wait" && at) this.previewChange(this.editor.planStatement(waitCode(), at.line, at.where))
+          menu.say(menu.settled())
+        },
+        note: () => (kind === "wait" ? "How long it waits." : "How long the new play takes."),
+      })
+      this.menuStage(menu, () => [row(sw, ...panel[0].childNodes)])
       menu.say(menu.settled())
     }
     // A wait: Add writes it in
@@ -3561,7 +3524,9 @@ export default class extends Controller {
   // its own time less that second. Null when there's none (or the preview's timeline is showing, which has no gap).
   gapOf() {
     const m = this.mark
-    return m?.mode === "new" && m.spot?.after && this.store && !this.previewing ? { at: m.spot.after.at, len: this.store.fps } : null
+    if (m?.mode !== "new" || !m.spot?.after || !this.store || this.previewing) return null
+    const dur = m.spot.after.duration ?? 1
+    return { at: m.spot.after.at, len: Math.max(1, Math.round(dur * this.store.fps)) }
   }
 
   // Whether a press at clientX is in the gap
@@ -3576,8 +3541,11 @@ export default class extends Controller {
   // before or after its statement); a spot picked for a new play, the same place for this row. Null if it can't be.
   gapSpot(row, lane) {
     if (this.insertMenu?.newPlay) {
+      if (this.insertMenu.kind === "wait") return null
       const own = this.insertMenu.spots?.find(s => s.name === lane.name)
-      return own ? { ...own, row, mode: "new", inGap: true, at: own.after.at } : null
+      if (!own) return null
+      const runTime = this.insertMenu.runTime?.() ?? null, duration = this.insertMenu.duration?.() ?? 1
+      return { ...own, after: { ...own.after, runTime, duration }, row, mode: "new", inGap: true, at: own.after.at }
     }
     const m = this.mark.spot
     const s = m.section != null && this.spotFor(row, lane, m.section)
@@ -3723,7 +3691,7 @@ export default class extends Controller {
   onPickedGhost(row, clientX) {
     const p = this.picked
     if (!p || !row || [...this.lanesTarget.children].indexOf(row) !== p.row || !this.store) return false
-    const [from, to] = p.mode === "join" ? [p.join.start, p.join.end] : [p.after.at, p.after.at + this.store.fps]
+    const [from, to] = p.mode === "join" ? [p.join.start, p.join.end] : [p.after.at, p.after.at + Math.max(1, Math.round((p.after.duration ?? 1) * this.store.fps))]
     const f = this.frameAtX(clientX)
     return f >= from && f < to
   }
@@ -3794,7 +3762,8 @@ export default class extends Controller {
     const fps = this.store.fps
     const playTime = spot.mode === "join" && !!this.editor?.animationsAt(spot.join.line)?.play?.items.some(a => a.name === "run_time")
     const runs = (a, b) => (playTime ? b : Math.min(b, a + fps))
-    const [from, to] = spot.mode === "join" ? [spot.join.start, runs(spot.join.start, spot.join.end)] : [spot.after.at, spot.after.at + fps]
+    const gapLen = Math.max(1, Math.round((spot.after?.duration ?? 1) * fps))
+    const [from, to] = spot.mode === "join" ? [spot.join.start, runs(spot.join.start, spot.join.end)] : [spot.after.at, spot.after.at + gapLen]
     const gap = this.gapOf()
     // A play in a loop: its other turns get a ghost too, as what's added plays in every one of them
     for (const [a, b] of spot.mode === "join" ? spot.join.blocks : []) {
@@ -3980,7 +3949,7 @@ export default class extends Controller {
         return g
       }
       const on = spot.mode === "join" ? spot.join.onScreen : spot.after.onScreen
-      if (!on) return this.menuStage(menu, [group(["Pick an entrance for ", el("code", "tl__menu-name", n)], spot.mode === "new" ? [...BRING_IN, APPEAR] : BRING_IN, BRING_IN[0])])
+      if (!on) return this.menuStage(menu, [group(null, spot.mode === "new" ? [...BRING_IN, APPEAR] : BRING_IN, BRING_IN[0])])
       // Only into things already made by then (made above the line the animation goes on), or it fails to run
       const at = spot.mode === "join" ? spot.join.line : spot.after.line + 1
       // …and not one taken off screen by then (faded out, uncreated): one never shown yet is what a Transform is for
@@ -4047,7 +4016,6 @@ export default class extends Controller {
       const was = n
       spot.name = menu.subject = n = to
       menu.setAttribute("aria-label", `Animate ${n}`)
-      for (const x of menu.querySelectorAll(".tl__menu-head .tl__menu-name")) x.textContent = n
       for (const b of menu.stage.querySelectorAll(".tl__menu-item[title]")) b.title = b.title.replace(new RegExp(`(?<![\\w.])${was}(?!\\w)`, "g"), n)
       if (this.addMenu === menu && !menu.choosing) menu.restore()
     }
@@ -5341,7 +5309,8 @@ export default class extends Controller {
       return a ? { from: a.from, to: a.to, insert: code, line: editor.view.state.doc.lineAt(a.from).number } : null
     }
     if (spot.mode === "join" && code) return editor.planJoin(spot.join.line, code)
-    return editor.planStatement(statement ?? `self.play(${code})`, spot.after.line, spot.after.where ?? "after")
+    const play = spot.after?.runTime ? `self.play(${code}, run_time=${spot.after.runTime})` : `self.play(${code})`
+    return editor.planStatement(statement ?? play, spot.after.line, spot.after.where ?? "after")
   }
 
   // ---------------------------------------------------------------------------
@@ -5435,9 +5404,12 @@ export default class extends Controller {
     const row = el("div", "tl__menu-group")
     const items = el("div", "tl__menu-items")
     items.append(...buttons)
-    const h = el("div", "tl__menu-head")
-    h.append(...[head].flat())
-    row.append(h, items)
+    if (head) {
+      const h = el("div", "tl__menu-head")
+      h.append(...[head].flat())
+      row.append(h)
+    }
+    row.append(items)
     return row
   }
 
@@ -5609,7 +5581,7 @@ export default class extends Controller {
       const row = this.lanesTarget.children[k], body = this.tlBodyTarget
       if (!row) return
       const r = row.getBoundingClientRect(), b = body.getBoundingClientRect()
-      const under = this.band.anchor?.at === "under" ? this.band.el.offsetHeight + 4 : 0
+      const under = this.band.anchor?.at === "under" ? (this.band.el?.offsetHeight ?? 26) + 4 : 0
       if (r.bottom + under > b.bottom - 14) body.scrollTop += r.bottom + under - b.bottom + 18 // (clear of the fade at the bottom)
       else if (r.top < b.top) body.scrollTop -= b.top - r.top + 4
     }
@@ -5662,13 +5634,16 @@ export default class extends Controller {
     const lane = anchor.name && this.laneData?.find(l => l.name === anchor.name)
     if (anchor.name && !lane?.unnamed && menu.groupKey == null) this.leadInspector(menu, anchor.name)
     menu.append(menu.heading) // (last, as it's seen: Tab goes through it in that order)
-    // (which way the new thing is from the one it follows, when they share a place: they pass each other that way)
-    const a = this.pressAnchor
-    menu.pressX = a && performance.now() - a.at < 1500 ? a.x : null
-    const was = this.band.now?.menu.pressX
-    this.band.show(menu, anchor, { enter, toward: was != null && menu.pressX != null ? Math.sign(menu.pressX - was) : 0 })
-    menu.focus({ preventScroll: true }) // the arrow keys reach it; nothing's previewed until a choice is pointed at
-    this.seeBand()
+    this.band.show(menu, anchor, {
+      enter,
+      onOpen: () => {
+        const active = document.activeElement
+        if (!active || active === document.body || (!this.element.querySelector(".cm-editor")?.contains(active) && !active.matches("input, textarea"))) {
+          menu.focus({ preventScroll: true })
+        }
+        this.seeBand()
+      },
+    })
   }
 
   // The inspector, and the category selector if it's open, where the timeline's got to. Each frame, and again by whatever
@@ -5751,8 +5726,8 @@ export default class extends Controller {
   // rows moving under the press would take the + from under the pointer. The category selector up, its own way out has it (armPickingOutside).
   pressedAway(ev, besides, close) {
     if (this.picking || ev.target.closest?.(`.tl__inspector, .tl__catsel, .tl__gap, ${besides}`)) return
-    const { menu } = this.band.now ?? {}
-    this.unlessScrolling(ev, () => { if (this.band.now?.menu === menu) close() })
+    const cur = this.band.now?.menu ?? this.band.queued?.menu
+    this.unlessScrolling(ev, () => { if ((this.band.now?.menu ?? this.band.queued?.menu) === cur) close() })
   }
 
   // Where the inspector's row is now, and the part of the page its rows show in (InspectorBand's rect). Null: that row
@@ -5903,11 +5878,13 @@ export default class extends Controller {
       for (const i of turns) band(secs[i].start, secs[i].end, "join", i === spot.section)
       for (const c of this.clipEls) if (turns.has(c.section)) c.el.classList.add("clip--in-play")
     } else if (mode === "new" && spot.after) {
-      const at = spot.after.at, shift = `${this.px(this.store.fps)}px`
-      band(at, at + this.store.fps, "new", true)
-      const slot = el("div", "tl__playblock tl__playblock--new", "new play")
+      const at = spot.after.at, dur = spot.after.duration ?? 1, len = Math.max(1, Math.round(dur * this.store.fps)), shift = `${this.px(len)}px`
+      band(at, at + len, "new", true)
+      const isWait = this.insertMenu?.newPlay && this.insertMenu.kind === "wait"
+      const label = spot.after.runTime ? `${isWait ? "wait" : "play"} ${seconds(dur)}` : (isWait ? "new wait" : "new play")
+      const slot = el("div", `tl__playblock tl__playblock--new${isWait ? " tl__playblock--wait" : ""}`, label)
       slot.style.left = `${this.px(at)}px`
-      slot.style.width = `${this.px(this.store.fps)}px`
+      slot.style.width = `${this.px(len)}px`
       slot.setAttribute("aria-hidden", "true")
       this.playsTarget.append(slot)
       this.lanesTarget.style.setProperty("--later", shift)
@@ -5953,17 +5930,6 @@ export default class extends Controller {
     if (had && !instant && back && (document.activeElement === document.body || menu.contains(document.activeElement)))
       back.focus({ preventScroll: true })
     this.band.hide(menu, instant)
-  }
-
-  // Where a press (or a key) was in the timeline, across it: when the inspector goes from one thing to another in the same
-  // place, they pass each other the way the new one is (dockMenu). Presses elsewhere (in the inspector itself, the code)
-  // say nothing. (On a row's empty space, the pointer's place, not the whole row's middle.)
-  noteAnchor(t, e = null) {
-    if (!(t instanceof Element) || t.closest(".tl__inspector")) return
-    const el = t.closest(".clip, .tl__playblock, .tl__group-tab, .tl__pip, .tl__ghost, .tl__name, .tl__lane, .tl__strip")
-    if (!el) return void (this.pressAnchor = null)
-    const r = el.getBoundingClientRect()
-    this.pressAnchor = { x: el.matches(".tl__lane, .tl__strip") && e?.clientX != null ? e.clientX : r.left + r.width / 2, at: performance.now() }
   }
 
   // Shows a planned edit in the code and, once the pointer rests on it, runs the scene with it
@@ -6060,8 +6026,9 @@ export default class extends Controller {
       text = code
       line = spot.join.line
     } else {
+      const play = spot.after?.runTime ? `self.play(${code}, run_time=${spot.after.runTime})` : `self.play(${code})`
       text = statement ?? code
-      line = editor.insertStatement(statement ?? `self.play(${code})`, spot.after.line, spot.after.where ?? "after")
+      line = editor.insertStatement(statement ?? play, spot.after.line, spot.after.where ?? "after")
       if (!line) return
       const l = editor.view.state.doc.line(line)
       from = l.from + l.text.indexOf(text)
@@ -9245,6 +9212,10 @@ export default class extends Controller {
     if (e.key === "Escape" && this.picking && !this.picking.committing) { // a commit in flight can't be interrupted
       sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
       return this.picking.typesel ? this.closeTypeSelector() : this.closeCategorySelector()
+    }
+    if (e.key === "Escape" && this.band.queued) {
+      sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
+      return this.band.queued.menu.close?.()
     }
     if (e.key === "Escape" && this.picked) {
       sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })

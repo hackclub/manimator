@@ -19,7 +19,7 @@ Why it's in the rows and not a bar of its own: [ADR-0070](/kb/decisions/0070-ins
 | an empty spot in a play | under its row, with what can go there | `openAddMenu()` |
 | a group's tab (`LaggedStart`…) | under the group's last row | `openGroupMenu()` |
 | a play or a wait | under the plays bar | `openPlayMenu()` |
-| a `+` in the ruler | under the plays bar | `openNewPlayMenu()` |
+| a `+` in the ruler | under the plays bar (opens a new column with `play`/`wait` and duration) | `openNewPlayMenu()` |
 
 Over a row, it stands in for the row. Under one, the rows below move down to make room, so the clip you're editing
 stays in sight. If the row is near an edge of the timeline, the timeline scrolls until both show (`seeBand`).
@@ -64,11 +64,9 @@ The selector and drawer are [the objects guide's](../objects/README.md).
 
 ## Going from one thing to another
 
-Press something else while it's open and the inspector goes there:
-
-- **the same place** (two clips in one row, two plays): the contents pass each other, in the direction of the new press
-  (`InspectorBand.swap`, `noteAnchor`);
-- **another place**: the old one leaves the way it came as the new one comes in.
+Press something else while it's open and the first inspector finishes its closing animation before the next one opens
+(`InspectorBand` queues the pending open until leaving animations end). In-place refreshes (`enter: "none"`, e.g. changing a
+thing's type) and reduced motion replace directly.
 
 Done, Escape, or a press on anything bare closes it (a finger scrolling the rows doesn't: `unlessScrolling`). Escape goes back to what opened it, or to the row's label if
 that's gone, so the keyboard keeps its place. Tab past either end of the inspector goes there too, and leaves it open.

@@ -17,7 +17,6 @@ export const SLIDE_MS = 560 // across, over its row: a deliberate, unhurried swe
 export const SLIDE_EASE = "cubic-bezier(.4, 0, .2, 1)"
 const UNDER_MS = 300 // out from under a row (app.css .tl__row--under: the rows make room in the same time)
 const UNDER_EASE = "cubic-bezier(.3, .7, .2, 1)"
-const SWAP_MS = 300
 const HAND_OVER_MS = 150 // closed by something else opening: it waits this long for it, rather than leaving and coming back
 const GAP = 4 // between rows (app.css .tl__lanes)
 
@@ -42,54 +41,76 @@ export class InspectorBand {
   constructor({ host, calm, rect, slot, inside = () => null }) {
     Object.assign(this, { host, calm, rect, slot, inside })
     this.now = null // { el, menu, anchor, waiting, shift: how far along what's in it has been carried }
+    this.queued = null // { menu, anchor, enter, onOpen }: waits for leaving animations to finish before opening
     this.leaving = new Set()
   }
 
-  get open() { return !!this.now && !this.now.waiting }
+  get open() { return (!!this.now && !this.now.waiting) || !!this.queued }
   get el() { return this.now?.el ?? null }
   get anchor() { return this.now?.anchor ?? null }
-  holds(menu) { return this.now?.menu === menu }
+  holds(menu) { return this.now?.menu === menu || this.queued?.menu === menu }
 
   // enter: how it comes. "slide", as its anchor says; "none", simply there (the caller moves what's in it).
-  // toward: which way the new thing is from the last, in the same place (-1, 0, 1): one gives way to the other sideways
-  show(menu, anchor, { enter = "slide", toward = 0 } = {}) {
-    const was = this.now
-    if (was) clearTimeout(was.waiting)
-    const back = was && sameAnchor(was.anchor, anchor) ? was : [...this.leaving].find(b => sameAnchor(b.anchor, anchor))
-    if (was && was !== back) this.leave(was)
-    if (back) {
-      const old = back.menu
-      this.leaving.delete(back)
-      // (the same thing's again, made afresh: as far along as it was; another's: from its start)
-      this.now = { el: back.el, menu, anchor, waiting: null, shift: enter === "none" || old === menu ? back.shift : 0 }
-      back.el.inert = false
-      back.el.append(menu)
-      // (on its way out: back from where it had got to)
-      const moving = back.el.getAnimations()
-      if (moving.length) {
-        const { transform, clipPath } = getComputedStyle(back.el), along = old.style.visibility !== "hidden" && getComputedStyle(old).transform
-        moving.forEach(a => { a.onfinish = null; a.cancel() })
-        const time = { duration: UNDER_MS, easing: UNDER_EASE }, [there] = this.slides(back.el, anchor)
-        if (!this.calm()) {
-          back.el.animate([{ transform, clipPath }, there], time)
-          // (what's in it too, from there: as one, not one giving way to the other)
-          if (back.el.inside && anchor.at === "over" && along) { menu.animate([{ transform: along }, { transform: "none" }], time); if (old !== menu) old.remove() }
-        }
-        if (old === menu) old.leaving?.cancel()
+  // onOpen: runs once the band is actually mounted (after any prior band finishes closing).
+  show(menu, anchor, { enter = "slide", onOpen = null } = {}) {
+    if (enter === "none") {
+      this.queued = null
+      if (this.now && sameAnchor(this.now.anchor, anchor)) {
+        clearTimeout(this.now.waiting)
+        const old = this.now.menu
+        this.now.waiting = null
+        this.now.menu = menu
+        this.now.el.inert = false
+        if (old !== menu) old.remove()
+        this.now.el.append(menu)
+        this.place()
+        onOpen?.()
+        return
       }
-      if (old !== menu && old.isConnected) enter === "none" ? old.remove() : this.swap(old, menu, toward)
-      this.place()
+      this.clearAll()
+      this.openNow({ menu, anchor, enter: "none", onOpen })
       return
     }
+    if (this.calm()) {
+      this.queued = null
+      this.clearAll()
+      this.openNow({ menu, anchor, enter, onOpen })
+      return
+    }
+    if (this.now) this.leave(this.now)
+    if (this.leaving.size > 0) {
+      this.queued = { menu, anchor, enter, onOpen }
+      return
+    }
+    this.openNow({ menu, anchor, enter, onOpen })
+  }
+
+  openNow({ menu, anchor, enter = "slide", onOpen = null }) {
     const band = el("div", "tl__inspector")
     band.append(menu)
     this.put(band, anchor)
     this.now = { el: band, menu, anchor, waiting: null, shift: 0 }
     this.place()
-    if (enter === "none" || this.calm()) return
-    const time = this.timing(anchor)
-    band.animate(this.slides(band, anchor).reverse(), time)
-    if (band.inside && anchor.at === "over") menu.animate(this.away(anchor).reverse(), time)
+    if (enter !== "none" && !this.calm()) {
+      const time = this.timing(anchor)
+      band.animate(this.slides(band, anchor).reverse(), time)
+      if (band.inside && anchor.at === "over") menu.animate(this.away(anchor).reverse(), time)
+    }
+    onOpen?.()
+  }
+
+  clearAll() {
+    if (this.now) {
+      clearTimeout(this.now.waiting)
+      this.now.el.remove()
+      this.now = null
+      this.slot(null, 0)
+    }
+    for (const b of this.leaving) {
+      if (b.out) b.out.onfinish = null
+      b.el.remove()
+    }
+    this.leaving.clear()
   }
 
   // Where it's kept, which can change while it's open (the window made narrow, or wide again). What's focused in it stays
@@ -104,8 +125,9 @@ export class InspectorBand {
     at?.focus({ preventScroll: true })
   }
 
-  // instant: something else is opening. If it opens in the same place, the two change over; else this leaves as it comes
+  // instant: something else is opening. If it's only queued, drop it; else wait briefly for an enter:"none" handover
   hide(menu, instant = false) {
+    if (this.queued?.menu === menu) { this.queued = null; return }
     const b = this.now
     if (b?.menu !== menu) { if (![...this.leaving].some(x => x.menu === menu)) menu.remove(); return }
     if (!instant) return this.leave(b)
@@ -121,8 +143,16 @@ export class InspectorBand {
     this.leaving.add(b)
     const time = { ...this.timing(b.anchor), fill: "forwards" }
     if (b.el.inside && b.anchor.at === "over") b.menu.leaving = b.menu.animate(this.away(b.anchor), time)
-    const out = b.el.animate(this.slides(b.el, b.anchor), time)
-    out.onfinish = () => { this.leaving.delete(b); b.el.remove() }
+    const out = b.out = b.el.animate(this.slides(b.el, b.anchor), time)
+    out.onfinish = () => {
+      this.leaving.delete(b)
+      b.el.remove()
+      if (this.leaving.size === 0 && this.queued) {
+        const next = this.queued
+        this.queued = null
+        this.openNow(next)
+      }
+    }
   }
 
   // There → gone: over a row, off to the left; under one (or the plays bar), up behind it
@@ -142,16 +172,6 @@ export class InspectorBand {
 
   timing(anchor) {
     return anchor.at === "over" ? { duration: SLIDE_MS, easing: SLIDE_EASE } : { duration: UNDER_MS, easing: UNDER_EASE }
-  }
-
-  // One thing giving way to another in the same place: past each other, the way the new one is from the old
-  swap(old, menu, toward) {
-    if (this.calm()) return old.remove()
-    old.classList.add("tl__menu--leaving")
-    old.inert = true
-    const dx = toward * 56, time = { duration: SWAP_MS, easing: UNDER_EASE }
-    old.animate([{ transform: "none", opacity: 1 }, { transform: `translateX(${-dx}px)`, opacity: 0 }], { ...time, fill: "forwards" }).onfinish = () => old.remove()
-    menu.animate([{ transform: `translateX(${dx}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], time)
   }
 
   // Each frame: at its row wherever that's got to (scrolled, folded, pushed along), the room for it as tall as it is
@@ -190,7 +210,12 @@ export class InspectorBand {
   }
 
   destroy() {
-    for (const b of [this.now, ...this.leaving]) if (b) { clearTimeout(b.waiting); b.el.remove() }
+    this.queued = null
+    for (const b of [this.now, ...this.leaving]) if (b) {
+      clearTimeout(b.waiting)
+      if (b.out) b.out.onfinish = null
+      b.el.remove()
+    }
     this.now = null
     this.leaving.clear()
   }

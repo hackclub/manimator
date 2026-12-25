@@ -530,8 +530,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
    moves. Subtly visible at rest, brightening when you point at a name around it or at the + itself */
 .tl__gap {
   position: absolute; left: 50%; z-index: 1; width: 24px; height: 10px; padding: 0; transform: translate(-50%, -50%);
-  border: 0; background: none; color: var(--ink-ghost) !important; cursor: pointer; --plus: 7px;
-  opacity: .42; transition: opacity .12s, color .12s, transform .15s ease;
+  border: 0; background: none; color: color-mix(in srgb, var(--ink-ghost) 45%, var(--tl-col)) !important; cursor: pointer; --plus: 7px;
+  transition: color .12s, transform .15s ease;
 }
 /* The heavy plus: two 2px bars, centred by construction (a "+" or "➕" glyph sits off-centre, or as a dark emoji) */
 .tl__gap::before, .tl__gap::after {
@@ -540,9 +540,9 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 }
 .tl__gap::before { width: var(--plus); height: 2px; }
 .tl__gap::after { width: 2px; height: var(--plus); }
-.tl__gap--near, .tl__gap:hover, .tl__gap--open, .tl__gap:focus-visible { opacity: 1; outline: none; }
+.tl__gap--near { color: var(--ink-ghost) !important; }
 .tl__names--moving > .tl__gap { visibility: hidden; } /* (the rows making the inspector room: not between them till they have) */
-.tl__gap:hover, .tl__gap--open { color: var(--ink) !important; }
+.tl__gap:hover, .tl__gap--open, .tl__gap:focus-visible { color: var(--ink) !important; outline: none; }
 /* The inspector (editor/inspector_band): a light band the size of a row, right across the window as a new row's is,
    over the row it's about or out from under it. Placed on the page (its top and --ins-left set there each frame),
    over all the timeline's and the code's chrome, as the category selector on it is (.tl__catsel). Part of the timeline: a
@@ -572,7 +572,6 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   position: relative; box-sizing: border-box; height: 26px; width: max-content; min-width: 100%; outline: none; white-space: nowrap; user-select: none; -webkit-user-select: none;
   display: flex; align-items: center; gap: 10px; padding: 0 16px 0 calc(var(--ins-left, 0px) + 12px);
 }
-.tl__menu--leaving { position: absolute; top: 0; } /* (another in its place) */
 .tl__ins-lead { flex: none; display: flex; align-items: center; gap: 6px; }
 .tl__menu-body { flex: none; display: flex; align-items: center; gap: 10px; }
 .tl__menu-body:not(:has(> :not(:empty))) { display: none; }
@@ -582,7 +581,6 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__menu-subject { font-weight: 700; }
 .tl__menu-note { flex: none; font-size: 12px; white-space: nowrap; }
 .tl__menu-head { flex: none; font-size: 11px; font-weight: 600; white-space: nowrap; }
-.tl__menu-name { font: inherit; }
 /* Its pills: dark on the light, as the categories are */
 .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__name-input), .tl__menu-chip, .tl__arg {
   flex: none; box-sizing: border-box; height: 20px; display: inline-flex; align-items: center; padding: 0 11px; border: 0; border-radius: 999px;

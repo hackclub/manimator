@@ -44,6 +44,9 @@ to the far right). Everything about a named row starts with the type and name, a
 - **A new row** ("+") still starts with the category selector, deselecting everything else on the timeline. Once a type is chosen the inspector is open on the new
   row, its name ready to type over, so the options a type showed while it was only pointed at are gone: the same
   properties are there a moment later.
+- **Switching selections** completes the first inspector's closing animation before starting the next inspector's opening
+  animation (`InspectorBand` queues the next open until leaving bands finish). Only in-place refreshes (`enter: "none"`, e.g.
+  changing type) and reduced motion swap immediately.
 - **Editing a row** in the inspector selects only that row (deselecting any plays or clips).
 
 **Labels, `+` buttons, and the vertical scrollbar sit above the timeline elements** (clips, groups, and playhead) and
