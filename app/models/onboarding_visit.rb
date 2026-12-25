@@ -121,6 +121,13 @@ class OnboardingVisit < ApplicationRecord
     update!(followup_clicked_at: Time.current) unless followup_clicked_at
   end
 
+  # Whoever has this email has pledged: on this visit, on another, or signed in. (Someone who signed out and came back
+  # is on a new visit.)
+  def email_pledged?
+    pledged_at.present? || OnboardingVisit.pledged.where(email:).exists? ||
+      User.joins(:pledges).where("LOWER(users.email) = ?", email).exists?
+  end
+
   def pledged!
     update!(pledged_at: Time.current) unless pledged_at
   end
@@ -128,9 +135,7 @@ class OnboardingVisit < ApplicationRecord
   private
     # The same email already pledged (on another visit or as a signed-in user), or was already followed up.
     def already_reached?
-      others = OnboardingVisit.where(email:).where.not(id:)
-      others.where.not(followup_at: nil).or(others.pledged).exists? ||
-        User.joins(:pledges).where("LOWER(users.email) = ?", email).exists?
+      email_pledged? || OnboardingVisit.where(email:).where.not(id:).where.not(followup_at: nil).exists?
     end
 
     def answers_small_enough

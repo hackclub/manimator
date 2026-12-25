@@ -100,8 +100,8 @@ where they were.
 
 This is the spatial counterpart to principle 3 — physicality says elements have a
 *where*; this says the app itself is a *place*. (It is also why the "nothing moves"
-handoff rests on two files agreeing, an invariant the
-[engineering guidelines](engineering-principles.md) guard.)
+handoff has the story and the editor size their chrome from the same `--ed-*` tokens,
+an invariant the [engineering guidelines](engineering-principles.md) guard.)
 → [0042](decisions/0042-sliding-filmstrip-shell.md),
 [0045](decisions/0045-style-tab-two-pane-auto-apply.md)
 
@@ -148,11 +148,10 @@ disappears, and no concurrent save clobbers another. The point is felt, not
 technical: because the tool will not punish them by dropping what they did, it is
 always safe to experiment — which is the ground every other principle here stands on.
 
-(The optimistic-concurrency, adopt-on-sign-in, and soft-delete machinery that
+(The optimistic-concurrency and adopt-on-sign-in machinery that
 delivers this promise is [engineering principle 8](engineering-principles.md).)
 → [0005](decisions/0005-scene-saves-json-optimistic-concurrency.md),
-[0012](decisions/0012-visitor-id-adopt-on-sign-in.md),
-[0054](decisions/0054-idea-content-pipeline.md)
+[0012](decisions/0012-visitor-id-adopt-on-sign-in.md)
 
 ---
 

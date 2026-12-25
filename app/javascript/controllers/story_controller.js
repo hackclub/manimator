@@ -3,7 +3,7 @@ import { capture, setPerson } from "analytics"
 import { audio } from "audio"
 import { sfx } from "sfx"
 import { auraOn } from "aura"
-import { Pen } from "onboarding/sketches"
+import { Pen } from "onboarding/pen"
 import { spread } from "onboarding/question_order"
 import { Renderer } from "editor/renderer"
 import { bake } from "docs/engine"
@@ -12,7 +12,7 @@ import { partsOf } from "editor/parts"
 
 // Onboarding (/start, onboarding/story.html.erb), as a story. π drops into a vector field, and as the story goes on you
 // meet friends, each a math symbol, who show you something and bring a tool along: ∫ the examples, { } the code, ∞ your
-// buddy, Σ the board, √ the docs. The editor assembles itself around you as they arrive: the stage gets a frame, the code pane slides
+// buddy, Σ the board, √ the docs, Δ the proof. The editor assembles itself around you as they arrive: the stage gets a frame, the code pane slides
 // in, then the timeline, the rail of friends and the top bar. The questions are theirs to ask, as dialogue choices; at
 // the end you sign, which signs you in with Hack Club and keeps a Pledge, and the friends hop into their rail slots as the
 // editor finishes assembling. Every piece is at the editor's own size and the stage ends where the editor's canvas is,
@@ -24,7 +24,7 @@ import { partsOf } from "editor/parts"
 const W_UNITS = 14.2, H_UNITS = 8
 const CODE_KEY = "manimator:code"
 const VIEW_KEY = "manimator:view"
-const POSTER_KEY = "manimator:poster"
+const POSTER_KEY = "manimator:poster" // the story's last frame, shown on the editor's stage until Python draws
 // The parts of your scene you opened in the story, so the editor opens with the same ones open (editor/parts.js).
 const OPEN_PARTS_KEY = "manimator:open-parts"
 // Set as Δ shows you the Proof tab: the editor's Proof tab wears the same aura till you first open it (editor_controller)
@@ -52,7 +52,7 @@ const chapterOf = name => CHAPTERS.findIndex(([, steps]) => steps.includes(name)
 // a guess past where you've been, since the email can come in two places and signing in takes others
 const STEP_ORDER = ["drop", "hello", "examples", "code", "docs", "idea", "buddy", "prize", "sign", "signed", "proof", "editor"]
 const K_SWEEP = 7.5 // seconds { } takes to sweep k before you get the slider
-const BACK = Symbol("back") // what a question answers when ◂ back is pressed // the story's last frame, shown on the editor's stage until Python draws
+const BACK = Symbol("back") // what a question answers when ◂ back is pressed
 const HOLD_MS = 1300
 const CHOICE_ARM_MS = 450
 const PI_FEET = .79
@@ -115,7 +115,7 @@ function proofClip(q, fast = 1) {
       const b = q.baked, store = b.store
       if (!store?.length) return pen.text(b.failed ? "Python didn't load. Check your connection and reload." : "Drawing…", [0, 0], { size: .4, color: "#80868e" })
       const frame = Math.min(store.length - 1, Math.floor(t * fast * store.fps))
-      if (frame !== b.frame) { b.frame = frame; b.renderer.draw(store.frames[frame], store.strings, store.background, { hoverLine: null, cursorLine: null }) }
+      if (frame !== b.frame) { b.frame = frame; b.renderer.draw(store.frames[frame], store.strings, store.background, { hoverLine: null }) }
       pen.c.drawImage(b.canvas, pen.X(-7.1), pen.Y(4), 14.2 * pen.s, 8 * pen.s)
     },
   }
@@ -370,7 +370,7 @@ export default class extends Controller {
     this.toast(id, slot)
   }
 
-  // An achievement-style badge out of the friend's rail slot: who joined, and how many of the five you've met.
+  // An achievement-style badge out of the friend's rail slot: who joined, and how many of them all you've met.
   toast(id, slot) {
     const f = FRIENDS[id], el = document.createElement("div")
     el.className = "story__toast"
@@ -1348,7 +1348,7 @@ export default class extends Controller {
   // it. Nothing dealt ever goes away: "Show me 3 more" puts the cards back to one size and adds three, which grow in
   // one after another, scroll into view, and get a golden halo each, with a plink.
   questionCards(el, done) {
-    el.className = "pick__choices pick__picker"
+    el.className = "pick__picker"
     el.innerHTML = `<div class="pick__own-slot"></div><div class="pick__grid"></div>
       <div class="pick__more-row"><button type="button" class="story__choice" data-more>Show me 3 more</button>
         <button type="button" class="story__choice" data-own>I have my own idea</button></div>`
@@ -1853,7 +1853,7 @@ export default class extends Controller {
     if (this.signedInValue) {
       this.step("signed_in")
       await this.portalBack()
-      if (await this.signHere() === BACK) await this.questions(4)
+      await this.signHere()
     } else {
       this.step("sign_in_failed")
       await this.say("pi", this.alertValue ? `${this.alertValue} Want to try again?` : "Welcome back! Your pledge is right where you left it.", { pose: "erm" })
@@ -2227,7 +2227,6 @@ export default class extends Controller {
     if (this.scene.epi > .01) this.drawEpicycles(this.scene.epi)
     if (this.scene.kShow > .01) this.drawK(this.scene.kShow)
     if (this.scene.curve > .01 && this.curve) this.drawCurve(this.scene.curve)
-    if (this.tagName && this.scene.sketch > .01) this.drawTag(this.tagName, this.scene.sketch)
     this.drawSparks()
     ctx.restore()
 
@@ -2478,21 +2477,9 @@ export default class extends Controller {
     }
     ctx.translate(r.x, r.y)
     clip.draw(new Pen(ctx, r.w, r.h), t)
-    const fade = clip.seamless ? 0 : Math.max(1 - smooth(clamp(t / .35, 0, 1)), smooth(clamp((t - clip.dur + .35) / .35, 0, 1)))
+    const fade = Math.max(1 - smooth(clamp(t / .35, 0, 1)), smooth(clamp((t - clip.dur + .35) / .35, 0, 1)))
     ctx.globalAlpha = 1 - (1 - fade) * alpha; ctx.fillStyle = STAGE_BG; ctx.fillRect(0, 0, r.w, r.h)
     ctx.restore()
-  }
-
-  // What the video is called, pinned to the stage's top corner.
-  drawTag(name, alpha) {
-    const ctx = this.ctx, r = this.rect, size = clamp(r.w / 60, 11, 15)
-    ctx.font = `${size}px ${this.serif}`
-    const w = ctx.measureText(name).width + size * 1.6, h = size * 2, x = r.x + r.w - w - 12, y = r.y + 10
-    ctx.globalAlpha = alpha
-    ctx.fillStyle = "rgba(8,9,10,.8)"; ctx.strokeStyle = "#F4D345"; ctx.lineWidth = 1
-    ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill(); ctx.stroke()
-    ctx.fillStyle = "#F4D345"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(name, x + w / 2, y + h / 2 + 1)
-    ctx.globalAlpha = 1
   }
 
   // How open the portal to Hack Club Auth is, 0 to 1 (throughPortal, portalBack).

@@ -48,7 +48,6 @@ a:hover { color: #9fdcec; }
 .c-green { color: var(--green); }
 .c-red { color: var(--red); }
 .c-purple { color: var(--purple); }
-.c-teal { color: var(--teal); }
 .c-faint { color: var(--ink-faint); }
 
 /* Buttons */
@@ -75,14 +74,12 @@ a:hover { color: #9fdcec; }
    rises (its spring's overshoot and its tilt's corners included: --hover-hold), so the pointer stays on it. Only while
    hovered, so at rest nothing reaches past its edge; and never deeper than the gap below, so no strip covers the next
    thing's edge. */
-:is(.resume__open, .btn--primary, .card, .prize, .goal__time, .pick__card, .pick__pull) { position: relative; }
-:is(.resume__open, .btn--primary, .card, .prize, .goal__time, .pick__card:not(.pick__card--grid), .pick__pull):hover::after {
+:is(.resume__open, .btn--primary, .card, .prize, .goal__time) { position: relative; }
+:is(.resume__open, .btn--primary, .card, .prize, .goal__time):hover::after {
   content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--hover-hold, 3px);
 }
 .prize { --hover-hold: 8px; } /* 4px up, and its tilt's low corner as much again (gap 18px) */
 .goal__time { --hover-hold: 4px; } /* 2px up and tilted (gap 6px) */
-.pick__pull { --hover-hold: 11px; } /* 10px up, a little past on its spring */
-.pick__pulls--open .pick__pull { --hover-hold: 7px; } /* turned over: 6px up (gap 8px on a phone) */
 
 /* Below 720px: menu button instead of nav links, shorter hints, no player clock */
 .narrow-only { display: none; }
@@ -165,7 +162,7 @@ html.menu-open { overflow: hidden; }
   .lockup__x { font-size: clamp(17px, 5vw, 20px); }
   .lockup__3b1b { font-size: clamp(16px, 4.5vw, 18px); }
 }
-.hero__dates, .hero__hint { margin: 0; font-style: italic; font-size: 18px; color: var(--ink-muted); text-shadow: 0 0 10px var(--bg); }
+.hero__dates { margin: 0; font-style: italic; font-size: 18px; color: var(--ink-muted); text-shadow: 0 0 10px var(--bg); }
 .hero__dates { margin-top: -8px; }
 .hero__title {
   margin: 0; font-size: clamp(64px, min(18vw, 26svh), 236px); line-height: 1.1; font-style: italic;
@@ -225,10 +222,6 @@ html.menu-open { overflow: hidden; }
   grid-template-areas: "num title" ". text";
   align-items: center; gap: 8px 28px; padding: 32px 0; border-top: 1px solid var(--line-strong);
 }
-.step__num { grid-area: num; font-size: 60px; font-style: italic; line-height: 1; }
-.step__body { display: contents; }
-.step__body h3 { grid-area: title; margin: 0; font-size: 30px; font-weight: 400; }
-.step__body > p { grid-area: text; align-self: start; margin: 0; max-width: 520px; font-size: 19px; line-height: 1.5; color: var(--ink-muted); text-wrap: pretty; }
 
 @media (max-width: 719.98px) {
   .how { grid-template-columns: minmax(0, 1fr); }
@@ -236,8 +229,6 @@ html.menu-open { overflow: hidden; }
   /* On phones the scene pins to the top while the steps scroll underneath it */
   .stage { grid-column: 1; grid-row: 1; top: 8px; z-index: 5; margin: 0; padding-bottom: 6px; background: var(--bg); }
   .step { grid-template-columns: 44px minmax(0, 1fr); column-gap: 16px; }
-  .step__num { font-size: 48px; }
-  .step__body h3 { font-size: 26px; }
 }
 
 /* Examples */
@@ -247,12 +238,6 @@ html.menu-open { overflow: hidden; }
   background: var(--bg-raised); border: 1px solid var(--line); transition: border-color .2s, transform .2s;
 }
 .card:hover { border-color: var(--line-hover); transform: translateY(-3px); }
-.card__stage { aspect-ratio: 16 / 9; border-radius: 10px; background: #000; overflow: hidden; }
-.card__stage svg { width: 100%; height: 100%; display: block; }
-.card__body { display: flex; flex-direction: column; gap: 6px; padding: 0 6px; }
-.card__body h3 { margin: 0; font-size: 23px; font-weight: 400; }
-.card__body h3 sup { font-size: .65em; line-height: 0; }
-.card__body p { margin: 0; font-size: 17px; line-height: 1.45; color: var(--ink-muted); text-wrap: pretty; }
 
 /* FAQ */
 .faq { display: flex; flex-direction: column; border-bottom: 1px solid var(--line-strong); }
@@ -281,8 +266,6 @@ html.menu-open { overflow: hidden; }
   max-width: 1280px; margin: 0 auto; padding: clamp(72px, 9vw, 120px) var(--gutter) 112px;
   display: flex; flex-direction: column; gap: 64px;
 }
-.footer__top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 32px; }
-.footer__cta { flex: 1 1 420px; display: flex; flex-direction: column; gap: 20px; }
 .footer__title { margin: 0; font-size: clamp(52px, 7vw, 104px); font-weight: 400; font-style: italic; line-height: .95;
   /* The italic Y starts .2em inside its box; pull it back so the ink lines up with the text below */
   margin-left: -.2em;

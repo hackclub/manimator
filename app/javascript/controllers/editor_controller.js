@@ -66,7 +66,7 @@ const TICK_STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300]
 const TICK_GAP_PX = 56
 const FOLD_KEY = "manimator:timeline-fold" // "off": every row shown; else rows with nothing in view fold (foldLanes)
 const ROOM_MS = 320 // the rows making the inspector room (app.css .tl__row--room, .3s), and a little
-const FOLD_LANES_MS = 240
+const FOLD_LANES_MS = 240 // a timeline row folding or opening (app.css .tl__lane)
 // The code folding to what the timeline shows (foldCode, foldPlaying: "N lines" strips, scrolled out of with the
 // wheel). Off for now: it moved the code about too much. A peek's fold (the code editor's own) isn't this, and stays.
 // true: back on, as it was.
@@ -83,7 +83,8 @@ const PRESSABLE = "button, a[href], input, select, textarea, summary, label, [co
 // within DRAG_FULL of the edge.
 const PUSH_FULL = 0.05, PUSH_MIN = 0.1, PUSH_PLAYING = 0.25, DRAG_FULL = 0.15, PUSH_GESTURE_MS = 400
 const RETIME_EDGE = 56 // px: how near the view's edge a play's end comes, its run_time changing in a bar, before the view goes along (keepHead)
-const HEAD_EDGE = 2 // px: how far inside the timeline's view the playhead is kept (pushBy, holdHead, keepHead) // a timeline row folding or opening (app.css .tl__lane)
+const HEAD_EDGE = 2 // px: how far inside the timeline's view the playhead is kept (pushBy, holdHead, keepHead)
+const NAME_FIELD_SIDES = 10 // a lane name's rename field (.tl__name-input): 4px padding and a 1px border each side
 // What the timeline's "+" offers: [label, the name it starts with, the code it writes]. Only what the in-browser manim
 // (app/assets/python/manim.py) can draw, each with a default that shows something.
 // [label, the name it starts with, the code, what it is in plain English]
@@ -330,10 +331,10 @@ const withArgs = (call, args) => {
 }
 
 const CLIP_LABEL_MIN_CHARS = 3 // a clip label cut shorter than this (plus its ellipsis) isn't shown at all
-// Off a timeline clip, the code scrolls back once the pointer has rested this long, or after the longer wait at most
 const GLIDE_STIFFNESS = 180, GLIDE_DAMPING = 1 // the playhead's glide to a picked time (glideTo): critically damped, no overshoot
 const PREVIEW_REST_MS = 180 // a menu choice runs as a preview once pointed at this long (passing over runs nothing)
 const PEEK_REST_MS = 50 // a peek waits for the pointer to rest this long, so passing over things moves nothing
+// Off a timeline clip, the code scrolls back once the pointer has rested this long, or after the longer wait at most
 const UNPEEK_REST_MS = 70, UNPEEK_MAX_MS = 300
 const BLANK = `from manim import *
 
@@ -758,12 +759,12 @@ const MUSINGS = [
   "Zeroing Crime Network…",
 ]
 
-// Motion skipped: asked for by the system, or under the loading shroud (nothing there's seen moving)
 // A button application.js already sounds (its press and release): the action it starts adds none of its own
 function pressable(e) {
   return !!e?.currentTarget?.closest?.(".btn, .btn-sm, .btn-md, .btn-xs, .pill, .resume__open")
 }
 
+// Motion skipped: asked for by the system, or under the loading shroud (nothing there's seen moving)
 function still() {
   return matchMedia("(prefers-reduced-motion: reduce)").matches || !!document.querySelector(".app--loading")
 }
@@ -906,7 +907,7 @@ export default class extends Controller {
     // The look the video renders in (Style tab): its styles by id, and which one this scene uses. The bake applies it.
     this.styleById = new Map((this.stylesValue || []).map(s => [s.id, s]))
     this.styleId = this.sceneValue.style_id ?? null
-    if (this.currentStyle()) loadStyleFont(this.currentStyle()).then(() => { this.dirty = true }, () => {})
+    this.readyStyleFont()
     this.minShipSeconds = this.sceneValue.min_ship_seconds ?? 3 * 3600
     // The open video's time, as each heartbeat counts it (heartbeat_controller)
     this.onTick = ({ detail }) => {
@@ -1115,9 +1116,10 @@ export default class extends Controller {
 
   // Named one-shot timers in one map, so disconnect() clears every one by draining it (clearTimers) instead of a
   // hand-kept cascade a newly-added timer can be forgotten from — which is how a timer ends up firing on detached DOM
-  // or a terminated worker. after(key, ms, fn) replaces any pending timer under that key; clearTimer cancels one. The
-  // hot typing-debounce, the sentinel codeAwayTimer and the two intervals (auraTimer, musing) stay explicit for now;
-  // these are the one-shots whose whole life is to fire once or be cleared.
+  // or a terminated worker. after(key, ms, fn) replaces any pending timer under that key; clearTimer cancels one.
+  // These are the one-shots whose whole life is to fire once or be cleared. The rest are still fields of their own,
+  // each cleared by hand in disconnect(): the typing and style debounces, saveTimer (save() clears it), stuckTimer,
+  // unpeekTimer, exportedTimer, the sentinel codeAwayTimer, and the two intervals (auraTimer, musing).
   after(key, ms, fn) {
     this._timers ||= new Map()
     clearTimeout(this._timers.get(key))
@@ -1155,6 +1157,8 @@ export default class extends Controller {
     if (window.tlRecord?.rec === this.rec) delete window.tlRecord
     cancelAnimationFrame(this.raf)
     clearTimeout(this.debounce) // the typing-bake debounce stays explicit (hot path, many clear sites)
+    clearTimeout(this.styleDebounce); clearTimeout(this.stuckTimer); clearTimeout(this.exportedTimer)
+    this.stopUnpeek()
     this.resizeObserver.disconnect()
     this.zoomObserver?.disconnect()
     this.groupRowsObserver?.disconnect()
@@ -9108,7 +9112,6 @@ export default class extends Controller {
     })
   }
 
-  // A preview run (a menu choice pointed at) shows like any other, but isn't the scene's: nothing hears it rendered
   // The style this scene renders in (Style tab), or null for manim's plain defaults.
   currentStyle() { return this.styleById?.get(this.styleId) || null }
 
@@ -9126,10 +9129,24 @@ export default class extends Controller {
     if ((style?.id ?? null) !== this.styleId) return // an edit to a style this video isn't using: nothing to redo
     clearTimeout(this.styleDebounce)
     this.styleDebounce = setTimeout(() => {
-      loadStyleFont(this.currentStyle()).then(() => { if (this.editor) this.requestRun(this.editor.code) }, () => {})
+      this.readyStyleFont().then(() => { if (this.editor) this.requestRun(this.editor.code) })
     }, 350)
   }
 
+  // The scene's style's font, loaded: drawn again with it, any widths measured in the font standing in for it forgotten.
+  async readyStyleFont() {
+    const style = this.currentStyle()
+    if (!style) return
+    const redraw = () => {
+      this.renderer.widthCache.clear()
+      this.thumbRenderer.widthCache.clear()
+      this.dirty = true
+    }
+    await loadStyleFont(style, { onLate: redraw })
+    redraw()
+  }
+
+  // preview: a menu choice pointed at. It shows like any other run, but isn't the scene's: nothing hears it rendered
   requestRun(code, preview = false) {
     if (this.rec?.on) this.rec.note("requestRun", { preview, busy: !!this.busy, ready: !!this.ready, seek: this.runSeek != null, chars: code?.length ?? null, same: code === this.store?.code })
     this.pendingCode = code
@@ -9554,7 +9571,8 @@ export default class extends Controller {
     this.thumbRenderer.resize(Math.floor(width), Math.floor((width * 9) / 16))
     const f = Math.min(this.store.length - 1, Math.max(0, this.homeFrame ?? 0))
     const frame = this.store.frames[f]
-    if (frame) this.thumbRenderer.draw(frame, this.store.strings, this.store.background, { hoverLine: null, cursorLine: null })
+    this.thumbRenderer.setBodyFont(this.store.font ?? "") // the style's, as on the stage
+    if (frame) this.thumbRenderer.draw(frame, this.store.strings, this.store.background, { hoverLine: null })
   }
 
   // Dragging the scrubber seeks the preview; letting go, it keeps playing from there (homeClock re-anchors in stepHome).
@@ -9687,14 +9705,28 @@ export default class extends Controller {
       const canvas = document.createElement("canvas")
       const r = new Renderer(canvas)
       r.resizePixels(320, 180)
+      r.setBodyFont(store.font ?? "")
       r.draw(store.frames[store.length - 1], store.strings ?? [], store.background ?? "#000", {})
       localStorage.setItem(THUMB_KEY + id, canvas.toDataURL("image/jpeg", 0.7))
     } catch {} // storage full or the frame unreadable: the card keeps its plain picture
   }
 
+  // Before another scene takes this one's place: what's unsaved is saved. If it can't be (offline, or changed in
+  // another tab), you're asked, as signing out does, since switching drops it. Whether to go ahead.
+  async mayLeaveScene() {
+    await this.save()
+    if (!this.unsaved) return true
+    if (!confirm("Your latest changes to this scene couldn’t be saved. Leave it anyway, and lose them?")) return false
+    this.unsaved = this.saveFailed = false
+    this.retryIn = 0
+    clearTimeout(this.saveTimer)
+    this.clearTimer("retry") // (else it'd save the scene that comes next, as if you'd edited it)
+    return true
+  }
+
   // A blank scene, named apart from your others (Scene2, Scene3, …: its class is its name)
   async newScene(e) {
-    await this.save()
+    if (!await this.mayLeaveScene()) return
     const taken = new Set([...(this.scenes ?? []).map(s => s.name), this.sceneName].filter(Boolean))
     let k = Math.max(2, (this.scenes?.length ?? 0) + 1)
     while (taken.has(`Scene${k}`)) k++
@@ -9713,9 +9745,10 @@ export default class extends Controller {
     // (the one you're leaving stops now: not playing on under the shroud while it saves and the next one comes)
     if (this.playing) this.setPlaying(false)
     await this.save()
-    const response = await fetch(`${this.scenesUrlValue}/${id}`, { headers: { Accept: "application/json" } })
-    if (!response.ok) { sound("soft", s => s.chime([3, 1], .12)); return this.setSaved("couldn’t open that scene", "red") }
-    const scene = await response.json()
+    const scene = await fetch(`${this.scenesUrlValue}/${id}`, { headers: { Accept: "application/json" } })
+      .then(response => (response.ok ? response.json() : null)).catch(() => null)
+    if (!scene) { sound("soft", s => s.chime([3, 1], .12)); return this.setSaved("couldn’t open that scene", "red") }
+    if (!await this.mayLeaveScene()) return // (after it's here: nothing's lost for a scene that didn't come)
     if (!pressable({ currentTarget })) sound("soft", s => s.wake()) // another scene: a low bell under a breath of air (a button sounds itself)
     this.shroudByUser = true
     this.shroud()
@@ -9734,15 +9767,15 @@ export default class extends Controller {
     this.scene = { id: scene.id ?? null, status: scene.status ?? "making", seconds: scene.seconds ?? 0, base: scene.edited_at ?? null, example: !!scene.example }
     // Each scene keeps its own style; the bake that follows (replaceCode) renders it.
     this.styleId = scene.style_id ?? null
-    if (this.currentStyle()) loadStyleFont(this.currentStyle())
+    this.readyStyleFont()
     this.conflict = null
     this.cursorMoved = false
     this.showSceneInUrl()
     this.renderOthers()
     this.setSaved("saved", "green")
     this.showShip()
-    // So whatever shows this video's time (heartbeat_controller) or style (style_controller) catches up now
-    this.dispatch("switched", { detail: { id: this.scene.id, styleId: this.styleId, code: scene.code ?? null } })
+    // So whatever goes by the open scene catches up now: its time (heartbeat_controller), its look (style_controller)
+    this.dispatch("switched", { detail: { id: this.scene.id, styleId: this.styleId } })
   }
 
   // ---------------------------------------------------------------------------
@@ -9779,7 +9812,7 @@ export default class extends Controller {
     const button = this.exportButtonTarget, go = this.exportGoTarget
     clearTimeout(this.exportedTimer)
     const say = text => { this.exportProgressTarget.textContent = text; button.textContent = text }
-    const code = this.editor.code
+    const code = this.editor.code, look = this.currentStyleJson()
     const scene = this.scene
     const name = this.videoName() // now: another scene opened while it renders doesn't rename this one's file
     button.disabled = go.disabled = true
@@ -9790,8 +9823,8 @@ export default class extends Controller {
         code, workerUrl: this.workerValue, manimUrl: this.manimValue, texUrl: this.texValue,
         fps: Number(this.fpsTarget.value), height: Number(this.resolutionTarget.value), style: this.currentStyle(), onProgress: say,
       })
-      // Kept for shipping: what was exported, from which code
-      this.exported = { blob, seconds, code, sceneId: scene.id }
+      // Kept for shipping: what was exported, from which code and in which style
+      this.exported = { blob, seconds, code, look, sceneId: scene.id }
       this.dispatch("exported", { detail: this.exported })
       const link = document.createElement("a")
       link.href = URL.createObjectURL(blob)
@@ -9877,8 +9910,11 @@ export default class extends Controller {
     const progress = text => { this.shipProgressTarget.textContent = text }
     try {
       await this.save()
-      const code = this.editor.code
-      let video = this.exported?.code === code && this.exported.sceneId === scene.id ? this.exported.blob : null
+      // Shipping locks the scene, so the code it keeps has to be the code in the video
+      if (this.unsaved) throw new Error("Your latest changes aren’t saved yet, so it can’t ship. Try again once they are.")
+      const code = this.editor.code, look = this.currentStyleJson(), made = this.exported
+      const base = scene.base, styleId = this.styleId // the server ships it only if it's still this version (Scene#ship!)
+      let video = made?.code === code && made.look === look && made.sceneId === scene.id ? made.blob : null
       if (!video) {
         const { exportVideo } = await import("editor/exporter")
         ;({ blob: video } = await exportVideo({ code, workerUrl: this.workerValue, manimUrl: this.manimValue, texUrl: this.texValue, fps: Number(this.fpsTarget.value), style: this.currentStyle(), onProgress: progress }))
@@ -9887,6 +9923,8 @@ export default class extends Controller {
       const form = new FormData()
       form.append("video", video, `${this.videoName()}.mp4`)
       form.append("note", note)
+      form.append("base", base ?? "")
+      form.append("style_id", styleId ?? "")
       const response = await fetch(`${this.scenesUrlValue}/${scene.id}/ship`, {
         method: "POST", body: form,
         headers: { Accept: "application/json", "X-CSRF-Token": document.querySelector("meta[name=csrf-token]")?.content },
@@ -9939,6 +9977,7 @@ export default class extends Controller {
     const scene = this.scene
     const edit = { code: this.editor.code, cursor_line: this.cursorLine }
     this.unsaved = this.cursorMoved = false
+    const turn = this.saveTurn = (this.saveTurn || 0) + 1
     this.saving = this.saving.then(async () => {
       // The base as it is once the save before this one is in (that one moved it on), not when this was asked for
       const body = JSON.stringify({ scene: edit, base: scene.base })
@@ -9957,7 +9996,7 @@ export default class extends Controller {
       if (!scene.id) {
         scene.id = saved.id
         forget(OLD_KEYS)
-        if (scene === this.scene) { this.dispatch("switched", { detail: { id: scene.id, styleId: this.styleId, code: this.editor?.code ?? null } }); this.showShip() }
+        if (scene === this.scene) { this.dispatch("switched", { detail: { id: scene.id, made: true } }); this.showShip() }
       }
       this.scenes = [saved, ...this.scenes.filter(s => s.id !== saved.id)]
       if (scene === this.scene) {
@@ -9971,6 +10010,7 @@ export default class extends Controller {
       // Tried again by itself, waiting longer each time (5 s, 10 s, … a minute), and at once on any edit or when the
       // browser says it's back online: not only on the next edit, which may never come
       if (scene !== this.scene) return
+      if (turn !== this.saveTurn) return // a later save is queued behind this one, with all of it: that one's result counts
       this.unsaved = true
       if (!this.saveFailed && !keepalive) sound("soft", s => s.chime([3, 1], .12)) // (once, as it starts failing: not each retry)
       this.saveFailed = true
@@ -10065,11 +10105,6 @@ export default class extends Controller {
   // ---------------------------------------------------------------------------
   // Actions
   // ---------------------------------------------------------------------------
-
-  seek({ params: { seconds } }) {
-    this.setPlaying(false)
-    this.setFrame(Math.round(seconds * (this.store?.fps ?? 30)))
-  }
 
   pickScene() {
     this.sceneName = this.sceneTarget.value
@@ -10592,7 +10627,6 @@ function textWidth(text, font) {
   return textWidths.get(key)
 }
 
-// Everything the timeline draws from a bake, to tell whether a new bake would draw it any differently
 // Whether a point is on an element's text itself, not the empty room beside or after its lines
 function overText(el, x, y) {
   const range = document.createRange()
@@ -10693,6 +10727,7 @@ function isIdentifier(text) {
   return /^[A-Za-z_][A-Za-z0-9_]*$/.test(text) && !PY_KEYWORDS.has(text)
 }
 
+// Everything the timeline draws from a bake, to tell whether a new bake would draw it any differently
 function timelineSig(store) {
   return JSON.stringify([store.fps, store.length, store.sections, store.adds, store.names, store.values])
 }

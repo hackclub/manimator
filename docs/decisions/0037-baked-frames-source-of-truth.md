@@ -35,4 +35,4 @@ write path; the timeline is a read/trigger view over bakes ([ADR-0040](0040-dire
 ## Evidence
 
 - `app/javascript/editor/frames.js` (FrameStore: frames, sections, adds, names, values)
-- `app/javascript/controllers/editor_controller.js` (`buildTimeline`; `timelineDirty`)
+- `app/javascript/controllers/editor_controller.js` (`renderTimeline`; `timelineDirty`)

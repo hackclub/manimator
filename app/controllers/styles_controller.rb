@@ -4,10 +4,6 @@
 class StylesController < ApplicationController
   before_action :require_sign_in
 
-  def index
-    render json: current_user.styles.ordered.map(&:as_json)
-  end
-
   def create
     style = current_user.styles.new(style_params)
     style.save ? render(json: style, status: :created) : render(json: style.errors, status: :unprocessable_content)
@@ -23,7 +19,7 @@ class StylesController < ApplicationController
   def destroy
     style = current_user.styles.find(params[:id])
     return render(json: { error: "A built-in style can't be deleted." }, status: :forbidden) if style.built_in?
-    # Scenes that wore it fall back to the plain default (belongs_to :style, dependent: :nullify).
+    # Scenes that wore it fall back to the plain default (Style has_many :scenes, dependent: :nullify).
     style.destroy
     head :no_content
   end

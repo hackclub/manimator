@@ -19,7 +19,7 @@ it rendered at **`/kb`** (dev-only viewer) or read the markdown directly:
   `0001`; index + status at `docs/decisions/README.md`.
 - **`docs/ui/`** — per-surface UI guides with real screenshots; **`docs/ui/components/`**
   documents the shared UI primitives.
-- **`docs/refactoring-notes.md`** — known duplication and **two latent production bugs**.
+- **`docs/refactoring-notes.md`** — known duplication and architecture findings.
 
 ## The rule that keeps this repo from rotting (non-negotiable)
 
@@ -45,7 +45,7 @@ The `/kb` viewer is commentable (dev only): selecting text leaves a note in
 
 ## Running it
 
-- **Ruby 3.4.3** (`.ruby-version`). Make sure your Ruby manager's shims are on `PATH`
+- **Ruby 3.4.13** (`.ruby-version`). Make sure your Ruby manager's shims are on `PATH`
   before `bin/rails` / `bundle` (a stale system Ruby will fail to boot).
 - **Dev server:** `bin/rails server`. The KB is at `/kb`; the editor at `/editor` — sign
   in first with `GET /dev/sign_in` (dev only).

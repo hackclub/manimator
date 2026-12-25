@@ -15,7 +15,7 @@ export default class extends Controller {
   }
 
   down(event) {
-    event.currentTarget.setPointerCapture(event.pointerId)
+    try { event.currentTarget.setPointerCapture(event.pointerId) } catch {} // (throws for a pointer that's gone)
     this.drag = { x: event.clientX, r: this.r }
   }
 

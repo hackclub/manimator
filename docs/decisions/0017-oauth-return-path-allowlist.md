@@ -23,8 +23,8 @@ otherwise falling back to `editor_path`/`root_path`.
 
 ## Consequences
 
-Only on-site returns are honored; external return URLs are silently dropped to a
-default.
+Only on-site returns are honored: an absolute URL is cut down to its path on this site, so
+its host is never followed, and one with no usable path silently drops to a default.
 
 ## Evidence
 

@@ -24,7 +24,7 @@ class Proof
   # Yours: the question of the pledge you signed last. Nil if you made your own idea (it has no question) or haven't
   # pledged.
   def self.for(user)
-    find(user.pledges.order(:signed_at).last&.question)
+    find(user.latest_pledge&.question)
   end
 
   def self.questions = load("demo_questions.yml") || []

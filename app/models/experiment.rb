@@ -1,4 +1,4 @@
-# Deterministic, namespaced bucketing for holdouts and A/B arms (ADR-0057, ADR-0062). The one
+# Deterministic, namespaced bucketing for holdouts and A/B arms (ADR-0057, ADR-0071). The one
 # place that knows how a person is sorted into an experiment, so the rule can't drift between
 # copies the way it had — four hand-written SHA256-modulo sites, one of them a per-call rand.
 #
@@ -11,7 +11,7 @@
 #
 # NEVER use rand for a holdout — a per-call coin flip can't be reproduced or audited. And never
 # change a name, a share, or the hashing of a LIVE experiment: it reshuffles everyone and
-# invalidates that arm's history (design principle 4). New experiments pick a fresh name.
+# invalidates that arm's history ("Measure causally", docs/engineering-principles.md). New experiments pick a fresh name.
 module Experiment
   module_function
 

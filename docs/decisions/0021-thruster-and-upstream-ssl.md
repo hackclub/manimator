@@ -32,10 +32,10 @@ only via the bin wrapper).
 
 Thruster is the single-node asset edge — no separate nginx/CDN tier, but also no
 multi-region edge caching. `force_ssl` + `assume_ssl` means the app must sit behind HTTPS
-termination or it will redirect-loop. Partly compensates for the buildless many-small-files
-cost.
+termination: over plain HTTP it won't redirect, and its `Secure` cookies won't stick. Partly
+compensates for the buildless many-small-files cost.
 
 ## Evidence
 
 - `Gemfile` (`gem "thruster", require: false`); `Dockerfile` (`CMD ["./bin/thrust", "./bin/rails", "server"]`, `EXPOSE 80`)
-- `config/environments/production.rb` (`assume_ssl`, `force_ssl`, far-future asset expiry); `config/deploy.yml` SSL notes
+- `config/environments/production.rb` (`assume_ssl`, `force_ssl`, far-future asset expiry); Orchard's ingress terminates TLS ([ADR-0075](0075-deploy-on-orchard.md))

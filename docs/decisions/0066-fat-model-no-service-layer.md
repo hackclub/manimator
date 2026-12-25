@@ -1,6 +1,6 @@
 # ADR-0066: Fat-model / PORO structure with no service layer and empty concern dirs
 
-- **Status:** accepted
+- **Status:** accepted; "concerns are not used" superseded by [ADR-0072](0072-owned-concern.md)
 - **Date:** 2026-12-21
 - **Deciders:** manimator maintainers
 

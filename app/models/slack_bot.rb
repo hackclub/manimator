@@ -1,13 +1,22 @@
 require "net/http"
 
-# π's bot, for messages we keep track of (like Nudge): a DM's Slack message (channel and ts), or nil if it didn't
-# go. Posting to someone's Slack ID DMs them, without the bot needing im:write. With no token (config/initializers/
-# slack.rb) nothing is sent. (hackclub/wrong-tool's SlackBot, over Net::HTTP rather than a Slack gem.)
+# π's bot, for messages we keep track of (like Nudge): a DM's Slack message (channel and ts), nil if this person can't
+# be DMed, or Failed raised if it didn't go for any other reason. Posting to someone's Slack ID DMs them, without the
+# bot needing im:write. With no token (config/initializers/slack.rb) nothing is sent. (hackclub/wrong-tool's SlackBot,
+# over Net::HTTP rather than a Slack gem.)
 module SlackBot
   Message = Data.define(:channel, :ts)
 
-  # Slack wants us to slow down. Raised rather than swallowed, so a job tries again later.
-  class RateLimited < StandardError; end
+  # It didn't go, and not because of who it's to: Slack's having trouble or can't be reached, or our token or message is wrong. Raised
+  # rather than swallowed, so it's reported, a job can try again, and nobody's messages are stopped for it.
+  class Failed < StandardError; end
+  # Slack wants us to slow down.
+  class RateLimited < Failed; end
+
+  # The errors that are about the person: there's no DMing them, now or later. (channel_not_found is also what Slack
+  # answers when the bot isn't allowed to open a DM with them.)
+  # https://docs.slack.dev/reference/methods/chat.postMessage, and conversations.open for the user_ ones.
+  UNREACHABLE = %w[channel_not_found user_not_found user_disabled user_not_visible].freeze
 
   POST_MESSAGE = URI("https://slack.com/api/chat.postMessage")
 
@@ -23,10 +32,12 @@ module SlackBot
     if response["error"] == "invalid_blocks" && blocks.any? { |block| block[:type] == "image" }
       response = post(channel: slack_id, text:, blocks: blocks.reject { |block| block[:type] == "image" }, unfurl_links: false)
     end
-    raise RateLimited if response["error"] == "ratelimited"
     return Message.new(channel: response["channel"], ts: response["ts"]) if response["ok"]
 
-    Rails.logger.warn("Slack DM to #{slack_id} failed: #{response["error"]}")
+    error = response["error"].to_s
+    raise RateLimited, error if %w[ratelimited rate_limited].include?(error)
+    raise Failed, error unless UNREACHABLE.include?(error)
+    Rails.logger.warn("Slack DM to #{slack_id} failed: #{error}")
     nil
   end
 
@@ -47,5 +58,7 @@ module SlackBot
     JSON.parse(response.body)
   rescue JSON::ParserError
     { "ok" => false, "error" => "http_#{response.code}" }
+  rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError => error
+    raise Failed, error.class.name
   end
 end

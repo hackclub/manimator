@@ -86,9 +86,9 @@ export function historyStep(back) {
   return historyAt
 }
 
-// A value scrubbed a step (a number, an angle, a run_time, in the bars or in the code): one shared detent, the faintest
-// pluck, its note walking with the value (step `n`, whole steps from anywhere) so dragging it plays a little scale.
-// Fast drags and held keys come no faster than one every 55 ms.
+// A value stepped by a key or a click (a number, an angle, a run_time, in the bars or in the code): one shared detent,
+// the faintest pluck, its note walking with the value (step `n`, whole steps from anywhere). Held keys come no faster
+// than one every 55 ms. A drag says nothing on the way: it's picked up and let go (grab, release).
 export function detent(n) {
   play("whisper", s => s.tick(((Math.round(n) % 7) + 7) % 7), { key: "scrub", gap: 55 })
 }

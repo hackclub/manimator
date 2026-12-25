@@ -12,13 +12,15 @@ class OnboardingVisit::LoopsSync
 
   def run
     return unless Rails.configuration.x.loops_sync_configured
+    read_at = Time.current
     visits = OnboardingVisit.loops_unsynced.order(:updated_at).limit(BATCH).to_a
     return if visits.empty?
 
     # One row per email; the visit that's being followed up wins, so its fields go out.
     rows = visits.sort_by { |visit| visit.followup_arm == "sent" ? 0 : 1 }.uniq(&:email).map { |visit| table.new(fields(visit)) }
     table.batch_upsert(rows, "email")
-    OnboardingVisit.where(id: visits.map(&:id)).update_all(loops_synced_at: Time.current)
+    # As of when they were read: one changed while Airtable was answering is newer than this, and goes out next time
+    OnboardingVisit.where(id: visits.map(&:id)).update_all(loops_synced_at: read_at)
   end
 
   def fields(visit)
@@ -26,7 +28,7 @@ class OnboardingVisit::LoopsSync
       "email" => visit.email,
       "first_name" => visit.first_name,
       "Loops - manimatorOnboardingStep" => visit.last_step,
-      "Loops - manimatorPledged" => visit.pledged_at.present?,
+      "Loops - manimatorPledged" => visit.email_pledged?,
       "Loops - manimatorRef" => visit.utm["ref"] || visit.utm["utm_source"]
     }.compact
     return fields unless visit.followup_arm == "sent"

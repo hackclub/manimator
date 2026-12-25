@@ -32,9 +32,10 @@ are directly comparable. Test-kind nudges are never held out.
 A stable, reproducible control group measurable without extra state; lift can be estimated per
 nudge kind ([ADR-0059](0059-nudge-stats-causal-lift.md)). Costs ~10% of potential nudge value
 permanently. **Changing `HOLDOUT_SHARE` or the hash seed string silently reshuffles the control
-group**, invalidating longitudinal comparisons. This SHA256-mod-bucket idiom also appears in
-onboarding ([ADR-0062](0062-hash-bucketed-ab-arms.md)) — a shared-helper candidate.
+group**, invalidating longitudinal comparisons. The SHA256-mod-bucket hashing is
+shared with onboarding through `Experiment` ([ADR-0071](0071-experiment-one-bucketing-helper.md)).
 
 ## Evidence
 
 - `app/models/nudge.rb` (`HOLDOUT_SHARE`; `self.holdout?`; `deliver!` returns before `SlackBot.dm` when holdout; `issued` scope; header comment "the words they'd have got, but nothing is sent")
+- `app/models/experiment.rb` (`Experiment.holdout?`, the hashing behind `Nudge.holdout?`)

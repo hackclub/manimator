@@ -1,9 +1,9 @@
-<!-- sources: app/javascript/controllers/style_controller.js, app/javascript/editor/style_fonts.js -->
+<!-- sources: app/javascript/controllers/style_controller.js, app/javascript/editor/style_fonts.js, app/javascript/editor/python_worker_host.js, app/javascript/editor/reel.js, app/javascript/editor/segswitch.js, app/views/editors/_style.html.erb, app/controllers/styles_controller.rb, app/models/style.rb -->
 # The Style tab
 
 The Style tab is where a scene gets its *look* — a font plus a named-colour palette, together a **Style**. It is one of the editor's rail views (`/editor?view=style`), rendered by `_style.html.erb` and driven by `style_controller.js`. It runs its *own* second Pyodide worker so it can bake a live, scrubbable preview of the chosen look without stalling the main editor.
 
-The design goal is immediacy: you click a style and your video *is* that style — on this tab's preview, on the main stage, and in the exported MP4. There is no "apply" button. See [ADR-0045](/kb/decisions/0045-style-tab-two-pane-auto-apply) for the decision, and [the code view](../code/README.md) and [the home/stage view](../home/README.md) for the surfaces that follow the choice live.
+The design goal is immediacy: you click a style and your video *is* that style — on this tab's preview, on the main stage, and in the exported MP4. There is no "apply" button. See [ADR-0045](/kb/decisions/0045-style-tab-two-pane-auto-apply) for the decision, and [the code view](../code-and-docs/README.md) and [the editor overview](../README.md) for the surfaces that follow the choice live.
 
 ![The Style tab: the selector grid on the left, the live preview that resizes to fit on the right.](images/overview.png)
 
@@ -27,7 +27,7 @@ Built-in styles are **read-only templates**. You cannot overwrite or delete them
 
 ## Auto-apply: clicking a style uses it
 
-`pick()` calls `applyStyle()`, which: sets `appliedId`, re-rings the cards, **persists the choice on the scene** (`persistSceneStyle()` PATCHes `scene.style_id`), and dispatches a `style:changed` event that the main stage and exporter listen for — so the editor and export follow the look at once (WYSIWYG, [ADR-0036](/kb/decisions/0036-style-via-engine-globals)). There is deliberately no separate commit step; the earlier modal-with-apply design was rejected as friction.
+`pick()` calls `applyStyle()`, which: sets `appliedId`, re-rings the cards, **persists the choice on the open scene** (`persistSceneStyle()` PATCHes `scene.style_id`; on a scene not saved yet, the pick is kept and sent once its first edit makes it), and dispatches a `style:changed` event that the main stage and exporter listen for — so the editor and export follow the look at once (WYSIWYG, [ADR-0036](/kb/decisions/0036-style-via-engine-globals)). The tab follows the editor when you open another scene without a reload (`editor:switched` → `sceneSwitched()`), so the ring and the next pick are that scene's. The write is outside the editor's save guard, on purpose ([ADR-0074](/kb/decisions/0074-scene-style-outside-the-concurrency-guard)). There is deliberately no separate commit step; the earlier modal-with-apply design was rejected as friction.
 
 Switching styles animates. `applyStyle()` runs `slideStyle()`, a vertical filmstrip (`slideSwap` from `editor/reel`) that carries the outgoing look up or down out of frame as the new one rides in — "up" for a style later in the list, "down" for an earlier one, so the motion tracks scrolling through the catalogue. Reduced-motion users get an instant swap.
 
@@ -37,13 +37,14 @@ The tab never recolours frames in JS. A Style travels to the worker as a **JSON 
 
 ## The preview: its own worker, coalesced bakes, an LRU cache
 
-The preview runs a **second Pyodide worker**, booted **lazily** the first time the tab opens (`ensureStarted()`) — not at page load, and not shared with the editor's worker, so previewing never stalls the main editor. Like every worker here it is spawned through a blob wrapper with absolute asset URLs, required under the editor's cross-origin isolation.
+The preview runs a **second Pyodide worker**, booted **lazily** the first time the tab opens (`ensureStarted()`) — not at page load, and not shared with the editor's worker, so previewing never stalls the main editor. Like every worker here it is spawned by `spawnPythonWorker` (`editor/python_worker_host.js`), through a blob wrapper with absolute asset URLs, required under the editor's cross-origin isolation.
 
-Two sources share the preview: **your scene** (`mine`) and a built-in **feature demo**. Each has its own canvas in a horizontal reel (`.style__reel`); a `segswitch` (`buildSourceSwitch()`) flips between them and slides the reel in the switch's own direction. The selected source auto-plays and loops (`syncPlay()`, `wantPlay`); the pause button and scrubbing (`scrub()` on `.style__timeline`) take manual control and hold on a frame.
+Two sources share the preview: **your scene** (`mine`), as its code is now (`editor:changed` → `codeChanged()`, baked when the tab is next in view), and a built-in **feature demo**. Each has its own canvas in a horizontal reel (`.style__reel`); a `segswitch` (`buildSourceSwitch()`) flips between them and slides the reel in the switch's own direction. The selected source auto-plays and loops (`syncPlay()`, `wantPlay`); the pause button and scrubbing (`scrub()` on `.style__timeline`) take manual control and hold on a frame.
 
 Baking is expensive, so it is **coalesced and cached** ([ADR-0046](/kb/decisions/0046-style-preview-lru-cache)):
-- **One bake in flight.** `pump()` bakes one stale channel at a time — the active source first — and never queues a backlog behind the single-threaded worker. `bake()` debounces requests.
-- **Bounded per-source LRU cache.** `this.cache = { mine, demo }` keeps up to `STYLE_CACHE_MAX = 12` rendered styles each, as insertion-ordered Maps; `serveFromCache()` promotes a hit to most-recent and `cacheStore()` evicts the oldest past the cap. Flipping back to a style you have already seen is **instant** and plays immediately — no re-bake. Only committed styles are cached; a live colour edit churns a new key per keystroke and is deliberately not stored.
+- **One bake in flight.** `pump()` bakes one stale channel at a time — the active source first — and never queues a backlog behind the single-threaded worker. `bake()` debounces requests. Nothing bakes while another tab is in view.
+- **Python not loading isn't final.** A worker that failed to load answers nothing afterwards, so the tab shows the error, drops that worker, and starts another for the next bake (another style, or coming back to the tab).
+- **Bounded per-source LRU cache.** `this.cache = { mine, demo }` keeps up to `STYLE_CACHE_MAX = 12` rendered styles each, as insertion-ordered Maps; `serveFromCache()` promotes a hit to most-recent and `cacheStore()` evicts the oldest past the cap. The key is the look *and* the source's code (`keyFor()`), so an edit never shows old frames. Flipping back to a style you have already seen is **instant** and plays immediately — no re-bake. Only committed styles are cached; a live colour edit churns a new key per keystroke and is deliberately not stored.
 
 While a source has no fresh frame for the current style, the preview shows a **stand-in** rather than a black screen: the previewed style's `Aa` and four bouncing accent dots (`.style__placeholder`, painted by `paintPlaceholder()`), which cross-fades to the real render once the bake `land()`s. During a style-change slide the slide *owns* the reveal, so the strip settles onto the matching stand-in and then cross-fades, never popping to a finished frame mid-transition.
 
@@ -63,4 +64,4 @@ Editing behaves differently for the two kinds of style:
 
 ## Where the state lives
 
-Styles are per-user rows, scoped like scenes (`StylesController` is all JSON, behind `require_sign_in`). Everyone is seeded their own editable copy of `Style::BUILT_INS` once (`seed_for!`); deleting a style you made nulls it out on any scene that wore it (`dependent: :nullify`), which falls the scene back to Manim's plain default. The scene's current choice is the single source of truth — `scene.style_id` — and the tab is just a live editor over it.
+Styles are per-user rows, scoped like scenes (`StylesController` is all JSON, behind `require_sign_in`). Everyone is seeded their own copy of `Style::BUILT_INS` once (`seed_for!`); deleting a style you made nulls it out on any scene that wore it (`dependent: :nullify`), which falls the scene back to Manim's plain default. The scene you have open switches to one of the remaining styles instead. The scene's current choice is the single source of truth — `scene.style_id` — and the tab is just a live editor over it.

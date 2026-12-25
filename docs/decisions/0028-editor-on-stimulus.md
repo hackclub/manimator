@@ -33,12 +33,13 @@ DOM updates are hand-written imperative code (an `el()` helper). This god-object
 refactoring target — see the engineering-principles note and the refactoring report.
 
 **Testing note:** the app has Minitest integration/model/job tests with OmniAuth test-mode and
-inline record creation (no fixtures), but **zero system/browser tests** — the riskiest surface
-(this controller, pointer capture, the worker) is verified by hand, in tension with the
-hard-won lesson that those bugs "only surface under a real hand."
+inline record creation (no fixtures), and Node tests (`test/js`) over the pure `editor/` modules,
+but **zero system/browser tests** — the riskiest surface (this controller, pointer capture, the
+real worker) is verified by hand, in tension with the hard-won lesson that those bugs "only
+surface under a real hand."
 
 ## Evidence
 
 - `config/importmap.rb` (`pin_all_from app/javascript/editor`, CM pins `preload: "editor"`)
-- `app/javascript/controllers/editor_controller.js` (single Controller, ~8,386 lines, `el()` helper); `app/views/editors/show.html.erb` (`data-controller`, `data-action` wiring)
-- `test/` (integration/models/jobs; no `test/system`; `test_helper.rb` OmniAuth test-mode); `config/ci.rb` (no test step)
+- `app/javascript/controllers/editor_controller.js` (single Controller, ~8,400 lines); `app/javascript/editor/el.js` (`el()` helper), `playback.js`, `scrub.js`, `menu_dock.js` and `python_worker_host.js` (carved out of it since); `app/views/editors/show.html.erb` (`data-controller`, `data-action` wiring)
+- `test/` (integration/models/jobs; no `test/system`; `test_helper.rb` OmniAuth test-mode); `test/js/README.md`; `config/ci.rb` (runs both suites)

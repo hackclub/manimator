@@ -68,7 +68,6 @@ module OnboardingHelper
 
   def onboarding_world = { prints: HACK_CLUB_PRINTS, stickers: HACK_CLUB_STICKERS, prizes: TREASURE_COVE }
 
-  def onboarding_classes = Idea::CLASSES
   def onboarding_prizes = PRIZES
   def onboarding_days = Pledge::DAYS
   def onboarding_sessions = Pledge::SESSIONS

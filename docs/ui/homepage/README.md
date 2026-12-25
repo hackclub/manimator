@@ -1,4 +1,4 @@
-<!-- sources: app/views/pages/home.html.erb, app/javascript/controllers/particles_controller.js, app/javascript/controllers/pi_controller.js, app/assets/stylesheets/landing.css -->
+<!-- sources: app/views/pages/home.html.erb, app/javascript/controllers/particles_controller.js, app/javascript/controllers/pi_controller.js, app/javascript/controllers/sound_controller.js, app/helpers/pages_helper.rb, app/helpers/onboarding_helper.rb, app/assets/stylesheets/landing.css, app/assets/stylesheets/application.css -->
 # The homepage
 
 The public landing page at `/` (`PagesController#home`, `app/views/pages/home.html.erb`). It is the first thing a 13–18-year-old sees, before they sign up and before the narrative [onboarding story](../onboarding/README.md). Its whole job is to make one promise land — *make a 3Blue1Brown-style math video out of a few lines of code, and we mail you a prize for free* — and to make that promise feel playful enough to try. Every heading, prize, mascot and section is quietly a toy: the page teaches "this is a hands-on, musical, friendly place" by letting you touch it.
@@ -25,8 +25,8 @@ The hero's signature effect lives in `particles_controller.js`. About 2,400 shor
 
 It is built to be poked:
 
-- **Hover** stirs the field; before the first click the nearest letter stretches toward the pointer like a pulled string (`reach`, `setLean`), and letting go `snap`s it back with a note.
-- **Click** scatters every stroke outward (`scatter` → `burst`). That first click is also what unlocks audio in the browser.
+- **Hover** stirs the field; before the first click the nearest letter stretches toward the pointer like a pulled string (`reach`, `setLean`), and clicking `snap`s it back with a note.
+- **Click** anywhere else scatters every stroke outward (`scatter` → `burst`). The first click is also what unlocks audio in the browser.
 - After that first click the title becomes a harp: the pointer crossing each letter rings it in its own manim colour and plays its note (`strum`, `RING_COLORS`).
 - **Press and hold** charges — strokes spiral in under the pointer while a tone rises (`charge`, `sfx.hum`); release bursts them further the longer you held. Hold *past* full and it wails like a siren and `detonate`s: a white flash (`.hero__flash`), a shockwave, and the page shakes.
 
@@ -35,8 +35,6 @@ The intent is discovery, not instruction: nobody is told to hold the title down,
 ## π, the mascot
 
 In the corner of the hero (`.hero__foot`) stands π, the pi-creature mascot, with a speech `.bubble` (`pi_controller.js`, `data-pi-variant-value="hero"`). It is wired to the particle field through Stimulus events: the hero dispatches `particles:hover`, `particles:scatter`, `particles:alarm` and `particles:boom`, and π reacts — idling and waving on its own timer, looking *surprised* when you scatter the strokes, nervous (*"Uh. You can let go now. Please let go."*) while a charge becomes a siren, dazed after a detonation. Poke it (`click->pi#poke`) and it hops and cycles one-liners (`LINES`). π gives the page a face and a voice, and turns the abstract particle physics into a character responding to you.
-
-The same controller runs a second `end` variant in the footer, which waves when scrolled into view and dances when poked.
 
 ## Navigation and sound
 
@@ -52,7 +50,7 @@ The `sound on` pill toggles a soft piano bed that plays under the whole page (`s
 
 Each beat's picture is itself a working toy, so the explanation is a demo:
 
-1. **Pick a question** — a fan of three question cards (`.deck`, `deck_controller.js`); click one and it sends to the back. The copy promises *91* to pick from (sourced from the Idea content pipeline, [ADR-0054](/kb/decisions/0054-idea-content-pipeline)).
+1. **Pick a question** — a fan of three question cards (`.deck`, `deck_controller.js`); click one and the front card goes to the back. The copy promises *91* to pick from (`config/demo_questions.yml`, [ADR-0009](/kb/decisions/0009-authored-content-in-files)).
 2. **You write the code, and it plays as a video** — a miniature `scene.py` (`.code`, `scrub_controller.js`): drag the radius sideways or arrow-key it and the circle grows; tap the colour word and the dot changes, each change plucking a note. It is the real editor's pointer-capture scrubbing in miniature ([ADR-0039](/kb/decisions/0039-pointer-capture-scrubbing)), and it demonstrates the pitch's key reassurance — *you don't need to know how to code yet; change a number and press play*.
 3. **Send it in. Your hours add up.** — an hours chart (`.hours`, `hours_controller.js`): slide along and the curve fills, prizes ticking off as you pass the hours they take. This introduces the core mechanic — the site tracks your time, a real person watches the finished video, and hours bank toward prizes.
 4. **Get a prize, free** — a shelf (`.shelf`) of four sample prizes.
@@ -63,7 +61,7 @@ Each beat's picture is itself a working toy, so the explanation is a demo:
 
 `#prizes` lays out the real prize list as a grid of tilted cards (`.prizes`, each a `_prize.html.erb` partial). The first time it scrolls into view the whole grid rises in one tile at a time, a climbing note each (`rise_controller.js`, `.is-waiting`→`.is-risen`). Each `.prize` is a `chime`-wired button: press it and it hops and sounds a note — the Chunky Pi Plushie squeaks (`prize[:kind] == "plushie"`).
 
-The prize list comes from `PagesHelper#landing_prizes`, a curated slice of the full onboarding `PRIZES` (`LANDING_PRIZE_IDS`). Each card shows the item and, crucially, **how many hours of work it takes**, colour-coded by `prize[:color]` — green (≤4 h), yellow (≤20 h), red (beyond). This is the framing that makes the offer feel fair rather than too-good-to-be-true: a postcard is a few hours, an iPad is 75. The section closes by naming how many prizes there are in total (`OnboardingHelper::PRIZES.size`) and promising the rest after sign-up — the prize wall is also the conversion lever.
+The prize list comes from `PagesHelper#landing_prizes`, a curated slice of the full onboarding `PRIZES` (`LANDING_PRIZE_IDS`). Each card shows the item and, crucially, **how many hours of work it takes**, colour-coded by `prize[:color]` — green (≤4 h), yellow (≤20 h), red (beyond). This is the framing that makes the offer feel fair rather than too-good-to-be-true: a postcard is one hour, an iPad is 75. The section closes by naming how many prizes there are in total (`OnboardingHelper::PRIZES.size`) and promising the rest after sign-up — the prize wall is also the conversion lever.
 
 ## Made by Hack Club
 
@@ -77,7 +75,7 @@ The `footer` closes with a second, friendlier call: *"Your turn."*, another `Sta
 
 ## Motion, sound and accessibility
 
-The page leans hard on motion and sound, but both are opt-out-aware. Sound never starts without a gesture and is remembered off per browser. The scroll-triggered reveals (`rise`, `prints`, the FAQ) collapse under `@media (prefers-reduced-motion: reduce)` — the prize grid and the dropped photos simply appear rather than animating. Section headings write themselves in like manim's `Write()` when scrolled into view (`write_controller.js`), and a thin `.progress` bar (`progress_controller.js`) tracks scroll depth along the top edge.
+The page leans hard on motion and sound. Sound never starts without a gesture and is remembered off per browser. Motion is only partly opt-out-aware: under `@media (prefers-reduced-motion: reduce)` the prize grid and the dropped photos simply appear rather than animating, but the hero's particles, flash and shake and π's hops don't check it yet ([refactoring notes](/kb/refactoring-notes), I1). Section headings write themselves in like manim's `Write()` when scrolled into view (`write_controller.js`), and a thin `.progress` bar (`progress_controller.js`) tracks scroll depth along the top edge.
 
 Responsive behaviour hinges on one 720px breakpoint: `wide-only`/`narrow-only` swap the inline nav for the `menu` pill, the beats stack vertically (`.beat` goes `flex-direction: column`), the decorative walk line and walking π are `wide-only` and drop out entirely, and the lockup clamps down to stay on one line. Gutters and type sizes are fluid `clamp()`s throughout, so the layout breathes between phone and wide desktop without extra breakpoints.
 

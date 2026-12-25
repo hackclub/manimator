@@ -7,13 +7,13 @@ An earlier draft of this page called this a reusable **"magnify selector"** for 
 
 ## What actually exists
 
-`questionCards` (`story_controller.js:1363`) deals three question cards, same size, each playing its own scene clip held on the question frame. Its behaviour, from its own header comment:
+`questionCards` deals three question cards, same size, each playing its own scene clip held on the question frame. Its behaviour, from its own header comment:
 
 - Choosing a card **grows it and brings it to the middle**, with a "Make this my video" button, while the rest **shrink into a row** beneath it.
 - "Show me 3 more" returns the cards to one size and adds three, which grow in one after another, scroll into view, and each gets a golden halo with a plink.
 - Nothing dealt ever disappears.
 
-The motion that makes the grow / shrink / reflow smooth is a **FLIP** (First-Last-Invert-Play), `flip` at `story_controller.js:1374`:
+The motion that makes the grow / shrink / reflow smooth is a **FLIP** (First-Last-Invert-Play), `flip` inside `questionCards`:
 
 ```
 measure every card's rect → run the layout change → for each card, animate from

@@ -225,7 +225,8 @@ export default class extends Controller {
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       renderer.resize(WIDTH / dpr, (WIDTH * 9) / 16 / dpr)
       const frame = store.frames[editor.frame || Math.floor(store.length * 0.45)] ?? store.frames[store.length - 1]
-      renderer.draw(frame, store.strings, store.background, { hoverLine: null, cursorLine: null })
+      renderer.setBodyFont(store.font ?? "") // the style's, as on the stage
+      renderer.draw(frame, store.strings, store.background, { hoverLine: null })
       // Line drawings come out small; a busy frame gets squeezed harder until it fits
       let url
       for (const quality of [.82, .6, .4]) {

@@ -37,13 +37,15 @@ and the code could disagree, the code wins and the view is rebuilt.
 ### 3. Omakase Rails, one box, the fewest moving parts
 Prefer the Rails 8 default that removes an operational dependency: the Solid stack
 over Redis, a single Postgres over the multi-database split, Thruster over a CDN
-tier, Kamal over a PaaS, buildless importmap over a Node toolchain. Every service
-not run is a service not operated.
+tier, buildless importmap over a Node toolchain. Every service
+not run is a service not operated. (Deploying is Orchard's job: a push to `main` is
+a release, and the old version runs on the new schema for a moment, so remove code
+in one release and its column in a later one.)
 → [0002](decisions/0002-postgresql-single-database.md),
 [0003](decisions/0003-solid-stack-jobs-and-cache.md),
-[0020](decisions/0020-kamal-docker-deploy.md),
 [0021](decisions/0021-thruster-and-upstream-ssl.md),
-[0024](decisions/0024-buildless-importmap.md)
+[0024](decisions/0024-buildless-importmap.md),
+[0075](decisions/0075-deploy-on-orchard.md)
 
 ### 4. Measure causally, and own the measurement
 Growth decisions are backed by **holdouts and A/B arms the app computes and stores
@@ -54,7 +56,7 @@ behavior carries a control group that proves it.
 → [0010](decisions/0010-posthog-first-party-proxy.md),
 [0057](decisions/0057-deterministic-nudge-holdout.md),
 [0059](decisions/0059-nudge-stats-causal-lift.md),
-[0062](decisions/0062-hash-bucketed-ab-arms.md),
+[0071](decisions/0071-experiment-one-bucketing-helper.md),
 [0063](decisions/0063-first-party-funnel-mirror.md)
 
 ### 5. Degrade gracefully; gate every integration on its config
@@ -94,12 +96,9 @@ allowlisted. Don't trust the client with anything that matters.
 
 ### 8. Preserve the user's work across every transition
 Work made before sign-in is kept and adopted; concurrent saves use optimistic
-concurrency rather than clobbering; retired content is soft-deleted so nothing
-started from it orphans. State survives identity changes, tab races, and content
-churn.
+concurrency rather than clobbering. State survives identity changes and tab races.
 → [0005](decisions/0005-scene-saves-json-optimistic-concurrency.md),
-[0012](decisions/0012-visitor-id-adopt-on-sign-in.md),
-[0054](decisions/0054-idea-content-pipeline.md)
+[0012](decisions/0012-visitor-id-adopt-on-sign-in.md)
 
 ### 9. Reuse by porting from siblings; trim, and record the provenance
 Infrastructure is lifted from named sibling Hack Club repos (`wrong-tool`,
@@ -128,13 +127,16 @@ never created — it has already produced two live bugs and one broken invariant
 - **Extract before the second copy.** If you're about to paste a block to a second
   site, stop and make it an importable unit instead. Every multi-site duplication
   in this repo has drifted. (Principle 1–10; refactoring notes, all of §Duplication.)
-- **Spawn Python workers through the shared host**, not a hand-written blob
-  wrapper. (Once `editor/python_worker_host.js` exists — refactoring finding 1.)
-  Until then, if you must touch a spawn site, copy the **editor's** version, which
-  revokes the blob URL and handles `id:-1`.
-- **New `Owned` model?** Use the ownership concern and register it for `adopt!` —
+- **Spawn Python workers through the shared host**, `spawnPythonWorker` in
+  `editor/python_worker_host.js`, not a hand-written blob wrapper: it revokes the
+  blob URL. Baking one scene at a time? Wrap it in `PythonWorkerHost`, which also
+  handles the `id:-1` load failure; with your own message loop, handle it yourself.
+- **New owned model?** `include Owned`, which registers it for `adopt!` —
   don't re-spell the user_id/visitor_id invariant or hand-edit `User#adopt!`.
-  (Principle 8; refactoring finding B.)
+  → [0072](decisions/0072-owned-concern.md)
+- **Pull logic that needs no DOM out into a pure module, and test it on Node**
+  (`test/js`), rather than adding it to a controller where nothing can.
+  → [0073](decisions/0073-node-tests-for-pure-modules.md)
 - **Keep logic in fat models + POROs; no `app/services`, no new concerns dir
   sprawl** — but a genuinely cross-cutting primitive (bucketing, time-zone, day
   boundary) belongs in *one* shared helper, not re-derived per model.
@@ -150,30 +152,33 @@ never created — it has already produced two live bugs and one broken invariant
   not synthetic `.click()` — the capture/clock bug class is invisible to `.click()`.
   → [0051](decisions/0051-frame-clock-easing-and-recorder.md),
   [0028](decisions/0028-editor-on-stimulus.md) (there are no system tests)
-- **Prefer a named-timer scheduler** over another bespoke `this.*Timer` field +
-  manual `clearTimeout`. (Refactoring finding C.)
+- **Prefer the named-timer scheduler** (`after(key, ms, fn)` in
+  `editor_controller.js`) over another bespoke `this.*Timer` field + manual
+  `clearTimeout`.
 
 ### The rendering engine
 - **Preserve "no style == Manim defaults."** Style is applied by mutating engine
   globals per bake with a `restore()` in a `finally`; a missed restore leaks a
   palette into the next bake. → [0036](decisions/0036-style-via-engine-globals.md)
-- **The float32 frame header couples `manim.py` and `frames.js`/`renderer.js`** —
-  change them together. → [0031](decisions/0031-vector-frame-baking.md)
+- **The float32 frame header couples `manim.py` and `frames.js`** (`HEADER` and the
+  field map `F`, which `renderer.js` reads through) — change them together.
+  → [0031](decisions/0031-vector-frame-baking.md)
 - **Thread style identically through every worker** (editor, style preview,
   exporter) or the export won't match the preview.
   → [0036](decisions/0036-style-via-engine-globals.md)
 
 ### Experiments & growth
-- **A holdout must be deterministic and namespaced.** Use one bucketing helper;
-  **never `rand`** for a holdout (that bug exists today —
-  [refactoring finding 2](refactoring-notes.md)). Changing a share constant or hash
-  seed reshuffles the control group and invalidates history.
+- **A holdout must be deterministic and namespaced.** Use the one bucketing helper,
+  `Experiment` (`Experiment.holdout?`, `Experiment.bucket`); **never `rand`** for a
+  holdout. Changing a share constant or hash seed reshuffles the control group and
+  invalidates history.
   → [0057](decisions/0057-deterministic-nudge-holdout.md),
-  [0062](decisions/0062-hash-bucketed-ab-arms.md)
+  [0071](decisions/0071-experiment-one-bucketing-helper.md)
 - **Caps and schedules count the holdout too** (`issued = delivered OR holdout`) so
   the control group gets an identical cadence. → [0057](decisions/0057-deterministic-nudge-holdout.md)
-- **The day boundary is 2am local** — use the shared time helper, don't re-encode
-  the literal. → [0007](decisions/0007-server-side-heartbeat-time.md) (refactoring finding 3)
+- **The day boundary is 2am local** — use `Activity.date_for` and
+  `Activity.day_start`, don't re-encode the literal.
+  → [0007](decisions/0007-server-side-heartbeat-time.md)
 
 ### Backend & ops
 - **Gate every external integration on `configured?`** and no-op (log, don't raise)
@@ -184,17 +189,22 @@ never created — it has already produced two live bugs and one broken invariant
   → [0064](decisions/0064-email-via-loops-airtable.md)
 - **Never trust the browser for anything that gates a reward** — count it on the
   server. → [0007](decisions/0007-server-side-heartbeat-time.md)
-- **Authored content lives in versioned files**, reconciled by idempotent upsert
-  with a soft-delete; don't build an admin CMS for it.
+- **Authored content lives in versioned files** under `config/`, read by plain Ruby
+  objects; don't copy it into the database or build an admin CMS for it.
   → [0009](decisions/0009-authored-content-in-files.md),
-  [0054](decisions/0054-idea-content-pipeline.md)
+  [0077](decisions/0077-questions-from-files-not-idea-cards.md)
 
 ### Design system (shared values)
-- **Define a shared value once.** Chrome dimensions, syntax-token palettes, slider
-  recipes, dialogue components, and animation durations are each duplicated 2–4×
-  today and synced by hand — the "nothing moves" onboarding→editor handoff already
-  rests on two files agreeing. New shared values go in `:root` tokens or a shared
-  partial. (Refactoring findings 5–7, 10, 11.)
+- **Define a shared value once.** Syntax-token palettes, slider recipes, and
+  animation durations are each duplicated 2–4× today and synced by
+  hand. The chrome dimensions no longer are: the "nothing moves" onboarding→editor
+  handoff rests on the `--ed-*` tokens in `app.css`, which `story.css` reads too.
+  New shared values go in `:root` tokens or a shared partial. (Refactoring findings
+  5, 10, 11.)
+- **Every stylesheet loads on every page** of the application layout
+  (`stylesheet_link_tag :app`, in alphabetical order; only `/kb` links just its own), so one surface's sheet must not set `:root` tokens or bare
+  element rules: `kb.css` did, and changed the whole site's code font. Scope them to
+  the surface's own class.
 - **A CSS duration a JS timer depends on belongs in one place** (a `--custom-prop`
   parsed in JS, or a JS constant driving `animation-duration`). (Refactoring 11.)
 

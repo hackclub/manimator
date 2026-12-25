@@ -18,7 +18,6 @@ import sys
 import yaml
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-sys.path.insert(0, os.path.join(ROOT, "script", "ideas"))
 from check_scene import bake, overflow, sheet  # noqa: E402
 
 KNOB = re.compile(r"\[\[([^\[\]]+)\]\]")

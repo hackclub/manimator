@@ -6,7 +6,7 @@
 
 ## Context
 
-Onboarding is a long, linear, gesture- and input-heavy story (`story_controller.js`, ~2600 lines,
+Onboarding is a long, linear, gesture- and input-heavy story (`story_controller.js`, ~2700 lines,
 see [0042](0042-sliding-filmstrip-shell.md)) that ends by signing in and handing off to the editor.
 Testing a change near the end means replaying the whole thing — answering every question and holding
 to sign. Dev affordances already exist (Shift+←/→/S keys, the bottom chapter bar, `drawDevBar`), but

@@ -27,12 +27,14 @@ actively in the editor (5 min) or already met today's goal. Cheers are exempt fr
 
 ## Consequences
 
-Low-spam, timezone-aware delivery. The logic is spread across `Context` predicates and depends on
-the user having a timezone (no timezone → no slot, no nudge). Caps counting holdout keeps the
-experiment clean. (The local-time / 2am-day-boundary logic also lives in `Activity` — a shared
-helper candidate noted in the refactoring report.)
+Low-spam, timezone-aware delivery. The logic is split between `Nudge::Context` (the facts) and
+`Nudge::Eligibility` (the rules) and depends on the user having a timezone (no timezone → no slot,
+so only a sit-down they booked, or a cheer for a day they've just finished, can reach them, with quiet hours judged in
+UTC). Caps counting holdout keeps the
+experiment clean. (The timezone fallback and the 2am day boundary live in `Activity`:
+`zone_for`, `date_for`, `day_start`.)
 
 ## Evidence
 
 - `app/models/nudge.rb` (`DAILY_CAP`, `WEEKLY_CAP`, `MESSAGE_GAP`, `QUIET_FROM`, `QUIET_UNTIL`)
-- `app/models/nudge/context.rb` (`quiet?`, `may_nudge?`, `in_slot?`, `cheer_waits_until`); `app/jobs/nudge_cheer_job.rb` (reschedules via `wait_until`)
+- `app/models/nudge/context.rb` (`quiet?`, `in_slot?`, `just_messaged?`, `working_now?`); `app/models/nudge/eligibility.rb` (`may_nudge?`, `may_cheer?`, `cheer_waits_until`); `app/jobs/nudge_cheer_job.rb` (reschedules via `wait_until`)

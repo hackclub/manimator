@@ -26,7 +26,7 @@ threads; `bin/jobs` remains as a separate-process path for later.
 - **Redis + Sidekiq/Resque** and Redis/Memcached cache — rejected: another service
   to operate for no benefit at this size.
 - **A dedicated job container from day one** — rejected; kept one flag (`SOLID_QUEUE_IN_PUMA`)
-  away, and `deploy.yml` flags the future split explicitly.
+  away, and `SOLID_QUEUE_IN_PUMA=false` splits them when that's needed.
 
 ## Consequences
 
@@ -37,5 +37,5 @@ one server means moving jobs to their own host — a config change, not a rewrit
 ## Evidence
 
 - `Gemfile` (`solid_cache`, `solid_queue`); `config/environments/production.rb` (`:solid_cache_store`, `:solid_queue`)
-- `config/puma.rb` (`plugin :solid_queue` under `SOLID_QUEUE_IN_PUMA`); `config/database.yml:21-22` (pool math)
-- `config/queue.yml` (`JOB_CONCURRENCY`); `config/deploy.yml` (`SOLID_QUEUE_IN_PUMA: true` + scale-out note)
+- `config/puma.rb` (`plugin :solid_queue` under `SOLID_QUEUE_IN_PUMA`); `config/database.yml` (production `max_connections`, the pool math)
+- `config/queue.yml` (`JOB_CONCURRENCY`); `config/puma.rb` (`SOLID_QUEUE_IN_PUMA`, on in production)

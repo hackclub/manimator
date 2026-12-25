@@ -8,7 +8,7 @@ class Nudge::Context
 
   def initialize(user, now = Time.current, built_on: nil)
     @user = user
-    @pledge = user.pledges.order(:signed_at, :id).last
+    @pledge = user.latest_pledge
     @now = now
     @timezone = user.timezone.presence || pledge&.timezone.presence
     @local_now = now.in_time_zone(Activity.zone_for(@timezone))

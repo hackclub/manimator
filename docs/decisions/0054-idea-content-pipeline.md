@@ -1,6 +1,6 @@
 # ADR-0054: Author Idea question-cards outside the app, reconcile by idempotent upsert with a soft-delete
 
-- **Status:** accepted
+- **Status:** superseded by [ADR-0077](0077-questions-from-files-not-idea-cards.md)
 - **Date:** 2026-12-21
 - **Deciders:** manimator maintainers
 
@@ -14,7 +14,8 @@ orphan in-progress videos.
 
 ## Decision
 
-Cards live as **Python/JSON source under `script/ideas`** (`cards.py` + per-area dirs), compiled
+Cards live as **Python/JSON source under `script/ideas`** (`cards.py` gathers them from
+`library/`, `candidates/` and the story's `QUESTIONS` in `app/javascript/onboarding/sketches.js`), compiled
 by `python3 script/ideas/build.py` into `db/seeds/ideas.json` keeping only the fields the app
 uses. `Idea.import!` loads that JSON and **reconciles the ideas table idempotently**:
 `upsert_all(unique_by: :slug, ...)` inserts/updates cards, then

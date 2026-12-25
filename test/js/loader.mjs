@@ -1,6 +1,6 @@
-// A Node module-resolution hook that mirrors config/importmap.rb's pin_all_from lines, so tests
+// A Node module-resolution hook that resolves the way config/importmap.rb's pin_all_from lines do, so tests
 // can import the editor's modules by the same bare names the browser uses ("editor/frames",
-// "controllers/…", "docs/…", "onboarding/…", "workers/…"). Only these prefixes are intercepted;
+// "controllers/…", "docs/…", "onboarding/…", and "workers/…", which the page loads by URL). Only these prefixes are intercepted;
 // everything else (node: builtins, relative paths) falls through to the default resolver.
 import { pathToFileURL } from "node:url"
 import { resolve as resolvePath, dirname } from "node:path"

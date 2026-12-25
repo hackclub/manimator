@@ -22,6 +22,7 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0003](0003-solid-stack-jobs-and-cache.md) — Solid stack for jobs & cache, Solid Queue in Puma, no Redis · accepted
 - [0004](0004-active-storage-cloudflare-r2.md) — Active Storage on Cloudflare R2, disk fallback · accepted
 - [0005](0005-scene-saves-json-optimistic-concurrency.md) — JSON scene saves with optimistic concurrency, no websockets · accepted
+- [0074](0074-scene-style-outside-the-concurrency-guard.md) — A scene's style stays outside the save guard until the editor is its only writer · accepted
 - [0006](0006-scene-code-and-frame-as-text-columns.md) — Scene code & frame as capped text columns; MP4 as attachment · accepted
 - [0007](0007-server-side-heartbeat-time.md) — Count editor time server-side from heartbeats · accepted
 - [0008](0008-jsonb-domain-data-and-encrypted-address.md) — jsonb for semi-structured data; encrypted address · accepted
@@ -40,7 +41,8 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0019](0019-csp-disabled.md) — Content-Security-Policy deliberately disabled (accepted risk) · accepted
 
 ## Delivery & ops
-- [0020](0020-kamal-docker-deploy.md) — Self-built Docker image deployed via Kamal · accepted
+- [0020](0020-kamal-docker-deploy.md) — Self-built Docker image deployed via Kamal · **superseded** by [0075](0075-deploy-on-orchard.md)
+- [0075](0075-deploy-on-orchard.md) — Deploy on Orchard, from pushes to main · accepted
 - [0021](0021-thruster-and-upstream-ssl.md) — Thruster in front of Puma; assume upstream SSL · accepted
 - [0022](0022-local-ci-pipeline.md) — CI via bin/ci, not GitHub Actions · evolving
 - [0023](0023-rake-tasks-as-admin.md) — Operations via rake tasks, no admin UI · accepted
@@ -50,6 +52,7 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0025](0025-vendored-esm-dependencies.md) — Vendor npm deps as unbundled ESM · accepted
 - [0026](0026-editor-preload-scoping.md) — Scope heavy editor JS via preload groups · accepted
 - [0027](0027-handwritten-css-propshaft.md) — Hand-written CSS via Propshaft, no Tailwind/build · accepted
+- [0076](0076-style-fonts-from-google.md) — Styles load their fonts from Google Fonts · accepted
 - [0028](0028-editor-on-stimulus.md) — Editor on Stimulus + plain modules, no SPA framework · accepted
 
 ## In-browser rendering engine
@@ -85,7 +88,8 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 ## Product domain lifecycles
 - [0052](0052-ship-gate-and-seal.md) — Ship gate (3h) that seals the scene immutably · accepted
 - [0053](0053-stubbed-video-approval.md) — Video approval stubbed until the review queue is built · evolving
-- [0054](0054-idea-content-pipeline.md) — Idea question-cards authored in files, upserted with soft-delete · accepted
+- [0054](0054-idea-content-pipeline.md) — Idea question-cards authored in files, upserted with soft-delete · **superseded** by [0077](0077-questions-from-files-not-idea-cards.md)
+- [0077](0077-questions-from-files-not-idea-cards.md) — Questions come from files; the idea cards and their gallery are gone · accepted
 - [0055](0055-idea-draw-pool-superseded.md) — Idea draw-and-claim pool with advisory lock · **superseded** by [0054](0054-idea-content-pipeline.md)
 
 ## Growth, retention & measurement
@@ -95,13 +99,15 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0059](0059-nudge-stats-causal-lift.md) — Read causal lift by comparing messaged vs holdout · accepted
 - [0060](0060-nudge-quiet-hours-caps.md) — Quiet-hours and multi-tier caps in local time · accepted
 - [0061](0061-slackbot-raw-nethttp.md) — Slack over raw Net::HTTP, token-optional · accepted
-- [0062](0062-hash-bucketed-ab-arms.md) — Deterministic hash-bucketed A/B arms with holdouts · accepted
+- [0062](0062-hash-bucketed-ab-arms.md) — Deterministic hash-bucketed A/B arms with holdouts · **superseded** by [0071](0071-experiment-one-bucketing-helper.md)
+- [0071](0071-experiment-one-bucketing-helper.md) — One namespaced hash, `Experiment`, for every arm and holdout · accepted
 - [0063](0063-first-party-funnel-mirror.md) — First-party funnel record alongside PostHog · accepted
 - [0064](0064-email-via-loops-airtable.md) — Email outsourced to Loops via Airtable; ActionMailer unused · evolving
 
 ## Conventions
 - [0065](0065-port-from-sibling-repos.md) — Port-and-trim from named sibling Hack Club repos · accepted
-- [0066](0066-fat-model-no-service-layer.md) — Fat-model / PORO structure, no service layer · accepted
+- [0066](0066-fat-model-no-service-layer.md) — Fat-model / PORO structure, no service layer · accepted; its "no concerns" half **superseded** by [0072](0072-owned-concern.md)
+- [0072](0072-owned-concern.md) — One `Owned` concern for rows that belong to a visitor, then a user · accepted
 - [0067](0067-english-only-i18n-unused.md) — English-only; i18n scaffolding retained but unused · accepted
 
 ## Developer tooling

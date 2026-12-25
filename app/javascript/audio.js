@@ -187,6 +187,7 @@ export const audio = {
     } catch {
       if (this.bed === bed) this.bed = replacing
       this.releaseBed(bed)
+      this.changed() // (the player showed it playing from the start)
       return
     }
     // Taken over while loading: drop what we built (and the bed we meant to replace, so it doesn't linger)
@@ -248,7 +249,7 @@ export const audio = {
     try { bed.gain.disconnect() } catch {}
   },
 
-  // Sound controllers check in and out. When a page change leaves none behind (the editor, say), the music fades.
+  // Sound controllers check in and out. When a page change leaves none behind (the docs, say), the music fades.
   join() { users++; clearTimeout(leaveTimer) },
   leave() {
     users--

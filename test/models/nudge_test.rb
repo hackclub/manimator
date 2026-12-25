@@ -216,6 +216,23 @@ class NudgeTest < ActiveSupport::TestCase
     assert_nil deliver(at(12))
   end
 
+  test "Slack having trouble doesn't stop someone's messages" do
+    @slack_answer = { "ok" => false, "error" => "http_503" }
+    assert_raises(SlackBot::Failed) { deliver }
+    assert_nil @user.reload.slack_dm_failed_at
+
+    @slack_answer = { "ok" => true, "channel" => "D0ADA", "ts" => "1.0" }
+    assert deliver(at(11)).delivered
+  end
+
+  test "someone who couldn't be DMed is tried again on another Slack account" do
+    @user.update!(slack_dm_failed_at: at(9))
+    @user.update!(name: "Ada L.")
+    assert @user.slack_dm_failed_at
+    @user.update!(slack_id: "U0NEW")
+    assert_nil @user.slack_dm_failed_at
+  end
+
   test "everyone due gets theirs, and one person's trouble doesn't stop the rest" do
     other = User.create!(hca_id: "ident!bob", slack_id: "U0BOB", timezone: "America/New_York")
     other.pledges.create!(visitor_id: "w", idea: "Primes", build_time: "evening", days_per_week: 3, session_minutes: 30, signed_at: at(9))

@@ -21,9 +21,28 @@ class SlackBotTest < ActiveSupport::TestCase
     assert_equal [ [ IMAGE, WORDS ], [ WORDS ] ], @posts.pluck(:blocks)
   end
 
-  test "one that didn't go is nil" do
-    @slack_answer = { "ok" => false, "error" => "channel_not_found" }
-    assert_nil SlackBot.dm("U0ADA", text: "hi", blocks: [ WORDS ])
+  test "one to someone who can't be DMed is nil" do
+    SlackBot::UNREACHABLE.each do |error|
+      @slack_answer = { "ok" => false, "error" => error }
+      assert_nil SlackBot.dm("U0ADA", text: "hi", blocks: [ WORDS ])
+    end
+  end
+
+  test "one that didn't go for any other reason is raised, since it says nothing about the person" do
+    %w[internal_error service_unavailable http_503 token_revoked msg_blocks_too_long].each do |error|
+      @slack_answer = { "ok" => false, "error" => error }
+      assert_equal error, assert_raises(SlackBot::Failed) { SlackBot.dm("U0ADA", text: "hi", blocks: [ WORDS ]) }.message
+    end
+  end
+
+  test "Slack being out of reach is raised the same way, so a job can try again" do
+    run = Http.method(:run)
+    [ Net::OpenTimeout, Net::ReadTimeout, SocketError, Errno::ECONNREFUSED, OpenSSL::SSL::SSLError ].each do |error|
+      Http.define_singleton_method(:run) { |*, **| raise error }
+      assert_equal error.name, assert_raises(SlackBot::Failed) { @post.call({}) }.message
+    end
+  ensure
+    Http.define_singleton_method(:run, run)
   end
 
   test "being told to slow down is raised, so a job can try again" do

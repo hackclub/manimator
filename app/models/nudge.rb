@@ -141,7 +141,7 @@ class Nudge < ApplicationRecord
   end
 
   # A DM from π's bot, unless they're held out: then it's saved as if it had gone, and that's all. If the bot can't
-  # DM them, nothing more is tried.
+  # DM them, nothing more is tried. (Slack failing for any other reason raises SlackBot::Failed, and stops nothing.)
   def deliver!(vars, frame_url: nil)
     self.variant, self.text = Nudge::Copy.render(arm, vars)
     return unless text

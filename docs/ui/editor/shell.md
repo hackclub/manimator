@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/controllers/shell_controller.js, app/javascript/controllers/bottombar_controller.js, app/javascript/controllers/editor_controller.js -->
+<!-- sources: app/javascript/controllers/shell_controller.js, app/javascript/controllers/bottombar_controller.js, app/javascript/controllers/editor_controller.js, app/assets/stylesheets/app.css -->
 # The shell: filmstrip, relocation, bottom bar
 
 The editor frame is a single shell shared by all five views. This page covers how it is built: the sliding "3a" filmstrip, how individual nodes move to new homes as the layout changes, and the bottom control bar that collects them on narrow screens. For what each view *is*, see [the editor overview](README.md).
@@ -34,7 +34,7 @@ On `connect`, each movable element gets a **stable anchor comment** left at its 
 
 ## The bottom bar
 
-On a wide screen the preview's controls (`.app__controls`) are a quiet row under the video — play, time, and Export — and the top bar carries the scene crumb, sound, goal dial, streak, and totals. The `--float` variant lets the controls sit in the grey gutter beside the video when there's room (`fitStage`).
+On a wide screen the preview's controls (`.app__controls`) are a quiet row under the video — play, time, and Export — and the top bar carries the scene crumb, sound, goal dial, streak, and totals. The `.app__stage--float` variant lets the controls sit in the grey gutter beside the video when there's room (`fitStage`).
 
 Narrow, there is no top bar at all (`.app__bar { display: none }`) and no "Manimator" label. Its pieces drop into the bottom control bar: sound at the left (`.app__cbar--left`), play + time centred (`.tl__transport`), the goal dial at the right (`.app__cbar--right`). The scene's name isn't shown. Export is dropped entirely — no one exports from a phone. Every narrow screen therefore gets the same bottom bar, and the preview fits above it rather than beside it. In the empty gray space beside the 16:9 canvas sit muted **Undo** (left) and **Redo** (right) buttons — no background or border, a small label over a large glyph — shrinking smoothly to fit any squeezed screen width.
 

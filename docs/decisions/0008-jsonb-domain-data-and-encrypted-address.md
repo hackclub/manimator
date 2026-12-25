@@ -31,6 +31,6 @@ The encrypted address requires the Rails encryption keys to be configured (or de
 
 ## Evidence
 
-- `db/schema.rb` (`ideas.concepts/explain/whatifs` jsonb, `styles.palette` jsonb, `onboarding_visits.answers/utm` jsonb)
+- `db/schema.rb` (`styles.palette` jsonb, `onboarding_visits.answers/utm` jsonb)
 - `db/migrate/20261105120000_change_ideas_needs_to_jsonb.rb`
 - `app/models/user.rb` (`serialize :address, coder: JSON`; `encrypts :address`; `ADDRESS_FIELDS`)

@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/inspector_band.js, app/javascript/controllers/sound_options_controller.js -->
+<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/inspector_band.js, app/javascript/editor/menu_dock.js, app/javascript/controllers/sound_options_controller.js -->
 # Docked menu (`menu` — half extracted)
 
 ## What it is
@@ -16,7 +16,9 @@ The **docked menu** is what [the inspector](/kb/ui/editor/inspector/README) hold
 | `undockMenu` | takes it out; focus goes back to what opened it |
 | `choiceTo` | the [pill-thumb](segswitch-and-pill-thumb.md) motion for choice rows inside the menu |
 
-A **second, smaller implementation** of the same pattern lives in `sound_options_controller.js` (`open` 81, `downOutside` 99, `closeOutside` 102–104) — the soundtrack options popover. It re-implements outside-dismiss and the open/close glide independently.
+The outside-press half is already out: `OutsideDock` in `editor/menu_dock.js` keeps one document listener per slot (`insert`, `add`, `edit`, `make`), so reopening a menu can't leave an old listener behind. It is tested in `test/js/menu_dock_test.mjs`.
+
+`sound_options_controller.js` has its own outside-dismiss (`pressed` / `closeOutside`), but for a native modal `<dialog>`: it belongs to the [dialog](dialog.md) family.
 
 ## The plan (decided: extract `menu.js` first, then build the drawer on it)
 
@@ -28,4 +30,4 @@ This is the keystone extraction. Per the decided answers, the order is:
 
 Until step 1 lands, the methods above are the current source of truth.
 
-See it in the [timeline guide](/kb/ui/editor/timeline/README) (the add/animate menu) and the [sound guide](/kb/ui/editor/sound/README) (the options popover).
+See it in the [timeline guide](/kb/ui/editor/timeline/README) (the add/animate menu) and the [sound guide](/kb/ui/editor/sound/README) (the options dialog).
