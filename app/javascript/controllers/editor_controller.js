@@ -975,16 +975,17 @@ export default class extends Controller {
     this.resizeObserver.observe(this.wrapTarget)
     // The timeline wider or narrower (the window, or the code pane dragged): a second keeps its share of it
     this.zoomObserver = new ResizeObserver(() => {
-      const w = this.viewWidth
+      const body = this.tlBodyTarget
+      const w = body.clientWidth
       if (w === this.zoomSeenWidth) return
       this.zoomSeenWidth = w
       if (!this.store || this.retiming || this.scrubbing) return
-      const body = this.tlBodyTarget, at = body.scrollLeft < 1 ? 0 : (body.scrollLeft + w / 2) / this.pps
+      const viewW = this.viewWidth, at = body.scrollLeft < 1 ? 0 : (body.scrollLeft + viewW / 2) / this.pps
       this.fitNames()
       this.fitZoom()
       if (!this.timelineDirty || this.renaming) return
       this.renderTimeline()
-      body.scrollLeft = at ? Math.max(0, at * this.pps - w / 2) : 0
+      body.scrollLeft = at ? Math.max(0, at * this.pps - this.viewWidth / 2) : 0
       this.sizeTrack()
       this.ownScrolled()
       this.dirty = true
@@ -6975,7 +6976,9 @@ export default class extends Controller {
     for (const n of this.nameEls ?? []) {
       const text = n.el.querySelector(".tl__name-text")?.textContent ?? ""
       const icon = n.el.querySelector(".tl__type-icon") ? 17 : 0 // (12px icon + 5px gap)
-      const w = textWidth(text, getComputedStyle(n.el).font) + icon + 13 + pad // (13: a label's own padding; 6 of it out past the column's)
+      const cs = getComputedStyle(n.el)
+      const font = `${cs.fontStyle} 600 ${cs.fontSize} ${cs.fontFamily}`
+      const w = textWidth(text, font) + icon + 13 + pad // (13: a label's own padding; 6 of it out past the column's)
       if (w > need) need = w
     }
     const width = Math.ceil(need), changed = width !== this.namesWidth
