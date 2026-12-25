@@ -484,13 +484,18 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
    browser's own, nudging the names as the rows above change height, was read as a scroll of yours and let go of it.) */
 .tl__body { overflow-anchor: none; }
 .tl__body {
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--bar) - 6px), transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--bar) - 6px), transparent 100%);
+  -webkit-mask-image:
+    linear-gradient(to right, #000 var(--bar), transparent var(--bar)),
+    linear-gradient(to bottom, #000 calc(100% - var(--bar) - 6px), transparent 100%);
+  mask-image:
+    linear-gradient(to right, #000 var(--bar), transparent var(--bar)),
+    linear-gradient(to bottom, #000 calc(100% - var(--bar) - 6px), transparent 100%);
 }
 .tl__scroll { position: absolute; z-index: 4; touch-action: none; }
 /* Up-and-down scrollbar inside .tl__body so it sits over the clips and playhead, under the inspector, while staying
-   sticky at the far left and stopping just above the bottom fade mask (16px = --bar + 6px) */
-.tl__scroll--y { position: sticky; grid-area: 1 / 1 / 2 / -1; left: 0; top: 0; z-index: 4; width: var(--bar); height: calc(100cqh - var(--bar) - 6px); }
+   sticky at the far left and spanning the full visible height of .tl__body (100cqh is the content box, excluding
+   .tl__body's 16px bottom padding; margin-bottom: -16px keeps grid row 1's height and sticky bottom clamp exact). */
+.tl__scroll--y { position: sticky; grid-area: 1 / 1 / 2 / -1; left: 0; top: 0; z-index: 4; width: var(--bar); height: calc(100cqh + 16px); margin-bottom: -16px; }
 .tl__scroll--x { left: var(--names); right: 0; bottom: 0; height: var(--bar); } /* under the lanes */
 .tl__thumb {
   position: absolute; border-radius: 3px; background: #34373c; cursor: grab; /* solid: nothing behind it shows through */
@@ -597,12 +602,12 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__menu-subject { font-weight: 700; }
 .tl__menu-head { flex: none; font-size: 11px; font-weight: 600; white-space: nowrap; }
 /* Its pills: dark on the light, as the categories are */
-.app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__drawer-btn, .tl__menu-item, .tl__menu-chip, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__name-input), .tl__arg {
+.app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__drawer-btn, .tl__chain-add, .tl__menu-item, .tl__menu-chip, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__name-input), .tl__arg {
   flex: none; box-sizing: border-box; height: 20px; display: inline-flex; align-items: center; padding: 0 11px; border: 0; border-radius: 999px;
   background: var(--pill); box-shadow: var(--pill-line); color: var(--ink-muted); font: 12px/1 var(--mono); white-space: nowrap; outline: none;
   transition: color .15s, background-color .15s, box-shadow .15s;
 }
-.app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__drawer-btn, .tl__menu-item, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm) { cursor: pointer; }
+.app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__drawer-btn, .tl__chain-add, .tl__menu-item, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm) { cursor: pointer; }
 .app .tl__inspector :is(.tl__ins-name, .tl__menu-item, .tl__menu-ungroup):is(:hover, :focus-visible) { color: #fff; }
 .app .tl__inspector button:focus-visible { box-shadow: inset 0 0 0 2px var(--blue); } /* (inside, on the dark: on the light it hardly shows, and what scrolls would cut it off) */
 /* What the row is: its type (icon and name, always shown, keeping the chosen-type blue glow) and its name */
@@ -645,15 +650,11 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 }
 .app .tl__inspector .tl__drawer-btn { font-weight: 700; }
 .app .tl__inspector .tl__drawer-btn:is(:hover, :focus-visible) { color: #fff; }
-.app .tl__inspector .tl__drawer-btn--open,
-.app .tl__inspector .tl__drawer-btn--open:is(:hover, :focus-visible) {
-  background: transparent; color: transparent; box-shadow: none;
-}
 .tl__drawer-portal { position: absolute; z-index: 2; pointer-events: auto; height: 20px; }
 .tl__drawer-portal .tl__typesel-inner .tl__typesel-opt { font-size: 12px; }
 .app .tl__inspector :is(.tl__menu-confirm, .tl__menu-delete) svg { flex: none; display: block; }
 @media (prefers-reduced-motion: reduce) {
-  .tl__frame, .tl__rulerbox, .tl__body, .tl__names, .tl__name::before, .tl__scroll--y, .tl__scroll--x, .tl__menu-delete, .tl__menu-delete-label { transition: none; }
+  .tl__frame, .tl__rulerbox, .tl__body, .tl__names, .tl__name::before, .tl__scroll--y, .tl__scroll--x, .tl__menu-delete, .tl__menu-delete-label, .tl__typesel-opt, .tl__drawer-btn, .tl__menu-chip, .tl__chain-add { transition: none; }
 }
 /* Segmented pill switch (editor/segswitch.js): one thumb slides AND resizes to hug the active option. Shared by the
    editor's play | wait switch (--tl variant, below) and the Style tab's source switch (--light, see .style section).
@@ -739,6 +740,20 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* An animation's arguments: their names (manim's own) in a row, each with its value, changed in place: its numbers
    scrub (dragged sideways), a click types the code (editor/args scrubValue) */
 .tl__arg { gap: 7px; color: var(--ink); }
+.tl__chain { gap: 6px; }
+.tl__chain-step { flex: none; display: inline-flex; align-items: center; gap: 4px; }
+.tl__chain-sep {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0 1px;
+  color: var(--tl-surface-ink); opacity: .55; font: 700 12px/1 var(--mono); user-select: none; -webkit-user-select: none;
+}
+.app .tl__inspector .tl__chain-add { justify-content: center; min-width: 22px; padding: 0 6px; color: var(--ink-muted); }
+.app .tl__inspector .tl__chain-add:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--blue) 14%, var(--pill)); color: var(--blue); }
+.app .tl__inspector .tl__chain-add svg { flex: none; display: block; }
+.app .tl__inspector :is(.tl__drawer-btn, .tl__menu-chip, .tl__chain-add).tl__drawer-btn--open,
+.app .tl__inspector :is(.tl__drawer-btn, .tl__menu-chip:not(.tl__menu-chip--fixed), .tl__chain-add).tl__drawer-btn--open:is(:hover, :focus-visible) {
+  background: transparent; color: transparent; box-shadow: none; text-shadow: none;
+}
+.tl__chain-time { margin-left: 6px; }
 .tl__arg-x.tl__menu-chip-x { margin-right: -7px; } /* a written run_time's: takes it out of the code again */
 .tl__arg-name { color: var(--ink-muted); user-select: none; -webkit-user-select: none; }
 .tl__arg:has(.tl__arg-num) .tl__arg-name { cursor: ew-resize; touch-action: none; }
@@ -752,8 +767,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* On a touch screen: the same row, each thing in it taking a finger over the row's whole height, and its fields' text big
    enough that iOS doesn't zoom the page in on them */
 @media (pointer: coarse) {
-  .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-chip, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__drawer-btn), .tl__arg-num, .tl__arg-code[tabindex], .segswitch--tl .segswitch-opt { position: relative; }
-  .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-chip, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__drawer-btn)::after,
+  .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__drawer-btn, .tl__chain-add, .tl__menu-item, .tl__menu-chip, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm), .tl__arg-num, .tl__arg-code[tabindex], .segswitch--tl .segswitch-opt { position: relative; }
+  .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__drawer-btn, .tl__chain-add, .tl__menu-item, .tl__menu-chip, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm)::after,
   .tl__arg-num::after, .tl__arg-code[tabindex]::after, .segswitch--tl .segswitch-opt::after { content: ""; position: absolute; inset: -5px -2px; }
   .tl__arg-num { display: inline-block; min-width: 24px; box-sizing: border-box; text-align: center; }
   .app .tl__inspector .tl__name-input, .tl__arg .tl__arg-input { font-size: 16px; } /* over .tl__arg-input's own, further down */
@@ -925,14 +940,21 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
      it wraps the live animated silhouette cleanly. */
   background: color-mix(in srgb, var(--panel) 72%, var(--ink));
   border-radius: 12px;
+  user-select: none; -webkit-user-select: none;
 }
-/* The drawer's top row: the category label, risen to the top. Bold (a touch stronger than a type). Its COLOUR is left to
-   the base .tl__typesel-opt rule (muted) or, when the head is the drawer's current selection, to --chosen (the darker
-   "chosen" shade + bright text) — the head is the resting selection (category, no type picked) so by default it wears the
-   chosen look; in the edit flow the selection moves to the element's current type instead. No colour is set here, which
-   would beat --chosen. The head carries BOTH .tl__typesel-opt and .tl__typesel-head, so this selector is scoped through
-   both classes to out-specify the .tl__typesel-opt rule's `font:` shorthand, which would otherwise reset the weight to 400. */
-.tl__typesel-inner .tl__typesel-opt.tl__typesel-head { font-weight: 700; cursor: pointer; }
+/* The drawer's top row: a bold, non-selectable header label risen to the top. It inherits the standard option row's
+   background and muted text color so it never reads as selected. The head carries BOTH .tl__typesel-opt and
+   .tl__typesel-head, so this selector is scoped through both classes to out-specify the .tl__typesel-opt rule's `font:`
+   shorthand (which would otherwise reset the weight to 400). Computer Modern Typewriter only ships at 400, so a subtle
+   horizontal text-shadow reinforces the synthetic bold cleanly at 12–13px. */
+.tl__typesel-inner .tl__typesel-opt.tl__typesel-head {
+  font-weight: 700;
+  border-bottom: 1px solid rgba(255, 255, 255, .08);
+  text-shadow: 0.45px 0 0 currentColor;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
 .tl__typesel-inner .tl__typesel-head .tl__typesel-label { padding-left: 0; }
 /* One kind of row per type: icon + label, muted text on the drawer fill (a touch darker than the standard --ink-muted so
    unselected types sit back a little). Two looks sit on top (scoped two classes deep so they beat `.app button { color:
@@ -949,25 +971,29 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   transition: background .18s ease, color .18s ease, text-shadow .18s ease;
 }
 .tl__typesel-inner .tl__typesel-opt .tl__type-icon { color: inherit; opacity: .85; transition: color .18s ease; }
+.tl__typesel-inner .tl__typesel-opt svg { flex: none; display: block; }
 /* A type lights up blue under the pointer — but NOT while the drawer is "calm" (just opened under a still cursor): the
    :hover highlight is gated on the body not carrying --calm, which JS removes on the first pointer move after the drawer is
    fully open. Keyboard focus (:focus-visible) is always intentional, so it is never gated. */
-.tl__typesel-body:not(.tl__typesel-body--calm) .tl__typesel-inner .tl__typesel-opt:hover,
-.tl__typesel-inner .tl__typesel-opt:focus-visible {
+.tl__typesel-body:not(.tl__typesel-body--calm) .tl__typesel-inner .tl__typesel-opt:not(.tl__typesel-head):hover,
+.tl__typesel-inner .tl__typesel-opt:not(.tl__typesel-head):focus-visible {
   outline: none; background: color-mix(in srgb, var(--blue) 24%, var(--panel)); color: var(--blue);
 }
-/* The category-label head, when it is the resting selection (new-row flow, no type picked yet): a neutral dark chip with
-   bright text — the blue "selection" look is for TYPES only (it must not apply to the category label). */
-.tl__typesel-inner .tl__typesel-opt--chosen.tl__typesel-head {
-  background: color-mix(in srgb, var(--panel) 92%, var(--ink)); color: #fff; text-shadow: none;
-}
-/* A chosen TYPE: a neutral dark chip (the same background as the resting category label) with blue, softly-glowing text —
-   the selection look. The transition (on .tl__typesel-opt above) carries it smoothly in on select and out on deselect. */
-.tl__typesel-inner .tl__typesel-opt--chosen:not(.tl__typesel-head) {
+/* A chosen TYPE: a neutral dark chip with blue, softly-glowing text — the selection look. The transition (on
+   .tl__typesel-opt above) carries it smoothly in on select and out on deselect. */
+.tl__typesel-inner .tl__typesel-opt--chosen:not(.tl__typesel-head):not(.tl__typesel-opt--danger) {
   background: color-mix(in srgb, var(--panel) 92%, var(--ink)); color: var(--blue);
   text-shadow: 0 0 10px rgba(130, 214, 242, .6), 0 0 18px rgba(130, 214, 242, .3);
 }
-.tl__typesel-opt--chosen .tl__type-icon, .tl__typesel-opt:hover .tl__type-icon, .tl__typesel-opt:focus-visible .tl__type-icon { opacity: 1; }
+.tl__typesel-inner .tl__typesel-opt--danger { border-top: 1px solid rgba(255, 255, 255, .08); color: color-mix(in srgb, var(--red) 82%, var(--ink)); }
+.tl__typesel-body:not(.tl__typesel-body--calm) .tl__typesel-inner .tl__typesel-opt.tl__typesel-opt--danger:not(.tl__typesel-head):hover,
+.tl__typesel-inner .tl__typesel-opt.tl__typesel-opt--danger:not(.tl__typesel-head):focus-visible,
+.tl__typesel-inner .tl__typesel-opt.tl__typesel-opt--danger.tl__typesel-opt--chosen {
+  outline: none; background: color-mix(in srgb, var(--red) 24%, var(--panel)); color: #ff8076; text-shadow: none;
+}
+.tl__typesel-opt--chosen .tl__type-icon,
+.tl__typesel-opt:not(.tl__typesel-head):hover .tl__type-icon,
+.tl__typesel-opt:not(.tl__typesel-head):focus-visible .tl__type-icon { opacity: 1; }
 /* A play picked: a band behind its whole column, every row (editor_controller drawColumnPick) */
 .tl__colpick {
   position: absolute; top: 0; bottom: 0; pointer-events: none; opacity: 0; transition: opacity .25s ease;
@@ -1039,9 +1065,9 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 
 .clip:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 .clip {
-  --c: var(--yellow); position: absolute; top: 0; bottom: 0; z-index: 1; /* under the labels (.tl__names, z4) */ min-width: 6px; display: flex; align-items: center; gap: 8px; padding: 0 8px;
+  --c: var(--blue); position: absolute; top: 0; bottom: 0; z-index: 1; /* under the labels (.tl__names, z4) */ min-width: 6px; display: flex; align-items: center; gap: 8px; padding: 0 8px;
   border-radius: 6px; background: color-mix(in srgb, var(--c) 16%, var(--bg-raised)); border: 1px solid color-mix(in srgb, var(--c) 55%, var(--bg-raised));
-  color: var(--c); font-size: 12px; white-space: nowrap; overflow: hidden;
+  color: color-mix(in srgb, var(--c) 72%, var(--ink)); font-size: 12px; white-space: nowrap; overflow: hidden;
 }
 /* (lit, the part still to play stays as a clip at rest: what the fill has passed stands out against it) */
 .clip:hover { border-color: var(--c); }
@@ -1054,13 +1080,11 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
    ring and glow) */
 .clip--cursor, .clip--peek, .clip--in-play, .clip--pending { z-index: 2; }
 .clip--cursor { border-color: var(--c); --ring: 0 0 0 1px var(--c), 0 0 12px color-mix(in srgb, var(--c) 35%, transparent); box-shadow: var(--ring); }
-.clip--blue { --c: var(--blue); }
-.clip--teal { --c: var(--teal); }
-.clip--purple { --c: var(--purple); }
-.clip--yellow { --c: var(--yellow); }
-.clip--muted { --c: var(--ink-muted); }
+.clip--appear { --c: var(--green); }
+.clip--animate { --c: var(--blue); }
+.clip--depart { --c: var(--red); }
 .clip__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* cut short to fit (sizeClip) */
-.clip__props { opacity: .6; } /* what's set on it (and a text's words, where it comes in): clipProps */
+.clip__props { color: color-mix(in srgb, var(--c) 30%, color-mix(in srgb, var(--ink-muted) 50%, var(--ink))); } /* what's set on it (and a text's words, where it comes in): clipProps */
 .clip--tiny { min-width: 3px; padding: 0; }
 /* A clip's own length, dragged by its right edge (retimeClip): a grip there. Out, unless its play's run_time sets its
    length whatever its own says (markTimed): then it comes out when the clip's pointed at, or held. */
@@ -1099,6 +1123,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   opacity: 0; transition: opacity .2s, border-color .2s, box-shadow .2s;
   background: color-mix(in srgb, var(--c) 40%, var(--bg-raised));
 }
+.clip::before { background: color-mix(in srgb, var(--c) 34%, var(--bg-raised)); }
 .tl__playblock { --c: var(--ink); }
 .clip > .clip__label, .clip > .clip__props, .tl__playblock > .tl__playblock-dur { position: relative; z-index: 1; }
 .clip--on::before, .tl__playblock--on::before {
@@ -1124,14 +1149,14 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* The add menu's preview, its own clip (editor_controller isPendingClip): provisional still, as the ghost it was
    (.tl__ghost, .tl__ghost--named), with what it adds on it. Not lit by the cursor or the playhead: it isn't written yet */
 .tl__lanes .clip.clip--pending {
-  border: 1px solid color-mix(in srgb, var(--blue) 60%, transparent); background: color-mix(in srgb, var(--blue) 12%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--blue) 30%, transparent); color: color-mix(in srgb, var(--blue) 70%, var(--ink-muted));
+  border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); background: color-mix(in srgb, var(--c) 12%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 30%, transparent); color: color-mix(in srgb, var(--c) 70%, var(--ink-muted));
   animation: none; filter: none;
 }
 .tl__lanes .clip.clip--pending-new { border-style: dashed; }
 /* (no name on it: not an animation in the code yet, only where one would go) */
 .tl__lanes .clip.clip--pending > .clip__label { visibility: hidden; }
-.tl__lanes .clip.clip--pending:hover { border-color: color-mix(in srgb, var(--blue) 85%, transparent); }
+.tl__lanes .clip.clip--pending:hover { border-color: color-mix(in srgb, var(--c) 85%, transparent); }
 .tl__lanes .clip.clip--pending::before, .tl__lanes .clip.clip--pending::after { display: none; }
 @keyframes pass-done-fill {
   0% { opacity: 1; filter: brightness(1.3) saturate(1.1); }

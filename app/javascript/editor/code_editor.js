@@ -6,7 +6,7 @@ import { tags as t } from "@lezer/highlight"
 import { EditorState, Prec, RangeSet, StateEffect, StateField } from "@codemirror/state"
 import { BlockType, Decoration, GutterMarker, gutterLineClass, gutterWidgetClass, keymap, ViewPlugin, WidgetType } from "@codemirror/view"
 import { PART, partsOf } from "editor/parts"
-import { argListOf, partRanges, animationsAt as stateAnimationsAt, madeAt as stateMadeAt, computeRunTimeEdit, historySelEffect, historySelectionExtension } from "editor/code_ast"
+import { partRanges, animationsAt as stateAnimationsAt, madeAt as stateMadeAt, computeRunTimeEdit, historySelEffect, historySelectionExtension } from "editor/code_ast"
 import { detent, historyStep, play as sound } from "editor/sounds"
 import { prefersReducedMotion } from "editor/reduced_motion"
 import { indentWithTab, isolateHistory, redo, redoDepth, undo, undoDepth } from "@codemirror/commands"
@@ -32,26 +32,27 @@ const theme = EditorView.theme({
   ".cm-lineNumbers .cm-gutterElement": { position: "relative", paddingRight: "13px" },
   ".cm-lineNumbers .cm-gutterElement.cm-tl-line::after": {
     content: '""', position: "absolute", right: "4px", top: "calc(0.775em - 2.5px)", width: "5px", height: "5px",
-    borderRadius: "50%", backgroundColor: "color-mix(in srgb, var(--blue) 55%, transparent)", transition: "background-color .15s",
+    borderRadius: "50%", backgroundColor: "color-mix(in srgb, var(--blue) 55%, transparent)", transition: "background-color .15s, transform .15s, box-shadow .15s",
   },
   ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line::after": { backgroundColor: "var(--blue)" },
-  // Coloured as what it's for in the timeline is (its clip's colour; a wait's grey; where a row's thing is made, white).
+  // Coloured as what it's for in the timeline is (appear: green, animate: blue, depart: red; wait: grey; where a row's thing is made: white).
   // Pointed at: bigger, full colour, a ring, a pointer (it picks that thing in the timeline: hooks.onPipClick).
-  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--blue::after": { backgroundColor: "color-mix(in srgb, var(--blue) 60%, transparent)" },
-  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--teal::after": { backgroundColor: "color-mix(in srgb, var(--teal) 60%, transparent)" },
-  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--purple::after": { backgroundColor: "color-mix(in srgb, var(--purple) 60%, transparent)" },
-  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--yellow::after": { backgroundColor: "color-mix(in srgb, var(--yellow) 60%, transparent)" },
+  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--appear::after": { backgroundColor: "color-mix(in srgb, var(--green) 60%, transparent)" },
+  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--animate::after": { backgroundColor: "color-mix(in srgb, var(--blue) 60%, transparent)" },
+  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--depart::after": { backgroundColor: "color-mix(in srgb, var(--red) 60%, transparent)" },
   ".cm-lineNumbers .cm-gutterElement.cm-tl-line--muted::after": { backgroundColor: "color-mix(in srgb, var(--ink-muted) 60%, transparent)" },
   ".cm-lineNumbers .cm-gutterElement.cm-tl-line--ink::after": { backgroundColor: "color-mix(in srgb, var(--ink) 55%, transparent)" },
-  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--blue::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--blue.cm-tl-line--hot::after": { backgroundColor: "var(--blue)" },
-  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--teal::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--teal.cm-tl-line--hot::after": { backgroundColor: "var(--teal)" },
-  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--purple::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--purple.cm-tl-line--hot::after": { backgroundColor: "var(--purple)" },
-  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--yellow::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--yellow.cm-tl-line--hot::after": { backgroundColor: "var(--yellow)" },
+  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--appear::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--appear.cm-tl-line--hot::after": { backgroundColor: "var(--green)" },
+  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--animate::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--animate.cm-tl-line--hot::after": { backgroundColor: "var(--blue)" },
+  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--depart::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--depart.cm-tl-line--hot::after": { backgroundColor: "var(--red)" },
   ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--muted::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--muted.cm-tl-line--hot::after": { backgroundColor: "var(--ink-muted)" },
   ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--ink::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--ink.cm-tl-line--hot::after": { backgroundColor: "var(--ink)" },
-  ".cm-lineNumbers .cm-gutterElement.cm-tl-line::after ": { transition: "background-color .15s, transform .15s, box-shadow .15s" },
   ".cm-lineNumbers .cm-gutterElement.cm-tl-line--hot": { cursor: "pointer" },
   ".cm-lineNumbers .cm-gutterElement.cm-tl-line--hot::after": { transform: "scale(1.6)", boxShadow: "0 0 0 2px rgba(255, 255, 255, .12)" },
+  "@media (prefers-reduced-motion: reduce)": {
+    ".cm-lineNumbers .cm-gutterElement.cm-tl-line::after": { transition: "none" },
+    ".cm-lineNumbers .cm-gutterElement.cm-tl-line--hot::after": { transform: "none" },
+  },
   ".cm-matchingBracket, &.cm-focused .cm-matchingBracket": { backgroundColor: "rgba(244, 211, 69, .16)", outline: "none" },
   ".cm-foldPlaceholder": { backgroundColor: "var(--line)", border: "none", color: "var(--ink-muted)" },
   // A part's heading (editor/parts.js) as the story's code pane draws it: a row you open, its size beside it.
@@ -557,9 +558,11 @@ const previewField = StateField.define({
       const before = p.insert.startsWith("\n"), after = p.insert.endsWith("\n")
       const block = before || after
       const text = block ? p.insert.replace(/^\n|\n$/g, "") : p.insert
-      const ghost = Decoration.widget({ widget: new PreviewWidget(text, block), block, side: before ? 1 : -1 }).range(p.from)
+      const items = []
+      if (text) items.push(Decoration.widget({ widget: new PreviewWidget(text, block), block, side: before ? 1 : -1 }).range(p.from))
       // A plan that replaces (p.to): what it replaces struck through, the new text before it
-      deco = Decoration.set(p.to > p.from ? [ghost, Decoration.mark({ class: "cm-replaced" }).range(p.from, p.to)] : [ghost])
+      if (p.to > p.from) items.push(Decoration.mark({ class: "cm-replaced" }).range(p.from, p.to))
+      deco = items.length ? Decoration.set(items, true) : Decoration.none
     }
     return deco
   },
@@ -1560,7 +1563,7 @@ export function createEditor(parent, doc, hooks) {
   return {
     view,
     // Line numbers (1-based) with something in the timeline: a pip by each
-    // (each a number, or [line, kind]: the colour its pip is, blue teal purple yellow muted or ink)
+    // (each a number, or [line, kind]: the colour its pip is, appear animate depart muted or ink)
     setTimelineLines(lines) {
       const doc = view.state.doc
       const kinds = new Map()

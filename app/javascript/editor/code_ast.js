@@ -6,6 +6,7 @@ import { ensureSyntaxTree } from "@codemirror/language"
 import { StateEffect } from "@codemirror/state"
 import { invertedEffects } from "@codemirror/commands"
 import { partsOf } from "editor/parts"
+import { argListOf as parseArgList, parsePlayCall } from "editor/animate_chain"
 
 // Intentionally unmapped: each snapshot describes the document at that history point, and when
 // edits coalesce ([newer, ..., older]), undo restores effs.at(-1).target while inverting stores
@@ -28,21 +29,7 @@ export function historySelectionExtension(getSelection) {
 
 // A call's arguments and where they are: { open, close, items: [{ name (null: positional), nameFrom, from, to, text }] }
 export function argListOf(state, node) {
-  const text = n => state.sliceDoc(n.from, n.to)
-  const close = node.lastChild?.name === ")" ? node.lastChild.from : node.to
-  const items = []
-  for (let c = node.firstChild; c; c = c.nextSibling) {
-    if (["(", ")", ","].includes(c.name)) continue
-    if (c.name === "VariableName" && c.nextSibling?.name === "AssignOp") {
-      const value = c.nextSibling.nextSibling
-      if (!value) break
-      items.push({ name: text(c), nameFrom: c.from, from: value.from, to: value.to, text: text(value) })
-      c = value
-      continue
-    }
-    items.push({ name: null, nameFrom: c.from, from: c.from, to: c.to, text: text(c), node: c })
-  }
-  return { open: node.from + 1, close, items }
+  return parseArgList((from, to) => state.sliceDoc(from, to), node)
 }
 
 // A scene's named parts (editor/parts.js) fold from the end of their heading down to their last line.
@@ -63,59 +50,8 @@ export function animationsAt(state, line) {
   const at = l.from + l.text.length - l.text.trimStart().length
   let stmt = null
   for (let n = tree.resolveInner(at, 1); n; n = n.parent) if (n.name === "ExpressionStatement") { stmt = n; break }
-  const call = stmt?.firstChild
-  const callee = call?.name === "CallExpression" ? call.firstChild : null
-  if (!callee || state.sliceDoc(callee.from, callee.to).replace(/\s/g, "") !== "self.play") return null
-  const text = n => state.sliceDoc(n.from, n.to)
-  const argList = node => argListOf(state, node)
-  const member = n => (n?.name === "MemberExpression" ? { object: n.firstChild, prop: n.lastChild?.name === "PropertyName" ? text(n.lastChild) : null } : null)
-  const parse = node => {
-    const base = { from: node.from, to: node.to, text: text(node) }
-    if (node.name !== "CallExpression") return { ...base, kind: "other" }
-    const head = node.firstChild, args = node.getChild("ArgList")
-    if (!args) return { ...base, kind: "other" }
-    if (head.name === "VariableName") {
-      const list = argList(args)
-      return { ...base, kind: "call", fn: text(head), target: list.items.find(i => !i.name)?.text ?? null, args: list }
-    }
-    // x.animate....method(...): the methods, from the last back to .animate
-    const methods = []
-    for (let cur = node; ;) {
-      const m = member(cur.firstChild)
-      if (!m || !m.prop) return { ...base, kind: "other" }
-      methods.unshift({ name: m.prop, args: argList(cur.getChild("ArgList")) })
-      const obj = m.object
-      const om = member(obj)
-      if (om?.prop === "animate") return { ...base, kind: "animate", target: text(om.object), methods, animateEnd: obj.to }
-      if (obj?.name === "CallExpression") {
-        const im = member(obj.firstChild)
-        if (im?.prop === "animate" && obj.getChild("ArgList")) return { ...base, kind: "animate", target: text(im.object), methods, animateArgs: argList(obj.getChild("ArgList")) }
-        cur = obj
-        continue
-      }
-      return { ...base, kind: "other" }
-    }
-  }
-  const GROUPS = ["LaggedStart", "AnimationGroup", "Succession"]
-  const groups = []
-  const flat = (node, group = null) => {
-    const head = node.name === "CallExpression" ? node.firstChild : null, args = node.getChild?.("ArgList")
-    if (head?.name === "VariableName" && GROUPS.includes(text(head)) && args) {
-      const g = { from: node.from, to: node.to, fn: text(head), args: argList(args), group, index: groups.length }
-      groups.push(g)
-      return g.args.items.filter(i => !i.name).flatMap(i => flat(i.node, g))
-    }
-    if (head?.name === "VariableName" && text(head) === "LaggedStartMap" && args) {
-      const g = { from: node.from, to: node.to, fn: "LaggedStartMap", args: argList(args), group, index: groups.length, map: true }
-      groups.push(g)
-      return [{ from: node.from, to: node.to, text: text(node), kind: "other", group: g }]
-    }
-    const a = parse(node)
-    return [group ? { ...a, group } : a]
-  }
-  const play = argList(call.getChild("ArgList"))
-  const anims = play.items.filter(i => !i.name).flatMap(i => flat(i.node))
-  return { anims, groups, play, line: doc.lineAt(stmt.from).number }
+  const parsed = parsePlayCall(stmt, (from, to) => state.sliceDoc(from, to))
+  return parsed ? { ...parsed, line: doc.lineAt(stmt.from).number } : null
 }
 
 // How a thing is made, on the line it's made on (name = Text("Hi", font_size=56).to_edge(UP)).

@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/controllers/shell_controller.js, app/views/editors/show.html.erb, app/views/editors/_shroud.html.erb, config/proofs.yml -->
+<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/controllers/shell_controller.js, app/javascript/editor/examples.js, app/javascript/editor/renderer.js, app/helpers/friends_helper.rb, app/views/editors/show.html.erb, app/views/editors/_shroud.html.erb, config/proofs.yml -->
 # The editor
 
 The editor is the whole making surface: a code pane, a live preview, a timeline, and the full-screen panels around them. You reach it at `/editor`; the narrative [onboarding story](/start) hands off into it, and the [public homepage](/) links in. A scene opens with `/editor?view=VIEW&scene=ID` — `view` picks which panel shows first, so the first paint is already the right screen.

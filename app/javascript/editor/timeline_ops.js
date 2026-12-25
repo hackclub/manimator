@@ -4,13 +4,7 @@
 
 import { CALL_ARGS, METHOD_ARG, summary, turnWords } from "editor/args_parse"
 
-// Clip colors follow what an animation does: creation/bring-in (blue), take-out (teal), highlight (purple), or change (yellow).
-export function clipKind(label, creates = false) {
-  if (creates || label === "add" || /^(Create|Write|FadeIn|Grow|SpinIn|DrawBorderThenFill|ShowCreation|SpiralIn|AddText)/.test(label)) return "blue"
-  if (/^(FadeOut|Uncreate|Unwrite|ShrinkToCenter)/.test(label)) return "teal"
-  if (/^(Indicate|Circumscribe|Wiggle|Flash|ShowPassingFlash|FocusOn|ApplyWave)/.test(label)) return "purple"
-  return "yellow"
-}
+export { CLIP_KINDS, APPEAR_LABELS, DEPART_LABELS, clipKind, timelineLineKinds } from "editor/clip_kind"
 
 export function isWaitSection(s) {
   return !!s && (s.kind ? s.kind === "wait" : !s.clips?.length)
@@ -34,6 +28,7 @@ export const CHANGE = [
   { label: "Rotate", fn: "Rotate", init: { angle: "PI / 2" }, does: (n, v) => `turns ${n} ${turnWords(v.angle ?? "PI")}`, tag: v => `rotation ${say("angle", v.angle ?? "PI")}` },
   { label: "Scale", method: "scale", init: { scale_factor: "1.5" }, does: (n, v) => `scales ${n} by ×${say("scale_factor", v.scale_factor)}`, tag: v => `scale ×${say("scale_factor", v.scale_factor)}` },
   { label: "Color", method: "set_color", init: { color: "YELLOW" }, does: (n, v) => `turns ${n} ${say("color", v.color)}`, tag: v => `color → ${say("color", v.color)}` },
+  { label: "Opacity", method: "set_opacity", init: { opacity: "0.5" }, does: (n, v) => `sets ${n}'s opacity to ${say("opacity", v.opacity)}`, tag: v => `opacity → ${say("opacity", v.opacity)}` },
 ]
 export const POINT_AT = [
   { label: "Indicate", fn: "Indicate", does: (n, v) => `makes ${n} pulse bigger and ${say("color", v.color, "yellow")} for a moment`, tag: v => `scale ×${say("scale_factor", v.scale_factor, "1.2")} · color → ${say("color", v.color, "yellow")}, and back` },
@@ -86,8 +81,9 @@ export function animMatch(catalog, a) {
       if (idx >= 0) return { category, entry: items[idx], index: idx }
     }
   } else if (a?.kind === "animate" && a.methods?.length === 1) {
+    const name = a.methods[0].name
     for (const [category, items] of catalog) {
-      const idx = items.findIndex(e => e.method === a.methods[0].name)
+      const idx = items.findIndex(e => e.method === name || (name === "rotate" && e.fn === "Rotate"))
       if (idx >= 0) return { category, entry: items[idx], index: idx }
     }
   }
@@ -115,7 +111,10 @@ export function spliceOptimisticPlay(store, line, insertAt, addedLines, code) {
   const onScreen = idx > 0 ? [...(store.sections[idx - 1].on_end ?? [])] : [...(store.sections[0]?.on_start ?? [])]
   for (const s of store.sections) {
     if (s.line >= line) s.line += addedLines
-    for (const c of s.clips ?? []) if (c.line >= line) c.line += addedLines
+    for (const c of s.clips ?? []) {
+      if (c.line >= line) c.line += addedLines
+      if (c.lane_line >= line) c.lane_line += addedLines
+    }
     if (s.start >= insertAt) {
       s.start += len
       s.end += len
@@ -129,6 +128,7 @@ export function spliceOptimisticPlay(store, line, insertAt, addedLines, code) {
   })
   for (const a of store.adds ?? []) {
     if (a.line >= line) a.line += addedLines
+    if (a.lane_line >= line) a.lane_line += addedLines
     if (a.frame > insertAt || (a.frame === insertAt && a.line >= line)) a.frame += len
   }
   for (const n of store.names ?? []) {

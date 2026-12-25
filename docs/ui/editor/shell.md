@@ -44,6 +44,6 @@ Narrow, there is no top bar at all (`.app__bar { display: none }`) and no "Manim
 
 ![Tapping the goal dial slides the Ship button in from the right edge; the bar packs to make room.](images/mobile-ship.png)
 
-## Timeline menus dock, never float
+## The inspector docks inside the timeline, never over the preview
 
-One more relocation lives in `editor_controller.js`: timeline menus never overlay the preview. Wide, a menu docks into the always-present [inspector bar](inspector/README.md) (`dockMenu`; [ADR-0043](/kb/decisions/0043-docked-inspector-bar)). Stacked, it drops down from the preview's top and the video shrinks to the room left under it (`fitStage` watches the menu's height). The shell's structural primitives — the segmented switch, the dialogs, the bars — are shared across these surfaces rather than reinvented per feature, per [ADR-0047](/kb/decisions/0047-shared-ui-primitives).
+One more relocation lives in `editor_controller.js` + `editor/inspector_band.js`: the timeline inspector never overlays the preview ([ADR-0070](/kb/decisions/0070-inspector-in-the-row)). Wide, `InspectorBand` mounts inside `.tl__band-clip` (starting at the timeline frame's left edge so it never covers `.app__rail`) over a row, under a row, or under the plays bar, and the rows below slide down to make room. Stacked on a phone, a row-anchored band sits `inside` the `.tl__body` scroller so it scrolls with the rows rather than trailing behind them; the preview never shrinks for it. The shell's structural primitives — the segmented switch, the dialogs, the drawers — are shared across these surfaces rather than reinvented per feature, per [ADR-0047](/kb/decisions/0047-shared-ui-primitives).

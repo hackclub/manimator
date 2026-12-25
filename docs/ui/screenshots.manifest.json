@@ -205,7 +205,7 @@
       "url": "/editor?view=code&scene=27",
       "setup": "After the scene bakes, hover the pointer over one .tl__playblock in the ruler's .tl__plays row so its right-edge grip handle (.tl__playblock-handle) becomes visible. Capture a cropped region around that play block and the clips directly below it on the lane, including a dashed .tl__playblock--wait block if one is in view.",
       "viewport": "desktop",
-      "captured": false
+      "captured": true
     },
     {
       "surface": "timeline",
@@ -237,7 +237,7 @@
     {
       "surface": "objects",
       "img": "editor/objects/images/gap.png",
-      "caption": "Pointing at a row fades in a \"+\" in the gaps above and below it, centred in the column above the scrolling clips.",
+      "caption": "The \"+\" gap buttons sit subtly visible between rows and brighten around the pointed-at row, centred in the column above the scrolling clips.",
       "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
       "setup": "In a scene of your own holding docs/ui/inspector-demo.py, once it has baked: rest the pointer on the square row's label without clicking. Crop to the label column.",
       "viewport": "desktop",
@@ -303,6 +303,15 @@
       "caption": "A clip pressed: its inspector under its row, the rows below moved down",
       "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
       "setup": "In a scene of your own holding docs/ui/inspector-demo.py, once it has baked: click the Create clip in the ball row. Capture the .app__timeline section.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "inspector",
+      "img": "editor/inspector/images/chained.png",
+      "caption": "A chained .animate clip pressed: each method chip sits beside its own value, joined by +, with a + pill to chain another change",
+      "url": "/editor?view=code&scene=<a scene holding db/scenes/feature_demo.py>",
+      "setup": "In a scene of your own holding db/scenes/feature_demo.py, once it has baked: click the shift + set_color clip on the circle row (line 38). Capture the .app__timeline section.",
       "viewport": "desktop",
       "captured": true
     },
@@ -442,6 +451,6 @@
       "captured": false
     }
   ],
-  "captured_count": 40,
-  "total_count": 49
+  "captured_count": 42,
+  "total_count": 50
 }

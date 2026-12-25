@@ -11,10 +11,9 @@ The **docked menu** is what [the inspector](/kb/ui/editor/inspector/README) hold
 
 | Symbol | Role |
 |---|---|
-| `menuShell` | builds the row: the trail, the choices, the words, Delete and Done |
-| `dockMenu` | puts it in the band at an anchor, with the row's type and name first (`leadInspector`), its keys and its focus |
+| `menuShell` | builds the row: the trail, the choices, the words, Done and Delete |
+| `dockMenu` | puts it in the band at an anchor (with the row's type and name first via `leadInspector` on `at: "over"` row inspectors only), its keys and its focus |
 | `undockMenu` | takes it out; focus goes back to what opened it |
-| `choiceTo` | the [pill-thumb](segswitch-and-pill-thumb.md) motion for choice rows inside the menu |
 
 The outside-press half is already out: `OutsideDock` in `editor/menu_dock.js` keeps one document listener per slot (`insert`, `add`, `edit`, `make`), so reopening a menu can't leave an old listener behind. It is tested in `test/js/menu_dock_test.mjs`.
 
@@ -25,8 +24,8 @@ The outside-press half is already out: `OutsideDock` in `editor/menu_dock.js` ke
 This is the keystone extraction. Per the decided answers, the order is:
 
 1. **Extract `menu.js`** — with the band out, pull what's left (`menuShell`/`dockMenu`/`undockMenu`) out of `editor_controller.js` into a dependency-free primitive under `app/javascript/editor/`, following the ADR-0047 house rule (plain-DOM factory, injected `onChange`/`sound`, `--variant` look, baked-in a11y + outside-dismiss + reduced-motion).
-2. Fold the `sound_options_controller.js` popover onto the extracted `menu.js` so there's one dismiss/glide implementation.
-3. **Build the [drawer selector](drawer-selector.md) on top of `menu.js`** — the drawer is "a docked menu whose body is a category list that compacts into a pill," so it should not re-derive docking; it extends the extracted primitive.
+2. Keep the native `<dialog>` Sound options controller (`sound_options_controller.js`) aligned with the [dialog](dialog.md) family rather than a docked band.
+3. The [drawer selector](drawer-selector.md) (`AxisReveal` + `TimelinePicker` / `menuDrawerButton`) is already extracted in `editor/axis_reveal.js` and `editor/picking.js` and mounts inside `menu`'s band host.
 
 Until step 1 lands, the methods above are the current source of truth.
 

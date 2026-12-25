@@ -64,8 +64,11 @@ The pitches here are the ones each sound started with. Where [Musical, like the 
 | Choosing an animation | `place([root, root+2])` (soft): two quick dry plucks stepping up from its lane's note | It's written into your code. (It was a three-bell chord at notable, which was too much for something done so often.) |
 | Adding a thing (Circle, Text…) | `arrive()` (soft) | A new thing in the scene. (Was notable: too much for something done so often.) |
 | Done / Enter on a bar | `chime([4,2])` (whisper) | Two bells settling: closed, kept. |
-| Escape on a bar | `press()` (whisper) | Dismissal. |
-| × on an edit bar's animation chip | `tick(0)` (whisper) | Taking back a choice. |
+| Escape on an inspector or drawer | `press()` (whisper) | Dismissal (closes an open drawer first). |
+| Opening a `menuDrawerButton` drawer (`Group`, `Change It`, `Add change`) | `arrive()` (soft) | A vertical choice slab rises from the pill. |
+| Adding a chained `.animate` change (`+` → pick) | `plink(idx % 3)` (soft) | A new link added to the chain. |
+| Swapping a chained `.animate` link | `arrive()` (soft) | Updated link settled in place. |
+| Removing a chained `.animate` link | `drop([4,2])` (soft) | One link taken out of the chain. |
 | Delete an animation, a play line, or a thing from `self.add()` | `drop([4,2])` (soft): two quick dry plucks falling | Taken out. (It was three ringing bells, `chime([4,2,0])` at notable, which was too much.) |
 | Delete a whole thing | `drop([5,3,1])` (soft): three plucks falling | A bigger removal, still quiet. (It was four bells, `chime([7,4,2,0])`.) |
 | A delete refused (used elsewhere, the only line in a block) | low pluck, `note(-5)` (soft; throttled) | A gentle "no", never a buzzer. |
@@ -93,7 +96,7 @@ The pitches here are the ones each sound started with. Where [Musical, like the 
 
 | Interaction | Sound (level) | Why |
 |---|---|---|
-| Clicking a "Reveal N lines" strip | `reveal()`, longer for more lines (whisper) | A harp running up as the lines open. |
+| Clicking a "Reveal N lines" strip (peek folds; automatic code-row folding is off per ADR-0082) | `reveal()`, longer for more lines (whisper) | A harp running up as the lines open. |
 | An error your edit made appears | `chime([1,-1])` (whisper; at most once in 1.5 s) | Two bells stepping down, quietly. Not alarming, and never on opening a scene. |
 | That error fixed | `chime([-1,1])` (soft) | The same bells stepping back up: a small reward. |
 | The error bar's fix button (Use Circle, Add from manim import *) | `arrive()` (notable) | Fixed for you. |

@@ -148,10 +148,10 @@ never created — it has already produced two live bugs and one broken invariant
   dead under a real pointer. → [0039](decisions/0039-pointer-capture-scrubbing.md)
 - **Time-based animation takes its clock from the frame loop**, never an ad-hoc
   `performance.now()` read. → [0051](decisions/0051-frame-clock-easing-and-recorder.md)
-- **Verify editor interactions with a real pointer** (or the `?rec=1` recorder),
+- **Verify editor interactions with a real pointer** (via `script/verify_editor_browser.mjs` or the `?rec=1` recorder),
   not synthetic `.click()` — the capture/clock bug class is invisible to `.click()`.
   → [0051](decisions/0051-frame-clock-easing-and-recorder.md),
-  [0028](decisions/0028-editor-on-stimulus.md) (there are no system tests)
+  [0028](decisions/0028-editor-on-stimulus.md) (there are no Rails system tests)
 - **Prefer the named-timer scheduler** (`after(key, ms, fn)` in
   `editor_controller.js`) over another bespoke `this.*Timer` field + manual
   `clearTimeout`.
@@ -163,6 +163,9 @@ never created — it has already produced two live bugs and one broken invariant
 - **The float32 frame header couples `manim.py` and `frames.js`** (`HEADER` and the
   field map `F`, which `renderer.js` reads through) — change them together.
   → [0031](decisions/0031-vector-frame-baking.md)
+- **`Animation.clip_kind()` in `manim.py` and `editor/clip_kind.js` share the semantic lifecycle contract**
+  (`appear` / `animate` / `depart`) — `test/js/clip_kind_test.mjs` verifies inheritance parity across every
+  concrete `Animation` class and alias. → [0084](decisions/0084-semantic-timeline-colors.md)
 - **Thread style identically through every worker** (editor, style preview,
   exporter) or the export won't match the preview.
   → [0036](decisions/0036-style-via-engine-globals.md)
@@ -185,7 +188,7 @@ never created — it has already produced two live bugs and one broken invariant
   when unconfigured; surface rate limits as a raised error for job retry.
   → [0061](decisions/0061-slackbot-raw-nethttp.md)
 - **The app sends no email itself** — write timestamps/fields for Loops via
-  Airtable; don't reach for ActionMailer (the scaffold mailer is dead).
+  Airtable; don't reach for ActionMailer (`ApplicationMailer` and `action_mailer/railtie` were removed in Phase 4C).
   → [0064](decisions/0064-email-via-loops-airtable.md)
 - **Never trust the browser for anything that gates a reward** — count it on the
   server. → [0007](decisions/0007-server-side-heartbeat-time.md)
@@ -195,12 +198,10 @@ never created — it has already produced two live bugs and one broken invariant
   [0077](decisions/0077-questions-from-files-not-idea-cards.md)
 
 ### Design system (shared values)
-- **Define a shared value once.** Syntax-token palettes, slider recipes, and
-  animation durations are each duplicated 2–4× today and synced by
-  hand. The chrome dimensions no longer are: the "nothing moves" onboarding→editor
-  handoff rests on the `--ed-*` tokens in `app.css`, which `story.css` reads too.
-  New shared values go in `:root` tokens or a shared partial. (Refactoring findings
-  5, 10, 11.)
+- **Define a shared value once.** Syntax tokens (`--tok-*`), the shared range-slider
+  base, animation durations (`--ed-fold-ms`, `--ed-room-ms`, `--ed-under-ms`), and chrome
+  dimensions (`--ed-*` tokens in `app.css`, read by `story.css` too) are single-sourced in
+  `:root` tokens. Keep new shared values there or in a shared partial.
 - **Every stylesheet loads on every page** of the application layout
   (`stylesheet_link_tag :app`, in alphabetical order; only `/kb` links just its own), so one surface's sheet must not set `:root` tokens or bare
   element rules: `kb.css` did, and changed the whole site's code font. Scope them to
@@ -217,5 +218,5 @@ guidelines.)
   choice — context, decision, alternatives, consequences, evidence. Supersede, don't
   rewrite. → [0001](decisions/0001-record-architecture-decisions.md)
 - **Don't leave inert scaffolding looking live.** Remove or annotate dead defaults
-  (the mailer, `en.yml`, the commented CSP) so they don't misrepresent the app.
+  (`en.yml`, the commented CSP; ActionMailer was removed in Phase 4C) so they don't misrepresent the app.
   (Refactoring finding E.)

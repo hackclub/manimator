@@ -56,7 +56,9 @@ the bar (only refusal warnings when a Delete would break another line; descripti
   `AnimationGroup`, and `Succession`, and moves the selection and inspector to the new group bracket under its last row.
 - **Animation choices** (both adding a new animation on an empty spot and replacing an existing clip's animation via
   its chip) use the same portalled category pills and vertical `AxisReveal` drawers as the row type selector, with the
-  exact cascaded fan-out/drawer open and reverse-cascade close animations (`openAnimAdder`, `openAnimChooser`).
+  exact cascaded fan-out/drawer open and reverse-cascade close animations (`openAnimAdder`, `openAnimChooser`). For
+  2+ chained `.animate` clips and `self.camera.frame`, clicking a method chip instead opens a single vertical
+  `AxisReveal` drawer (`Change It` / `Remove`) directly via `menuDrawerButton` ([ADR-0083](0083-chained-animate-inspector.md)).
 - **Scrubbing `run_time`** (or any numeric argument) tracks pointer movement/release/cancel/blur on `window`, captures
   directly on the pressed element, skips rebuilding the active argument during refresh, and pauses `followLanes` and
   `foldLanes` while retiming so the timeline neither scrolls vertically nor gets stuck dragging after mouse release.
@@ -174,8 +176,8 @@ still lights its whole row so focus isn't lost.
 - `app/javascript/editor/inspector_band.js` (`InspectorBand`, `bandPlace`, `carry`), `test/js/inspector_band_test.mjs`
 - `app/javascript/editor/picking.js` (`TimelinePicker`), `app/javascript/editor/axis_reveal.js` (`AxisReveal`), `app/javascript/editor/segswitch.js` (`segswitch` preview/commit mode)
 - `app/javascript/editor/pan.js` (`Pan`), `test/js/pan_test.mjs`
-- Related: [ADR-0080](0080-optimistic-framestore-splicing.md) (optimistic `FrameStore` splicing), [ADR-0081](0081-codemirror-undo-timeline-selection.md) (undo/redo selection restoration)
-- `app/javascript/controllers/editor_controller.js` (`dockMenu`, `leadInspector`, `nameClick`, `openTypeChooser`, `expandChooser`, `collapseChooser`, `fadeMenu`, `trade`,
-  `backToInspector`, `bandRect`, `bandSlot`, `seeBand`, `carryBand`, `placeBand`, `showInBand`, `armRowScroll`, `startPan`, `stopCoast`, `closeRowless`)
+- Related: [ADR-0080](0080-optimistic-framestore-splicing.md) (optimistic `FrameStore` splicing), [ADR-0081](0081-codemirror-undo-timeline-selection.md) (undo/redo selection restoration), [ADR-0083](0083-chained-animate-inspector.md) (inline chained `.animate` inspector via `animate_chain.js` and `animate_chain_inspector.js`)
+- `app/javascript/editor/picking.js` (`openTypeChooser`, `expandChooser`, `collapseChooser`, `fadeMenu`, `trade`, `backToInspector`, `menuDrawerButton`)
+- `app/javascript/controllers/editor_controller.js` (`dockMenu`, `leadInspector`, `nameClick`, `bandRect`, `bandSlot`, `seeBand`, `carryBand`, `placeBand`, `showInBand`, `armRowScroll`, `startPan`, `stopCoast`, `closeRowless`)
 - `app/assets/stylesheets/app.css` (`.tl__inspector`, `.tl__row--under`, `.tl__row--room`, `.tl__frame--top`)
 - Commits `ae93690`, `ea324a5`, `acde807`, `6a357e9`, `df0eb87`

@@ -14,7 +14,7 @@ or Vue plus a bundler.
 
 Server-render ERB with **Hotwired Stimulus** controllers wired via `data-action`/`data-target`,
 and deliver JS unbundled through importmap ([ADR-0024](0024-buildless-importmap.md)).
-`editor_controller.js` is a single large (~8,900-line, down from ~10,700 after Phase 4 extractions) Stimulus controller that owns playback,
+`editor_controller.js` is a single large (~8,970-line, down from ~10,700 after Phase 4 and chained-`.animate` extractions) Stimulus controller that owns playback,
 timeline, worker, save, and interactions; shared pure logic is factored into small ES modules
 under `app/javascript/editor/` (frames, renderer, reel, segswitch, parts, sounds, style_fonts).
 **State lives in plain controller instance fields and the DOM** — no virtual DOM, no reactive
@@ -41,5 +41,5 @@ surface under a real hand."
 ## Evidence
 
 - `config/importmap.rb` (`pin_all_from app/javascript/editor`, CM pins `preload: "editor"`)
-- `app/javascript/controllers/editor_controller.js` (single Controller, ~8,900 lines); carved-out modules under `app/javascript/editor/`: `el.js`, `playback.js`, `scrub.js`, `menu_dock.js`, `python_worker_host.js`, `python_string.js`, `args_parse.js`, `code_ast.js`, `timeline_ops.js`, `axis_reveal.js`, `reduced_motion.js`, `picking.js`, `bake_session.js`, `segswitch.js`, `reel.js`, `inspector_band.js`, `pan.js`, `style_fonts.js`; `app/views/editors/show.html.erb` (`data-controller`, `data-action` wiring)
+- `app/javascript/controllers/editor_controller.js` (single Controller, ~8,970 lines); carved-out modules under `app/javascript/editor/`: `el.js`, `playback.js`, `scrub.js`, `menu_dock.js`, `python_worker_host.js`, `python_string.js`, `args_parse.js`, `code_ast.js`, `timeline_ops.js`, `clip_kind.js`, `animate_chain.js`, `animate_chain_inspector.js`, `axis_reveal.js`, `reduced_motion.js`, `picking.js`, `bake_session.js`, `segswitch.js`, `reel.js`, `inspector_band.js`, `pan.js`, `style_fonts.js`; `app/views/editors/show.html.erb` (`data-controller`, `data-action` wiring)
 - `test/` (integration/models/jobs; no `test/system`; `test_helper.rb` OmniAuth test-mode); `test/js/README.md`; `config/ci.rb` (runs both suites)

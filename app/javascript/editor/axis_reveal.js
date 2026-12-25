@@ -63,6 +63,7 @@ export class AxisReveal {
   }
   clear() { this.items.forEach(el => { el.style.transform = ""; el.style.zIndex = "" }); this.clip.style[this.sizeProp] = "" }
   _run(reverse, done) {
+    this.cancel()
     const ms = reverse ? this.closeMs : this.openMs, ease = reverse ? this.closeEase : this.openEase
     this._raiseSelected()
     const collapsed = this._xf(-this.sign * this.slabTravel), expanded = this._xf(0)
@@ -77,5 +78,5 @@ export class AxisReveal {
   }
   open(done) { return this._run(false, done) }
   close(done) { return this._run(true, done) }
-  cancel() { this.anims?.forEach(a => a.cancel()); this.anims = null }
+  cancel() { this.anims?.forEach(a => { a.onfinish = null; a.cancel() }); this.anims = null }
 }

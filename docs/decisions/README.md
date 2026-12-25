@@ -87,6 +87,8 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0080](0080-optimistic-framestore-splicing.md) — Splice an optimistic empty play into FrameStore before the re-bake lands · accepted
 - [0081](0081-codemirror-undo-timeline-selection.md) — Mirror timeline selection into CodeMirror undo/redo via invertedEffects · accepted
 - [0082](0082-code-row-folding-disabled.md) — Keep automatic code-row folding disabled (`CODE_FOLDS = false`) · accepted
+- [0083](0083-chained-animate-inspector.md) — Edit chained `.animate` methods inline as paired steps in the inspector · accepted
+- [0084](0084-semantic-timeline-colors.md) — Color timeline clips and gutter pips by semantic lifecycle role · accepted
 
 ## Product domain lifecycles
 - [0052](0052-ship-gate-and-seal.md) — Ship gate (3h) that seals the scene immutably · accepted

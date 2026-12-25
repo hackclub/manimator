@@ -23,7 +23,8 @@ option a 3Blue1Brown video would have chosen, and do that. Everything below is a
 of being more like Manim; this principle is why.
 → [0051](decisions/0051-frame-clock-easing-and-recorder.md),
 [0049](decisions/0049-soundtrack-pipeline.md),
-[0042](decisions/0042-sliding-filmstrip-shell.md)
+[0042](decisions/0042-sliding-filmstrip-shell.md),
+[0084](decisions/0084-semantic-timeline-colors.md)
 
 ### 2. Transition everything
 Nothing appears, moves, or changes without a transition. On screen, state changes
@@ -65,7 +66,9 @@ The test: if an element changed state, could you point to where it came from and
 where it went? If not, it probably popped, and it should instead have *moved*.
 → [0042](decisions/0042-sliding-filmstrip-shell.md),
 [0041](decisions/0041-in-place-object-selector.md),
-[0039](decisions/0039-pointer-capture-scrubbing.md)
+[0039](decisions/0039-pointer-capture-scrubbing.md),
+[0070](decisions/0070-inspector-in-the-row.md),
+[0079](decisions/0079-timeline-rows-scroll-with-ruler.md)
 
 ### 4. Be subtly delightful and juicy
 Borrow from video games as much as from standard applications. Interacting with the
@@ -121,7 +124,9 @@ in-place, on-the-object form over a remote control for it.
 → [0040](decisions/0040-direct-manipulation-rewrites-source.md),
 [0041](decisions/0041-in-place-object-selector.md),
 [0039](decisions/0039-pointer-capture-scrubbing.md),
-[0045](decisions/0045-style-tab-two-pane-auto-apply.md)
+[0045](decisions/0045-style-tab-two-pane-auto-apply.md),
+[0070](decisions/0070-inspector-in-the-row.md),
+[0083](decisions/0083-chained-animate-inspector.md)
 
 ### 7. Protect the newcomer; never intimidate
 The audience is teenagers who may never have coded, so the interface optimises for
@@ -186,6 +191,6 @@ bug is usually an engineering bug.)
 ### Consistency
 - **Reach for a shared primitive before a bespoke one.** The feel stays coherent only
   because a small vocabulary of components (the segmented switch, the sliding
-  filmstrip, the docked menu) is reused and varied by `--variant`, not reinvented per
+  filmstrip, the inspector band / `AxisReveal` drawer selector) is reused and varied by `--variant`, not reinvented per
   surface. See the [reusable components](ui/components/README.md) section.
   → [0047](decisions/0047-shared-ui-primitives.md)

@@ -36,3 +36,4 @@ write path; the timeline is a read/trigger view over bakes ([ADR-0040](0040-dire
 
 - `app/javascript/editor/frames.js` (FrameStore: frames, sections, adds, names, values)
 - `app/javascript/controllers/editor_controller.js` (`renderTimeline`; `timelineDirty`)
+- Related: [ADR-0080](0080-optimistic-framestore-splicing.md) (optimistic play splicing), [ADR-0083](0083-chained-animate-inspector.md) (inline chained `.animate` edits), [ADR-0084](0084-semantic-timeline-colors.md) (`Animation.clip_kind()` metadata)
