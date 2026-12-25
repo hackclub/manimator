@@ -2060,7 +2060,6 @@ export default class extends Controller {
       ?? (laneRows.length ? [Math.min(...laneRows), Math.max(...laneRows)] : null)
     const r = ran() ?? sec
     const anchor = rows ? { at: "under", name: this.laneData[rows[1]]?.name } : { at: "top" }
-    if (anchor.name) this.keepLaneInView(anchor.name)
     const targetScroll = r ? this.centerSpanInView(r.start, r.end) : this.tlBodyTarget.scrollLeft
     this.dockMenu(menu, () => this.closeMakeMenu(), anchor, {
       enter,
@@ -4479,7 +4478,6 @@ export default class extends Controller {
       menu.current()
     }
     this.markMode(spot, spot.mode)
-    this.keepLaneInView(n)
     const spotSpan = spot.mode === "join" && spot.join
       ? [spot.join.start, spot.join.end]
       : spot.after ? [spot.after.at, spot.after.at + Math.max(1, Math.round((spot.after.duration ?? 1) * this.store.fps))] : null
@@ -5021,7 +5019,6 @@ export default class extends Controller {
     this.focusOn(menu.focusLine)
     menu.renamed = to => { clip.lane = menu.subject = to; if (this.editing) this.editing.lane = to; menu.say(said()) }
     this.showPickedLine(line, { still: true })
-    this.keepLaneInView(clip.lane)
     const sec = this.store?.sections[clip.section]
     const targetScroll = sec ? this.centerSpanInView(sec.start, sec.end) : this.centerSpanInView(clip.start, clip.end)
     this.dockMenu(menu, () => this.closeEditMenu(), { at: "under", name: clip.lane }, {
@@ -5468,7 +5465,6 @@ export default class extends Controller {
     this.cursorUnlit = true
     this.focusOn(addLine ?? line)
     const addClip = addLine != null ? this.clipEls?.find(c => c.add && c.lane === name && c.line === addLine) : null
-    this.keepLaneInView(name)
     const targetScroll = addClip ? this.centerSpanInView(addClip.start, addClip.end) : this.tlBodyTarget.scrollLeft
     this.dockMenu(menu, () => this.closeMakeMenu(), { at: addLine != null ? "under" : "over", name }, {
       enter,
@@ -6525,30 +6521,6 @@ export default class extends Controller {
     return [row]
   }
 
-  // The row the inspector's about is scrolled into sight, with the room under it when that's where it comes out (now,
-  // and once the room's there)
-  keepLaneInView(name) {
-    if (this.picking) return // the provisional row throws off the row/laneData indexing this uses
-    if (this.retiming || document.documentElement.classList.contains("scrubbing-value")) {
-      clearTimeout(this.laneFollowTimer)
-      this.laneTween = null
-      return
-    }
-    const fit = () => {
-      const k = this.laneData?.findIndex(l => l.name === name) ?? -1
-      const row = this.lanesTarget.children[k], body = this.tlBodyTarget
-      if (!row) return
-      const r = row.getBoundingClientRect(), b = body.getBoundingClientRect()
-      const under = this.band.anchor?.at === "under" ? (this.band.el?.offsetHeight ?? 26) + 4 : 0
-      if (r.bottom + under > b.bottom - 14) body.scrollTop += r.bottom + under - b.bottom + 18 // (clear of the fade at the bottom)
-      else if (r.top < b.top) body.scrollTop -= b.top - r.top + 4
-      if (this.tlGlide) this.tlGlide.top = body.scrollTop
-    }
-    fit()
-    clearTimeout(this.laneViewTimer)
-    this.laneViewTimer = setTimeout(fit, 340)
-  }
-
   // Scrolls [startFrame, endFrame] to the horizontal center of the visible tracks area (clamped to scroll bounds)
   centerSpanInView(startFrame, endFrame) {
     const body = this.tlBodyTarget
@@ -6716,23 +6688,38 @@ export default class extends Controller {
   // Sideways is left alone, or to a glide already going there (glideTimeline), which this only gives its height.
   seeBand() {
     const menu = this.band.now?.menu, body = this.tlBodyTarget
+    if (!menu) return
     const past = () => { // how far to scroll
       const { anchor, el: band } = this.band.now, r = anchor.name && this.bandRect(anchor)
       if (!r?.row) return 0
-      const room = anchor.at === "under" ? 4 + band.offsetHeight : 0
-      return Math.min(r.row.top - r.view.top, Math.max(0, r.row.bottom + room - r.view.bottom))
+      const bottomPad = 6
+      const room = anchor.at === "under" ? 4 + band.offsetHeight + bottomPad : bottomPad
+      if (r.row.top < r.view.top) return r.row.top - r.view.top - 4
+      if (r.row.bottom + room > r.view.bottom) return r.row.bottom + room - r.view.bottom
+      return 0
     }
-    const ms = still() ? 0 : 340, t0 = performance.now(), from = body.scrollTop
+    const t0 = performance.now()
+    let last = t0
     const step = () => {
       if (this.band.now?.menu !== menu || !this.element.isConnected) return
-      const by = past(), t = ms ? Math.min(1, (performance.now() - t0) / ms) : 1
-      if (Math.abs(by) >= 1) {
-        const to = body.scrollTop + by, e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
+      if (this.picking || this.retiming || document.documentElement.classList.contains("scrubbing-value")) return
+      if ((this.rowsScrolledAt ?? 0) > t0) return // user wheel/touch/scrollbar scroll takes over
+      const now = performance.now()
+      const dt = Math.min(24, Math.max(0, now - last))
+      last = now
+      const by = past()
+      if (Math.abs(by) >= 0.5) {
         this.laneTween = null
-        if (this.tlGlide) this.tlGlide.top = to
-        else { body.scrollTop = t < 1 ? from + (to - from) * e : to; this.placeBand() }
+        if (this.tlGlide) {
+          this.tlGlide.top = body.scrollTop + by
+        } else {
+          const alpha = still() ? 1 : 1 - Math.exp(-dt / 80)
+          body.scrollTop += still() || Math.abs(by) < 1 ? by : by * alpha
+          this.placeBand()
+          this.placeBars()
+        }
       }
-      if (t < 1) requestAnimationFrame(step)
+      if (!still() && now - t0 < 480) requestAnimationFrame(step)
     }
     requestAnimationFrame(step)
   }
