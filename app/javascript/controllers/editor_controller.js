@@ -1964,16 +1964,26 @@ export default class extends Controller {
       }
       const tab = g.el.querySelector(".tl__group-tab")
       if (tab) {
+        tab.style.right = ""
+        tab.style.top = ""
         tab.style.maxWidth = ""
         tabs.push(tab)
       }
     }
     if (tabs.length > 1) {
-      const rects = tabs.map(el => ({ el, r: el.getBoundingClientRect() })).filter(x => x.r.width > 0).sort((a, b) => a.r.left - b.r.left)
-      for (let i = 0; i < rects.length - 1; i++) {
-        const a = rects[i], b = rects[i + 1]
-        if (Math.abs(a.r.top - b.r.top) < 14 && b.r.left < a.r.right + 2) {
-          a.el.style.maxWidth = `${Math.max(24, Math.floor(b.r.left - a.r.left - 4))}px`
+      const rects = tabs.map(el => ({ el, r: el.getBoundingClientRect() })).filter(x => x.r.width > 0).sort((a, b) => a.r.left - b.r.left || a.r.right - b.r.right)
+      for (let i = rects.length - 1; i > 0; i--) {
+        const a = rects[i - 1], b = rects[i]
+        const ar = a.el.getBoundingClientRect(), br = b.el.getBoundingClientRect()
+        if (Math.abs(ar.top - br.top) >= 14 || br.left >= ar.right + 2) continue
+        const pr = a.el.parentElement.getBoundingClientRect()
+        const avail = br.left - 4 - pr.left
+        if (avail < 28) {
+          a.el.style.top = "-20px"
+        } else {
+          const right = Math.max(8, Math.ceil(pr.right - (br.left - 4)))
+          a.el.style.right = `${right}px`
+          a.el.style.maxWidth = `${Math.max(24, Math.floor(avail - 4))}px`
         }
       }
     }
