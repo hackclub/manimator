@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/editor/inspector_band.js, app/javascript/editor/picking.js, app/javascript/editor/axis_reveal.js, app/javascript/editor/segswitch.js, app/javascript/editor/animate_chain.js, app/javascript/editor/pan.js, app/javascript/controllers/editor_controller.js, app/javascript/editor/args.js, app/javascript/editor/args_parse.js, app/javascript/editor/python_string.js, app/javascript/editor/parts.js -->
+<!-- sources: app/javascript/editor/inspector_band.js, app/javascript/editor/picking.js, app/javascript/editor/axis_reveal.js, app/javascript/editor/segswitch.js, app/javascript/editor/animate_chain.js, app/javascript/editor/animate_chain_inspector.js, app/javascript/editor/timeline_ops.js, app/javascript/editor/code_ast.js, app/javascript/editor/code_editor.js, app/javascript/editor/menu_dock.js, app/javascript/editor/pan.js, app/javascript/controllers/editor_controller.js, app/javascript/editor/args.js, app/javascript/editor/args_parse.js, app/javascript/editor/python_string.js, app/javascript/editor/parts.js, app/assets/stylesheets/app.css -->
 # The inspector
 
 The **inspector** is where everything in [the timeline](../timeline/README.md) is edited: a light band, a row
@@ -7,7 +7,7 @@ you can change in place. There's one at a time, and none until you press somethi
 
 Why it's in the rows and not a bar of its own: [ADR-0070](/kb/decisions/0070-inspector-in-the-row).
 
-![A row's label pressed: the inspector over the row, with its type, its name, its properties, Delete and Done](images/row.png)
+![A row's label pressed: the inspector over the row, with its type, its name, its properties, Done and Delete](images/row.png)
 
 ## Where it opens
 
@@ -41,7 +41,8 @@ Left to right:
    field, with the reason under it.
 3. **What's chosen and what can be**: an animation chip (no `×` on type/method chips — click the pill to open vertical
    category drawers and replace the animation type in place with the same cascaded animation as the row type selector,
-   preserving its target expression even inside helper functions or on unnamed/inline objects), a **`play | wait` switch**
+   preserving its target expression even inside helper functions or on unnamed/inline objects), a **Bring-in `segswitch`**
+   toggle (`Create` | `Write` | `FadeIn` | `GrowFromCenter` | `SpinIn`) on Bring-in clips, a **`play | wait` switch**
    on empty columns only (hiding once the column has animations), a vertical **Group** drawer on plays with 2+ animations
    (`LaggedStart` with default `lag_ratio=0.5`, `AnimationGroup`, `Succession`, moving selection and the inspector down
    under the group's last row), and the values. For **`.animate` clips** (single or chained), each method chip sits beside

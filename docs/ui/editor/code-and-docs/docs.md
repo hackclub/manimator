@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/controllers/docs_live_controller.js, app/javascript/controllers/docs_filter_controller.js, app/javascript/docs/code.js, app/javascript/docs/engine.js, app/javascript/editor/highlight.js, app/views/docs/_list.html.erb, app/views/docs/_pane.html.erb, app/javascript/controllers/editor_controller.js, config/docs.yml -->
+<!-- sources: app/javascript/controllers/docs_live_controller.js, app/javascript/controllers/docs_filter_controller.js, app/javascript/docs/code.js, app/javascript/docs/engine.js, app/javascript/editor/highlight.js, app/javascript/editor/renderer.js, app/views/docs/_list.html.erb, app/views/docs/_pane.html.erb, app/javascript/controllers/editor_controller.js, config/docs.yml -->
 # The Docs pane
 
 The **√** rail button opens Docs: a scrolling reference of *recipes*, each a short, live Manim example you can tune, play, and drop straight into your scene. It is where most people learn what the engine can draw, so it is built to be read and borrowed from, not just skimmed.

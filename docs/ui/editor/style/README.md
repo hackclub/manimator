@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/controllers/style_controller.js, app/javascript/editor/style_fonts.js, app/javascript/editor/python_worker_host.js, app/javascript/editor/reel.js, app/javascript/editor/segswitch.js, app/views/editors/_style.html.erb, app/controllers/styles_controller.rb, app/models/style.rb -->
+<!-- sources: app/assets/python/manim.py, app/javascript/editor/renderer.js, app/javascript/controllers/style_controller.js, app/javascript/editor/style_fonts.js, app/javascript/editor/python_worker_host.js, app/javascript/editor/reel.js, app/javascript/editor/segswitch.js, app/views/editors/_style.html.erb, app/controllers/styles_controller.rb, app/models/style.rb -->
 # The Style tab
 
 The Style tab is where a scene gets its *look* — a font plus a named-colour palette, together a **Style**. It is one of the editor's rail views (`/editor?view=style`), rendered by `_style.html.erb` and driven by `style_controller.js`. It runs its *own* second Pyodide worker so it can bake a live, scrubbable preview of the chosen look without stalling the main editor.

@@ -2,8 +2,9 @@
 
 A review of the codebase for messy / poorly-architected code and for components
 duplicated across areas that should be generalized and merged. Re-verified and
-updated at `ea3355a` on `t3/despaghettify-phase-3` after Waves 1A–4C (post-merge
-from `indy-main` `dc44883`). **What's still open comes first; what's closed is
+updated at `ab3fe2a` on `t3/despaghettify-phase-3` after Waves 1A–4C and the post-`a8b4321`
+re-evaluation/remediation pass (merging `indy-main` `a8b4321`: chained `.animate` inspector,
+drawer header polish, and semantic timeline colors). **What's still open comes first; what's closed is
 one line each under [Resolved](#resolved).** Findings keep their original
 numbers and letters, since other docs cite them.
 
@@ -24,10 +25,11 @@ numbers and letters, since other docs cite them.
   until after `19c2a5d` is deployed on Orchard.
 
 ### A. Remaining `editor_controller.js` & `story_controller.js` work — medium
-`editor_controller.js` is now **8,935 lines** (down from 10,733 after `dc44883`). Extracted so far:
+`editor_controller.js` is now **8,972 lines** (down from 10,733 after `dc44883` and 9,271 after `a8b4321`). Extracted so far:
 `python_worker_host.js`, `bake_session.js`, `picking.js`, `axis_reveal.js`, `reduced_motion.js`, `segswitch.js`,
 `reel.js`, `inspector_band.js`, `pan.js`, `playback.js`, `scrub.js`, `menu_dock.js`, `el.js`, `args_parse.js`,
-`code_ast.js`, `timeline_ops.js`, `python_string.js`, `style_fonts.js`.
+`code_ast.js`, `timeline_ops.js`, `clip_kind.js`, `animate_chain.js`, `animate_chain_inspector.js`, `python_string.js`,
+`style_fonts.js`.
 Still inside `editor_controller.js`: the RAF/render loop around `playback.js`, the timeline lane layout & pointer-capture
 gestures (`scrub`, `retime`), and save/conflict handling.
 
@@ -51,6 +53,7 @@ and beat choreography; `onboarding/question_order.js` (`spread`) and `onboarding
 
 ## Resolved
 
+- **Post-`a8b4321` re-evaluation & remediation (`627c749`, `7330d7e`, `ab3fe2a`)** — fixed `PICK_EDGE` `ReferenceError` in `picking.js`, `.tl__typesel-opt--danger` & `.tl__drawer-btn--open` CSS specificity bugs, `.clip__props` WCAG AA contrast, `endPreview`/`followLanes`/`resetScene`/`codeOut` timer & `disconnect()` ordering bugs, `menuDrawer` commit-interruption/scroll-out/keyboard/header-hover/post-close refresh/listener-cleanup bugs, `deselectOnPress`/`deselect()` `pendingRestore`/global Escape/`pressedAway` click-bleed, `spliceOptimisticPlay` `lane_line` shifts & `newPlayClick` gutter pips, `animMatch` for `.animate.rotate`, `parsePlayCall` null-`ArgList` & required-kwarg deletion guards, and `manim.py` `Animation.__init__` `introducer`/`remover` kwargs + `ShrinkToCenter#clean_up` + `Scene.add` `"kind"`; extracted `animate_chain_inspector.js` (357 lines, dead `.animate` code + 11 unused imports removed, `trashSvg` deduplicated, `ValueTracker` chip fixed); extended `clip_kind_test.mjs` (full Python inheritance parity across 45 classes/aliases), `animate_chain_test.mjs`, `timeline_ops_test.mjs`, and `script/verify_editor_browser.mjs` (semantic colors, chained `.animate`, danger hover, `Add change`, `ValueTracker`, camera filters).
 - **H1, H2 — String-editing bugs in the inspector** — fixed by `app/javascript/editor/python_string.js` (single-pass unescape, line breaks preserved, rejects concatenated literals like `"a" + "b"`).
 - **H3 — Space / ⌘Z leaking across editor tabs** — Wave 1B (`1c7c0fe`): `key()` guards on `this.view !== "code"`.
 - **H4 — View switch leaving open menus/picking/inert state** — Wave 1B (`1c7c0fe`) & Wave 4B (`51d4f7a`): `viewChanged()` calls `picker.dispose()` and closes all menus.

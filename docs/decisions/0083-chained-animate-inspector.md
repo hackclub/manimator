@@ -102,7 +102,7 @@ And we will support the full chain lifecycle using the inspector's existing prim
 
 ## Evidence
 
-- `app/javascript/editor/animate_chain.js`, `test/js/animate_chain_test.mjs`, `test/js/loader.mjs`
+- `app/javascript/editor/animate_chain.js`, `app/javascript/editor/animate_chain_inspector.js`, `test/js/animate_chain_test.mjs`, `test/js/loader.mjs`
 - `app/javascript/editor/args_parse.js`, `app/javascript/editor/args.js` (re-exporting `kwargChange`)
 - `app/javascript/editor/code_ast.js` (`argListOf`, `animationsAt`), `app/javascript/editor/code_editor.js` (`previewField`)
 - `app/javascript/editor/axis_reveal.js` (`_run`, `cancel`), `app/javascript/editor/timeline_ops.js` (`CHANGE` `Opacity`)

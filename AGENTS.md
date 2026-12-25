@@ -53,7 +53,10 @@ The `/kb` viewer is commentable (dev only): selecting text leaves a note in
 
 ## Testing & verifying
 
-- `bin/rails test` runs the Minitest suite. **There are no system tests.**
+- `bin/ci` runs the full local CI pipeline (Ruby, JS, RuboCop, Brakeman, audits).
+- `bin/rails test` runs the Minitest suite. **There are no Rails system tests.**
+- `node --import ./test/js/register.mjs --test 'test/js/**/*_test.mjs'` runs the Node tests over pure `app/javascript/` modules.
 - The editor's pointer-capture + frame-clock bug class is **invisible to synthetic
-  `.click()`** — verify editor interactions with a real pointer (or the `?rec=1`
+  `.click()`** — verify editor interactions with a real pointer via
+  `node script/verify_editor_browser.mjs [http://127.0.0.1:3027]` (or the `?rec=1`
   recorder). See `docs/decisions/0039` and `0051`.

@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/picking.js, app/javascript/editor/axis_reveal.js, app/javascript/editor/inspector_band.js, app/javascript/editor/parts.js -->
+<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/picking.js, app/javascript/editor/axis_reveal.js, app/javascript/editor/inspector_band.js, app/javascript/editor/code_ast.js, app/javascript/editor/parts.js, app/assets/stylesheets/app.css -->
 # The object column & the in-place object/type selector
 
 The timeline's far-left column names every object in the scene. A row's label opens [the

@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/clip_kind.js, app/javascript/editor/inspector_band.js, app/javascript/editor/animate_chain.js, app/javascript/editor/playback.js, app/javascript/editor/scrub.js, app/javascript/editor/pan.js, app/javascript/editor/recorder.js, app/javascript/editor/timeline_ops.js, app/javascript/editor/frames.js -->
+<!-- sources: app/assets/python/manim.py, app/views/editors/show.html.erb, app/assets/stylesheets/app.css, app/javascript/controllers/editor_controller.js, app/javascript/editor/clip_kind.js, app/javascript/editor/inspector_band.js, app/javascript/editor/animate_chain.js, app/javascript/editor/playback.js, app/javascript/editor/scrub.js, app/javascript/editor/pan.js, app/javascript/editor/recorder.js, app/javascript/editor/timeline_ops.js, app/javascript/editor/frames.js -->
 # The timeline
 
 The timeline is the bottom third of the **code** view — the band under the preview where the
@@ -161,5 +161,8 @@ watches; it changes nothing.
 - [ADR-0040 — direct manipulation rewrites the source](/kb/decisions/0040-direct-manipulation-rewrites-source)
 - [ADR-0070 — the inspector in the timeline's rows](/kb/decisions/0070-inspector-in-the-row)
 - [ADR-0079 — the zoom and the fold on the timeline](/kb/decisions/0079-zoom-and-fold-on-the-timeline)
+- [ADR-0080 — optimistic `FrameStore` splicing](/kb/decisions/0080-optimistic-framestore-splicing)
+- [ADR-0081 — CodeMirror undo/redo timeline selection](/kb/decisions/0081-codemirror-undo-timeline-selection)
+- [ADR-0083 — chained `.animate` methods inline in the inspector](/kb/decisions/0083-chained-animate-inspector)
 - [ADR-0084 — semantic colors on the timeline](/kb/decisions/0084-semantic-timeline-colors)
 - [ADR-0051 — frame-clock easing and the recorder](/kb/decisions/0051-frame-clock-easing-and-recorder)

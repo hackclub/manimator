@@ -237,7 +237,7 @@
     {
       "surface": "objects",
       "img": "editor/objects/images/gap.png",
-      "caption": "Pointing at a row fades in a \"+\" in the gaps above and below it, centred in the column above the scrolling clips.",
+      "caption": "The \"+\" gap buttons sit subtly visible between rows and brighten around the pointed-at row, centred in the column above the scrolling clips.",
       "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
       "setup": "In a scene of your own holding docs/ui/inspector-demo.py, once it has baked: rest the pointer on the square row's label without clicking. Crop to the label column.",
       "viewport": "desktop",

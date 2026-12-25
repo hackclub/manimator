@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/controllers/story_controller.js -->
+<!-- sources: app/javascript/controllers/story_controller.js, app/javascript/editor/reduced_motion.js, app/javascript/onboarding/question_order.js -->
 # Onboarding question picker & its FLIP (latent)
 
 ## Correction
@@ -18,7 +18,7 @@ The motion that makes the grow / shrink / reflow smooth is a **FLIP** (First-Las
 ```
 measure every card's rect → run the layout change → for each card, animate from
 (old rect, inverted) to identity: 480ms cubic-bezier(.2,.8,.2,1). It short-circuits
-on prefers-reduced-motion via a local `calm` check.
+on prefers-reduced-motion via `prefersReducedMotion()` from `editor/reduced_motion.js`.
 ```
 
 It animates *all* cards together (the one that grew and the ones that reflowed) — not a single card "to a stage."
@@ -29,7 +29,7 @@ The `flip` helper is genuinely reusable-looking motion, but today it has **exact
 
 So this is recorded as a **latent** candidate, not a planned extraction:
 
-- **If** a second "measure → relayout → animate the delta" moment appears (or the picker is rebuilt into whatever the proper version becomes), factor the FLIP into `app/javascript/editor/flip.js` then — carrying its reduced-motion short-circuit (the [motion](motion.md) `still()` path, which would replace the local `calm` check).
+- **If** a second "measure → relayout → animate the delta" moment appears (or the picker is rebuilt into whatever the proper version becomes), factor the FLIP into `app/javascript/editor/flip.js` then (it already uses the shared `prefersReducedMotion()` check from [motion](motion.md)).
 - **Until then** it stays inline in `story_controller.js`, documented here so the next person knows the picker's grow/reflow is a FLIP and doesn't reinvent it.
 
 > **Not the mascot.** `pi_controller.js` → the Mascot (the animated guide character) is a separate concern, unrelated to the picker or to FLIP.

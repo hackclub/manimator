@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/clip_kind.js, app/javascript/editor/code_editor.js, app/javascript/editor/code_ast.js, app/javascript/editor/parts.js -->
+<!-- sources: app/assets/python/manim.py, app/javascript/controllers/editor_controller.js, app/javascript/editor/clip_kind.js, app/javascript/editor/animate_chain.js, app/javascript/editor/code_editor.js, app/javascript/editor/code_ast.js, app/javascript/editor/parts.js -->
 # The code view
 
 The **code** view is the editor proper: a Python code pane on the left, the playing video on the right, the timeline below. This page is about the code pane itself and the section-comment convention that gives a scene its shape. Its companion, [the Docs pane](docs.md), is the reference you pull recipes from; together they are how you get Python into a scene.

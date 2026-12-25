@@ -2,8 +2,9 @@
 
 Characterization tests for the app's **pure** ES modules, run with Node's built-in test
 runner — no bundler, no `node_modules`, nothing shipped. This stays within the buildless
-importmap rule (ADR-0024): the suite imports the same source files the browser does, and only
-covers modules that don't need the importmap or the DOM.
+importmap rule (ADR-0024): the suite imports the same source files the browser does (with
+`loader.mjs` resolving `config/importmap.rb` pins and vendored `@codemirror/*` / `@lezer/*`
+packages), covering modules that don't require a live browser DOM.
 
 ```sh
 node --import ./test/js/register.mjs --test 'test/js/**/*_test.mjs'
@@ -22,8 +23,9 @@ node --import ./test/js/register.mjs --test 'test/js/**/*_test.mjs'
   and `Pan` (`inspector_band.js`, `pan.js`), `AxisReveal` (`axis_reveal.js`), `segswitch` (`segswitch.js`),
   Python string parsing (`python_string.js`), argument parsing/formatting (`args_parse.js`),
   CodeMirror AST & undo-selection inversion (`code_ast.js`), timeline clip/catalog/optimistic-play ops
-  (`timeline_ops.js`), part headings (`parts.js`), docs snippet parsing (`docs/code.js`), and the idea
-  step's `spread()` (`onboarding/question_order.js`).
+  (`timeline_ops.js`), semantic clip classification & Python parity (`clip_kind.js`), chained `.animate`
+  parsing and minimal edit planning (`animate_chain.js`), part headings (`parts.js`), docs snippet parsing
+  (`docs/code.js`), and the idea step's `spread()` (`onboarding/question_order.js`).
 - **Importmap-aware loader.** `loader.mjs` resolves both `config/importmap.rb` app pins and vendored
   `@codemirror/*` / `@lezer/*` packages under `vendor/javascript/`.
 - **Not here:** real browser pointer-capture, canvas rendering, real `Worker` / Pyodide, or

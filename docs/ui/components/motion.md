@@ -13,7 +13,8 @@ The pieces (verified):
 | `stepViewSpring` | `editor_controller.js` | the timeline's sideways view spring, a touch under critical |
 | `glideStep` | `code_editor.js` | the code pane's own spring and drift, following the playing line |
 | `scrub` | `editor_controller.js` | pointer-capture scrubbing (ADR-0039) — drag maps to playhead with capture |
-| `still()` and its copies | scattered | the `prefers-reduced-motion` guard |
+| `AxisReveal` | `editor/axis_reveal.js` | shared pure size + transform reveal motion for drawers along any axis |
+| `prefersReducedMotion()` / `still()` | `editor/reduced_motion.js` | single shared reduced-motion helper used across editor, style, story, particles, π, and docs |
 
 Two pieces of pure maths are already out and tested in `test/js`: the playing clock (`projectFrame`, `advance` in `editor/playback.js`) and pointer-to-frame (`frameFromX`, `frameAtX` in `editor/scrub.js`). The spring maths is still inline, once per spring.
 
@@ -25,7 +26,7 @@ Per Q2 (*low-risk extracts first*), the motion helpers are in the **first batch*
 motion.js — criticalSpring, glideStep, dragScrub, reducedMotion(), still(), revealOnce()
 ```
 
-- `still()` is the single source of truth for the reduced-motion decision — every other primitive ([segswitch](segswitch-and-pill-thumb.md), [filmstrip](filmstrip.md), [menu](docked-menu.md), [dialog](dialog.md)) calls it instead of re-reading the media query. The onboarding picker's [FLIP](question-picker.md) still hand-rolls its own `matchMedia` check — exactly the duplication `still()` exists to end, and the reason that check should move here if the FLIP is ever extracted. This is what makes the transition principle's "honour the instant path as carefully as the eased one" enforceable from one place.
+- `still()` / `prefersReducedMotion()` in `editor/reduced_motion.js` is already the single source of truth for reduced-motion checks across every controller (including `story_controller.js`'s [question picker FLIP](question-picker.md), `particles_controller.js`, `pi_controller.js`, `style_controller.js`, and `code_editor.js`).
 - `criticalSpring` / `glideStep` run on the frame loop's own clock (ADR-0051), not CSS transitions, so they compose with the bake/record loop.
 - `dragScrub` carries the pointer-capture fix (ADR-0039) — the one noted in memory where buttons inside `.tl__track` lose their click unless scrub bails; centralising it means that fix lives in one place.
 
