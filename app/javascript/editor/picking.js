@@ -596,9 +596,9 @@ export class TimelinePicker {
 
     // Base-anchor the slab inside the clip (so each row's rest position is stable as the clip grows), then drive the open as
     // ONE AxisReveal motion: the collapsed drawer shows just the SELECTED row — the element's current type in the edit flow,
-    // else the category label (head) — and every row rides up at a single speed, parking when it reaches its slot (selected
-    // first, then the rows below it, then the rows above it last). No opacity. The pill's WIDTH is the cross-axis beat,
-    // animated alongside. (playCommitClose runs the reveal in reverse to the chosen type; playCommitOpen reverses the close.)
+    // else the category label (head). Rows on the growth side emerge from `selected`'s far seam first while `selected` stays
+    // parked, then the whole stack lifts together at one continuous velocity. No opacity. The pill's WIDTH is the cross-axis
+    // beat, animated alongside. (playCommitClose runs the reveal in reverse to the chosen type; playCommitOpen reverses the close.)
     inner.style.position = "absolute"
     inner.style.left = inner.style.right = "0"
     inner.style.top = down ? "0" : ""
@@ -762,8 +762,8 @@ export class TimelinePicker {
   }
 
   // The shared closing choreography for a commit (new row OR existing element): run the drawer's AxisReveal in REVERSE to the
-  // CHOSEN type (collapse to one row, the chosen type riding down to the category-selector row and held there — selected-first,
-  // base-near, base-far parking in reverse). Calls done() at that point through it (CASCADE: midway), when the caller
+  // CHOSEN type (the list drops as one rigid slab until the chosen type lands on the base pill, then the rows beyond it
+  // telescope cleanly behind its seam). Calls done() at that point through it (CASCADE: midway), when the caller
   // sends the whole selector off, the drawer still closing on it as it goes.
   playCommitClose(p, chosen, done, at = this.deps.CASCADE) {
     const items = [p.headRow, ...(p.opts || [])]

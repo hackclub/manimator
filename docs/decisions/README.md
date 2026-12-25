@@ -89,6 +89,7 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0082](0082-code-row-folding-disabled.md) — Keep automatic code-row folding disabled (`CODE_FOLDS = false`) · accepted
 - [0083](0083-chained-animate-inspector.md) — Edit chained `.animate` methods inline as paired steps in the inspector · accepted
 - [0084](0084-semantic-timeline-colors.md) — Color timeline clips and gutter pips by semantic lifecycle role · accepted
+- [0087](0087-axis-reveal-emerge-then-lift.md) — Emerge above first, then lift in `AxisReveal` · accepted
 
 ## Product domain lifecycles
 - [0052](0052-ship-gate-and-seal.md) — Ship gate (3h) that seals the scene immutably · accepted

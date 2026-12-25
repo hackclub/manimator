@@ -13,7 +13,7 @@ The pieces (verified):
 | `stepViewSpring` | `editor_controller.js` | the timeline's sideways view spring, a touch under critical |
 | `glideStep` | `code_editor.js` | the code pane's own spring and drift, following the playing line |
 | `scrub` | `editor_controller.js` | pointer-capture scrubbing (ADR-0039) — drag maps to playhead with capture |
-| `AxisReveal` | `editor/axis_reveal.js` | shared pure size + transform reveal motion for drawers along any axis |
+| `AxisReveal` | `editor/axis_reveal.js` | shared pure size + transform + `clip-path` reveal motion for drawers along any axis |
 | `prefersReducedMotion()` / `still()` | `editor/reduced_motion.js` | single shared reduced-motion helper used across editor, style, story, particles, π, and docs |
 
 Two pieces of pure maths are already out and tested in `test/js`: the playing clock (`projectFrame`, `advance` in `editor/playback.js`) and pointer-to-frame (`frameFromX`, `frameAtX` in `editor/scrub.js`). The spring maths is still inline, once per spring.
