@@ -94,7 +94,7 @@ Every conversion goes through `this.pps` (pixels per second, set by the zoom sli
 So scrubbing is purely a mapping from pointer-x to a frame index into the baked `FrameStore`;
 the preview and the playhead both read that one frame.
 
-![A clip clicked open: its inspector comes out from under its row, each value a number you can scrub. Clicking the clip is a reconstructed click from scrub().](images/clip-inspector.png)
+![A clip clicked open: its floating inspector pill hovers under its row without pushing rows down, with a top pip pointing to the clip center and scrubbed values.](images/clip-inspector.png)
 
 ## Sound
 

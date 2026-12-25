@@ -1,11 +1,16 @@
 <!-- sources: app/javascript/editor/inspector_band.js, app/javascript/editor/picking.js, app/javascript/editor/axis_reveal.js, app/javascript/editor/segswitch.js, app/javascript/editor/animate_chain.js, app/javascript/editor/animate_chain_inspector.js, app/javascript/editor/timeline_ops.js, app/javascript/editor/code_ast.js, app/javascript/editor/code_editor.js, app/javascript/editor/menu_dock.js, app/javascript/editor/pan.js, app/javascript/controllers/editor_controller.js, app/javascript/editor/args.js, app/javascript/editor/args_parse.js, app/javascript/editor/python_string.js, app/javascript/editor/parts.js, app/assets/stylesheets/app.css -->
 # The inspector
 
-The **inspector** is where everything in [the timeline](../timeline/README.md) is edited: a light band, a row
-tall, that comes in on the thing you pressed. It holds what that is, what it's called and its values, each a dark pill
-you can change in place. There's one at a time, and none until you press something.
+The **inspector** is where everything in [the timeline](../timeline/README.md) is edited: a light surface that comes in on
+the thing you pressed, holding dark pills you can change in place. There's one at a time, and none until you press
+something.
 
-Why it's in the rows and not a bar of its own: [ADR-0070](/kb/decisions/0070-inspector-in-the-row).
+- **Row inspectors** (`at: "over"`, a row's label pressed) are a full-width light band, a row tall, sliding in from the
+  left over the row ([ADR-0070](/kb/decisions/0070-inspector-in-the-row)).
+- **Element and play inspectors** (`at: "under"` and `at: "top"` — clips, `self.add()`, empty spots, groups, plays, and
+  waits) are a **floating, content-sized pill** with a small top pip pointing at the inspected target's midpoint and a
+  subtle 3D parallax shadow driven by its position on screen ([ADR-0085](/kb/decisions/0085-floating-pill-inspector)).
+  They hover directly over whatever sits underneath on the timeline without pushing rows down.
 
 ![A row's label pressed: the inspector over the row, with its type, its name, its properties, Done and Delete](images/row.png)
 
@@ -13,24 +18,27 @@ Why it's in the rows and not a bar of its own: [ADR-0070](/kb/decisions/0070-ins
 
 | You press… | It opens… | Opener |
 | --- | --- | --- |
-| a row's label | over the row, in from the left | `nameClick` → `openMakeMenu()` |
-| a clip | under its row, centered under the clip (element properties only) | `openEditMenu()` |
-| an `add` clip | under its row, centered (`add` chip, Done, and Delete only) | `openAddClipMenu()` |
-| an empty spot in a play | under its row, centered, with what can go there | `openAddMenu()` |
-| a group's tab (`LaggedStart`…) | under the group's last row, centered | `openGroupMenu()` |
-| a play or a wait | under the plays bar, centered under the play (`play`/`wait` toggle when empty; `Group` drawer when 2+ animations) | `openPlayMenu()` |
+| a row's label | full-width band over the row, in from the left | `nameClick` → `openMakeMenu()` |
+| a clip | floating pill under its row, pip centered on the clip (element properties only) | `openEditMenu()` |
+| an `add` clip | floating pill under its row (`add` chip, Done, and Delete only) | `openAddClipMenu()` |
+| an empty spot in a play | floating pill under its row, with what can go there | `openAddMenu()` |
+| a group's tab (`LaggedStart`…) | floating pill under the group's last row | `openGroupMenu()` |
+| a play or a wait | floating pill under the plays bar, pip on the play (`play`/`wait` toggle when empty; `Group` drawer when 2+ animations) | `openPlayMenu()` |
 | a `+` in the ruler | inserts an empty `self.play()` immediately and selects it once baked | `newPlayClick()` → `openPlayMenu()` |
 
-Over a row, it stands in for the row. Under one, the rows below move down to make room, so the clip you're editing
-stays in sight. Selecting any timeline element scrolls it to the horizontal center of the visible tracks (within scroll
-bounds) and centers its inspector properties underneath it (clamped inside the timeline frame); while a loop fits in
-view, playback holds the timeline still so the inspector doesn't jump around. If the row is near a vertical edge of the
-timeline, the timeline scrolls until both show (`seeBand`). On desktop, fixed inspector bands are clipped past the left
-tab rail (`.tl__band-clip`) so the inspector never appears over the tabs.
+Over a row, the band stands in for the row. For clips, spots, groups, and plays, the floating pill hovers directly over
+whatever lies beneath it without pushing any rows down, keeping the timeline completely still. Selecting any timeline
+element scrolls it toward the horizontal center of the visible tracks (within scroll bounds) and tracks its midpoint live
+every frame; when the pill clamps against the left or right edge of the frame, the top pip slides along its flat top span
+(clamped clear of the rounded pill caps) so it still points accurately at the target, hiding gently if the target scrolls
+out of view. A subtle `filter: drop-shadow` on `.tl__pill-shell` wraps both the pill and pip seamlessly and shifts with
+screen position (`--pill-shadow-x`, `--pill-shadow-y`) relative to a soft overhead light near top-center. On desktop,
+fixed inspectors are clipped past the left tab rail (`.tl__band-clip`) so they never appear over the tabs. `.tl__body`
+keeps `58px` of bottom padding so bottom-row pills scroll cleanly into view above the horizontal scrollbar (`seeBand`).
 
-It's one line, the height of a row, at every width and on a phone, and it's [part of the timeline](#moving-with-the-timeline).
+It's always one line tall at every width and on a phone, and it's [part of the timeline](#moving-with-the-timeline).
 
-![A clip pressed: its inspector under its row, the rows below moved down](images/edit.png)
+![A clip pressed: its floating inspector pill under its row, hovering over the rows below without pushing them down](images/edit.png)
 
 ## What's in it
 
@@ -60,7 +68,7 @@ such as deleting something another line uses, brought into view (`warnMenu`).
 Type and name appear **only** on the row inspector (`at: "over"`, `leadInspector`). Every timeline element inspector
 (clips, `self.add()`, empty spots, groups, plays, and waits) shows only that element's own properties.
 
-![An empty spot pressed: what can go there, in the inspector under the row](images/animate.png)
+![An empty spot pressed: a floating pill with compact category pills under the row](images/animate.png)
 
 ### Chained `.animate` edits
 
@@ -69,7 +77,7 @@ Manim lets a single `.animate` expression chain several methods that run simulta
 method chip tightly paired with its own argument pill(s), separated by quiet `+` markers — followed by a compact `+` pill
 and the shared `run_time` pill (`animate_chain.js`).
 
-![A chained .animate clip pressed: each method chip sits beside its own value, joined by +, with a + pill to chain another change](images/chained.png)
+![A chained .animate clip pressed: a floating pill where each method chip sits beside its own value, joined by +, with a + pill to chain another change](images/chained.png)
 
 - **Add a change (`+`):** Opens an `Add change` vertical `AxisReveal` drawer offering `Move`, `Move to`, `Rotate`,
   `Scale`, `Color`, and `Opacity` (`set_opacity`). Camera frames (`self.camera.frame`) offer only camera-valid methods
@@ -109,11 +117,14 @@ The selector and drawer are [the objects guide's](../objects/README.md).
 
 Press something else on a **different visual row** (including switching between a row inspector and a clip inspector on
 that same row) and the first inspector finishes its closing animation before the next one opens (`InspectorBand` queues
-the pending open until leaving animations end). Press another element on the **same visual row** (two clips, spots, or
-groups on one row, or two plays/waits on the plays bar) and the band stays open while the old content slides out and the
-new content slides in horizontally: selecting something further right slides everything left; selecting something further
-left slides everything right (crossfading when positions match or are unknown). In-place refreshes (`enter: "none"`, e.g.
-changing a thing's type) and reduced motion replace directly.
+the pending open until leaving animations end). Floating pills open and close with a 2D `clip-path` expansion/collapse
+emanating from the top pip (keeping inner text razor-sharp) and smoothly morph their width (`widthTween`) whenever fields
+enter or leave — such as arming Delete, adding or removing `.animate` links, toggling `play | wait`, clearing an arg, or
+showing a warning. Running child transitions (Delete arming, `menuDrawerButton`) are tracked 1:1 with no double-easing.
+Press another element on the **same visual row** (two clips, spots, or groups on one row, or two plays/waits on the plays
+bar) and the pill stays open while sliding content horizontally, gliding toward the new target midpoint, and morphing
+its width to hug the new controls. In-place refreshes (`enter: "none"`, e.g. changing a thing's type) and reduced motion
+replace directly.
 
 A row inspector (`at: "over"`) has a rounded pill right end visible while sliding on or off screen (tucked just past the
 right edge once settled at rest). Opening and closing are exact physical reverses (`overEnterFrames` / `overLeaveFrames`):
@@ -134,16 +145,24 @@ Going to another view closes it at once, and so does its row going from the code
 ## How it's put together
 
 - `InspectorBand` owns the element, where it is, and how it comes, goes and changes hands. It knows nothing about scenes. It's given
-  `rect(anchor)` (where the row is now) and `slot(anchor, height)` (make the room), both the controller's.
+  `rect(anchor, targetFn)` (where the row and live target element are now) and `slot(anchor, height)` (no-op for pills and
+  row bands; clears any stale slot classes).
+- Pure pill math (`isPillAnchor`, `pillLayout`, `pillShadow`, `easeOutPill`) lives in `editor/inspector_band.js` and is
+  Node-tested in `test/js/inspector_band_test.mjs`.
 - What's in it is a menu: `menuShell()` builds it, an opener fills it, `dockMenu()` puts it in the band and `undockMenu()`
   takes it out.
-- On a wide screen the band sits in `.tl__band-clip` (past the left tab rail), outside the timeline's scrolling, so it can pass over the code pane without covering the rail. Each
-  frame `place()` puts it back at its row, wherever that has scrolled, folded or been pushed to.
-- Narrow, a band on a row is in the scroller among the rows (`inside`), as long as they are, so the browser scrolls them all
-  together. `place()` then only moves its pills when the timeline goes by itself.
-- The room is a margin under the row (`.tl__row--under`), or an offset above them all (`.tl__frame--top`). Over a row it
-  needs none. A bake draws the rows again, so `renderTimeline` gives them the room (`bandSlot`) before
-  anything's measured. Only a row whose room is changing eases (`.tl__row--room`); the "+"s hide until it's done.
+- On a wide screen row bands and all floating pills sit in `.tl__band-clip` (past the left tab rail), outside the timeline's
+  scrolling, so they clear the rail and never clip shadows or upward drawers. Each frame `place()` tracks the row and live
+  target midpoint, plus updates `--pill-shadow-x` / `--pill-shadow-y` and `--pip-x`.
+- Narrow, a **row** band (`at: "over"`) is in the scroller among the rows (`inside`), as long as they are, so the browser
+  scrolls them all together. Floating pills stay in `.tl__band-clip` even on mobile (and sync directly in
+  `timelineScrolled()`), capping their width inside the viewport and panning horizontally inside `.tl__pill-body` when
+  content overflows.
+- Animation choosers inside floating pills (`openAnimChooser`, `openAnimAdder`) add `.tl__catsel--pill` and sync width
+  via `band.setContentSource(...)`; overflowing category rows clip horizontally only so upward `AxisReveal` drawers stay
+  unclipped.
+- While scrubbing a numeric argument (`r.frozen`), the pill box holds steady so controls never slide under the pointer
+  while only `--pip-x` tracks the clip; releasing glides it back to center.
 - With reduced motion, or while the app loads, it's simply there and simply gone.
 
 ## Moving with the timeline
@@ -169,6 +188,7 @@ It's the same row, inside the scrolling rows so that it can't trail behind a swi
 ## Related
 
 - [ADR-0070 — The inspector in the timeline's rows](/kb/decisions/0070-inspector-in-the-row)
+- [ADR-0085 — Floating pill inspector for elements and plays](/kb/decisions/0085-floating-pill-inspector)
 - [ADR-0083 — Chained `.animate` methods inline in the inspector](/kb/decisions/0083-chained-animate-inspector)
 - [ADR-0041 — The in-place object selector](/kb/decisions/0041-in-place-object-selector)
 - [ADR-0040 — Direct manipulation rewrites the source](/kb/decisions/0040-direct-manipulation-rewrites-source)

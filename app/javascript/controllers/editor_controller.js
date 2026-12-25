@@ -3,7 +3,7 @@ import { clipKind, timelineLineKinds } from "editor/clip_kind"
 import { el } from "editor/el"
 import { EXAMPLES } from "editor/examples"
 import { FrameStore } from "editor/frames"
-import { InspectorBand } from "editor/inspector_band"
+import { InspectorBand, isPillAnchor, PILL_GAP, PILL_PIP_H, PILL_HEIGHT } from "editor/inspector_band"
 import { OutsideDock } from "editor/menu_dock"
 import { advance, projectFrame } from "editor/playback"
 import { BakeSession } from "editor/bake_session"
@@ -873,8 +873,8 @@ export default class extends Controller {
     // read off the rows, the room for it made among them
     this.bandHost = el("div", "tl__band-clip")
     this.element.append(this.bandHost)
-    this.band = new InspectorBand({ host: this.bandHost, calm: still, rect: a => this.bandRect(a), slot: (a, h) => this.bandSlot(a, h),
-      inside: a => (this.stacked && a.name ? this.tlBodyTarget : null) })
+    this.band = new InspectorBand({ host: this.bandHost, calm: still, rect: (a, t) => this.bandRect(a, t), slot: (a, h) => this.bandSlot(a, h),
+      inside: a => (this.stacked && a.at === "over" && a.name ? this.tlBodyTarget : null) })
     // Pane sizes as last dragged, kept in bounds as the window changes size
     this.fitSizes = () => { if (!this.stacked) this.applySizes(this.paneSizes) }
     this.fitSizes()
@@ -1194,7 +1194,7 @@ export default class extends Controller {
     this.showLoop()
     if (this.folding || this.foldEasing) this.foldLanes() // (each frame: what's in view, and what's picked, change with no redraw; and while one eases)
     this.closeRowless()
-    this.placeBand() // (with its row, wherever this frame's put it)
+    this.placeBand(now) // (with its row, wherever this frame's put it)
     if (this.undoNote) this.liftUndo()
     this.raf = requestAnimationFrame(this.tick)
     if (this.rec.on) { try { this.rec.frame() } catch (err) { this.rec.failed(err) } }
@@ -1830,14 +1830,11 @@ export default class extends Controller {
     const r = ran() ?? sec
     const anchor = rows ? { at: "under", name: this.laneData[rows[1]]?.name } : { at: "top" }
     if (anchor.name) this.keepLaneInView(anchor.name)
-    const targetScroll = r ? this.centerSpanInView(r.start, r.end) : this.tlBodyTarget.scrollLeft
+    if (r) this.centerSpanInView(r.start, r.end)
     this.dockMenu(menu, () => this.closeMakeMenu(), anchor, {
       enter,
       pos: r ? (r.start + r.end) / 2 : null,
-      onMount: () => {
-        const t = this.groupEls?.find(g => g.line === line && g.index === index)?.el ?? this.playEls?.find(p => p.line === line)?.el
-        if (t) this.centerBandUnder(t, menu, this.tlBodyTarget.scrollLeft - targetScroll)
-      },
+      target: () => this.groupEls?.find(g => g.line === line && g.index === index)?.el ?? this.playEls?.find(p => p.line === line)?.el ?? null,
     })
     if (r) this.glideTo(r.start)
     this.dirty = true
@@ -2859,12 +2856,11 @@ export default class extends Controller {
     const spotSpan = spot.mode === "join" && spot.join
       ? [spot.join.start, spot.join.end]
       : spot.after ? [spot.after.at, spot.after.at + Math.max(1, Math.round((spot.after.duration ?? 1) * this.store.fps))] : null
-    const targetScroll = spotSpan ? this.centerSpanInView(spotSpan[0], spotSpan[1]) : this.tlBodyTarget.scrollLeft
+    if (spotSpan) this.centerSpanInView(spotSpan[0], spotSpan[1])
     this.dockMenu(menu, () => this.clearPick(), { at: "under", name: n }, {
       pos: spotSpan ? (spotSpan[0] + spotSpan[1]) / 2 : null,
+      target: () => this.lanesTarget.querySelector(".tl__ghost--picked") ?? this.waitsTarget.querySelector(".tl__band--picked"),
       onMount: () => {
-        const t = this.lanesTarget.querySelector(".tl__ghost--picked") ?? this.waitsTarget.querySelector(".tl__band--picked")
-        if (t) this.centerBandUnder(t, menu, this.tlBodyTarget.scrollLeft - targetScroll)
         if (on) this.openAnimAdder(menu, spot, n)
       },
     }) // Esc lets go of the spot too, as a press elsewhere does (and the tip says)
@@ -3394,13 +3390,15 @@ export default class extends Controller {
     this.showPickedLine(line, { still: true })
     this.keepLaneInView(clip.lane)
     const sec = this.store?.sections[clip.section]
-    const targetScroll = sec ? this.centerSpanInView(sec.start, sec.end) : this.centerSpanInView(clip.start, clip.end)
+    if (sec) this.centerSpanInView(sec.start, sec.end)
+    else this.centerSpanInView(clip.start, clip.end)
     this.dockMenu(menu, () => this.closeEditMenu(), { at: "under", name: clip.lane }, {
       enter,
       pos: (clip.start + clip.end) / 2,
-      onMount: () => {
-        const c = this.clipEls?.find(x => x.lane === clip.lane && x.line === line && x.section === clip.section && x.start === clip.start) ?? clip
-        if (c?.el?.isConnected) this.centerBandUnder(c.el, menu, this.tlBodyTarget.scrollLeft - targetScroll)
+      target: () => {
+        const k = clip.keyK ?? 0
+        const same = (this.clipEls ?? []).filter(x => x.section === clip.section && x.lane === clip.lane && x.line === line && !x.add).sort((x, y) => x.start - y.start)
+        return same[k]?.el ?? same[0]?.el ?? (clip.el?.isConnected ? clip.el : null)
       },
     })
     this.loopEdited()
@@ -3814,14 +3812,11 @@ export default class extends Controller {
     this.focusOn(addLine ?? line)
     const addClip = addLine != null ? this.clipEls?.find(c => c.add && c.lane === name && c.line === addLine) : null
     this.keepLaneInView(name)
-    const targetScroll = addClip ? this.centerSpanInView(addClip.start, addClip.end) : this.tlBodyTarget.scrollLeft
+    if (addClip) this.centerSpanInView(addClip.start, addClip.end)
     this.dockMenu(menu, () => this.closeMakeMenu(), { at: addLine != null ? "under" : "over", name }, {
       enter,
       pos: addClip ? (addClip.start + addClip.end) / 2 : null,
-      onMount: addClip ? () => {
-        const c = this.clipEls?.find(x => x.add && x.lane === name && x.line === addLine) ?? addClip
-        if (c?.el?.isConnected) this.centerBandUnder(c.el, menu, this.tlBodyTarget.scrollLeft - targetScroll)
-      } : null,
+      target: addLine != null ? () => this.clipEls?.find(x => x.add && x.lane === cur.name && x.line === addLine)?.el ?? (addClip?.el?.isConnected ? addClip.el : null) : null,
     })
     // A press anywhere else closes it, but not one on the labels (another row's opens it there), the lanes or the ruler
     this.dock.show("make", ev => this.pressedAway(ev, ".tl__names, .tl__lanes, .tl__strip", () => this.closeMakeMenu()))
@@ -4044,14 +4039,11 @@ export default class extends Controller {
     menu.focusLine = line
     this.showPickedLine(line)
     const s = this.store.sections[section()]
-    const targetScroll = s ? this.centerSpanInView(s.start, s.end) : this.tlBodyTarget.scrollLeft
+    if (s) this.centerSpanInView(s.start, s.end)
     this.dockMenu(menu, () => this.closeMakeMenu(), { at: "top" }, {
       enter,
       pos: s ? (s.start + s.end) / 2 : null,
-      onMount: () => {
-        const p = this.playEls?.find(x => x.line === line)
-        if (p?.el) this.centerBandUnder(p.el, menu, this.tlBodyTarget.scrollLeft - targetScroll)
-      },
+      target: () => this.playEls?.find(x => x.line === line)?.el ?? null,
     })
     this.glideTo(s?.start ?? this.frame)
     this.dirty = true
@@ -4417,6 +4409,7 @@ export default class extends Controller {
   // What it says is why something won't do: shown, and brought into view
   warnMenu(menu) {
     menu.classList.add("tl__menu--warn")
+    this.placeBand()
     this.showInBand(menu.heading.querySelector(".tl__menu-words"))
   }
 
@@ -4676,7 +4669,7 @@ export default class extends Controller {
       const row = this.lanesTarget.children[k], body = this.tlBodyTarget
       if (!row) return
       const r = row.getBoundingClientRect(), b = body.getBoundingClientRect()
-      const under = this.band.anchor?.at === "under" ? (this.band.el?.offsetHeight ?? 26) + 4 : 0
+      const under = this.band.anchor?.at === "under" ? PILL_GAP + PILL_PIP_H + (this.band.el?.offsetHeight || PILL_HEIGHT) + 10 : 0
       if (r.bottom + under > b.bottom - 14) body.scrollTop += r.bottom + under - b.bottom + 18 // (clear of the fade at the bottom)
       else if (r.top < b.top) body.scrollTop -= b.top - r.top + 4
       if (this.tlGlide) this.tlGlide.top = body.scrollTop
@@ -4702,36 +4695,10 @@ export default class extends Controller {
     return to
   }
 
-  // Aligns the visible inspector properties horizontally centered beneath targetEl (clamped inside the timeline frame)
-  centerBandUnder(targetEl, menu, shiftX = 0) {
-    if (!targetEl || !menu || !this.band.holds(menu)) return
-    let minLeft = Infinity, maxRight = -Infinity
-    for (const child of menu.children) {
-      if (child.hidden) continue
-      const r = child.getBoundingClientRect()
-      if (r.width > 0) {
-        if (r.left < minLeft) minLeft = r.left
-        if (r.right > maxRight) maxRight = r.right
-      }
-    }
-    if (!Number.isFinite(minLeft)) return
-    const tr = targetEl.getBoundingClientRect()
-    const targetW = targetEl.offsetWidth || tr.width
-    const targetCenter = tr.left + targetW / 2 + shiftX
-    const contentCenter = (minLeft + maxRight) / 2
-    const contentW = maxRight - minLeft
-    const fl = this.tlFrameTarget.getBoundingClientRect()
-    const lo = fl.left + 12, hi = fl.right - 12
-    let delta = targetCenter - contentCenter
-    if (contentW <= hi - lo) delta = Math.max(lo - minLeft, Math.min(hi - maxRight, delta))
-    else delta = lo - minLeft
-    this.band.align((this.band.now?.shift ?? 0) + delta)
-  }
-
   // A menu into the inspector, at an anchor (InspectorBand). About a row itself (at: "over"), it starts with what that
   // is: its type and its name, each a button to change it (leadInspector). Element inspectors (under/top) show only their
   // own properties. close: what Escape does.
-  dockMenu(menu, close, anchor, { enter, pos = null, onMount = null } = {}) {
+  dockMenu(menu, close, anchor, { enter, pos = null, target = null, onMount = null } = {}) {
     this.pendingRestore = null // (a manual selection supersedes any pending undo-restore)
     this.editNewPlay = null
     this.drawGhost(null, true)
@@ -4778,7 +4745,11 @@ export default class extends Controller {
     })
     // A drag or a wheel on it is on the timeline it's part of. (More in it than fits: an up-and-down wheel goes along it,
     // as on the category selector.)
-    this.armRowScroll(menu, () => !menu.inert, { rows: true, wheelRows: () => menu.offsetWidth <= innerWidth })
+    this.armRowScroll(menu, () => !menu.inert, {
+      rows: true,
+      wheelRows: () => (isPillAnchor(anchor) ? this.band.pillOverflow() === 0 : menu.offsetWidth <= innerWidth),
+      panX: isPillAnchor(anchor) ? dx => this.band.panPill(dx) : null,
+    })
     // The keyboard gone to something in it that's out of view: brought in
     menu.addEventListener("focusin", e => { if (e.target !== menu && e.target.matches(":focus-visible")) this.showInBand(e.target) })
     const lane = anchor.name && this.laneData?.find(l => l.name === anchor.name)
@@ -4787,6 +4758,7 @@ export default class extends Controller {
     this.band.show(menu, anchor, {
       enter,
       pos,
+      target,
       onOpen: () => {
         const active = document.activeElement
         if (!active || active === document.body || (!this.element.querySelector(".cm-editor")?.contains(active) && !active.matches("input, textarea"))) {
@@ -4800,9 +4772,9 @@ export default class extends Controller {
 
   // The inspector, and the category selector if it's open, where the timeline's got to. Each frame, and again by whatever
   // scrolls it in a frame of its own (a glide, a coasting finger): that can come after the tick, and they'd be a frame behind.
-  placeBand() {
+  placeBand(now = null) {
     this.carryBand()
-    this.band.place()
+    this.band.place(now)
     if (this.menuDrawer || this.hasClosingDrawers) this.placeMenuDrawer()
     if (this.picking) this.placePicking()
   }
@@ -4814,6 +4786,12 @@ export default class extends Controller {
   carryBand() {
     const at = this.tlBodyTarget.scrollLeft, yours = this.scrolledByYou ?? 0, rest = at - (this.bandScroll ?? at) - yours
     const { now } = this.band, moving = this.glide || this.tlGlide || this.viewSpring || this.pageSlide
+    if (now && isPillAnchor(now.anchor)) {
+      this.bandScroll = at
+      this.bandPps = this.pps
+      this.scrolledByYou = 0
+      return
+    }
     if (now && now.wide !== innerWidth) { // just opened; or the window's changed, and all it moves is its own till that's over
       now.settling = true
       now.resized = now.wide && performance.now() + RESIZE_MS
@@ -4832,6 +4810,11 @@ export default class extends Controller {
   // Something in the inspector brought into view, by scrolling the timeline (and the row it's on, if that's out of view)
   showInBand(node) {
     if (!node || this.picking || !this.band.el?.contains(node)) return
+    if (this.band.now && isPillAnchor(this.band.now.anchor)) {
+      this.seeBand()
+      this.band.revealInPill(node)
+      return
+    }
     // (in among the rows, the browser may have scrolled them to it already as it was focused: counted first, as yours)
     if (this.band.el.inside && this.bandScroll != null) { this.scrolledByYou = this.tlBodyTarget.scrollLeft - this.bandScroll; this.placeBand() }
     this.seeBand()
@@ -4859,7 +4842,7 @@ export default class extends Controller {
     const past = () => { // how far to scroll
       const { anchor, el: band } = this.band.now, r = anchor.name && this.bandRect(anchor)
       if (!r?.row) return 0
-      const room = anchor.at === "under" ? 4 + band.offsetHeight : 0
+      const room = anchor.at === "under" ? PILL_GAP + PILL_PIP_H + (band.offsetHeight || PILL_HEIGHT) + 10 : 0
       return Math.min(r.row.top - r.view.top, Math.max(0, r.row.bottom + room - r.view.bottom))
     }
     const ms = still() ? 0 : 340, from = body.scrollTop
@@ -4898,45 +4881,44 @@ export default class extends Controller {
 
   // Where the inspector's row is now, and the part of the page its rows show in (InspectorBand's rect). Null: that row
   // isn't there (taken out, or a run that failed before it).
-  bandRect(anchor) {
+  bandRect(anchor, targetFn = null) {
     const f = this.tlFrameTarget.getBoundingClientRect(), b = this.tlBodyTarget.getBoundingClientRect()
     const row = anchor.name ? this.labelOf(anchor.name)?.getBoundingClientRect() : null
     if (anchor.name && !row) return null
     const at = anchor.name ? this.labelOf(anchor.name) : null // (within: its place among the rows, whatever's scrolled)
     const within = at && { top: at.offsetTop, bottom: at.offsetTop + at.offsetHeight }
-    return { row, within, view: { top: b.top, bottom: b.bottom - 10 }, bar: f.top + 42, left: f.left, scrolled: this.tlBodyTarget.scrollLeft } // (10: the scrollbar's strip)
+    let target = null
+    if (targetFn) {
+      const el = targetFn()
+      if (el?.isConnected) {
+        const tr = el.getBoundingClientRect()
+        if (tr.width > 0 || tr.height > 0) target = { left: tr.left, right: tr.right, center: tr.left + tr.width / 2 }
+      }
+    }
+    const frozen = !!(this.retiming?.dragging || document.documentElement.classList.contains("scrubbing-value"))
+    return { row, within, view: { top: b.top, bottom: b.bottom - 10 }, bodyBottom: b.bottom, bar: f.top + 42, left: f.left, frameWidth: f.width, vw: window.innerWidth, vh: window.innerHeight, scrolled: this.tlBodyTarget.scrollLeft, target, frozen } // (10: the scrollbar's strip)
   }
 
-  // The room made for it: under its row (both halves of it: its lane and its label), or above them all; over a row, none
-  // (it's a row's height). Again each frame, as the rows are drawn afresh.
-  // The rows it moves ease there (tl__row--room), and only as it opens, closes or changes height: a row's height and
-  // margins are otherwise the fold's, set outright each frame (foldLanes). The +s between the labels are out of the way
-  // till they've stopped, then placed again.
-  bandSlot(anchor, height) {
+  // Floating pill inspectors (under/top) overlay the timeline without pushing rows down; row inspectors (over) match row height.
+  // Clear any stale slot classes if present so rows stay still.
+  bandSlot(anchor, _height) {
     const frame = this.tlFrameTarget, was = this.bandAt
-    const moved = (anchor?.at ?? null) !== (was?.at ?? null) || (anchor?.name ?? null) !== (was?.name ?? null) || !!anchor && height !== was.height
-    this.bandAt = anchor ? { at: anchor.at, name: anchor.name, height } : null
-    if (anchor && height !== this.bandHeight) frame.style.setProperty("--ins-h", `${this.bandHeight = height}px`)
-    frame.classList.toggle("tl__frame--top", anchor?.at === "top")
-    const rows = [...this.lanesTarget.children].filter(l => !l.classList.contains("tl__lane--newrow"))
-    this.nameEls?.forEach((n, i) => {
-      const under = anchor?.at === "under" && n.el.dataset.editorNameParam === anchor.name
-      for (const x of [n.el, rows[i]]) {
-        if (moved && !still() && (under || x?.matches(".tl__row--under"))) x?.classList.add("tl__row--room")
-        x?.classList.toggle("tl__row--under", under)
+    const hasStale = frame.classList.contains("tl__frame--top") || !!frame.querySelector(".tl__row--under")
+    if (!anchor || isPillAnchor(anchor) || anchor.at === "over") {
+      this.bandAt = null
+      if (!hasStale && !was) return
+      frame.classList.remove("tl__frame--top")
+      for (const x of frame.querySelectorAll(".tl__row--under")) x.classList.remove("tl__row--under")
+      if (!was) return
+      this.laneNamesTarget.classList.add("tl__names--moving")
+      const settle = () => {
+        if (!this.element.isConnected) return
+        for (const x of frame.querySelectorAll(".tl__row--room")) x.classList.remove("tl__row--room")
+        this.laneNamesTarget.classList.remove("tl__names--moving")
+        this.placePluses()
       }
-    })
-    if (!moved) return
-    this.laneNamesTarget.classList.add("tl__names--moving")
-    const settle = () => {
-      if (!this.element.isConnected) return
-      // (folded away till now, its row takes the room only once the fold's done with it: foldLanes)
-      if (!still() && frame.querySelector(".tl__row--room:is(.tl__lane--fold, .tl__name--fold).tl__row--under")) return this.after("bandRoom", ROOM_MS, settle)
-      for (const x of frame.querySelectorAll(".tl__row--room")) x.classList.remove("tl__row--room")
-      this.laneNamesTarget.classList.remove("tl__names--moving")
-      this.placePluses()
+      this.after("bandRoom", still() ? 0 : ROOM_MS, settle)
     }
-    this.after("bandRoom", still() ? 0 : ROOM_MS, settle)
   }
 
   // The row it's on gone from the code (its line deleted, its name changed there), so nothing's left for it to be about:
@@ -6433,47 +6415,55 @@ export default class extends Controller {
   }
 
   timelineScrolled() {
-    // Scrolled up or down by anything but the fold holding its row (you, or the timeline bringing rows into view): the
-    // fold holds whichever row is where then (foldLanes)
-    // (the browser pulling it back as the rows get shorter, at the bottom, isn't you: the row stays held)
-    const body0 = this.tlBodyTarget
-    const clamped = body0.scrollTop < (this.foldScrollTop ?? 0) && body0.scrollTop >= body0.scrollHeight - body0.clientHeight - 1
-    if (this.foldHold && !clamped && Math.abs(body0.scrollTop - (this.foldScrollTop ?? body0.scrollTop)) > 0.5) {
-      this.foldHold = null
-      cancelAnimationFrame(this.seeBandRaf); this.seeBandRaf = 0
+    try {
+      // Scrolled up or down by anything but the fold holding its row (you, or the timeline bringing rows into view): the
+      // fold holds whichever row is where then (foldLanes)
+      // (the browser pulling it back as the rows get shorter, at the bottom, isn't you: the row stays held)
+      const body0 = this.tlBodyTarget
+      const clamped = body0.scrollTop < (this.foldScrollTop ?? 0) && body0.scrollTop >= body0.scrollHeight - body0.clientHeight - 1
+      if (this.foldHold && !clamped && Math.abs(body0.scrollTop - (this.foldScrollTop ?? body0.scrollTop)) > 0.5) {
+        this.foldHold = null
+        cancelAnimationFrame(this.seeBandRaf); this.seeBandRaf = 0
+      }
+      this.foldScrollTop = body0.scrollTop
+      if (this.folding) this.foldLanes()
+      const body = this.tlBodyTarget
+      this.levelRuler()
+      if (body.scrollLeft + this.viewWidth > (this.trackWidth ?? 0) - 40) this.sizeTrack()
+      // Scrolled by you (not by the view's own moves, which set ownScrollLeft): any slide or spring of the view stops,
+      // and the playhead's pushed along by how far the view went (pushBy). Not while you drag it (it stays under your
+      // pointer), and not while it goes round a loop (the view's yours till the loop ends: keepHead, releaseLoopView).
+      const prev = this.headLeft
+      if (Math.abs(body.scrollLeft - (this.ownScrollLeft ?? NaN)) < 1) { this.headLeft = body.scrollLeft; return }
+      // (up or down only: nothing to push or stop. Less than a pixel sideways is kept against `prev` till it adds up)
+      if (prev != null && Math.abs(body.scrollLeft - prev) < 1) return
+      // Brought along by focus going to something in the timeline (Tab, the arrow keys): the app's, not yours. The view
+      // stays where it brought it, paused, till the playhead moves.
+      if (performance.now() - (this.focusedAt ?? -Infinity) < FOCUS_RECENT_MS) {
+        if (this.rec?.on) this.rec.note("scroll-taken", { as: "focus", left: body.scrollLeft, prev, own: this.ownScrollLeft ?? null })
+        this.ownScrolled()
+        if (!this.playing) this.headHeld = this.frame
+        return
+      }
+      if (this.rec?.on) this.rec.note("scroll-taken", { as: this.scrubbing ? "scrub" : "yours", left: body.scrollLeft, prev, own: this.ownScrollLeft ?? null, frame: this.frame, playing: !!this.playing, slide: !!this.pageSlide, spring: !!this.viewSpring, retiming: this.retiming ? { bar: !!this.retiming.bar, dragging: !!this.retiming.dragging } : null })
+      if (prev != null) this.scrolledByYou = (this.scrolledByYou ?? 0) + body.scrollLeft - prev // (carryBand)
+      this.headLeft = body.scrollLeft
+      this.ownScrollLeft = null
+      this.cornerHeld = false
+      this.pageSlide = null
+      this.viewSpring = null
+      this.scrolledAt = performance.now()
+      if (this.scrubbing) { if (this.scrubX != null) this.scrubTo(this.scrubX); return }
+      if (this.playing && this.loop) { this.loopViewHeld = true; this.loopViewFor = this.loop.join(); return }
+      if (prev == null) this.holdHead()
+      else this.pushBy(prev, body.scrollLeft)
+    } finally {
+      if (this.band.now && isPillAnchor(this.band.now.anchor)) {
+        this.band.place()
+        if (this.menuDrawer || this.hasClosingDrawers) this.placeMenuDrawer()
+        if (this.picking) this.placePicking()
+      }
     }
-    this.foldScrollTop = body0.scrollTop
-    if (this.folding) this.foldLanes()
-    const body = this.tlBodyTarget
-    this.levelRuler()
-    if (body.scrollLeft + this.viewWidth > (this.trackWidth ?? 0) - 40) this.sizeTrack()
-    // Scrolled by you (not by the view's own moves, which set ownScrollLeft): any slide or spring of the view stops,
-    // and the playhead's pushed along by how far the view went (pushBy). Not while you drag it (it stays under your
-    // pointer), and not while it goes round a loop (the view's yours till the loop ends: keepHead, releaseLoopView).
-    const prev = this.headLeft
-    if (Math.abs(body.scrollLeft - (this.ownScrollLeft ?? NaN)) < 1) { this.headLeft = body.scrollLeft; return }
-    // (up or down only: nothing to push or stop. Less than a pixel sideways is kept against `prev` till it adds up)
-    if (prev != null && Math.abs(body.scrollLeft - prev) < 1) return
-    // Brought along by focus going to something in the timeline (Tab, the arrow keys): the app's, not yours. The view
-    // stays where it brought it, paused, till the playhead moves.
-    if (performance.now() - (this.focusedAt ?? -Infinity) < FOCUS_RECENT_MS) {
-      if (this.rec?.on) this.rec.note("scroll-taken", { as: "focus", left: body.scrollLeft, prev, own: this.ownScrollLeft ?? null })
-      this.ownScrolled()
-      if (!this.playing) this.headHeld = this.frame
-      return
-    }
-    if (this.rec?.on) this.rec.note("scroll-taken", { as: this.scrubbing ? "scrub" : "yours", left: body.scrollLeft, prev, own: this.ownScrollLeft ?? null, frame: this.frame, playing: !!this.playing, slide: !!this.pageSlide, spring: !!this.viewSpring, retiming: this.retiming ? { bar: !!this.retiming.bar, dragging: !!this.retiming.dragging } : null })
-    if (prev != null) this.scrolledByYou = (this.scrolledByYou ?? 0) + body.scrollLeft - prev // (carryBand)
-    this.headLeft = body.scrollLeft
-    this.ownScrollLeft = null
-    this.cornerHeld = false
-    this.pageSlide = null
-    this.viewSpring = null
-    this.scrolledAt = performance.now()
-    if (this.scrubbing) { if (this.scrubX != null) this.scrubTo(this.scrubX); return }
-    if (this.playing && this.loop) { this.loopViewHeld = true; this.loopViewFor = this.loop.join(); return }
-    if (prev == null) this.holdHead()
-    else this.pushBy(prev, body.scrollLeft)
   }
 
   // Focus going into the timeline: the browser may scroll it to bring what's focused into view (timelineScrolled)

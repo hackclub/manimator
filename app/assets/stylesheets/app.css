@@ -463,12 +463,13 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__pip:focus-visible { outline: none; }
 .tl__pip--start { margin-left: 2px; } /* at 0s: clear of the zoom */
 .tl__body {
+  --tl-pad-b: 58px;
   min-width: 0; min-height: 0; overflow: auto; container-type: size; display: grid; grid-template-columns: var(--names) max-content; align-items: start;
-  padding: 0 20px 16px 0; scroll-padding-left: var(--names);
+  padding: 0 20px var(--tl-pad-b) 0; scroll-padding-left: var(--names);
 }
 /* Before time 0, a lead-in as wide as the labels, so nothing's over them until it's scrolled there: it goes off with the
    lanes as they scroll, a line where the video starts */
-.tl__body::before { content: ""; grid-area: 1 / 1; align-self: stretch; min-height: 100cqh; margin-bottom: -16px; box-sizing: border-box; background: var(--tl-col); border-right: 1px solid var(--line); }
+.tl__body::before { content: ""; grid-area: 1 / 1; align-self: stretch; min-height: 100cqh; margin-bottom: calc(-1 * var(--tl-pad-b)); box-sizing: border-box; background: var(--tl-col); border-right: 1px solid var(--line); }
 /* No system scrollbars (they come and go): the timeline's own, always there (.tl__scroll). Into the bottom one's strip,
    the lanes and their names fade out to nothing. */
 .tl__body { scrollbar-width: none; }
@@ -565,6 +566,39 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   --glow: 0 0 10px rgba(130, 214, 242, .6), 0 0 18px rgba(130, 214, 242, .3); /* (a chosen one's words, as the category selector's) */
 }
 .tl__inspector--over { width: calc(100% + 13px); border-radius: 0 13px 13px 0; }
+/* Floating pill inspector (element & play inspectors: anchor.at === "under" | "top"): sized to hug its contents with a
+   seamless top pip pointing at the inspected target's midpoint and a subtle 3D parallax shadow driven by screen position. */
+.tl__inspector--pill {
+  width: auto; height: 28px; overflow: visible; background: none; pointer-events: none;
+  --pill-shadow-x: 0px; --pill-shadow-y: 5.5px; --pip-x: 50%;
+}
+.tl__inspector--pill[inert] .tl__pill-body { pointer-events: none; }
+.tl__pill-shell {
+  position: relative; width: 100%; height: 100%;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .42))
+          drop-shadow(var(--pill-shadow-x, 0px) var(--pill-shadow-y, 5.5px) 9px rgba(0, 0, 0, .48));
+}
+.tl__pill-pip {
+  position: absolute; top: -5px; left: var(--pip-x, 50%); width: 10px; height: 6px;
+  transform: translateX(-50%); transform-origin: 50% 100%;
+  color: var(--tl-surface); pointer-events: none;
+  transition: opacity .14s ease, transform .14s ease;
+}
+.tl__pill-pip--hidden { opacity: 0; transform: translateX(-50%) translateY(3px); }
+.tl__pill-body {
+  position: relative; width: 100%; height: 100%; box-sizing: border-box;
+  border-radius: 999px; overflow: clip; background: var(--tl-surface);
+  pointer-events: auto; touch-action: none;
+}
+.tl__pill-body--fade-l::before, .tl__pill-body--fade-r::after {
+  content: ""; position: absolute; top: 0; bottom: 0; width: 18px; pointer-events: none; z-index: 3;
+}
+.tl__pill-body--fade-l::before { left: 0; background: linear-gradient(to right, var(--tl-surface), transparent); }
+.tl__pill-body--fade-r::after { right: 0; background: linear-gradient(to left, var(--tl-surface), transparent); }
+.tl__inspector--pill .tl__menu { height: 28px; min-width: 0; padding: 0 4px; gap: 7px; }
+.tl__inspector--pill .tl__menu-body { gap: 7px; }
+.tl__inspector--pill .tl__menu-body:has(> :not(:empty)) + .tl__menu-title { margin-left: 6px; }
+.tl__inspector--pill .tl__menu--warn .tl__menu-words { padding-left: 6px; }
 /* On a phone, in among the rows (InspectorBand inside), so the browser scrolls it with them: over both columns and the
    body's own padding, no part in how wide they are. A finger on it is the browser's, but on a number, which it scrubs. */
 .tl__body > .tl__inspector { position: relative; left: auto; z-index: 6; grid-area: 1 / 1 / 2 / 3; align-self: start; width: 0; min-width: calc(100% + 14px); touch-action: pan-x pan-y; }
@@ -647,7 +681,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__drawer-portal .tl__typesel-inner .tl__typesel-opt { font-size: 12px; }
 .app .tl__inspector :is(.tl__menu-confirm, .tl__menu-delete) svg { flex: none; display: block; }
 @media (prefers-reduced-motion: reduce) {
-  .tl__frame, .tl__rulerbox, .tl__body, .tl__names, .tl__name::before, .tl__scroll--y, .tl__scroll--x, .tl__menu-delete, .tl__menu-delete-label, .tl__typesel-opt, .tl__drawer-btn, .tl__menu-chip, .tl__chain-add { transition: none; }
+  .tl__frame, .tl__rulerbox, .tl__body, .tl__names, .tl__name::before, .tl__scroll--y, .tl__scroll--x, .tl__menu-delete, .tl__menu-delete-label, .tl__typesel-opt, .tl__drawer-btn, .tl__menu-chip, .tl__chain-add, .tl__pill-pip { transition: none; }
 }
 /* Segmented pill switch (editor/segswitch.js): one thumb slides AND resizes to hug the active option. Shared by the
    editor's play | wait switch (--tl variant, below) and the Style tab's source switch (--light, see .style section).
@@ -875,6 +909,14 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
    z4), the full-width gradient at the bottom of the timeline (.app__timeline::after, z40), and — since the drawer floats up
    over the code pane — the code gutters (.cm-gutters, z200) and the fold peek-gap (.cm-peek-gap, z201). */
 .tl__catsel { position: absolute; z-index: 2; pointer-events: auto; touch-action: none; /* (a drag on it's the editor's: armRowScroll) */ height: 26px; display: flex; align-items: center; gap: 22px; white-space: nowrap; }
+.tl__catsel--pill { height: 28px; width: max-content; gap: 6px; }
+.tl__catsel--pill .tl__catsel-cat { font-size: 12px; }
+.tl__catsel--pill .tl__pill { padding: 0 11px; }
+@media (max-width: 520px) {
+  .tl__catsel--pill { gap: 4px; }
+  .tl__catsel--pill .tl__catsel-cat { font-size: 11px; }
+  .tl__catsel--pill .tl__pill { padding: 0 7px; }
+}
 /* Two classes deep so the type reads as the drawer's does (plain .tl__catsel-cat loses the font to `.app button`,
    which is more specific). Bold, so a category sits a touch stronger than a type in the drawer. */
 .tl__catsel .tl__catsel-cat { position: relative; flex: none; padding: 0; border: 0; background: none; cursor: pointer; font: 700 13px var(--mono); line-height: 1; }

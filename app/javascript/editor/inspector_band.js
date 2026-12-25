@@ -17,6 +17,35 @@ export const SLIDE_MS = 560 // across, over its row: a deliberate, unhurried swe
 export const SLIDE_EASE = "cubic-bezier(.4, 0, .2, 1)"
 export const SWAP_MS = 640 // sliding horizontally between two inspectors on the same visual row
 const FADE_SWAP_MS = 360
+
+// Floating pill inspector constants (element & play inspectors: anchor.at === "under" | "top")
+export const PILL_HEIGHT = 28 // 4px concentric rim around 20px inner pills (cap radius 14px)
+export const PILL_PIP_H = 5 // visible height above pill body; SVG is 10x6 at top:-5px for a 1px overlap seam
+export const PILL_PIP_HALF_W = 5
+export const PILL_GAP = 2 // gap between row bottom and pip tip for "under"
+export const PILL_PIP_INSET = PILL_HEIGHT / 2 + PILL_PIP_HALF_W // 19px: keeps pip base clear of semicircular pill caps
+export const PILL_EDGE_WIDE = 16
+export const PILL_EDGE_NARROW = 10
+export const PILL_OPEN_MS = 320
+export const PILL_CLOSE_MS = 240
+export const PILL_MORPH_MS = 260
+export const PILL_SWAP_MS = 380
+export const PILL_CATSEL_PAD = 8 // 4px left + 4px right padding when wrapping .tl__catsel--pill
+export const MAX_SHADOW_X = 7
+export const BASE_SHADOW_Y = 3.5
+export const RANGE_SHADOW_Y = 4
+
+export const isPillAnchor = anchor => !!anchor && (anchor.at === "under" || anchor.at === "top")
+export const pillEdge = frameWidth => (frameWidth < 520 ? PILL_EDGE_NARROW : PILL_EDGE_WIDE)
+
+const WIDTH_ANIM_PROPS = new Set([
+  "width", "min-width", "max-width",
+  "padding-left", "padding-right", "gap",
+  "grid-template-columns", "margin-left", "margin-right",
+  "minWidth", "maxWidth", "paddingLeft", "paddingRight",
+  "gridTemplateColumns", "marginLeft", "marginRight",
+])
+
 const readCssMs = (prop, fallback) => {
   const v = typeof getComputedStyle === "function" && typeof document !== "undefined"
     ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue(prop))
@@ -52,6 +81,94 @@ function timeForEase(u) {
     if (slideY(s) < u) lo = s; else hi = s
   }
   return slideX(s)
+}
+
+// cubic-bezier(.22, .61, .36, 1) — smooth ease-out matching drawer/pill morphing
+const pillEaseX = s => ((0.58 * s - 0.24) * s + 0.66) * s
+const pillEaseY = s => ((-0.17 * s - 0.66) * s + 1.83) * s
+export function easeOutPill(x) {
+  if (x <= 0) return 0
+  if (x >= 1) return 1
+  let lo = 0, hi = 1, s = x
+  for (let i = 0; i < 18; i++) {
+    s = (lo + hi) / 2
+    if (pillEaseX(s) < x) lo = s; else hi = s
+  }
+  return pillEaseY(s)
+}
+
+// Pure geometry for the floating pill inspector: hugs contentWidth up to the frame width minus edge margins,
+// centers on targetCenter (clamped to the frame), and slides pipX along the flat top span to track the target.
+export function pillLayout({ contentWidth, targetCenter, targetSpan = null, frameLeft = 0, frameWidth = 1000, edge = pillEdge(frameWidth) }) {
+  const maxWidth = Math.max(40, Math.floor(frameWidth - 2 * edge))
+  const natural = Math.max(PILL_HEIGHT, Math.ceil(contentWidth || PILL_HEIGHT))
+  const width = Math.min(natural, maxWidth)
+  const overflow = Math.max(0, natural - width)
+  const cx = Number.isFinite(targetCenter)
+    ? targetCenter
+    : (targetSpan ? (targetSpan.left + targetSpan.right) / 2 : frameLeft + frameWidth / 2)
+  const minLeft = frameLeft + edge
+  const maxLeft = Math.max(minLeft, frameLeft + frameWidth - edge - width)
+  const left = Math.max(minLeft, Math.min(maxLeft, cx - width / 2))
+  const relLeft = left - frameLeft
+  const inset = Math.min(PILL_PIP_INSET, width / 2)
+  const pipX = Math.max(inset, Math.min(width - inset, cx - left))
+  const pipHidden = targetSpan
+    ? (targetSpan.right < frameLeft - 4 || targetSpan.left > frameLeft + frameWidth + 4)
+    : (!Number.isFinite(targetCenter) || targetCenter < frameLeft - 12 || targetCenter > frameLeft + frameWidth + 12)
+  return { width, maxWidth, overflow, left, relLeft, pipX, pipHidden, cx }
+}
+
+// Subtle 3D parallax shadow offset relative to a soft overhead light at (viewportWidth / 2, viewportHeight * 0.25).
+export function pillShadow({ pillCenterX, pillCenterY, viewportWidth, viewportHeight }) {
+  const nx = viewportWidth > 0 ? Math.max(-1, Math.min(1, (pillCenterX - viewportWidth / 2) / (viewportWidth / 2))) : 0
+  const ny = viewportHeight > 0 ? Math.max(0, Math.min(1, (pillCenterY - viewportHeight * 0.25) / (viewportHeight * 0.75))) : 0.6
+  const dx = +(nx * MAX_SHADOW_X).toFixed(2)
+  const dy = +(BASE_SHADOW_Y + ny * RANGE_SHADOW_Y).toFixed(2)
+  return { dx: Object.is(dx, -0) ? 0 : dx, dy: Object.is(dy, -0) ? 0 : dy }
+}
+
+function measureNaturalWidth(node) {
+  if (!node) return PILL_HEIGHT
+  if (typeof getComputedStyle === "function") {
+    const w = parseFloat(getComputedStyle(node)?.width)
+    if (Number.isFinite(w) && w > 0) return Math.ceil(w)
+  }
+  return Math.ceil(node.offsetWidth || 0) || PILL_HEIGHT
+}
+
+function hasChildWidthAnim(node) {
+  if (!node?.getAnimations) return false
+  let anims
+  try { anims = node.getAnimations({ subtree: true }) } catch { return false }
+  for (const a of anims) {
+    if (a.playState !== "running") continue
+    if (a.transitionProperty && WIDTH_ANIM_PROPS.has(a.transitionProperty)) return true
+    const kfs = a.effect?.getKeyframes?.()
+    if (kfs) {
+      for (const kf of kfs) {
+        for (const k of Object.keys(kf)) if (WIDTH_ANIM_PROPS.has(k)) return true
+      }
+    }
+  }
+  return false
+}
+
+function createPipEl() {
+  if (typeof document !== "undefined" && typeof document.createElementNS === "function") {
+    const s = document.createElementNS("http://www.w3.org/2000/svg", "svg")
+    s.setAttribute("class", "tl__pill-pip")
+    s.setAttribute("viewBox", "0 0 10 6")
+    s.setAttribute("width", "10")
+    s.setAttribute("height", "6")
+    s.setAttribute("aria-hidden", "true")
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path")
+    path.setAttribute("d", "M0 6 L4.15 1.15 Q5 0.15 5.85 1.15 L10 6 Z")
+    path.setAttribute("fill", "currentColor")
+    s.append(path)
+    return s
+  }
+  return el("div", "tl__pill-pip")
 }
 
 export function overLeaveFrames({ vw, cap, contentRight, pad = PUSH_PAD, steps = SLIDE_SAMPLES }) {
@@ -110,22 +227,30 @@ export const sameAnchor = (a, b) => !!a && !!b && a.at === b.at && (a.name ?? nu
 
 // Where the band's top goes, on screen, and how much of it is past the top and bottom of the view, so not seen. row: its
 // row's { top, bottom } now; view: the part of the page the rows show in; bar: the plays bar's bottom.
-export function bandPlace(anchor, { row, view, bar, height }) {
-  if (anchor.at === "top" || !row) return { top: bar, above: 0, below: 0 } // (the plays bar doesn't scroll)
-  const top = anchor.at === "under" ? row.bottom + GAP : row.top
+export function bandPlace(anchor, { row, view, bar, height, bodyBottom = view?.bottom }) {
+  if (anchor.at === "top") return { top: bar + 1 + PILL_PIP_H, above: 0, below: 0 }
+  if (!row) return { top: bar, above: 0, below: 0 }
+  if (anchor.at === "under") {
+    const top = row.bottom + PILL_GAP + PILL_PIP_H
+    const clipBottom = bodyBottom ?? view.bottom
+    const above = Math.max(0, Math.min(height + PILL_PIP_H, view.top - (top - PILL_PIP_H)))
+    const below = Math.max(0, Math.min(height + PILL_PIP_H, top + height - clipBottom))
+    return { top, above, below }
+  }
+  const top = row.top
   const past = by => Math.max(0, Math.min(height, by))
   return { top, above: past(view.top - top), below: past(top + height - view.bottom) }
 }
 
 export class InspectorBand {
   // host: what it's put in (over the timeline's scrolling and the panes' stacking); calm(): no motion;
-  // rect(anchor) → { row, view, bar, left } on screen, and how far the timeline's scrolled along (scrolled);
+  // rect(anchor, targetFn) → { row, view, bar, left, scrolled, target?, frozen?, bodyBottom?, frameWidth?, vw?, vh? };
   // slot(anchor or null, height): the room made for it; inside(anchor): the scroller it goes in, or null: it's on the host,
   // placed over the rows. (rect's row then has the row's own place in there too: { at, height })
-  constructor({ host, calm, rect, slot, inside = () => null }) {
-    Object.assign(this, { host, calm, rect, slot, inside })
+  constructor({ host, calm, rect, slot, inside = () => null, clock = () => (typeof performance !== "undefined" ? performance.now() : Date.now()) }) {
+    Object.assign(this, { host, calm, rect, slot, inside, clock })
     this.now = null // { el, menu, anchor, waiting, shift: how far along what's in it has been carried, origin: initial alignment }
-    this.queued = null // { menu, anchor, enter, onOpen }: waits for leaving animations to finish before opening
+    this.queued = null // { menu, anchor, enter, pos, target, onOpen }: waits for leaving animations to finish before opening
     this.leaving = new Set()
     this.hostLeft = null
   }
@@ -137,8 +262,9 @@ export class InspectorBand {
 
   // enter: how it comes. "slide", as its anchor says; "none", simply there (the caller moves what's in it).
   // pos: horizontal timeline coordinate for same-anchor swap direction (higher pos slides left; lower slides right).
+  // target: optional () => Element returning the live DOM element being inspected (for floating pill tracking).
   // onOpen: runs once the band is actually mounted (after any prior band finishes closing).
-  show(menu, anchor, { enter = "slide", pos = null, onOpen = null } = {}) {
+  show(menu, anchor, { enter = "slide", pos = null, target = null, onOpen = null } = {}) {
     if (this.now && sameAnchor(this.now.anchor, anchor)) {
       this.queued = null
       clearTimeout(this.now.waiting)
@@ -148,34 +274,40 @@ export class InspectorBand {
         const old = this.now.menu
         this.now.menu = menu
         this.now.pos = pos
+        this.now.target = target
         this.now.el.inert = false
-        if (old !== menu) old.remove()
-        this.now.el.append(menu)
-        this.place()
+        if (old !== menu) {
+          old.remove()
+          this.now.innerShift = 0
+          this.now.contentEl = null
+          this.now.contentPad = 0
+        }
+        (this.now.body ?? this.now.el).append(menu)
         onOpen?.()
+        this.place()
         return
       }
-      this.swapInBand({ menu, anchor, pos, onOpen })
+      this.swapInBand({ menu, anchor, pos, target, onOpen })
       return
     }
     if (enter === "none") {
       this.queued = null
       this.clearAll()
-      this.openNow({ menu, anchor, enter: "none", pos, onOpen })
+      this.openNow({ menu, anchor, enter: "none", pos, target, onOpen })
       return
     }
     if (this.calm()) {
       this.queued = null
       this.clearAll()
-      this.openNow({ menu, anchor, enter, pos, onOpen })
+      this.openNow({ menu, anchor, enter, pos, target, onOpen })
       return
     }
     if (this.now) this.leave(this.now)
     if (this.leaving.size > 0) {
-      this.queued = { menu, anchor, enter, pos, onOpen }
+      this.queued = { menu, anchor, enter, pos, target, onOpen }
       return
     }
-    this.openNow({ menu, anchor, enter, pos, onOpen })
+    this.openNow({ menu, anchor, enter, pos, target, onOpen })
   }
 
   contentRight(menu) {
@@ -210,19 +342,21 @@ export class InspectorBand {
     b.exiting.clear()
   }
 
-  swapInBand({ menu, anchor, pos = null, onOpen = null }) {
+  swapInBand({ menu, anchor, pos = null, target = null, onOpen = null }) {
     const b = this.now
     const band = b.el
+    const pill = isPillAnchor(anchor)
     if (b.enterAnims) {
       b.enterAnims.forEach(a => a.cancel?.())
       b.enterAnims = null
     }
-    band.style.width = ""
+    if (!pill) band.style.width = ""
     this.flushExiting(b)
     const old = b.menu
     old.getAnimations?.().forEach(a => a.cancel?.())
-    const oldW = this.contentWidth(old)
+    const oldW = pill ? (b.displayW ?? measureNaturalWidth(old)) : this.contentWidth(old)
     const oldPos = b.pos ?? null
+    const oldTargetX = pill ? (b.effectiveTargetX ?? b.lastTarget?.center ?? null) : null
     old.inert = true
     old.style.position = "absolute"
     old.style.top = "0"
@@ -231,38 +365,83 @@ export class InspectorBand {
 
     b.menu = menu
     b.anchor = anchor
+    b.target = target
     b.pos = pos
     b.waiting = null
     b.shift = 0
     b.origin = 0
+    b.innerShift = 0
+    b.contentEl = null
+    b.contentPad = 0
+    b.frozenLeft = null
+    b.widthTween = null
+    b.swapTween = null
+    if (pill) b.lastTarget = null
     b.exiting ??= new Set()
     band.inert = false
-    band.append(menu)
-    this.place()
-    onOpen?.()
-
-    const newW = this.contentWidth(menu)
-    const hostLeft = band.inside ? 0 : Math.round(this.rect(anchor)?.left ?? 0)
-    const hostW = Math.max(0, innerWidth - hostLeft)
+    ;(b.body ?? band).append(menu)
     const dir = pos != null && oldPos != null && pos !== oldPos ? (pos > oldPos ? 1 : -1) : 0
     let out
-    if (dir === 0) {
-      const opts = { duration: FADE_SWAP_MS, easing: "ease-out" }
-      out = old.animate([{ opacity: 1 }, { opacity: 0 }], { ...opts, fill: "forwards" })
-      menu.animate([{ opacity: 0 }, { opacity: 1 }], opts)
+    if (pill) {
+      onOpen?.()
+      const now = this.clock()
+      const r = this.rect(anchor, target)
+      const newTarget = r?.target ?? null
+      const newTargetX = newTarget?.center ?? null
+      const frameLeft = r?.left ?? 0
+      const frameWidth = r?.frameWidth ?? Math.max(0, (r?.vw ?? globalThis.innerWidth ?? 1000) - frameLeft)
+      const src = b.contentEl?.isConnected ? b.contentEl : menu
+      const pad = b.contentEl?.isConnected ? b.contentPad : 0
+      const newLayout = pillLayout({ contentWidth: measureNaturalWidth(src) + pad, targetCenter: newTargetX, targetSpan: newTarget, frameLeft, frameWidth })
+      b.displayW = oldW
+      if (Math.abs(newLayout.width - oldW) >= 1) b.widthTween = { from: oldW, to: newLayout.width, t0: now, dur: PILL_SWAP_MS }
+      else b.displayW = newLayout.width
+      if (oldTargetX != null && newTargetX != null && Math.abs(oldTargetX - newTargetX) >= 1) {
+        b.swapTween = { dx0: oldTargetX - newTargetX, t0: now, dur: PILL_SWAP_MS }
+      }
+      this.place(now)
+      if (dir === 0) {
+        const opts = { duration: FADE_SWAP_MS, easing: "ease-out" }
+        out = old.animate([{ opacity: 1 }, { opacity: 0 }], { ...opts, fill: "forwards" })
+        menu.animate([{ opacity: 0 }, { opacity: 1 }], opts)
+      } else {
+        const dist = Math.round(Math.max(90, Math.min(220, Math.max(oldW, newLayout.width) * 0.55 + 24)))
+        const opts = { duration: PILL_SWAP_MS, easing: "cubic-bezier(.22, .68, .28, 1)" }
+        out = old.animate([
+          { transform: "translateX(0px)", opacity: 1 },
+          { opacity: 0.85, offset: 0.25 },
+          { transform: `translateX(${px(-dir * dist)})`, opacity: 0 },
+        ], { ...opts, fill: "forwards" })
+        menu.animate([
+          { transform: `translateX(${px(dir * dist)})`, opacity: 0 },
+          { opacity: 1, offset: 0.45 },
+          { transform: "translateX(0px)", opacity: 1 },
+        ], opts)
+      }
     } else {
-      const dist = Math.round(Math.max(160, Math.min(hostW * 0.65, (oldW + newW) / 2 + 40)))
-      const opts = { duration: SWAP_MS, easing: "cubic-bezier(.22, .68, .28, 1)" }
-      out = old.animate([
-        { transform: "translateX(0px)", opacity: 1 },
-        { opacity: 0.9, offset: 0.25 },
-        { transform: `translateX(${px(-dir * dist)})`, opacity: 0 },
-      ], { ...opts, fill: "forwards" })
-      menu.animate([
-        { transform: `translateX(${px(dir * dist)})`, opacity: 0 },
-        { opacity: 1, offset: 0.45 },
-        { transform: "translateX(0px)", opacity: 1 },
-      ], opts)
+      this.place()
+      onOpen?.()
+      const newW = this.contentWidth(menu)
+      const hostLeft = band.inside ? 0 : Math.round(this.rect(anchor)?.left ?? 0)
+      const hostW = Math.max(0, innerWidth - hostLeft)
+      if (dir === 0) {
+        const opts = { duration: FADE_SWAP_MS, easing: "ease-out" }
+        out = old.animate([{ opacity: 1 }, { opacity: 0 }], { ...opts, fill: "forwards" })
+        menu.animate([{ opacity: 0 }, { opacity: 1 }], opts)
+      } else {
+        const dist = Math.round(Math.max(160, Math.min(hostW * 0.65, (oldW + newW) / 2 + 40)))
+        const opts = { duration: SWAP_MS, easing: "cubic-bezier(.22, .68, .28, 1)" }
+        out = old.animate([
+          { transform: "translateX(0px)", opacity: 1 },
+          { opacity: 0.9, offset: 0.25 },
+          { transform: `translateX(${px(-dir * dist)})`, opacity: 0 },
+        ], { ...opts, fill: "forwards" })
+        menu.animate([
+          { transform: `translateX(${px(dir * dist)})`, opacity: 0 },
+          { opacity: 1, offset: 0.45 },
+          { transform: "translateX(0px)", opacity: 1 },
+        ], opts)
+      }
     }
     const ex = { el: old, out }
     b.exiting.add(ex)
@@ -272,12 +451,33 @@ export class InspectorBand {
     }
   }
 
-  openNow({ menu, anchor, enter = "slide", pos = null, onOpen = null }) {
+  openNow({ menu, anchor, enter = "slide", pos = null, target = null, onOpen = null }) {
+    if (isPillAnchor(anchor)) {
+      const band = el("div", "tl__inspector tl__inspector--pill")
+      const shell = el("div", "tl__pill-shell")
+      const pip = createPipEl()
+      const body = el("div", "tl__pill-body")
+      body.append(menu)
+      shell.append(pip, body)
+      band.append(shell)
+      this.put(band, anchor)
+      this.now = {
+        el: band, shell, pip, body, menu, anchor, target, waiting: null,
+        shift: 0, origin: 0, innerShift: 0, pos, exiting: new Set(), enterAnims: null,
+        displayW: null, widthTween: null, swapTween: null,
+        contentEl: null, contentPad: 0, lastTarget: null, frozenLeft: null,
+        settledLayout: null, pipX: null, effectiveTargetX: null, lastPillLeft: null, overflow: 0,
+      }
+      onOpen?.()
+      this.place()
+      if (enter !== "none" && !this.calm()) this.playPillEnter(this.now)
+      return
+    }
     const band = el("div", "tl__inspector")
     band.className = anchor.at === "over" ? "tl__inspector tl__inspector--over" : "tl__inspector"
     band.append(menu)
     this.put(band, anchor)
-    this.now = { el: band, menu, anchor, waiting: null, shift: 0, origin: 0, pos, exiting: new Set(), enterAnims: null }
+    this.now = { el: band, menu, anchor, target, waiting: null, shift: 0, origin: 0, pos, exiting: new Set(), enterAnims: null }
     this.place()
     if (enter !== "none" && !this.calm()) {
       const time = this.timing(anchor)
@@ -310,6 +510,38 @@ export class InspectorBand {
       }
     }
     onOpen?.()
+  }
+
+  playPillEnter(b) {
+    const W = b.displayW || PILL_HEIGHT
+    const H = b.el.offsetHeight || PILL_HEIGHT
+    const r = Math.ceil(H / 2)
+    const px0 = b.pipX ?? W / 2
+    const l0 = Math.max(0, px0 - 5)
+    const r0 = Math.max(0, W - px0 - 5)
+    const ease = "cubic-bezier(.22, .68, .24, 1)"
+    const bodyAnim = b.body.animate([
+      { clipPath: `inset(0px ${px(r0)} ${px(H - 4)} ${px(l0)} round ${r}px)`, offset: 0 },
+      { clipPath: `inset(0px ${px(r0 * 0.28)} 2px ${px(l0 * 0.28)} round ${r}px)`, offset: 0.5 },
+      { clipPath: `inset(0px 0px 0px 0px round ${r}px)`, offset: 1 },
+    ], { duration: PILL_OPEN_MS, easing: ease })
+    const shellAnim = b.shell.animate([
+      { transform: "translateY(-5px)", opacity: 0 },
+      { opacity: 1, offset: 0.25 },
+      { transform: "translateY(0px)", opacity: 1 },
+    ], { duration: PILL_OPEN_MS, easing: ease })
+    const menuAnim = b.menu.animate([
+      { opacity: 0, transform: "translateY(-3px)" },
+      { opacity: 1, transform: "translateY(0px)" },
+    ], { duration: Math.round(PILL_OPEN_MS * 0.75), easing: "ease-out" })
+    const pipAnim = b.pip.animate([
+      { transform: "translateX(-50%) translateY(4px) scaleY(.2)", opacity: 0 },
+      { transform: "translateX(-50%) translateY(0px) scaleY(1)", opacity: 1 },
+    ], { duration: Math.round(PILL_OPEN_MS * 0.55), easing: "ease-out" })
+    b.enterAnims = [bodyAnim, shellAnim, menuAnim, pipAnim]
+    bodyAnim.onfinish = () => {
+      if (this.now === b) b.enterAnims = null
+    }
   }
 
   clearAll() {
@@ -355,7 +587,9 @@ export class InspectorBand {
       b.enterAnims.forEach(a => a.cancel?.())
       b.enterAnims = null
     }
-    b.el.style.width = ""
+    b.widthTween = null
+    b.swapTween = null
+    if (!isPillAnchor(b.anchor)) b.el.style.width = ""
     this.flushExiting(b)
     if (this.now === b) this.now = null
     b.el.inert = true
@@ -378,6 +612,34 @@ export class InspectorBand {
         out = b.el.animate(plan.frames.map(f => ({ transform: `translateX(${px(f.bandDx)})`, offset: f.offset })), time)
         if (plan.uCatch > 0) b.menu.animate(plan.frames.map(f => ({ transform: `translateX(${px(f.menuLocalDx)})`, offset: f.offset })), time)
       }
+    } else if (isPillAnchor(b.anchor)) {
+      const W = b.displayW || b.el.offsetWidth || PILL_HEIGHT
+      const H = b.el.offsetHeight || PILL_HEIGHT
+      const r = Math.ceil(H / 2)
+      const px0 = b.pipX ?? W / 2
+      const l0 = Math.max(0, px0 - 5)
+      const r0 = Math.max(0, W - px0 - 5)
+      const opts = { duration: PILL_CLOSE_MS, easing: "cubic-bezier(.4, 0, .7, .2)", fill: "forwards" }
+      out = b.body.animate([
+        { clipPath: `inset(0px 0px 0px 0px round ${r}px)`, offset: 0 },
+        { clipPath: `inset(0px ${px(r0 * 0.35)} 3px ${px(l0 * 0.35)} round ${r}px)`, offset: 0.45 },
+        { clipPath: `inset(0px ${px(r0)} ${px(H - 4)} ${px(l0)} round ${r}px)`, offset: 1 },
+      ], opts)
+      b.shell.animate([
+        { transform: "translateY(0px)", opacity: 1, offset: 0 },
+        { opacity: 1, offset: 0.78 },
+        { transform: "translateY(-5px)", opacity: 0, offset: 1 },
+      ], opts)
+      b.menu.animate([
+        { opacity: 1, offset: 0 },
+        { opacity: 0, offset: 0.65 },
+        { opacity: 0, offset: 1 },
+      ], opts)
+      b.pip.animate([
+        { transform: "translateX(-50%) translateY(0px) scaleY(1)", opacity: 1, offset: 0 },
+        { transform: "translateX(-50%) translateY(0px) scaleY(1)", opacity: 1, offset: 0.55 },
+        { transform: "translateX(-50%) translateY(4px) scaleY(.2)", opacity: 0, offset: 1 },
+      ], opts)
     } else {
       const time = { ...this.timing(b.anchor), fill: "forwards" }
       if (b.el.inside && b.anchor.at === "under") {
@@ -424,13 +686,20 @@ export class InspectorBand {
   }
 
   // Each frame: at its row wherever that's got to (scrolled, folded, pushed along), the room for it as tall as it is
-  place() {
+  place(now = null) {
+    const t = now ?? this.clock()
     for (const b of [this.now, ...this.leaving]) {
       if (!b) continue
       const isNow = b === this.now
       if (isNow) this.put(b.el, b.anchor)
-      const r = this.rect(b.anchor)
+      const r = this.rect(b.anchor, b.target)
       const height = b.el.offsetHeight
+      if (isPillAnchor(b.anchor)) {
+        if (isNow) this.slot(null, 0)
+        if (!r) continue
+        this.placePill(b, r, height, isNow, t)
+        continue
+      }
       if (isNow) this.slot(b.anchor, height)
       if (!r) continue // (its row's gone, taken out: it stays where it was, till it's closed)
       const { inside } = b.el
@@ -448,6 +717,214 @@ export class InspectorBand {
       const along = b.shift + (inside ? r.scrolled : 0), to = Math.abs(along) < 0.01 ? "" : inside ? `${+along.toFixed(2)}px` : px(along)
       if (b.menu.style.left !== to) b.menu.style.left = to
     }
+  }
+
+  placePill(b, r, height, isNow, t) {
+    if (r.target) b.lastTarget = r.target
+    const liveTarget = r.target ?? b.lastTarget
+    const frameLeft = r.left ?? 0
+    const vw = r.vw ?? globalThis.innerWidth ?? 1000
+    const vh = r.vh ?? globalThis.innerHeight ?? 800
+    const frameWidth = r.frameWidth ?? Math.max(0, vw - frameLeft)
+    const edge = pillEdge(frameWidth)
+    const src = b.contentEl?.isConnected ? b.contentEl : b.menu
+    const pad = b.contentEl?.isConnected ? b.contentPad : 0
+    const naturalW = measureNaturalWidth(src) + pad
+    const settled = pillLayout({ contentWidth: naturalW, targetCenter: liveTarget?.center, targetSpan: liveTarget, frameLeft, frameWidth, edge })
+    b.settledLayout = settled
+
+    if (isNow) {
+      if (b.displayW == null || this.calm()) {
+        b.displayW = settled.width
+        b.widthTween = null
+      } else {
+        const childAnim = hasChildWidthAnim(src)
+        if (b.widthTween) {
+          b.widthTween.to = settled.width
+          const u = Math.min(1, Math.max(0, (t - b.widthTween.t0) / b.widthTween.dur))
+          b.displayW = b.widthTween.from + (b.widthTween.to - b.widthTween.from) * easeOutPill(u)
+          if (u >= 1) {
+            b.displayW = settled.width
+            b.widthTween = null
+          }
+        } else if (Math.abs(settled.width - b.displayW) >= 1.5) {
+          if (childAnim || r.frozen) {
+            b.displayW = settled.width
+          } else {
+            b.widthTween = { from: b.displayW, to: settled.width, t0: t, dur: PILL_MORPH_MS }
+          }
+        } else {
+          b.displayW = settled.width
+        }
+      }
+    }
+
+    const displayW = b.displayW ?? settled.width
+    const liveCenter = liveTarget?.center ?? settled.cx
+    let effectiveTargetX = liveCenter
+    if (isNow && b.swapTween) {
+      const u = Math.min(1, Math.max(0, (t - b.swapTween.t0) / b.swapTween.dur))
+      effectiveTargetX = liveCenter + b.swapTween.dx0 * (1 - easeOutPill(u))
+      if (u >= 1) b.swapTween = null
+    }
+    b.effectiveTargetX = effectiveTargetX
+
+    let layout = pillLayout({ contentWidth: displayW, targetCenter: effectiveTargetX, targetSpan: liveTarget, frameLeft, frameWidth, edge })
+    const overflow = Math.max(0, Math.ceil(naturalW) - Math.ceil(displayW))
+    let pillLeft = layout.left
+    let pipX = layout.pipX
+
+    if (isNow && r.frozen) {
+      if (b.frozenLeft == null) b.frozenLeft = b.lastPillLeft ?? settled.left
+      const minLeft = frameLeft + edge
+      const maxLeft = Math.max(minLeft, frameLeft + frameWidth - edge - displayW)
+      pillLeft = Math.max(minLeft, Math.min(maxLeft, b.frozenLeft))
+      const inset = Math.min(PILL_PIP_INSET, displayW / 2)
+      pipX = Math.max(inset, Math.min(displayW - inset, liveCenter - pillLeft))
+    } else if (isNow && b.frozenLeft != null) {
+      if (!this.calm() && Math.abs(b.frozenLeft - layout.left) >= 1.5) {
+        b.swapTween = { dx0: b.frozenLeft - layout.left, t0: t, dur: 240 }
+        pillLeft = b.frozenLeft
+        const inset = Math.min(PILL_PIP_INSET, displayW / 2)
+        pipX = Math.max(inset, Math.min(displayW - inset, liveCenter - pillLeft))
+      }
+      b.frozenLeft = null
+    }
+
+    const relLeft = pillLeft - frameLeft
+    b.lastPillLeft = pillLeft
+    b.pipX = pipX
+    b.overflow = overflow
+
+    const at = bandPlace(b.anchor, { ...r, height })
+    const topStr = px(at.top)
+    const leftStr = px(relLeft)
+    const wStr = px(displayW)
+    const pipStr = px(pipX)
+    const hostLeftStr = `${Math.round(frameLeft)}px`
+    const clip = at.above > 0 || at.below > 0
+      ? `inset(${px(at.above > 0 ? r.view.top - at.top : -PILL_PIP_H - 16)} -48px ${px(at.below > 0 ? at.below : -24)} -48px)`
+      : ""
+
+    if (b.el.style.top !== topStr) b.el.style.top = topStr
+    if (b.el.style.left !== leftStr) b.el.style.left = leftStr
+    if (b.el.style.width !== wStr) b.el.style.width = wStr
+    if (b.pipXStr !== pipStr) b.el.style.setProperty("--pip-x", b.pipXStr = pipStr)
+    if (b.clip !== clip) b.el.style.clipPath = b.clip = clip
+    if (b.left !== hostLeftStr) b.el.style.setProperty("--ins-left", b.left = hostLeftStr)
+    if (isNow && this.host && this.hostLeft !== hostLeftStr) this.host.style.setProperty("--ins-left", this.hostLeft = hostLeftStr)
+    b.pip?.classList?.toggle("tl__pill-pip--hidden", !!layout.pipHidden)
+
+    const sh = pillShadow({
+      pillCenterX: pillLeft + displayW / 2,
+      pillCenterY: at.top + height / 2,
+      viewportWidth: vw,
+      viewportHeight: vh,
+    })
+    const sx = `${sh.dx}px`, sy = `${sh.dy}px`
+    if (b.sx !== sx) b.el.style.setProperty("--pill-shadow-x", b.sx = sx)
+    if (b.sy !== sy) b.el.style.setProperty("--pill-shadow-y", b.sy = sy)
+
+    if (!isNow) return
+    b.innerShift = Math.max(-overflow, Math.min(0, b.innerShift ?? 0))
+    const menuLeft = Math.abs(b.innerShift) < 0.01 ? "" : px(b.innerShift)
+    if (b.menu.style.left !== menuLeft) b.menu.style.left = menuLeft
+    b.body?.classList?.toggle("tl__pill-body--fade-l", b.innerShift < -1)
+    b.body?.classList?.toggle("tl__pill-body--fade-r", overflow > 0 && b.innerShift > -overflow + 1)
+  }
+
+  setContentSource(el, { pad = PILL_CATSEL_PAD, dur = PILL_MORPH_MS } = {}) {
+    const b = this.now
+    if (!b || !isPillAnchor(b.anchor)) return
+    const prevW = b.displayW
+    b.contentEl = el
+    b.contentPad = el ? pad : 0
+    b.innerShift = 0
+    const t = this.clock()
+    if (dur > 0 && !this.calm() && prevW != null) {
+      const r = this.rect(b.anchor, b.target)
+      if (r) {
+        const frameLeft = r.left ?? 0
+        const frameWidth = r.frameWidth ?? Math.max(0, (r.vw ?? globalThis.innerWidth ?? 1000) - frameLeft)
+        const src = el?.isConnected ? el : b.menu
+        const p = el?.isConnected ? b.contentPad : 0
+        const settled = pillLayout({ contentWidth: measureNaturalWidth(src) + p, targetCenter: (r.target ?? b.lastTarget)?.center, targetSpan: r.target ?? b.lastTarget, frameLeft, frameWidth })
+        if (Math.abs(settled.width - prevW) >= 1) b.widthTween = { from: prevW, to: settled.width, t0: t, dur }
+      }
+    }
+    this.place(t)
+  }
+
+  pillOverflow() {
+    const b = this.now
+    return b && isPillAnchor(b.anchor) ? (b.overflow ?? 0) : 0
+  }
+
+  // Adjust innerShift by dx (negative shifts content left to show right edge; positive shifts right).
+  // Returns { consumed, remaining } so armRowScroll knows whether to pass leftovers to the timeline.
+  panPill(dx) {
+    const b = this.now
+    if (!b || !isPillAnchor(b.anchor) || !dx) return { consumed: 0, remaining: dx }
+    const overflow = b.overflow ?? 0
+    if (overflow <= 0) return { consumed: 0, remaining: dx }
+    const prev = b.innerShift ?? 0
+    const next = Math.max(-overflow, Math.min(0, prev + dx))
+    const consumed = next - prev
+    const remaining = dx - consumed
+    if (consumed) {
+      b.innerShift = next
+      this.place()
+    }
+    return { consumed, remaining }
+  }
+
+  revealInPill(node) {
+    const b = this.now
+    if (!b || !isPillAnchor(b.anchor) || !node) return
+    const overflow = b.overflow ?? 0
+    if (overflow <= 0) return
+    const mr = b.menu.getBoundingClientRect?.()
+    const nr = node.getBoundingClientRect?.()
+    if (!mr || !nr) return
+    const left = nr.left - mr.left
+    const right = left + nr.width
+    const w = b.displayW ?? b.settledLayout?.width ?? 0
+    const cur = b.innerShift ?? 0
+    let next = cur
+    if (left + cur < 4) next = 4 - left
+    else if (right + cur > w - 4) next = (w - 4) - right
+    next = Math.max(-overflow, Math.min(0, next))
+    if (Math.abs(next - cur) >= 0.5) {
+      b.innerShift = next
+      this.place()
+    }
+  }
+
+  panPillToShow(offsetLeft, width, pad = null) {
+    const b = this.now
+    if (!b || !isPillAnchor(b.anchor)) return
+    const overflow = b.overflow ?? 0
+    if (overflow <= 0) return
+    const p = pad ?? (b.contentEl?.isConnected ? b.contentPad / 2 : 0)
+    const w = b.displayW ?? b.settledLayout?.width ?? 0
+    const left = offsetLeft + p
+    const right = left + width
+    const cur = b.innerShift ?? 0
+    let next = cur
+    if (width > w - 8 || left + cur < 4) next = 4 - left
+    else if (right + cur > w - 4) next = (w - 4) - right
+    next = Math.max(-overflow, Math.min(0, next))
+    if (Math.abs(next - cur) >= 0.5) {
+      b.innerShift = next
+      this.place()
+    }
+  }
+
+  settledMenuLeft() {
+    const b = this.now
+    if (!b || !isPillAnchor(b.anchor)) return null
+    if (b.settledLayout) return b.settledLayout.left + (b.innerShift ?? 0)
+    return b.menu.getBoundingClientRect?.().left ?? null
   }
 
   // The timeline gone sideways: what's in it goes with it

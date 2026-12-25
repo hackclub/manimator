@@ -3,6 +3,7 @@
 import assert from "node:assert/strict"
 
 const BASE_URL = process.argv[2] || process.env.BASE_URL || "http://127.0.0.1:3027"
+const SIGN_IN_PATH = process.env.DEV_SIGN_IN_PATH || "/dev/sign_in"
 const PLAYWRIGHT_PATH = process.env.PLAYWRIGHT_PATH || "/Users/cwalker/.npm/_npx/e41f203b7505f1fb/node_modules/playwright/index.mjs"
 const CHROMIUM_PATH = process.env.CHROMIUM_PATH || "/Users/cwalker/Library/Caches/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-mac-arm64/chrome-headless-shell"
 
@@ -47,20 +48,45 @@ try {
   page.on("pageerror", err => { console.error("PAGEERROR:", err.message); pageErrors.push(err.message) })
   page.on("console", msg => { if (msg.type() === "error") { console.error("CONSOLE ERROR:", msg.text()); consoleErrors.push(msg.text()) } })
 
-  console.log(`→ Signing in at ${BASE_URL}/dev/sign_in`)
-  await page.goto(`${BASE_URL}/dev/sign_in`, { waitUntil: "domcontentloaded" })
+  console.log(`→ Signing in at ${BASE_URL}${SIGN_IN_PATH}`)
+  await page.goto(`${BASE_URL}${SIGN_IN_PATH}`, { waitUntil: "domcontentloaded" })
   await page.waitForSelector("[data-controller~=editor]", { timeout: 25000 })
   await page.goto(`${BASE_URL}/editor?view=code`, { waitUntil: "domcontentloaded" })
   await page.waitForSelector("[data-controller~=editor]:not(.app--loading):not(.app--revealing)", { timeout: 45000 })
   await page.waitForSelector(".tl__playblock", { timeout: 15000 })
   await page.waitForTimeout(400)
 
-  // 1. Playblock click -> top inspector opens
-  console.log("1. Playblock click → top inspector")
+  const rowTops = () => page.evaluate(() => [...document.querySelectorAll(".tl__lane:not(.tl__lane--newrow)")].map(n => Math.round(n.getBoundingClientRect().top)))
+
+  // 1. Playblock click -> floating pill top inspector opens without pushing rows
+  console.log("1. Playblock click → floating pill top inspector (no row push)")
+  const topsBeforePlay = await rowTops()
   await realClick(page, page.locator(".tl__playblock").first())
-  await page.waitForSelector(".tl__inspector .tl__menu", { timeout: 5000 })
-  const playMenuOk = await page.evaluate(() => !!document.querySelector(".tl__inspector .tl__menu"))
-  assert.ok(playMenuOk, "Top inspector opened for playblock")
+  await page.waitForSelector(".tl__inspector--pill .tl__menu", { timeout: 5000 })
+  await page.waitForTimeout(420)
+  const playCheck = await page.evaluate(() => {
+    const ins = document.querySelector(".tl__inspector--pill")
+    const frame = document.querySelector(".tl__frame")
+    const pip = document.querySelector(".tl__inspector--pill .tl__pill-pip")
+    const play = document.querySelector(".tl__playblock")
+    const ir = ins?.getBoundingClientRect(), fr = frame?.getBoundingClientRect(), pr = pip?.getBoundingClientRect(), tr = play?.getBoundingClientRect()
+    return {
+      isPill: !!ins,
+      hasFrameTop: frame?.classList.contains("tl__frame--top"),
+      pillW: ir?.width ?? 0,
+      frameW: fr?.width ?? 0,
+      pipVisible: !!pip && !pip.classList.contains("tl__pill-pip--hidden") && (pr?.width ?? 0) > 0,
+      pipCenter: pr ? pr.left + pr.width / 2 : 0,
+      targetCenter: tr ? tr.left + tr.width / 2 : 0,
+      pipOffset: ir && pr ? (pr.left + pr.width / 2) - ir.left : 0,
+    }
+  })
+  assert.ok(playCheck.isPill, "Top inspector renders as .tl__inspector--pill")
+  assert.equal(playCheck.hasFrameTop, false, "Play inspector must not add .tl__frame--top")
+  assert.ok(playCheck.pillW > 0 && playCheck.pillW < playCheck.frameW - 100, `Play pill should hug contents (${playCheck.pillW} vs ${playCheck.frameW})`)
+  assert.ok(playCheck.pipVisible, "Top pip pointer visible on play pill")
+  const topsAfterPlay = await rowTops()
+  assert.deepEqual(topsAfterPlay, topsBeforePlay, "Opening play pill must not push rows down")
   await page.keyboard.press("Escape")
   await page.waitForTimeout(450)
 
@@ -99,11 +125,56 @@ try {
     assert.equal(playsRestored, playsBefore, `Expected playblock count to restore (${playsBefore} vs ${playsRestored})`)
   }
 
-  // 3. Clip click -> under-row inspector opens (no × on animation chip)
-  console.log("3. Clip click → under-row inspector, no × on animation chip")
+  // 3. Clip click -> floating pill under-row inspector (no row push, Delete width morph, no × on animation chip)
+  console.log("3. Clip click → floating pill under-row inspector, Delete morph, no × on animation chip")
   const clip = page.locator(".clip").first()
+  const topsBeforeClip = await rowTops()
   await realClick(page, clip)
-  await page.waitForSelector(".tl__inspector .tl__menu", { timeout: 5000 })
+  await page.waitForSelector(".tl__inspector--pill .tl__menu", { timeout: 5000 })
+  await page.waitForTimeout(420)
+  const clipCheck = await page.evaluate(() => {
+    const ins = document.querySelector(".tl__inspector--pill")
+    const frame = document.querySelector(".tl__frame")
+    const pip = document.querySelector(".tl__inspector--pill .tl__pill-pip")
+    return {
+      isPill: !!ins,
+      hasRowUnder: !!document.querySelector(".tl__row--under"),
+      pillW: ins?.getBoundingClientRect().width ?? 0,
+      frameW: frame?.getBoundingClientRect().width ?? 0,
+      pipVisible: !!pip && !pip.classList.contains("tl__pill-pip--hidden"),
+    }
+  })
+  assert.ok(clipCheck.isPill, "Clip inspector renders as .tl__inspector--pill")
+  assert.equal(clipCheck.hasRowUnder, false, "Clip pill must not add .tl__row--under")
+  assert.ok(clipCheck.pillW > 0 && clipCheck.pillW < clipCheck.frameW - 100, `Clip pill should hug contents (${clipCheck.pillW} vs ${clipCheck.frameW})`)
+  assert.ok(clipCheck.pipVisible, "Pip pointer visible on clip pill")
+  const topsAfterClip = await rowTops()
+  const clipSpacing = await page.evaluate(() => {
+    const lanes = [...document.querySelectorAll(".tl__lane:not(.tl__lane--newrow)")]
+    const picked = lanes.findIndex(l => l.querySelector(".clip--cursor"))
+    if (picked < 0) return { ok: false, reason: "no picked clip" }
+    const cur = lanes[picked], next = lanes[picked + 1]
+    const mb = parseFloat(getComputedStyle(cur).marginBottom) || 0
+    const gap = next ? next.getBoundingClientRect().top - cur.getBoundingClientRect().bottom : 4
+    return { ok: mb === 0 && Math.abs(gap - 4) <= 1, picked, mb, gap }
+  })
+  assert.ok(clipSpacing.ok, `Clip pill must not push next row down: ${JSON.stringify(clipSpacing)}`)
+  assert.equal(topsAfterClip[0], topsBeforeClip[0], "First row top unchanged after opening clip pill")
+
+  // Delete arming expands the pill width and disarming contracts it back
+  const delBtn = page.locator(".tl__inspector--pill .tl__menu-delete")
+  if (await delBtn.isVisible().catch(() => false)) {
+    const wRest = await page.locator(".tl__inspector--pill").evaluate(n => n.getBoundingClientRect().width)
+    await realClick(page, delBtn)
+    await page.waitForTimeout(350)
+    const wArmed = await page.locator(".tl__inspector--pill").evaluate(n => n.getBoundingClientRect().width)
+    assert.ok(wArmed > wRest + 20, `Expected arming Delete to widen pill (${wRest} → ${wArmed})`)
+    await page.evaluate(() => document.querySelector(".tl__inspector--pill .tl__menu")?.focus())
+    await page.waitForTimeout(350)
+    const wDisarmed = await page.locator(".tl__inspector--pill").evaluate(n => n.getBoundingClientRect().width)
+    assert.ok(wDisarmed < wArmed - 15, `Expected disarming Delete to contract pill (${wArmed} → ${wDisarmed})`)
+  }
+
   const hasChipX = await page.locator(".tl__inspector .tl__menu-chip .tl__menu-chip-x").count()
   assert.equal(hasChipX, 0, "No × button inside animation chips")
   // Try scrubbing a numeric arg if present
@@ -241,10 +312,17 @@ try {
   assert.equal(await page.locator(".tl__inspector .tl__chain-time").count(), 1, "run_time chip shown")
   assert.equal(await page.locator(".tl__inspector .tl__menu-chip .tl__menu-chip-x").count(), 0, "No × inside method chips")
 
-  // Link drawer: header role, chosen highlight, red danger hover (CSS specificity), two-step Escape
+  // Link drawer: header role, chosen highlight, red danger hover (CSS specificity), alignment past rail, two-step Escape
   await realClick(page, page.locator(".tl__inspector .tl__chain-step .tl__menu-chip").first())
   await page.waitForSelector(".tl__drawer-portal", { timeout: 5000 })
   await page.waitForTimeout(450)
+  const drawerAlign = await page.evaluate(() => {
+    const portal = document.querySelector(".tl__drawer-portal")
+    const rail = document.querySelector(".app__rail")
+    const pr = portal?.getBoundingClientRect(), rr = rail?.getBoundingClientRect()
+    return { pLeft: pr?.left ?? 0, rRight: rr?.right ?? 0, pTop: pr?.top ?? 0 }
+  })
+  assert.ok(drawerAlign.pLeft >= drawerAlign.rRight - 1, `Drawer should stay clear of rail (${drawerAlign.pLeft} vs ${drawerAlign.rRight})`)
   const headText = (await page.locator(".tl__drawer-portal .tl__typesel-head[role='presentation']").textContent())?.trim()
   assert.equal(headText, "Change It", "Drawer header is Change It with role=presentation")
   const chosenText = (await page.locator(".tl__drawer-portal .tl__typesel-opt--chosen").textContent())?.trim()
@@ -266,7 +344,8 @@ try {
   await page.waitForSelector(".tl__drawer-portal", { state: "detached", timeout: 2500 })
   assert.equal(await page.locator(".tl__inspector").count(), 1, "Inspector stays open after closing drawer")
 
-  // Add change -> Opacity -> 3 steps -> Undo back to 2 steps
+  // Add change -> Opacity -> pill widens -> Undo contracts back to 2 steps
+  const wBeforeAdd = await page.locator(".tl__inspector--pill").evaluate(n => n.getBoundingClientRect().width)
   await realClick(page, page.locator(".tl__inspector .tl__chain-add"))
   await page.waitForSelector(".tl__drawer-portal", { timeout: 5000 })
   await page.waitForTimeout(450)
@@ -274,12 +353,81 @@ try {
   assert.equal(await page.locator(".tl__drawer-portal .tl__typesel-opt--danger").count(), 0, "Add change has no Remove row")
   await realClick(page, page.locator(".tl__drawer-portal .tl__typesel-opt[role='menuitem']", { hasText: "Opacity" }))
   await page.waitForFunction(() => document.querySelectorAll(".tl__inspector .tl__chain-step").length === 3, { timeout: 5000 })
+  await page.waitForTimeout(450)
+  const wAfterAdd = await page.locator(".tl__inspector--pill").evaluate(n => n.getBoundingClientRect().width)
+  assert.ok(wAfterAdd > wBeforeAdd + 20, `Expected adding chained method to widen pill (${wBeforeAdd} → ${wAfterAdd})`)
   await page.keyboard.press(UNDO_KEY)
   await page.waitForFunction(() => document.querySelectorAll(".tl__inspector .tl__chain-step").length === 2, { timeout: 5000 })
+  await page.waitForTimeout(450)
+  const wAfterUndo = await page.locator(".tl__inspector--pill").evaluate(n => n.getBoundingClientRect().width)
+  assert.ok(wAfterUndo < wAfterAdd - 15, `Expected Undo to contract pill (${wAfterAdd} → ${wAfterUndo})`)
   await page.keyboard.press("Escape")
   await page.waitForSelector(".tl__inspector", { state: "detached", timeout: 2500 })
   await page.waitForTimeout(1800)
   await page.waitForSelector(CAM_SEL, { state: "attached", timeout: 15000 })
+
+  // 3e. Parallax shadow direction, bottom-row visibility, and clicking another clip beside the open pill
+  console.log("3e. Parallax shadow left/right, bottom-row visibility, and sibling clip click")
+  await page.evaluate(() => {
+    const body = document.querySelector(".tl__body")
+    if (body) { body.scrollTop = 0; body.scrollLeft = 0 }
+  })
+  await page.waitForTimeout(200)
+  await realClick(page, page.locator(".clip").first())
+  await page.waitForSelector(".tl__inspector--pill", { timeout: 5000 })
+  await page.waitForTimeout(450)
+  const sxLeft = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".tl__inspector--pill")).getPropertyValue("--pill-shadow-x")))
+  // Scroll far left so the clip moves right toward the right side of the viewport (or click a rightmost visible clip)
+  const rightClipBox = await page.evaluate(() => {
+    const body = document.querySelector(".tl__body")
+    const br = body.getBoundingClientRect()
+    const pillR = document.querySelector(".tl__inspector--pill")?.getBoundingClientRect()
+    const clips = [...document.querySelectorAll(".clip")].map(el => ({ el, r: el.getBoundingClientRect() }))
+      .filter(({ r }) => r.width > 12 && r.left > br.left + 120 && r.right < br.right - 20 && r.top > br.top && r.bottom < br.bottom - 10)
+      .filter(({ r }) => !pillR || r.bottom < pillR.top - 4 || r.top > pillR.bottom + 4 || r.left > pillR.right + 4)
+      .sort((a, b) => b.r.left - a.r.left)
+    const c = clips[0]
+    return c ? { x: c.r.left + c.r.width / 2, y: c.r.top + c.r.height / 2 } : null
+  })
+  if (rightClipBox) {
+    await page.mouse.move(rightClipBox.x, rightClipBox.y)
+    await page.mouse.down()
+    await page.mouse.up()
+    await page.waitForTimeout(550)
+    const sxRight = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".tl__inspector--pill")).getPropertyValue("--pill-shadow-x")))
+    assert.ok(sxLeft < 0 || sxRight > sxLeft, `Expected parallax shadow to shift rightward (${sxLeft} → ${sxRight})`)
+  }
+  await page.keyboard.press("Escape")
+  await page.waitForSelector(".tl__inspector", { state: "detached", timeout: 2500 })
+
+  // Bottom-most row clip inspector stays completely inside viewport
+  const bottomClipSel = await page.evaluate(() => {
+    const lanes = [...document.querySelectorAll(".tl__lane:not(.tl__lane--newrow)")]
+    const body = document.querySelector(".tl__body")
+    for (let i = lanes.length - 1; i >= 0; i--) {
+      const c = lanes[i].querySelector(".clip")
+      if (c) {
+        if (body) body.scrollTop = body.scrollHeight
+        return i
+      }
+    }
+    return -1
+  })
+  if (bottomClipSel >= 0) {
+    await page.waitForTimeout(250)
+    const bottomClip = page.locator(".tl__lane:not(.tl__lane--newrow)").nth(bottomClipSel).locator(".clip").first()
+    await scrollClipIntoView(page, `.tl__lane:not(.tl__lane--newrow):nth-child(${bottomClipSel + 1}) .clip`)
+    await realClick(page, bottomClip)
+    await page.waitForSelector(".tl__inspector--pill", { timeout: 5000 })
+    await page.waitForTimeout(500)
+    const bCheck = await page.evaluate(() => {
+      const ir = document.querySelector(".tl__inspector--pill")?.getBoundingClientRect()
+      return { bottom: ir?.bottom ?? 9999, top: ir?.top ?? -1, vh: window.innerHeight }
+    })
+    assert.ok(bCheck.top >= 0 && bCheck.bottom <= bCheck.vh - 6, `Bottom-row pill should be visible inside viewport (${JSON.stringify(bCheck)})`)
+    await page.keyboard.press("Escape")
+    await page.waitForSelector(".tl__inspector", { state: "detached", timeout: 2500 })
+  }
 
   // Helper: find a .tl__name whose over-row inspector has a non-fixed .tl__ins-type
   async function openEditableTypeSelector() {
@@ -303,8 +451,8 @@ try {
     return -1
   }
 
-  // 4. Row label click -> over-row inspector -> type drawer -> Escape (3x: drawer → catsel → inspector)
-  console.log("4. Row label click → over-row inspector → type drawer → Escape")
+  // 4. Row label click -> over-row inspector (stays full-width sliding band with no pip) -> type drawer -> Escape
+  console.log("4. Row label click → over-row full-width band (no pip) → type drawer → Escape")
   await page.evaluate(() => {
     const body = document.querySelector(".tl__body")
     if (body) { body.scrollTop = 0; body.scrollLeft = 0 }
@@ -312,6 +460,19 @@ try {
   await page.waitForTimeout(200)
   const editableIdx = await openEditableTypeSelector()
   assert.ok(editableIdx >= 0, "Found at least one row with a changeable (non-fixed) type")
+  const overCheck = await page.evaluate(() => {
+    const ins = document.querySelector(".tl__inspector--over")
+    const frame = document.querySelector(".tl__frame")
+    return {
+      isOver: !!ins,
+      hasPip: !!ins?.querySelector(".tl__pill-pip"),
+      w: ins?.getBoundingClientRect().width ?? 0,
+      frameW: frame?.getBoundingClientRect().width ?? 0,
+    }
+  })
+  assert.ok(overCheck.isOver, "Row inspector preserves .tl__inspector--over")
+  assert.equal(overCheck.hasPip, false, "Row inspector must not render a pill pip")
+  assert.ok(overCheck.w >= overCheck.frameW - 2, `Row inspector stays full width (${overCheck.w} vs ${overCheck.frameW})`)
   const catText = await page.locator(".tl__catsel").textContent()
   assert.ok(catText && catText.length > 0, "Category selector rendered")
   await page.keyboard.press("Escape")
@@ -362,6 +523,37 @@ try {
   await page.waitForTimeout(250)
   await realClick(page, page.locator(".app__rail-item[data-view=code]"))
   await page.waitForTimeout(350)
+
+  // 6. Mobile (390x844) & reduced motion checks
+  console.log("6. Mobile (390×844) floating pill bounds & prefers-reduced-motion")
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.waitForTimeout(300)
+  await scrollClipIntoView(page, CHAIN_SEL)
+  await realClick(page, page.locator(CHAIN_SEL).first())
+  await page.waitForSelector(".tl__inspector--pill", { timeout: 5000 })
+  await page.waitForTimeout(450)
+  const mobCheck = await page.evaluate(() => {
+    const ir = document.querySelector(".tl__inspector--pill")?.getBoundingClientRect()
+    return { left: ir?.left ?? -1, right: ir?.right ?? 9999, vw: window.innerWidth }
+  })
+  assert.ok(mobCheck.left >= 0 && mobCheck.right <= mobCheck.vw, `Mobile pill stays inside viewport (${JSON.stringify(mobCheck)})`)
+  await page.keyboard.press("Escape")
+  await page.waitForSelector(".tl__inspector", { state: "detached", timeout: 2500 })
+
+  const rmCtx = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" })
+  const rmPage = await rmCtx.newPage()
+  rmPage.on("pageerror", err => { console.error("RM PAGEERROR:", err.message); pageErrors.push(err.message) })
+  rmPage.on("console", msg => { if (msg.type() === "error") { console.error("RM CONSOLE ERROR:", msg.text()); consoleErrors.push(msg.text()) } })
+  await rmPage.goto(`${BASE_URL}${SIGN_IN_PATH}`, { waitUntil: "domcontentloaded" })
+  await rmPage.waitForSelector("[data-controller~=editor]", { timeout: 25000 })
+  await rmPage.goto(`${BASE_URL}/editor?view=code`, { waitUntil: "domcontentloaded" })
+  await rmPage.waitForSelector("[data-controller~=editor]:not(.app--loading):not(.app--revealing)", { timeout: 45000 })
+  await rmPage.waitForSelector(".clip", { timeout: 15000 })
+  await realClick(rmPage, rmPage.locator(".clip").first())
+  await rmPage.waitForSelector(".tl__inspector--pill", { timeout: 5000 })
+  await rmPage.keyboard.press("Escape")
+  await rmPage.waitForSelector(".tl__inspector", { state: "detached", timeout: 1000 })
+  await rmCtx.close()
 
   assert.equal(pageErrors.length, 0, `pageerrors: ${pageErrors.join("; ")}`)
   assert.equal(consoleErrors.length, 0, `console.errors: ${consoleErrors.join("; ")}`)
