@@ -671,24 +671,22 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app .segswitch--tl .segswitch-opt { min-width: 48px; padding: 2px 12px; color: var(--ink-muted); font: 12px/1 var(--mono); }
 .app .segswitch--tl .segswitch-opt:hover { color: #fff; }
 .app .segswitch--tl .segswitch-opt.is-on { color: var(--blue); cursor: default; }
-/* The add menu's choices, each group one switch (editor_controller choiceTo): a long pill, a thumb sliding in it to the one
-   picked. Muted where it starts (default), blue and glowing once picked (on) */
+/* Preview/commit mode for openAddMenu()'s Bring-in switch (editor/segswitch.js { preview: true, allowReselect: true }):
+   muted blue outline while previewing/default, filled glowing thumb once committed. */
+.segswitch--tl.segswitch--preview:not(.is-committed) .segswitch-thumb {
+  background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 40%, transparent);
+}
+.segswitch--tl.segswitch--preview.is-committed .segswitch-thumb {
+  background: color-mix(in srgb, var(--blue) 20%, var(--panel)); box-shadow: inset 0 0 0 1px var(--blue);
+}
+.app .segswitch--tl.segswitch--preview:not(.is-committed) .segswitch-opt.is-on {
+  color: color-mix(in srgb, var(--blue) 65%, var(--ink-muted)); cursor: pointer;
+}
+.app .segswitch--tl.segswitch--preview.is-committed .segswitch-opt.is-on {
+  color: var(--blue); text-shadow: var(--glow); cursor: default;
+}
 .tl__menu-group { flex: none; display: flex; align-items: center; gap: 7px; }
 .tl__menu-items { flex: none; display: flex; align-items: center; gap: 6px; }
-.tl__menu-items.tl__choice { position: relative; isolation: isolate; gap: 0; height: 20px; padding: 2px; box-sizing: border-box; border-radius: 999px; background: var(--pill); box-shadow: var(--pill-line); }
-.tl__choice-thumb {
-  position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: -1; border-radius: 999px; pointer-events: none; opacity: 0;
-  transition: left .28s cubic-bezier(.3, .8, .3, 1), top .28s cubic-bezier(.3, .8, .3, 1), width .28s cubic-bezier(.3, .8, .3, 1),
-    height .28s cubic-bezier(.3, .8, .3, 1), opacity .2s, background-color .25s, box-shadow .25s;
-}
-.tl__choice--set > .tl__choice-thumb { opacity: 1; }
-.tl__choice--default > .tl__choice-thumb { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 40%, transparent); }
-.tl__choice--on > .tl__choice-thumb { background: color-mix(in srgb, var(--blue) 20%, var(--panel)); box-shadow: inset 0 0 0 1px var(--blue); }
-.app .tl__inspector .tl__choice .tl__menu-item { position: relative; height: 16px; padding: 0 11px; background: none; box-shadow: none; }
-.app .tl__inspector .tl__choice .tl__menu-item:focus-visible { box-shadow: inset 0 0 0 2px var(--blue); }
-.app .tl__inspector .tl__choice--default .tl__menu-item[aria-pressed="true"] { color: color-mix(in srgb, var(--blue) 65%, var(--ink-muted)); }
-.app .tl__inspector .tl__choice--on .tl__menu-item[aria-pressed="true"] { color: var(--blue); text-shadow: var(--glow); }
-@media (prefers-reduced-motion: reduce) { .tl__choice-thumb { transition: opacity .2s; } }
 /* A clip being dragged to another play, and the play it would join */
 .clip.clip--moving { z-index: 5; opacity: .85; cursor: grabbing; box-shadow: 0 4px 14px rgb(0 0 0 / .45); transition: none; }
 /* …or, dropped on a wait or past the end, a new play just after it: a bright bar at its right edge */
@@ -1818,8 +1816,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .style__ph-dot:nth-child(4) { animation-delay: .36s; }
 @keyframes ph-bounce { 0%, 55%, 100% { transform: translateY(0); } 27% { transform: translateY(-13px); } }
 @media (prefers-reduced-motion: reduce) {
-  .style__reel { transition: none; }
-  .style__ph-dot { animation: none; }
+  .style__reel, .style__placeholder, .style-card__edit, .tl__inspector, .tl__catsel, .tl__drawer-portal, .tl__pip::before, .tl__pip::after { transition: none; }
+  .style__ph-dot, .clip--answer { animation: none; }
 }
 /* Scrub bar: its own full-width row, above the controls. */
 .style__timeline { position: relative; height: 5px; border-radius: 2.5px; background: color-mix(in srgb, var(--ink-muted) 50%, var(--panel)); cursor: pointer; }

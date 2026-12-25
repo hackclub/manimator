@@ -5,6 +5,7 @@ import { spawnPythonWorker } from "editor/python_worker_host"
 import { FONTS, ROLES, renderPayload, ensureFontLinks, loadStyleFont } from "editor/style_fonts"
 import { segswitch } from "editor/segswitch"
 import { slideSwap } from "editor/reel"
+import { prefersReducedMotion } from "editor/reduced_motion"
 
 // The Style tab: pick a font and a palette (a Style) for your video, edit it, or make your own, and see it on a scene
 // you can scrub. Two panes are always in view — the style selector and the preview. Clicking a style applies it to your
@@ -1004,7 +1005,6 @@ export default class extends Controller {
   }
 }
 
-function prefersReducedMotion() { return window.matchMedia("(prefers-reduced-motion: reduce)").matches }
 function csrf() { return document.querySelector('meta[name="csrf-token"]')?.content || "" }
 function pick(obj, keys) { return Object.fromEntries(keys.filter(k => obj[k] != null).map(k => [k, obj[k]])) }
 function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])) }

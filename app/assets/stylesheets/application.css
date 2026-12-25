@@ -292,6 +292,12 @@ html.menu-open { overflow: hidden; }
   -webkit-text-stroke-color: transparent;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .btn, .btn-sm, .btn-md, .btn-xs, .pill, .resume__open, .card, .faq__icon::after, .write.is-written { transition: none; }
+  .hero .pi__bob, .faq details[open] p { animation: none; }
+  .write { color: var(--ink); -webkit-text-stroke-color: transparent; clip-path: none; }
+}
+
 
 
 

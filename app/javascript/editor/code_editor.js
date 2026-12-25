@@ -8,6 +8,7 @@ import { BlockType, Decoration, GutterMarker, gutterLineClass, gutterWidgetClass
 import { PART, partsOf } from "editor/parts"
 import { argListOf, partRanges, animationsAt as stateAnimationsAt, madeAt as stateMadeAt, computeRunTimeEdit, historySelEffect, historySelectionExtension } from "editor/code_ast"
 import { detent, historyStep, play as sound } from "editor/sounds"
+import { prefersReducedMotion } from "editor/reduced_motion"
 import { indentWithTab, isolateHistory, redo, redoDepth, undo, undoDepth } from "@codemirror/commands"
 
 // The landing page's look: raised panel, Computer Modern Typewriter, 3Blue1Brown colors.
@@ -571,7 +572,7 @@ function glideLeft(view, to, done) {
   const s = view.scrollDOM, g = sidewaysOf(view)
   cancelAnimationFrame(g.raf)
   g.to = null
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches || Math.abs(to - s.scrollLeft) < 1) {
+  if (prefersReducedMotion() || Math.abs(to - s.scrollLeft) < 1) {
     s.scrollLeft = to
     done?.()
     return
@@ -1410,7 +1411,7 @@ export function createEditor(parent, doc, hooks) {
   // its animation ({ raf }) while one runs
   let fold = null, foldAnim = null
   const nowDoc = () => view.state.doc
-  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches || !!view.dom.closest(".app--loading") // (under the loading shroud: nothing seen moving)
+  const reduced = () => prefersReducedMotion() || !!view.dom.closest(".app--loading") // (under the loading shroud: nothing seen moving)
   // A line's top on screen: where it's drawn, or where CodeMirror's heights put it if it isn't (yet)
   const lineTop = n => {
     const from = nowDoc().line(n).from
@@ -1871,7 +1872,7 @@ export function createEditor(parent, doc, hooks) {
       const to = Math.max(0, Math.min(top, s.scrollHeight - s.clientHeight))
       if (glide) cancelAnimationFrame(glide.raf)
       glide = null
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches || Math.abs(to - s.scrollTop) < 1) {
+      if (prefersReducedMotion() || Math.abs(to - s.scrollTop) < 1) {
         s.scrollTop = to
         return
       }
@@ -1899,7 +1900,7 @@ export function createEditor(parent, doc, hooks) {
       const block = view.lineBlockAt(l.from)
       const y = view.documentTop + s.scrollTop + block.top - this.scrollTop
       if (y < 0 || y + block.height > innerHeight) {
-        const calm = matchMedia("(prefers-reduced-motion: reduce)").matches
+        const calm = prefersReducedMotion()
         window.scrollTo({ top: scrollY + y - innerHeight / 3, behavior: calm ? "auto" : "smooth" })
       }
     },
@@ -1918,7 +1919,7 @@ export function createEditor(parent, doc, hooks) {
       const block = view.lineBlockAt(l.from)
       const y = view.documentTop + s.scrollTop + block.top - this.scrollTop // the line's top on screen, once glided
       if (y < 0 || y + block.height > innerHeight) {
-        const still = matchMedia("(prefers-reduced-motion: reduce)").matches
+        const still = prefersReducedMotion()
         window.scrollTo({ top: scrollY + y - innerHeight / 3, behavior: still ? "auto" : "smooth" })
       }
     },

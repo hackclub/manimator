@@ -13,6 +13,8 @@ import { Renderer } from "editor/renderer"
 import { frameFromX } from "editor/scrub"
 import { renderPayload, loadStyleFont } from "editor/style_fonts"
 import { segswitch } from "editor/segswitch"
+import { prefersReducedMotion } from "editor/reduced_motion"
+import { AxisReveal, DRAWER_EASE_OPEN, DRAWER_EASE_CLOSE, REVEAL_OPEN_MS, REVEAL_CLOSE_MS } from "editor/axis_reveal"
 import { detent, midiOf, panAt, phrase, play as sound, stepAt, wake as wakeSound } from "editor/sounds"
 import { CALL_ARGS, CALL_POSITIONAL, MAKE_ARGS, MAKE_POSITIONAL, METHOD_ARG, TEXT_ARG, callItem, defaultOf, makeDefaultOf, evaluate, kwargChange, scrubValue, summary, vectorCode } from "editor/args"
 import { clipKind, isWaitSection, BRING_IN, APPEAR, CATALOGUE, transformInto, entryArgs, entryValues, entryCode, animCatalog as buildAnimCatalog, animMatch as matchAnim, spotAllowed as isSpotAllowed, spliceOptimisticPlay as splicePlay } from "editor/timeline_ops"
@@ -162,11 +164,6 @@ const DRAWER_MS = 260
 // gesture runs for DRAWER_TOTAL (the lead's full run plus the lag's head start).
 const DRAWER_STAGGER = 130
 const DRAWER_TOTAL = DRAWER_MS + DRAWER_STAGGER
-const DRAWER_EASE_OPEN = "cubic-bezier(.22, .61, .36, 1)"
-const DRAWER_EASE_CLOSE = "cubic-bezier(.64, 0, .78, .39)"
-// The drawer reveal's own timing (see AxisReveal). One single motion now, not two beats.
-const REVEAL_OPEN_MS = 400
-const REVEAL_CLOSE_MS = 340
 
 const RESIZE_MS = 400 // the window's size changed: the timeline's fitted to it, scrolled and zoomed, within this
 const TAP_PX = 10 // a finger that's moved less than this has tapped, not dragged
@@ -178,95 +175,6 @@ const PICK_EDGE = 16
 // when the other is this far through. Opening: the category selector leads, the drawer opens at its midpoint. Closing: the
 // drawer leads, the category selector begins closing at the drawer's midpoint.
 const CASCADE = 0.5
-
-// ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-// AxisReveal — a reusable selection-reveal drawer motion. A clip grows from showing one SELECTED item to the full list;
-// every item moves at ONE shared (eased) velocity and PARKS when it reaches its slot — the selected item first, then the
-// base-near items, then the base-far items last (so the far items never change speed → the motion reads as seamless).
-// Close runs it in reverse. Works along either axis in any of the four growth directions. No opacity — pure size +
-// transform. Used by the timeline's type-selector drawer (grows up/down) and reusable for the category selector (left/
-// right). The caller owns the DOM + cross-axis (e.g. pill width); this owns the main-axis size (clip) + item transforms.
-//   clip:     the overflow-hidden element, anchored at its BASE edge (opposite `grow`), sized along the main axis.
-//   items:    the item elements, in their visual DOM order along the axis, laid out in their EXPANDED slots and anchored
-//             at the base edge (so measuring is valid and their rest positions are stable as the clip grows).
-//   selected: index of the item shown while collapsed (rides to its slot; composited on top via z-index).
-//   grow:     "up" | "down" | "left" | "right" — the direction the drawer expands.
-class AxisReveal {
-  constructor({ clip, items, selected, grow, collapsedSize = null, openMs = REVEAL_OPEN_MS, closeMs = REVEAL_CLOSE_MS,
-                openEase = DRAWER_EASE_OPEN, closeEase = DRAWER_EASE_CLOSE }) {
-    Object.assign(this, { clip, items, si: selected, grow, collapsedSize, openMs, closeMs, openEase, closeEase })
-    this.vert = grow === "up" || grow === "down"
-    this.axis = this.vert ? "Y" : "X"
-    this.sizeProp = this.vert ? "height" : "width"
-    this.sign = grow === "up" || grow === "left" ? -1 : 1         // CSS translate sign toward the base edge
-    this.baseAtEnd = grow === "up" || grow === "left"             // is the base-near subset the higher indices?
-    this.measure()
-  }
-  sizeOf(el) { return this.vert ? el.offsetHeight : el.offsetWidth }
-  measure() { this.sizes = this.items.map(el => this.sizeOf(el)); this.full = this.sizes.reduce((a, b) => a + b, 0); this.partition() }
-  setSelected(i) { this.si = i; this.partition() }               // same sizes, new base/far split (used at commit)
-  partition() {
-    const s = this.sizes, si = this.si
-    const near = this.baseAtEnd ? s.slice(si + 1) : s.slice(0, si)  // items between selected and the base edge
-    const far = this.baseAtEnd ? s.slice(0, si) : s.slice(si + 1)   // items between selected and the growth edge
-    this.nearExt = near.reduce((a, b) => a + b, 0)
-    this.farExt = far.reduce((a, b) => a + b, 0)
-    this.selSize = s[si]
-    // collapsed clip size: when the drawer rests as a pill shorter than a row (e.g. 20px pill vs 26px rows),
-    // the selected is centred in it and overflows by `pad` on each side (clipped away in the resting pill).
-    this.cs = Math.min(this.collapsedSize ?? this.selSize, this.selSize)
-    this.pad = Math.max(0, (this.selSize - this.cs) / 2)
-    this.travel = this.items.map((_, i) => {
-      if (i === si) return this.nearExt + this.pad                 // selected: shortest, parks first (centred in collapsed pill)
-      const isNear = this.baseAtEnd ? i > si : i < si
-      return isNear ? this.farExt + this.nearExt : this.full       // near parks next, far (== full) parks last
-    })
-    this.C = Math.max(this.selSize, ...this.travel) || 1           // shared velocity coeff = longest travel
-  }
-  // the clip's main-axis size at master progress t∈[0,1]: tracks the furthest (growth-most) visible edge, so nothing clips.
-  clipSizeAt(t) {
-    const C = this.C
-    const selEdge = this.nearExt + this.selSize - Math.max(0, this.nearExt + this.pad - C * t)
-    const farEdge = this.farExt > 0 ? this.full - Math.max(0, this.full - C * t) : 0
-    const fade = Math.max(0, 1 - t / 0.25)                         // the clipped pad (selected shown as a short pill) blends out as the drawer opens
-    return Math.max(this.cs, selEdge - this.pad * fade, farEdge)
-  }
-  _xf(px) { return `translate${this.axis}(${px}px)` }
-  _raiseSelected() { this.items.forEach(el => { el.style.zIndex = "" }); this.items[this.si].style.zIndex = "5" }
-  setCollapsed() {
-    this.items.forEach((el, i) => { el.style.transform = this._xf(-this.sign * this.travel[i]) })
-    this._raiseSelected()
-    this.clip.style[this.sizeProp] = `${this.clipSizeAt(0)}px`
-  }
-  setExpanded() {
-    this.items.forEach(el => { el.style.transform = this._xf(0); el.style.zIndex = "" })
-    this.clip.style[this.sizeProp] = `${this.full}px`
-  }
-  clear() { this.items.forEach(el => { el.style.transform = ""; el.style.zIndex = "" }); this.clip.style[this.sizeProp] = "" }
-  _run(reverse, done) {
-    const ms = reverse ? this.closeMs : this.openMs, ease = reverse ? this.closeEase : this.openEase
-    this._raiseSelected()
-    const anims = this.items.map((el, i) => {
-      const from = this._xf(-this.sign * this.travel[i]), to = this._xf(0), pk = this.travel[i] / this.C
-      const kf = !reverse
-        ? (pk >= 1 ? [{ transform: from }, { transform: to }]
-                   : [{ transform: from, offset: 0 }, { transform: to, offset: pk }, { transform: to, offset: 1 }])
-        : (pk >= 1 ? [{ transform: to }, { transform: from }]
-                   : [{ transform: to, offset: 0 }, { transform: to, offset: 1 - pk }, { transform: from, offset: 1 }])
-      return el.animate(kf, { duration: ms, easing: ease, fill: "both" })
-    })
-    const n = 24, ck = []
-    for (let j = 0; j <= n; j++) { const o = j / n, t = reverse ? 1 - o : o; ck.push({ [this.sizeProp]: `${this.clipSizeAt(t)}px`, offset: o }) }
-    const clipAnim = this.clip.animate(ck, { duration: ms, easing: ease, fill: "both" })
-    const all = [...anims, clipAnim]
-    clipAnim.onfinish = () => { all.forEach(a => a.cancel()); reverse ? this.setCollapsed() : this.setExpanded(); done && done() }
-    this.anims = all
-    return all
-  }
-  open(done) { return this._run(false, done) }
-  close(done) { return this._run(true, done) }
-  cancel() { this.anims?.forEach(a => a.cancel()); this.anims = null }
-}
 
 // A span holding a type's icon, in currentColor so it takes the colour of whatever it sits in
 function iconEl(fn) {
@@ -724,7 +632,7 @@ function pressable(e) {
 
 // Motion skipped: asked for by the system, or under the loading shroud (nothing there's seen moving)
 function still() {
-  return matchMedia("(prefers-reduced-motion: reduce)").matches || !!document.querySelector(".app--loading")
+  return prefersReducedMotion() || !!document.querySelector(".app--loading")
 }
 
 function load(key, fallback) {
@@ -1955,7 +1863,7 @@ export default class extends Controller {
     const FLASH_MS = 550 // keep in sync with .clip--answer in app.css
     const SPREAD = FLASH_MS * 0.6 // ~330ms from first flash to last
     const gap = Math.min(30, SPREAD / members.length) // ms between neighbours, at the least
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
+    const reduced = prefersReducedMotion()
     members.forEach((m, i) => {
       const when = Math.max(i * gap, ((m.start - g.start) / span) * SPREAD) // as staggered as it plays, compressed
       this.cascadeTimers.push(setTimeout(() => {
@@ -3071,7 +2979,7 @@ export default class extends Controller {
   // Every visible pill/item in an inspector menu, in left-to-right DOM order
   menuFadeItems(menu) {
     return [...menu.querySelectorAll(
-      ".tl__ins-type, .tl__ins-name, .tl__name-input, .tl__menu-chip, .tl__arg, .tl__menu-item, .tl__menu-note, .tl__menu-head, .tl__menu-words, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__seg"
+      ".tl__ins-type, .tl__ins-name, .tl__name-input, .tl__menu-chip, .tl__arg, .tl__menu-item, .tl__menu-note, .tl__menu-head, .tl__menu-words, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__seg, .segswitch"
     )].filter(n => !n.hidden && !n.closest("[hidden]") && n.getClientRects().length)
   }
 
@@ -4164,64 +4072,53 @@ export default class extends Controller {
     let committed = false
     if (!on) {
       const entries = spot.mode === "new" ? [...BRING_IN, APPEAR] : BRING_IN
-      const buttons = entries.map(entry => {
-        const b = this.menuButton(entry.label, writes(entry, entryValues(entry)).code ?? entry.statement?.(n))
-        b.addEventListener("pointerenter", e => {
-          if (e.pointerType !== "mouse" || committed || menu.inert) return
-          this.choiceTo(items, b, "default")
-          this.pickedLabel = entry.label
-          this.drawGhost()
-          lookAt(entry, entryValues(entry))
-        })
-        b.addEventListener("focus", () => {
-          if (committed || menu.inert) return
-          this.choiceTo(items, b, "default")
-          this.pickedLabel = entry.label
-          this.drawGhost()
-          lookAt(entry, entryValues(entry))
-        })
-        b.addEventListener("click", e => {
-          e.stopPropagation()
-          if (committed || menu.inert) return
-          committed = true
-          this.choiceTo(items, b, "on")
-          if (this.renaming && menu.contains(this.renaming.input)) this.renaming.finish(true)
-          const root = this.laneStep(n)
-          sound("soft", s => s.place([root, root + 2]))
-          this.pickedLabel = entry.label
-          this.drawGhost()
-          this.endPreview(false)
-          const w = writes(entry, entryValues(entry))
-          if (w.code) this.editNewClip = { lane: n }
-          this.addAnimation(spot, w)
-        })
-        return b
-      })
-      const g = this.menuGroup(null, buttons)
-      const items = g.querySelector(".tl__menu-items")
-      items.classList.add("tl__choice")
-      items.prepend(el("span", "tl__choice-thumb"))
-      fallback = { entry: BRING_IN[0], b: buttons[0] }
-      items.addEventListener("pointerleave", e => {
-        if (e.pointerType !== "mouse" || committed || menu.inert) return
-        this.choiceTo(items, fallback.b, "default")
-        this.pickedLabel = fallback.entry.label
-        this.drawGhost()
-        menu.restore()
-      })
-      items.addEventListener("keydown", e => {
-        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return
-        e.preventDefault()
-        e.stopPropagation()
-        const i = buttons.indexOf(document.activeElement)
-        const next = Math.max(0, Math.min(buttons.length - 1, (i < 0 ? 0 : i) + (e.key === "ArrowRight" ? 1 : -1)))
-        buttons[next]?.focus({ preventScroll: true })
-      })
-      this.choiceTo(items, fallback.b, "default")
-      menu.choiceSizer = new ResizeObserver(es => {
-        for (const e of es) { const c = e.target.closest(".tl__choice"); if (c?.choice) this.choiceTo(c, c.choice.b, c.choice.state, true) }
-      })
-      for (const x of [items, ...buttons]) menu.choiceSizer.observe(x, { box: "border-box" })
+      const byLabel = new Map(entries.map(e => [e.label, e]))
+      fallback = { entry: BRING_IN[0] }
+      const sw = segswitch(
+        entries.map(entry => ({
+          value: entry.label,
+          label: entry.label,
+          title: writes(entry, entryValues(entry)).code ?? entry.statement?.(n),
+        })),
+        {
+          value: fallback.entry.label,
+          variant: "tl",
+          ariaLabel: "How to bring it in",
+          preview: true,
+          allowReselect: true,
+          onPreview: label => {
+            if (committed || menu.inert) return
+            const entry = byLabel.get(label)
+            if (!entry) return
+            this.pickedLabel = entry.label
+            this.drawGhost()
+            lookAt(entry, entryValues(entry))
+          },
+          onLeave: () => {
+            if (committed || menu.inert) return
+            this.pickedLabel = fallback.entry.label
+            this.drawGhost()
+            menu.restore()
+          },
+          onChange: label => {
+            if (committed || menu.inert) return
+            const entry = byLabel.get(label)
+            if (!entry) return
+            committed = true
+            if (this.renaming && menu.contains(this.renaming.input)) this.renaming.finish(true)
+            const root = this.laneStep(n)
+            sound("soft", s => s.place([root, root + 2]))
+            this.pickedLabel = entry.label
+            this.drawGhost()
+            this.endPreview(false)
+            const w = writes(entry, entryValues(entry))
+            if (w.code) this.editNewClip = { lane: n }
+            this.addAnimation(spot, w)
+          },
+        }
+      )
+      ;(menu.onUndock ||= []).push(() => sw.dispose())
+      const g = this.menuGroup(null, [sw.el])
       this.menuStage(menu, [g])
     }
     const chooseFallback = () => {
@@ -4273,7 +4170,7 @@ export default class extends Controller {
       spot.name = menu.subject = n = to
       if (spot.replace?.target === was) spot.replace.target = to
       menu.setAttribute("aria-label", `Animate ${n}`)
-      for (const b of menu.stage.querySelectorAll(".tl__menu-item[title]")) b.title = b.title.replace(new RegExp(`(?<![\\w.])${was}(?!\\w)`, "g"), n)
+      for (const b of menu.stage.querySelectorAll(".tl__menu-item[title], .segswitch-opt[title]")) b.title = b.title.replace(new RegExp(`(?<![\\w.])${was}(?!\\w)`, "g"), n)
       if (this.addMenu === menu && !menu.choosing) menu.restore()
     }
   }
@@ -4286,7 +4183,6 @@ export default class extends Controller {
     this.addMenu = null
     menu.current = menu.commit = menu.unlook = null
     menu.restore = () => {} // (its buttons losing focus as it goes: nothing to go back to)
-    menu.choiceSizer?.disconnect()
     this.pickedLabel = null
     if (!handOn) this.endPreview() // (what it was showing goes; added, it's gone already: addAnimation)
     this.markMode(null)
@@ -6100,36 +5996,6 @@ export default class extends Controller {
     return b
   }
 
-  // (head: words, or words and elements, a name in code among them)
-  // A group of choices as one switch (openAddMenu): its thumb slides to the one picked. "default": on it to begin
-  // with, muted; "on": picked, bright, with a little perk; null: none picked (another group's is)
-  choiceTo(items, b, state = null, quiet = false) {
-    const thumb = items.querySelector(".tl__choice-thumb")
-    items.choice = state && b ? { b, state } : null // (kept for its reflowing: openAddMenu's choiceSizer)
-    items.classList.toggle("tl__choice--default", state === "default")
-    items.classList.toggle("tl__choice--on", state === "on")
-    for (const x of items.querySelectorAll(".tl__menu-item")) x.setAttribute("aria-pressed", String(!!state && x === b))
-    if (!state || !b || !thumb) return items.classList.remove("tl__choice--set")
-    let tries = 0
-    const place = () => {
-      // (not on the page or laid out yet, while the stage comes in: a few frames more; gone since, or another
-      // picked meanwhile, it's left be)
-      if (b.getAttribute("aria-pressed") !== "true") return
-      if (!b.isConnected || !b.offsetWidth) { if (tries++ < 60) requestAnimationFrame(place); return }
-      // (its first place, it's simply there; after, it slides)
-      const first = !items.classList.contains("tl__choice--set") || quiet
-      if (first || still()) thumb.style.transition = "none"
-      Object.assign(thumb.style, { left: `${b.offsetLeft}px`, top: `${b.offsetTop}px`, width: `${b.offsetWidth}px`, height: `${b.offsetHeight}px` })
-      if (first) { void thumb.offsetWidth; thumb.style.transition = "" }
-      items.classList.add("tl__choice--set")
-      if (state === "on" && !still() && !quiet) {
-        thumb.animate([{ transform: "scale(1)" }, { transform: "scale(1.07, 1.18)", offset: 0.45 }, { transform: "scale(1)" }], { duration: 340, delay: first ? 0 : 120, easing: "cubic-bezier(.3, .7, .3, 1)" })
-        b.animate([{ transform: "none" }, { transform: "translateY(-1px)", offset: 0.45 }, { transform: "none" }], { duration: 340, delay: first ? 0 : 120 })
-      }
-    }
-    place()
-  }
-
   menuGroup(head, buttons) {
     const row = el("div", "tl__menu-group")
     const items = el("div", "tl__menu-items")
@@ -6213,7 +6079,7 @@ export default class extends Controller {
       stage.classList.remove("tl__menu-stage--in")
       void stage.offsetWidth // restart its fade in
       stage.classList.add("tl__menu-stage--in")
-      if (keys) (stage.querySelector(".tl__menu-item:not([aria-pressed='true'])") ?? stage.querySelector(".tl__menu-item") ?? menu.confirm)?.focus({ preventScroll: true })
+      if (keys) (stage.querySelector(".tl__menu-item:not([aria-pressed='true'])") ?? stage.querySelector(".tl__menu-item") ?? stage.querySelector(".segswitch-opt[tabindex='0']") ?? stage.querySelector(".segswitch-opt") ?? menu.confirm)?.focus({ preventScroll: true })
     }
     if (!stage.childElementCount || still()) return show()
     stage.classList.add("tl__menu-stage--out")
@@ -6386,7 +6252,7 @@ export default class extends Controller {
     menu.addEventListener("keydown", e => {
       menu.pointer = "key"
       // (←/→ walk them all, values too, in the order they sit; ↑/↓ on a value change it, so there they don't walk)
-      const items = [...menu.querySelectorAll(".tl__ins-type, .tl__ins-name, .tl__drawer-btn, .tl__menu-item, button.tl__menu-chip, .tl__menu-chip-x, .tl__arg-num, .tl__arg-code[tabindex], .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm:not([hidden])")]
+      const items = [...menu.querySelectorAll(".tl__ins-type, .tl__ins-name, .tl__drawer-btn, .tl__menu-item, .segswitch-opt[tabindex='0'], button.tl__menu-chip, .tl__menu-chip-x, .tl__arg-num, .tl__arg-code[tabindex], .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm:not([hidden])")]
         .filter(x => x.offsetParent)
       const i = items.indexOf(document.activeElement)
       const step = { ArrowDown: 1, ArrowUp: -1, ArrowRight: 1, ArrowLeft: -1 }[e.key]
@@ -7587,7 +7453,7 @@ export default class extends Controller {
     do next = MUSINGS[Math.floor(Math.random() * MUSINGS.length)]
     while (next === line.textContent && MUSINGS.length > 1)
     // (not still(): the shroud's own line is seen, moving or not)
-    if (first || matchMedia("(prefers-reduced-motion: reduce)").matches) { line.textContent = next; return }
+    if (first || prefersReducedMotion()) { line.textContent = next; return }
     line.animate([{ opacity: 1, transform: "none", filter: "none" }, { opacity: 0, transform: "translateY(-6px)", filter: "blur(3px)" }], { duration: 180, easing: "ease-in" }).onfinish = () => {
       line.textContent = next
       line.animate([{ opacity: 0, transform: "translateY(6px)", filter: "blur(3px)" }, { opacity: 1, transform: "none", filter: "none" }], { duration: 260, easing: "cubic-bezier(.2, .8, .3, 1)" })

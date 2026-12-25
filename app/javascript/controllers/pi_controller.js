@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { WAVE, DANCE } from "mascot"
+import { prefersReducedMotion } from "editor/reduced_motion"
 
 const POKE = ["surprised", "tease", "awe", "erm"]
 const LINES = ["Every line here is headed somewhere.", "Hey! That tickles.", "3.14159… where was I?", "I’m irrational, not unreasonable.", "Psst. The yellow button."]
@@ -20,23 +21,26 @@ export default class extends Controller {
     this.pokes = 0
     Object.values(this.posesValue).forEach(src => { new Image().src = src })
 
-    if (this.isHero) {
-      this.sequence(WAVE, 150, 900)
-      const idle = () => {
-        if (!this.timer && !this.hotNow) {
-          const r = Math.random()
-          r < .45 ? this.sequence(WAVE, 150) : this.flash(r < .75 ? "thinking" : "tease", 1500)
+    this.still = prefersReducedMotion()
+    if (!this.still) {
+      if (this.isHero) {
+        this.sequence(WAVE, 150, 900)
+        const idle = () => {
+          if (!this.timer && !this.hotNow) {
+            const r = Math.random()
+            r < .45 ? this.sequence(WAVE, 150) : this.flash(r < .75 ? "thinking" : "tease", 1500)
+          }
+          this.idleTimer = setTimeout(idle, 6500 + Math.random() * 3500)
         }
-        this.idleTimer = setTimeout(idle, 6500 + Math.random() * 3500)
+        this.idleTimer = setTimeout(idle, 7000)
+      } else {
+        this.observer = new IntersectionObserver(entries => {
+          if (!entries[0].isIntersecting) return
+          this.observer.disconnect()
+          this.sequence(WAVE, 150, 200)
+        }, { threshold: .25 })
+        this.observer.observe(this.element)
       }
-      this.idleTimer = setTimeout(idle, 7000)
-    } else {
-      this.observer = new IntersectionObserver(entries => {
-        if (!entries[0].isIntersecting) return
-        this.observer.disconnect()
-        this.sequence(WAVE, 150, 200)
-      }, { threshold: .25 })
-      this.observer.observe(this.element)
     }
     this.render()
   }
@@ -111,6 +115,7 @@ export default class extends Controller {
   setPose(pose) { this.pose = pose; this.render() }
 
   hop() {
+    if (this.still) return
     this.hopTarget.animate([
       { transform: "translateY(0) scale(1,1)" }, { transform: "translateY(0) scale(1.08,.9)", offset: .15 },
       { transform: "translateY(-40px) scale(.96,1.05)", offset: .5 }, { transform: "translateY(0) scale(1.05,.94)", offset: .85 },

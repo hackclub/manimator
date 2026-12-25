@@ -9,6 +9,7 @@ import { Renderer } from "editor/renderer"
 import { bake } from "docs/engine"
 import { parse, source } from "docs/code"
 import { partsOf } from "editor/parts"
+import { prefersReducedMotion } from "editor/reduced_motion"
 
 // Onboarding (/start, onboarding/story.html.erb), as a story. π drops into a vector field, and as the story goes on you
 // meet friends, each a math symbol, who show you something and bring a tool along: ∫ the examples, { } the code, ∞ your
@@ -1361,7 +1362,7 @@ export default class extends Controller {
       <div class="pick__more-row"><button type="button" class="story__choice" data-more>Show me 3 more</button>
         <button type="button" class="story__choice" data-own>I have my own idea</button></div>`
     const grid = el.querySelector(".pick__grid"), more = el.querySelector("[data-more]"), slot = el.querySelector(".pick__own-slot")
-    const scroller = this.dialogTarget, calm = matchMedia("(prefers-reduced-motion: reduce)").matches
+    const scroller = this.dialogTarget, calm = prefersReducedMotion()
     const cards = new Map() // card element → its question
     let selected = null, busy = false
 
