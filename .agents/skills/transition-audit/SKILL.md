@@ -28,7 +28,13 @@ Before editing any UI transition code, read:
 
 ## Quick Regression Check
 
-Pick a free port for your worktree (never assume `3000`, never kill other worktrees' servers):
+For branch-scoped changes (exits in <100ms if no UI transition files changed; boots and stops its own ephemeral server):
+
+```bash
+bin/transition-audit check --changed --boot-server --fail-on=high
+```
+
+Pass `--changed=<ref>` to compare against a specific base ref (defaults to `indy-main` when present, or `HEAD~1` when the working tree is clean). Or run against an existing dev server on a free port (never assume `3000`, never kill other worktrees' servers):
 
 ```bash
 bin/dev -p 3022
@@ -36,7 +42,7 @@ bin/transition-audit setup --base-url=http://127.0.0.1:3022
 bin/transition-audit check --base-url=http://127.0.0.1:3022 --fail-on=high
 ```
 
-Outputs land in gitignored `tmp/transition-audit/` (`report.json`, optional `sheets/*.jpg`, `clips/*.mp4`, `log.html`). Always browse `http://127.0.0.1:<port>` (never `localhost`).
+`bin/ci` runs the `--changed --boot-server --fail-on=high` gate automatically (set `SKIP_TRANSITION_AUDIT=1` in environments without local Chromium). Outputs land in gitignored `tmp/transition-audit/` (`report.json`, optional `sheets/*.jpg`, `clips/*.mp4`, `log.html`). Always browse `http://127.0.0.1:<port>` (never `localhost`).
 
 ## Parallel Audit Runs (Memory Cap)
 

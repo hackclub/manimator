@@ -1,7 +1,8 @@
 import fs from "node:fs"
+import net from "node:net"
 import os from "node:os"
 import path from "node:path"
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawn } from "node:child_process"
 import { fileURLToPath } from "node:url"
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -225,4 +226,123 @@ export async function checkServerUp(baseUrl) {
   const res = await fetch(`${baseUrl}/up`)
   if (!res.ok) throw new Error(`Dev server health check failed at ${baseUrl}/up (HTTP ${res.status})`)
   return res.status
+}
+
+export function findFreePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer()
+    srv.unref()
+    srv.on("error", reject)
+    srv.listen(0, "127.0.0.1", () => {
+      const addr = srv.address()
+      const port = typeof addr === "object" && addr ? addr.port : null
+      srv.close(err => {
+        if (err) return reject(err)
+        if (!port) return reject(new Error("Could not allocate a free ephemeral port"))
+        resolve(port)
+      })
+    })
+  })
+}
+
+function readLogTail(logFile, maxChars = 2000) {
+  try {
+    const txt = fs.readFileSync(logFile, "utf8")
+    return txt.length > maxChars ? txt.slice(-maxChars) : txt
+  } catch {
+    return ""
+  }
+}
+
+export async function withEphemeralServer(fn, { timeoutMs = 45000 } = {}) {
+  ensureAuditDirs()
+  const port = await findFreePort()
+  const baseUrl = `http://127.0.0.1:${port}`
+  const pidFile = path.join(AUDIT_DIR, `server-${process.pid}-${port}.pid`)
+  const logFile = path.join(AUDIT_DIR, `server-${process.pid}-${port}.log`)
+  const logFd = fs.openSync(logFile, "w")
+
+  const child = spawn(
+    path.join(ROOT, "bin/rails"),
+    ["server", "-b", "127.0.0.1", "-p", String(port), "-P", pidFile],
+    {
+      cwd: ROOT,
+      env: railsEnv(),
+      stdio: ["ignore", logFd, logFd],
+    }
+  )
+
+  let exited = false
+  let exitCode = null
+  let exitSignal = null
+  let exitResolve = null
+  const exitPromise = new Promise(resolve => { exitResolve = resolve })
+  child.once("exit", (code, signal) => {
+    exited = true
+    exitCode = code
+    exitSignal = signal
+    exitResolve?.()
+  })
+
+  let stopping = false
+  const stopServer = async () => {
+    if (stopping) return
+    stopping = true
+    if (!exited && child.exitCode === null) {
+      try { child.kill("SIGTERM") } catch {}
+      await Promise.race([
+        exitPromise,
+        new Promise(r => setTimeout(r, 2500)),
+      ])
+      if (!exited && child.exitCode === null) {
+        try { child.kill("SIGKILL") } catch {}
+        await Promise.race([
+          exitPromise,
+          new Promise(r => setTimeout(r, 1000)),
+        ])
+      }
+    }
+    try { fs.closeSync(logFd) } catch {}
+    try { fs.unlinkSync(pidFile) } catch {}
+  }
+
+  const onSig = sig => {
+    stopServer().finally(() => process.exit(sig === "SIGINT" ? 130 : 143))
+  }
+  const onSigInt = () => onSig("SIGINT")
+  const onSigTerm = () => onSig("SIGTERM")
+  process.once("SIGINT", onSigInt)
+  process.once("SIGTERM", onSigTerm)
+
+  let succeeded = false
+  try {
+    const deadline = Date.now() + timeoutMs
+    while (true) {
+      if (exited) {
+        throw new Error(
+          `Ephemeral Rails server exited early (code=${exitCode}, signal=${exitSignal}):\n${readLogTail(logFile)}`
+        )
+      }
+      try {
+        const res = await fetch(`${baseUrl}/up`)
+        if (res.ok) break
+      } catch {}
+      if (Date.now() >= deadline) {
+        throw new Error(
+          `Timed out waiting for ephemeral Rails server at ${baseUrl}/up after ${timeoutMs}ms:\n${readLogTail(logFile)}`
+        )
+      }
+      await new Promise(r => setTimeout(r, 250))
+    }
+    const result = await fn(baseUrl)
+    succeeded = true
+    return result
+  } finally {
+    process.removeListener("SIGINT", onSigInt)
+    process.removeListener("SIGTERM", onSigTerm)
+    await stopServer()
+    if (succeeded) {
+      try { fs.unlinkSync(logFile) } catch {}
+    }
+  }
 }

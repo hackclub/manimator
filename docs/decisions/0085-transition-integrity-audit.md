@@ -38,7 +38,19 @@ the workspace skill at `.agents/skills/transition-audit/SKILL.md`:
   an isolated throwaway `dev!ui-transitions` user's `FeatureDemo` scene with
   real mouse, touch, wheel, and keyboard input, resolving Playwright, cached
   Chromium, `ffmpeg`/`ffprobe`, and user/scene IDs dynamically from env vars or
-  local discovery (no hardcoded IDs or machine-specific paths).
+  local discovery (no hardcoded IDs or machine-specific paths). Passing
+  `--boot-server` spawns an isolated ephemeral Rails server on a free port with
+  its own PID file under `tmp/transition-audit/` and shuts it down on exit.
+- **Diff-aware gating (`changed.mjs`, `config/ci.rb`, `AGENTS.md`):**
+  `--changed[=REF]` maps modified paths (`picking.js`, `axis_reveal.js`,
+  `segswitch.js`, `inspector_band.js`, `args*.js`, `animate_chain*.js`,
+  `pan.js`, `playback.js`, `reduced_motion.js`, `editor_controller.js`,
+  `app.css`, `app/views/editor/*`) to the affected scenario groups and exits `0`
+  in under 100ms before booting a browser or server when no UI transition files
+  changed. `config/ci.rb` runs `bin/transition-audit check --changed
+  --boot-server --fail-on=high` (bypassable via `SKIP_TRANSITION_AUDIT=1`), and
+  `AGENTS.md` requires the same check on editor UI changes plus adding a
+  scenario in `scenarios.mjs` for new timeline/inspector transitions.
 - **Curated, shardable catalog (`scenarios.mjs`):** 51 `FeatureDemo` scenarios
   across desktop (`1440×900`), mobile (`390×844` touch), and reduced motion,
   organized into 6 groups with deterministic `--shard=k/n` partitioning. Parallel
@@ -93,7 +105,8 @@ the workspace skill at `.agents/skills/transition-audit/SKILL.md`:
 ## Evidence
 
 - `bin/transition-audit`
-- `script/transition_audit/{env,analyze,harness,scenarios,gallery,cli}.mjs`
+- `script/transition_audit/{env,changed,analyze,harness,scenarios,gallery,cli}.mjs`
 - `test/js/transition_audit_test.mjs`
+- `config/ci.rb`
 - `.agents/skills/transition-audit/SKILL.md`
 - `AGENTS.md` (`## Testing & verifying`)

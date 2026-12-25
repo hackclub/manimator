@@ -2,6 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { analyzeTelemetry, filterBySeverity, summarizeResults } from "../../script/transition_audit/analyze.mjs"
 import { GROUPS, SCENARIOS, selectScenarios } from "../../script/transition_audit/scenarios.mjs"
+import { groupsForChangedFiles } from "../../script/transition_audit/changed.mjs"
 
 function baseFrame(overrides = {}) {
   return {
@@ -230,4 +231,50 @@ test("analyzeTelemetry allowInterruptReversal permits 1 intentional reversal and
 
   const twoRevs = [mk(0, 100), mk(16, 112), mk(32, 106), mk(48, 114)]
   assert.ok(analyzeTelemetry(twoRevs, { allowInterruptReversal: true }).some(h => h.kind === "JUDDER" && h.severity === "med" && h.msg.includes('catsel "Lines"')))
+})
+
+test("groupsForChangedFiles maps non-UI, targeted modules, unions, and broad files accurately", () => {
+  assert.deepEqual(groupsForChangedFiles(["app/models/scene.rb", "docs/ui-ux-principles.md"]), {
+    groups: [],
+    matchedFiles: [],
+    all: false,
+  })
+  assert.deepEqual(groupsForChangedFiles(["app/javascript/editor/picking.js"]), {
+    groups: ["chooser-drawer"],
+    matchedFiles: ["app/javascript/editor/picking.js"],
+    all: false,
+  })
+  assert.deepEqual(groupsForChangedFiles(["app/javascript/editor/inspector_band.js"]), {
+    groups: ["over-row", "under-clip", "play-group"],
+    matchedFiles: ["app/javascript/editor/inspector_band.js"],
+    all: false,
+  })
+  assert.deepEqual(groupsForChangedFiles(["app/javascript/editor/animate_chain_inspector.js"]), {
+    groups: ["under-clip", "args-edits"],
+    matchedFiles: ["app/javascript/editor/animate_chain_inspector.js"],
+    all: false,
+  })
+  assert.deepEqual(groupsForChangedFiles(["app/javascript/editor/pan.js"]), {
+    groups: ["scroll-drag-shell"],
+    matchedFiles: ["app/javascript/editor/pan.js"],
+    all: false,
+  })
+  const union = groupsForChangedFiles([
+    "app/javascript/editor/pan.js",
+    "app/javascript/editor/picking.js",
+    "app/javascript/editor/args.js",
+    "app/javascript/editor/axis_reveal.js",
+  ])
+  assert.equal(union.all, false)
+  assert.deepEqual(union.groups, GROUPS.filter(g => ["under-clip", "chooser-drawer", "args-edits", "scroll-drag-shell"].includes(g)))
+
+  for (const broad of [
+    "app/javascript/controllers/editor_controller.js",
+    "app/assets/stylesheets/app.css",
+    "app/views/editor/show.html.erb",
+  ]) {
+    const res = groupsForChangedFiles([broad])
+    assert.equal(res.all, true, broad)
+    assert.deepEqual(res.groups, GROUPS, broad)
+  }
 })
