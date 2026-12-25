@@ -4312,6 +4312,7 @@ export default class extends Controller {
 
   deselect() {
     this.editNewPlay = null
+    this.hideBlockedWhy()
     this.closeEditMenu()
     this.closeMakeMenu()
     this.clearPick()
@@ -4440,11 +4441,13 @@ export default class extends Controller {
     tip.style.left = `${Math.max(8, x + 14 + w > innerWidth - 8 ? x - 14 - w : x + 14)}px`
     tip.style.top = `${Math.max(8, y + 18 + h > innerHeight - 8 ? y - 12 - h : y + 18)}px`
     if (wasHidden && !still()) void tip.offsetWidth
+    this.blockTipScroll = { left: this.tlBodyTarget.scrollLeft, top: this.tlBodyTarget.scrollTop }
     tip.classList.add("is-open")
   }
 
   hideBlockedWhy() {
     this.blockTipKey = null
+    this.blockTipScroll = null
     clearTimeout(this.blockTipHideTimer)
     this.blockTipHideTimer = null
     const tip = this.blockTip
@@ -5139,7 +5142,9 @@ export default class extends Controller {
       enter,
       pos: (clip.start + clip.end) / 2,
       onMount: () => {
-        const targetScroll = sec ? this.centerSpanInView(sec.start, sec.end) : this.centerSpanInView(clip.start, clip.end)
+        const targetScroll = sec && this.px(sec.end - sec.start) <= this.viewWidth
+          ? this.centerSpanInView(sec.start, sec.end)
+          : this.centerSpanInView(clip.start, clip.end)
         const c = this.clipEls?.find(x => x.lane === clip.lane && x.line === line && x.section === clip.section && x.start === clip.start) ?? clip
         if (c?.el?.isConnected) this.centerBandUnder(c.el, menu, this.tlBodyTarget.scrollLeft - targetScroll)
         if (this.editMenu === menu) this.loopEdited()
@@ -8506,6 +8511,9 @@ export default class extends Controller {
     // fold holds whichever row is where then (foldLanes)
     // (the browser pulling it back as the rows get shorter, at the bottom, isn't you: the row stays held)
     const body0 = this.tlBodyTarget
+    if (this.blockTipKey && this.blockTipScroll && (Math.abs(body0.scrollLeft - this.blockTipScroll.left) >= 1 || Math.abs(body0.scrollTop - this.blockTipScroll.top) >= 1)) {
+      this.hideBlockedWhy()
+    }
     const clamped = body0.scrollTop < (this.foldScrollTop ?? 0) && body0.scrollTop >= body0.scrollHeight - body0.clientHeight - 1
     if (this.foldHold && !clamped && Math.abs(body0.scrollTop - (this.foldScrollTop ?? body0.scrollTop)) > 0.5) this.foldHold = null
     this.foldScrollTop = body0.scrollTop
