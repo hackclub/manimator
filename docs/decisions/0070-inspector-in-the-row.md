@@ -31,22 +31,48 @@ bar is gone.
 
 Under rather than over for a clip, because the clip is what's being edited and must stay in sight.
 
-**What's in it, left to right:** the type (icon and name, always shown), the name,
-then the properties; then what there is to say, and Delete and Done grouped right after with a little extra margin (not pushed
-to the far right). Everything about a named row starts with the type and name, a clip's and a spot's inspector too.
+**The inspector never covers the left tab column (`.app__rail`).** On desktop, fixed inspector bands mount inside a
+clipped host (`.tl__band-clip`, starting at the timeline frame's left edge), so they stay clear of the rail both at rest
+and while sliding in or out.
+
+**What's in it, left to right:** on a **row inspector** (`at: "over"`), the type (icon and name, always shown, keeping the
+chosen-type blue glow) and the name come first, then the properties. Every **timeline element inspector** (`at: "under"`
+or `at: "top"` — clips, `self.add()`, empty spots, groups, plays, waits, new plays) shows **only that element's own
+properties**, never the row's type or name pills. After the properties come **Done** (with a checkmark) and **Delete**
+(red trash-can glyph by default; first click expands to `"Delete?"`, second click deletes; blur or clicking outside
+disarms), grouped right after with a little extra margin (not pushed to the far right). No descriptive sentences sit in
+the bar (only refusal warnings when a Delete would break another line; descriptions live in tooltips).
 
 - **The name** pressed is a field, with the checks a rename always had, and the reason said under it when a name won't do.
-- **The type** pressed expands in place into its category's drawer in the usual `INSERTABLE` order (it isn't moved to the
-  front): the sibling category pills slide out from underneath it to the left and right while the inspector's other values
-  fade away in a staggered right-to-left opacity transition (far right first, ending on the far left) at the same time.
-  Choosing a type, or Escape, collapses the active category pill back onto the type button while the siblings slide back
-  underneath it and the values fade back in left-to-right.
+- **The type** pressed expands in a cascade in its usual `INSERTABLE` order (it isn't moved to the front): the sibling
+  category pills slide out from underneath it to the left and right while the inspector's other values fade away in a
+  staggered right-to-left opacity transition (far right first, ending on the far left), and halfway through (`CASCADE`),
+  the category's drawer starts opening upward. Choosing a type, pressing Escape, or clicking outside reverses it back to
+  the row's normal inspector (the drawer closes first, then halfway through the siblings slide back underneath and the
+  values fade back in left-to-right). Committing a type keeps the closing drawer alive through its full reverse animation
+  before removing the selector.
+- **Grouping a play** (2+ animations side by side in `openPlayMenu`) uses a **Group** pill that opens a portalled
+  vertical `AxisReveal` drawer (matching the type selector) with `LaggedStart`, `AnimationGroup`, and `Succession`.
 - **A new row** ("+") still starts with the category selector, deselecting everything else on the timeline. Once a type is chosen the inspector is open on the new
   row, its name ready to type over, so the options a type showed while it was only pointed at are gone: the same
   properties are there a moment later.
+- **Centering timeline elements:** selecting any timeline element (clip, `self.add()`, picked spot, group, play/wait, or
+  new-play gap) scrolls that element to the horizontal center of the visible tracks (within scroll bounds) and centers the
+  inspector's properties right underneath it (clamped inside the timeline frame). While looping playback fits inside the
+  view, `keepHead` holds the timeline still so the inspector never jumps around.
 - **Switching selections** completes the first inspector's closing animation before starting the next inspector's opening
-  animation (`InspectorBand` queues the next open until leaving bands finish). Only in-place refreshes (`enter: "none"`, e.g.
+  animation (`InspectorBand` queues the next open until leaving bands end). Only in-place refreshes (`enter: "none"`, e.g.
   changing type) and reduced motion swap immediately.
+- **Row inspector slide and rounded right end:** a row inspector (`at: "over"`) wears a rounded pill cap on its right
+  edge that sits just past the viewport at rest (invisible once slid in) and reappears as it slides on or off screen. On
+  close, it sweeps physically left until its cap contacts the rightmost property pill, then carries the pills off with it
+  consistently from any horizontal scroll position.
+- **Selecting in the timeline** scrolls to and highlights the line in the code (`cm-line-picked`) without moving the
+  text cursor or taking focus, so Space still plays/pauses and clicking a clip loops its column.
+- **Expand/Collapse toggle (`.tl__fold`)** never clears or changes the active selection.
+- **Undoing a deletion** of a selected item (via the Undo toast, `⌘/Ctrl+Z`, or the stacked Undo button) restores the
+  selection and re-opens the inspector on that item (immediately if the bake hasn't landed yet, or once the undo bake
+  lands).
 - **Editing a row** in the inspector selects only that row (deselecting any plays or clips).
 
 **Labels, `+` buttons, and the vertical scrollbar sit above the timeline elements** (clips, groups, and playhead) and
@@ -106,14 +132,17 @@ still lights its whole row so focus isn't lost.
   (`.tl__row--room`), and only while it does.
 - A bake can land between an edit here and the rows that show it, so what the inspector says is read again when the rows are
   drawn (`refreshLead`), and what it knew stands until then.
-- On a wide screen the band is on the page (`position: fixed`), outside the timeline's scrolling, so it can be the window's width
-  and pass over the code pane. It has to follow its row itself, so whatever scrolls the timeline in a frame of its own places it
+- On a wide screen the band sits in `.tl__band-clip` (`position: fixed`, starting at the timeline frame's left edge so it
+  never overlaps the left tab rail), outside the timeline's scrolling, so it can pass over the code pane and still stay
+  clear of the rail. It has to follow its row itself, so whatever scrolls the timeline in a frame of its own places it
   again there (`placeBand`), or it's a frame behind.
 - Narrow, it's inside the scroller: the browser scrolls it to what's focused, and it's as long as the rows, so it slides in by its
   end being uncovered (`slides`). The up-and-down scrollbar sits sticky inside the scroller above the clips and playhead, and
   under the inspector, so the inspector always passes over it while the scrollbar stays reachable over scrolled clips.
-- `openTypeChooser` (`expandChooser`) and `backToInspector` (`collapseChooser`) are one motion both ways, keeping the usual
-  category order. Reduced motion skips it, so whatever a choice writes must not depend on when the drawer is taken down.
+- `openTypeChooser` (`expandChooser`) and `backToInspector` (`collapseChooser`) cascade both ways (siblings fan out first,
+  then the drawer opens halfway through; closing reverses the drawer first, then collapses siblings halfway through),
+  keeping the usual category order. Reduced motion skips it, so whatever a choice writes must not depend on when the
+  drawer is taken down.
 
 ## Evidence
 

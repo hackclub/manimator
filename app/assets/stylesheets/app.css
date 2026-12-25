@@ -268,6 +268,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* Slots that hold the top bar's bits on a narrow screen (bottombar_controller). Empty and out of the way on a wide
    one; the narrow rules below turn them on and fill them. */
 .app__cbar { display: none; }
+.app__hist { display: none; }
 /* The poster over the video, which sits above the bar (38px) */
 .app__stage > .app__poster { top: calc(50% - 19px); border: 0; border-radius: 0; }
 .app__stage canvas {
@@ -341,8 +342,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__corner > .tl__zoom { width: 100%; min-width: 0; }
 .tl__corner > * { scroll-margin-left: var(--names); } /* (reached with Tab from further along: all the way back to the start) */
 .app .tl__corner > .tl__fold { margin: 0; height: 16px; justify-self: start; align-self: center; }
-/* Beside it, folding rows with nothing in view: a borderless colored pill reading Expand (when rows are collapsed,
-   blue, chevrons parting) or Collapse (when all rows are open, neutral pill, chevrons meeting). */
+/* Beside it, folding rows with nothing in view: a borderless colored pill naming its current state — Collapsed (blue,
+   inward chevrons) or Expanded (neutral pill, outward chevrons). */
 .app .tl__fold {
   flex: none; display: inline-flex; align-items: center; gap: 4px; width: auto; height: 16px; margin: 0; padding: 0 7px;
   border: 0; border-radius: 999px; background: color-mix(in srgb, var(--ink) 11%, var(--bg-raised)); color: var(--ink-muted);
@@ -365,8 +366,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   .app .tl__fold::before { content: ""; position: absolute; inset: -2px -6px -4px; }
 }
 .tl__fold path { transform-box: fill-box; transform-origin: center; transition: transform .2s cubic-bezier(.2, .7, .3, 1); }
-/* Outward chevrons beside "Expand" (rows currently collapsed); inward beside "Collapse" */
-.tl__fold[aria-pressed="true"] path { transform: rotate(180deg); }
+/* Inward chevrons beside "Collapsed" (rows with nothing in view are folded); outward beside "Expanded" */
+.tl__fold[aria-pressed="false"] path { transform: rotate(180deg); }
 /* The plays bar: a slim block per play() (and wait()), its length in it, its right edge the handle that changes it.
    It's in the ruler's row, so it never scrolls out of sight; it moves sideways with the lanes. */
 .tl__plays {
@@ -547,21 +548,27 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
    over the row it's about or out from under it. Placed on the page (its top and --ins-left set there each frame),
    over all the timeline's and the code's chrome, as the category selector on it is (.tl__catsel). Part of the timeline: a
    drag on it scrolls that (editor_controller armRowScroll), so a finger's isn't the browser's. */
+.tl__band-clip {
+  position: fixed; top: 0; bottom: 0; right: 0; left: var(--ins-left, 0px);
+  z-index: 205; pointer-events: none; overflow: clip;
+}
 .tl__inspector {
-  position: fixed; left: 0; width: 100vw; z-index: 205; box-sizing: border-box; height: 26px; overflow: clip; touch-action: none;
+  position: absolute; left: 0; width: 100%; z-index: 1; pointer-events: auto; box-sizing: border-box; height: 26px; overflow: clip; touch-action: none;
   background: var(--tl-surface); color: var(--tl-surface-ink); font-family: var(--mono);
   --pill: color-mix(in srgb, var(--panel) 88%, var(--ink)); --pill-line: inset 0 0 0 1px rgba(255, 255, 255, .06);
   --glow: 0 0 10px rgba(130, 214, 242, .6), 0 0 18px rgba(130, 214, 242, .3); /* (a chosen one's words, as the category selector's) */
 }
+.tl__inspector--over { width: calc(100% + 13px); border-radius: 0 13px 13px 0; }
 /* On a phone, in among the rows (InspectorBand inside), so the browser scrolls it with them: over both columns and the
    body's own padding, no part in how wide they are. A finger on it is the browser's, but on a number, which it scrubs. */
 .tl__body > .tl__inspector { position: relative; left: auto; z-index: 6; grid-area: 1 / 1 / 2 / 3; align-self: start; width: 0; min-width: calc(100% + 14px); touch-action: pan-x pan-y; }
+.tl__body > .tl__inspector--over { width: 0; border-radius: 0; }
 .tl__body > .tl__inspector > .tl__menu { min-width: 100vw; }
 .tl__body > .tl__inspector :is(button, input, [tabindex]) { scroll-margin-left: calc(-1 * var(--names)); } /* (not kept clear of the labels, as the lanes' things are: it's over them) */
 .tl__body > .tl__inspector .tl__arg-name.tl__arg-name { touch-action: inherit; }
 /* (it's part of the code view: gone with it) */
-.tl__inspector, .tl__catsel { transition: opacity .2s ease, visibility .2s; }
-.app:is([data-view="home"], [data-view="docs"], [data-view="proof"], [data-view="style"]) :is(.tl__inspector, .tl__catsel) { opacity: 0; visibility: hidden; }
+.tl__inspector, .tl__catsel, .tl__drawer-portal { transition: opacity .2s ease, visibility .2s; }
+.app:is([data-view="home"], [data-view="docs"], [data-view="proof"], [data-view="style"]) :is(.tl__inspector, .tl__catsel, .tl__drawer-portal) { opacity: 0; visibility: hidden; }
 /* The room it's given: under its row, or above them all (over one, it's as tall as the row) */
 .tl__names > .tl__name.tl__row--under, .tl__lane.tl__row--under { margin-bottom: calc(var(--ins-h, 26px) + 4px); }
 .tl__frame--top { --ins-top: calc(var(--ins-h, 26px) + 2px); }
@@ -570,41 +577,76 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
    brings the rest (its left: InspectorBand.carry). */
 .tl__menu {
   position: relative; box-sizing: border-box; height: 26px; width: max-content; min-width: 100%; outline: none; white-space: nowrap; user-select: none; -webkit-user-select: none;
-  display: flex; align-items: center; gap: 10px; padding: 0 16px 0 calc(var(--ins-left, 0px) + 12px);
+  display: flex; align-items: center; gap: 10px; padding: 0 16px 0 12px;
 }
 .tl__ins-lead { flex: none; display: flex; align-items: center; gap: 6px; }
 .tl__menu-body { flex: none; display: flex; align-items: center; gap: 10px; }
 .tl__menu-body:not(:has(> :not(:empty))) { display: none; }
 .tl__menu-title { flex: none; display: flex; align-items: center; gap: 6px; }
 .tl__ins-lead ~ .tl__menu-title, .tl__menu-body:has(> :not(:empty)) + .tl__menu-title { margin-left: 12px; }
-.tl__menu-words { margin-right: 6px; font-size: 12px; line-height: 1.3; }
+.tl__menu-words { display: none; margin-right: 6px; font-size: 12px; line-height: 1.3; }
+.tl__menu:not(.tl__menu--warn) .tl__menu-title:not(:has(> :not(.tl__menu-words):not([hidden]))) { display: none; }
 .tl__menu-subject { font-weight: 700; }
 .tl__menu-note { flex: none; font-size: 12px; white-space: nowrap; }
 .tl__menu-head { flex: none; font-size: 11px; font-weight: 600; white-space: nowrap; }
 /* Its pills: dark on the light, as the categories are */
-.app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__name-input), .tl__menu-chip, .tl__arg {
+.app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__drawer-btn, .tl__menu-item, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__name-input), .tl__menu-chip, .tl__arg {
   flex: none; box-sizing: border-box; height: 20px; display: inline-flex; align-items: center; padding: 0 11px; border: 0; border-radius: 999px;
   background: var(--pill); box-shadow: var(--pill-line); color: var(--ink-muted); font: 12px/1 var(--mono); white-space: nowrap; outline: none;
   transition: color .15s, background-color .15s, box-shadow .15s;
 }
-.app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm) { cursor: pointer; }
-.app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-ungroup):is(:hover, :focus-visible) { color: #fff; }
+.app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__drawer-btn, .tl__menu-item, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm) { cursor: pointer; }
+.app .tl__inspector :is(.tl__ins-name, .tl__menu-item, .tl__menu-ungroup):is(:hover, :focus-visible) { color: #fff; }
 .app .tl__inspector button:focus-visible { box-shadow: inset 0 0 0 2px var(--blue); } /* (inside, on the dark: on the light it hardly shows, and what scrolls would cut it off) */
-/* What the row is: its type (icon and name, always shown) and its name */
-.app .tl__inspector .tl__ins-type { gap: 7px; padding: 0 11px 0 8px; color: var(--ink); font-size: 13px; }
-.app .tl__inspector .tl__ins-type--fixed { cursor: default; }
+/* What the row is: its type (icon and name, always shown, keeping the chosen-type blue glow) and its name */
+.app .tl__inspector .tl__ins-type {
+  gap: 7px; padding: 0 11px 0 8px; font-size: 13px;
+  background: color-mix(in srgb, var(--panel) 92%, var(--ink));
+  color: var(--blue); text-shadow: var(--glow);
+}
+.app .tl__inspector .tl__ins-type:not(.tl__ins-type--fixed):is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--blue) 14%, color-mix(in srgb, var(--panel) 92%, var(--ink)));
+  color: var(--blue); text-shadow: var(--glow);
+}
+.app .tl__inspector .tl__ins-type--fixed { cursor: default; background: var(--pill); color: var(--ink); text-shadow: none; }
 .tl__ins-type .tl__type-icon { color: inherit; opacity: 1; }
 .tl__ins-typename { display: inline-flex; align-items: center; }
 .app .tl__inspector .tl__ins-name { color: #fff; font-size: 13px; font-weight: 700; cursor: text; }
 .app .tl__inspector .tl__name-input { color: #fff; font-size: 13px; font-weight: 700; cursor: text; box-shadow: inset 0 0 0 2px var(--blue); }
 .app .tl__inspector .tl__name-input--bad { box-shadow: inset 0 0 0 2px var(--red); }
-/* The button that finishes it, and the ones that take it out (red when pointed at) or apart */
-.app .tl__inspector .tl__menu-confirm { background: var(--tl-surface-ink); color: var(--blue); font-weight: 700; }
+/* The button that finishes it (checkmark, left of Delete), and the ones that take it out (red, trash can) or apart */
+.app .tl__inspector .tl__menu-confirm { gap: 5px; padding: 0 10px 0 8px; background: var(--tl-surface-ink); color: var(--blue); font-weight: 700; }
 .app .tl__inspector .tl__menu-confirm:hover { background: var(--bg); color: #fff; }
 .app .tl__inspector .tl__menu-confirm[hidden] { display: none; }
-.app .tl__inspector .tl__menu-delete:is(:hover, :focus-visible) { color: var(--red); }
+.app .tl__inspector .tl__menu-delete {
+  gap: 0; padding: 0 7px;
+  background: color-mix(in srgb, var(--red) 22%, var(--panel));
+  color: var(--red);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red) 42%, transparent);
+  transition: color .15s, background-color .15s, box-shadow .15s, gap .22s cubic-bezier(.22, .61, .36, 1), padding .22s cubic-bezier(.22, .61, .36, 1);
+}
+.app .tl__inspector .tl__menu-delete--armed { gap: 5px; padding: 0 10px 0 8px; }
+.tl__menu-delete-label {
+  display: grid; grid-template-columns: 0fr; opacity: 0;
+  transition: grid-template-columns .22s cubic-bezier(.22, .61, .36, 1), opacity .16s ease;
+}
+.tl__menu-delete-label > span { overflow: hidden; white-space: nowrap; }
+.tl__menu-delete--armed .tl__menu-delete-label { grid-template-columns: 1fr; opacity: 1; }
+.app .tl__inspector .tl__menu-delete:is(:hover, :focus-visible, .tl__menu-delete--armed) {
+  background: color-mix(in srgb, var(--red) 34%, var(--panel));
+  color: #ff8076;
+}
+.app .tl__inspector .tl__drawer-btn { font-weight: 700; }
+.app .tl__inspector .tl__drawer-btn:is(:hover, :focus-visible) { color: #fff; }
+.app .tl__inspector .tl__drawer-btn--open,
+.app .tl__inspector .tl__drawer-btn--open:is(:hover, :focus-visible) {
+  background: transparent; color: transparent; box-shadow: none;
+}
+.tl__drawer-portal { position: fixed; z-index: 210; height: 20px; }
+.tl__drawer-portal .tl__typesel-inner .tl__typesel-opt { font-size: 12px; }
+.app .tl__inspector :is(.tl__menu-confirm, .tl__menu-delete) svg { flex: none; display: block; }
 @media (prefers-reduced-motion: reduce) {
-  .tl__frame, .tl__rulerbox, .tl__body, .tl__names, .tl__name::before, .tl__scroll--y, .tl__scroll--x { transition: none; }
+  .tl__frame, .tl__rulerbox, .tl__body, .tl__names, .tl__name::before, .tl__scroll--y, .tl__scroll--x, .tl__menu-delete, .tl__menu-delete-label { transition: none; }
 }
 /* Segmented pill switch (editor/segswitch.js): one thumb slides AND resizes to hug the active option. Shared by the
    editor's play | wait switch (--tl variant, below) and the Style tab's source switch (--light, see .style section).
@@ -660,10 +702,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__playblock.tl__playblock--drop { outline: 2px solid var(--blue); outline-offset: -1px; background: color-mix(in srgb, var(--blue) 22%, transparent); }
 .tl__name.tl__name--unseen { text-decoration: underline dashed var(--line-hover); text-underline-offset: 3px; opacity: .85; } /* never on screen */
 .tl__name.tl__name--unnamed { font-style: italic !important; } /* made in an animation, no variable of its own */
-/* An existing animation's, or a thing's: the sentence about it is its tooltip, shown only when there's nothing to change
-   (it says why), or it warns (a delete that would break a line) */
-.tl__menu--edit:not(.tl__menu--bare) .tl__menu-words { display: none; }
-.tl__menu--edit.tl__menu--warn .tl__menu-words { display: block; color: color-mix(in srgb, var(--red) 35%, var(--bg)); font-weight: 600; }
+/* Prose sentences live in tooltips only; show the line text only for refusal warnings (e.g. a delete that would break a line) */
+.tl__menu--warn .tl__menu-words { display: block; color: color-mix(in srgb, var(--red) 35%, var(--bg)); font-weight: 600; }
 /* The steps: what's chosen (each a pill with an x), then the next step's choices, which fade out and in */
 .tl__menu-trail { flex: none; display: flex; align-items: center; gap: 6px; }
 .tl__menu-trail:empty { display: none; }
@@ -723,15 +763,14 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   border: 1px solid color-mix(in srgb, var(--blue) 60%, transparent); background: color-mix(in srgb, var(--blue) 12%, transparent);
 }
 .tl__ghost--new { border-style: dashed; }
-/* A cell that can't be picked, under the pointer: a shade darker (editor_controller drawBlocked); rest in it, or press
-   it, and a tip says why */
-.tl__no { position: absolute; top: 0; bottom: 0; z-index: 1; border-radius: 6px; pointer-events: none; background: rgb(0 0 0 / .22); animation: tl-no-in .15s ease-out; }
+/* A cell where nothing can be added: matches the dark inter-row background, with no hover highlight (pressing it shows .tl__why) */
+.tl__no { position: absolute; top: 0; bottom: 0; z-index: 0; pointer-events: none; background: var(--bg-footer); transition: transform .25s cubic-bezier(.2, .7, .3, 1); }
 @keyframes tl-no-in { from { opacity: 0; } }
 .tl__why {
   position: fixed; z-index: 60; max-width: 300px; padding: 7px 10px; border-radius: 8px; background: var(--ink); color: var(--bg);
   font: 12px/1.45 var(--mono); pointer-events: none; box-shadow: 0 4px 14px rgb(0 0 0 / .35); animation: tl-no-in .15s ease-out;
 }
-@media (prefers-reduced-motion: reduce) { .tl__no, .tl__why { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tl__no { transition: none; } .tl__why { animation: none; } }
 .tl__ghost--echo { opacity: .55; } /* another turn of the same play, in a loop */
 .tl__ghost--hover { opacity: .45; }
 .tl__ghost--picked { box-shadow: 0 0 0 1px color-mix(in srgb, var(--blue) 30%, transparent); }
@@ -740,7 +779,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__name-why { position: fixed; z-index: 210; box-sizing: border-box; max-width: 260px; padding: 4px 8px; border-radius: 4px; background: var(--bg); border: 1px solid var(--red);
   color: var(--ink); font-size: 12px; line-height: 1.35; pointer-events: none; }
 .tl__track { position: relative; min-height: 100%; cursor: pointer; touch-action: none; user-select: none; }
-.tl__waits { position: absolute; inset: 0; pointer-events: none; }
+.tl__waits { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 /* A play's groups: a dashed bracket round each one's clips, its name on a tab at its top right (the tab opens it) */
 .tl__groups { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 .tl__group {
@@ -787,10 +826,11 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__end { position: absolute; top: 0; bottom: 0; right: 0; border-left: 1px solid var(--line-hover); background: rgba(0, 0, 0, .22); }
 .tl__tick { position: absolute; top: 0; height: 24px; padding-left: 5px; border-left: 1px solid var(--line-strong); font-size: 11px; line-height: 16px; color: var(--ink-ghost); }
 .tl__lanes { display: flex; flex-direction: column; gap: 4px; padding-top: 12px; } /* = the names' (a + above the first) */
-.tl__lane { position: relative; height: 26px; border-radius: 6px; background: rgba(255, 255, 255, .015); }
+.tl__lane { position: relative; height: 26px; border-radius: 6px; background: rgba(255, 255, 255, .048); }
 /* Picked (by its name, editor_controller pickedLane): the whole row a shade brighter, its clips lit as a play's are */
 .tl__lane--named { box-shadow: inset 0 0 0 1px var(--blue); } /* its label focused from the keyboard */
-.tl__lane--picked { background: rgba(255, 255, 255, .06); }
+.tl__lane--picked { background: rgba(255, 255, 255, .095); }
+.tl__lane.tl__lane--blocked { background: transparent; }
 
 /* Making a row (editor_controller openCategorySelector): a provisional row where the + was, and its empty name-column
    slot (the pill docks there later). Both a normal row's height, so the two columns stay in step. */
@@ -940,7 +980,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
     inset 0 -1px color-mix(in srgb, var(--line) calc(var(--s) * 100%), transparent);
 }
 .tl__lane.tl__lane--fold {
-  z-index: 0; border-radius: calc(6px * (1 - var(--s))); /* (over the waits' hatching, under the labels' side of the band) */
+  z-index: 1; border-radius: calc(6px * (1 - var(--s))); /* (over the waits' hatching, under the labels' side of the band) */
   background: color-mix(in srgb, var(--bg-footer) calc(var(--s) * 100%), rgba(255, 255, 255, .015));
 }
 .tl__lane--fold > * { opacity: var(--ot); transition: none; }
@@ -1169,6 +1209,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* What's left to see of an argument just taken out (code_editor erase): struck through, and red, a character shorter each moment */
 .app .cm-value-erase { background: color-mix(in srgb, var(--red, #fc6255) 24%, transparent); box-shadow: 0 0 0 1px var(--red, #fc6255); border-radius: 3px; text-decoration: line-through; }
 .app .cm-line-playing { background: rgba(88, 196, 221, .07); box-shadow: inset 2px 0 0 var(--blue); }
+.app .cm-line-picked { background: rgba(88, 196, 221, .14); box-shadow: inset 2px 0 0 var(--blue); }
 .app .cm-line-hover { background: rgba(244, 211, 69, .14) !important; }
 /* A peek (code_editor peekFold): the lines between fold away to a thin strip, and grow back after; their line numbers
    with them. 180ms: FOLD_MS. */
@@ -1323,6 +1364,27 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   /* Stacked, the timeline sits between the code and the preview, so the clips are right under what you're editing */
   /* The preview is just the video, edge to edge: as tall as the width makes it, up to a third of the height */
   .app__stage { order: 1; flex: 0 1 auto; width: 100%; aspect-ratio: 16 / 9; max-height: 33%; min-height: 0; padding: 0; background: #131518; /* gray, so the black video reads as 16:9 against it */ transition: max-height .25s ease; }
+  /* Stacked preview: muted Undo (left) and Redo (right) centred in the empty gray space beside the 16:9 canvas,
+     small label over a large glyph, shrinking smoothly to fit any screen size with no background or border. */
+  .app__stage > .app__hist {
+    --hist: clamp(18px, min(calc(var(--side, 34px) - 8px), calc(var(--stage-h, 120px) * 0.45)), 64px);
+    position: absolute; top: calc(var(--stage-h, 100%) / 2); z-index: 2;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: clamp(1px, calc(var(--hist) * 0.06), 4px);
+    max-width: calc(var(--side, 34px) - 2px); max-height: calc(var(--stage-h, 120px) - 6px);
+    padding: 4px 2px; border: 0; background: none; box-shadow: none;
+    color: color-mix(in srgb, var(--ink-muted) 48%, #131518);
+    font-family: var(--mono); cursor: pointer; touch-action: manipulation;
+    transition: color .15s ease, opacity .15s ease, transform .12s ease;
+  }
+  .app__stage > .app__hist--undo { left: calc(var(--side, 34px) / 2); transform: translate(-50%, -50%); }
+  .app__stage > .app__hist--redo { right: calc(var(--side, 34px) / 2); transform: translate(50%, -50%); }
+  .app__stage > .app__hist:not(:disabled):is(:hover, :focus-visible) { color: color-mix(in srgb, var(--ink) 78%, #131518); outline: none; }
+  .app__stage > .app__hist--undo:not(:disabled):active { transform: translate(-50%, -50%) scale(.93); }
+  .app__stage > .app__hist--redo:not(:disabled):active { transform: translate(50%, -50%) scale(.93); }
+  .app__stage > .app__hist:disabled { opacity: .35; cursor: default; }
+  .app__hist-label { font-size: clamp(8px, calc(var(--hist) * 0.24), 12px); line-height: 1; letter-spacing: .02em; white-space: nowrap; }
+  .app__hist-glyph { width: var(--hist); height: var(--hist); flex: none; display: block; }
   .app__timeline { border-bottom: 1px solid var(--line); }
   /* Stacked: the lanes that don't fit its third scroll inside, by the labels or the track */
   .tl__body { padding-right: 14px; }

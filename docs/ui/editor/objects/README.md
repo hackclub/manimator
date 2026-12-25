@@ -151,12 +151,13 @@ principle behind editing timing by dragging a clip edge to rewrite `run_time=`
   Re-picking the current type is a no-op (exact args and chained methods are kept). The
   next bake redraws the row's type-icon from the new code.
 
-`openTypeChooser` expands the type pill in place into its category's drawer in the usual `INSERTABLE` order (`expandChooser`),
-its pill showing the current type (`markCatPillTyped`). The sibling category pills slide out from underneath it to the left
-and right while the rest of the inspector's values fade away in a staggered right-to-left opacity transition (`fadeMenu`, far
-right first, ending on the far left) at the same time. `backToInspector` (`collapseChooser`) is the same motion run back,
-whether a type was chosen or not: the active category pill collapses back onto the type button while siblings slide back
-underneath it and the values fade back in left-to-right.
+`openTypeChooser` cascades the edit flow in usual `INSERTABLE` order (`expandChooser`): sibling category pills slide out
+from underneath the type pill (left and right) while the rest of the inspector's values fade away in a staggered
+right-to-left opacity transition (`fadeMenu`, far right first, ending on the far left), and halfway through (`CASCADE`) the
+category's drawer starts opening upward (`markCatPillTyped`). `backToInspector` (`collapseChooser`) reverses the cascade
+whether a type was chosen, Escape was pressed, or the user clicked outside: the drawer closes first, then halfway through
+the active category pill collapses back onto the type button while siblings slide back underneath it and the values fade
+back in left-to-right. Cancelling while browsing another category always collapses back onto the row's own typed pill.
 
 ![Changing what an object is: the selector in place of the inspector's contents, the object's own category in its usual slot showing its current type.](images/edit.png)
 
@@ -166,6 +167,7 @@ Because one component serves both flows and every transition is animated, reuse 
 are the main hazard. `beginCommit` locks out further interaction for the commit's duration;
 `flushTypeselClose()` runs any pending deferred close before a pill is reused (so a stale timer can't collapse a reopened drawer);
 opening a category while another drawer is open animates the old one shut rather than
-tearing it down instantly; and a press anywhere outside the row, its "+", the catsel
-or the drawer dismisses the whole selector (`dismissPicking`), the inspector it was on going with it. A finger scrolling the rows isn't such a press; a tap on them is (`unlessScrolling`). The ADR flags this choreography as **evolving** —
+tearing it down instantly; and a press anywhere outside the catsel or drawer (`dismissPicking`) in edit mode reverses back
+to the row's normal inspector without closing it (while in new-row mode it still dismisses in two steps). A finger scrolling
+the rows isn't such a press; a tap on them is (`unlessScrolling`). The ADR flags this choreography as **evolving** —
 [ADR-0041](/kb/decisions/0041-in-place-object-selector).

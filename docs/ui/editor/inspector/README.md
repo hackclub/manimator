@@ -14,15 +14,19 @@ Why it's in the rows and not a bar of its own: [ADR-0070](/kb/decisions/0070-ins
 | You press… | It opens… | Opener |
 | --- | --- | --- |
 | a row's label | over the row, in from the left | `nameClick` → `openMakeMenu()` |
-| a clip | under its row | `openEditMenu()` |
-| an `add` clip | under its row, on the thing it adds | `openAddClipMenu()` |
-| an empty spot in a play | under its row, with what can go there | `openAddMenu()` |
-| a group's tab (`LaggedStart`…) | under the group's last row | `openGroupMenu()` |
-| a play or a wait | under the plays bar | `openPlayMenu()` |
-| a `+` in the ruler | under the plays bar (opens a new column with `play`/`wait` and duration) | `openNewPlayMenu()` |
+| a clip | under its row, centered under the clip (element properties only) | `openEditMenu()` |
+| an `add` clip | under its row, centered (`add` chip, Done, and Delete only) | `openAddClipMenu()` |
+| an empty spot in a play | under its row, centered, with what can go there | `openAddMenu()` |
+| a group's tab (`LaggedStart`…) | under the group's last row, centered | `openGroupMenu()` |
+| a play or a wait | under the plays bar, centered under the play (with a `Group` drawer when 2+ animations) | `openPlayMenu()` |
+| a `+` in the ruler | under the plays bar, centered under the new gap (`play`/`wait` and duration) | `openNewPlayMenu()` |
 
 Over a row, it stands in for the row. Under one, the rows below move down to make room, so the clip you're editing
-stays in sight. If the row is near an edge of the timeline, the timeline scrolls until both show (`seeBand`).
+stays in sight. Selecting any timeline element scrolls it to the horizontal center of the visible tracks (within scroll
+bounds) and centers its inspector properties underneath it (clamped inside the timeline frame); while a loop fits in
+view, playback holds the timeline still so the inspector doesn't jump around. If the row is near a vertical edge of the
+timeline, the timeline scrolls until both show (`seeBand`). On desktop, fixed inspector bands are clipped past the left
+tab rail (`.tl__band-clip`) so the inspector never appears over the tabs.
 
 It's one line, the height of a row, at every width and on a phone, and it's [part of the timeline](#moving-with-the-timeline).
 
@@ -32,18 +36,21 @@ It's one line, the height of a row, at every width and on a phone, and it's [par
 
 Left to right:
 
-1. **The type**: shows both its icon and name at all times. Press it to [change what the thing is](#changing-the-type).
-2. **The name.** Press it and it's a text field; Enter renames it everywhere in the code. A name that won't do stays in the
+1. **The type** (row inspector only): shows both its icon and name at all times, keeping the chosen-type blue glow. Press it to [change what the thing is](#changing-the-type).
+2. **The name** (row inspector only). Press it and it's a text field; Enter renames it everywhere in the code. A name that won't do stays in the
    field, with the reason under it.
-3. **What's chosen and what can be**: an animation with an x to swap it, then the values. A value can be scrubbed, typed
-   or stepped with the arrow keys (`argPanel`, `args.js`).
-4. **What there is to say**, then **Delete** (or **Ungroup**) and **Done**, grouped right after the properties with a little extra margin rather than pushed to the far right.
+3. **What's chosen and what can be**: an animation with an x to swap it, a vertical **Group** drawer on plays with 2+
+   animations (`LaggedStart`, `AnimationGroup`, `Succession`), and the values. A value can be scrubbed, typed or stepped
+   with the arrow keys (`argPanel`, `args.js`).
+4. **Done** (with a checkmark) and **Delete** (a red trash-can glyph that expands to `"Delete?"` on first click and
+   deletes on second click; or **Ungroup**), grouped right after the properties with a little extra margin rather than
+   pushed to the far right. Blur or clicking elsewhere disarms Delete.
 
-Type and name come first in every inspector about a named row (`leadInspector`), not just the one its label opens, so you
-can edit the object from either its label or a clip on its row. A play, a wait and a group have neither.
+There are no descriptive sentences in the inspector (they live in tooltips); the only text line shown is a refusal warning
+such as deleting something another line uses, brought into view (`warnMenu`).
 
-A refusal, such as deleting something another line uses, is shown whole and brought into view (`warnMenu`). What there is to
-say about a clip or a thing is otherwise its tooltip, unless there's nothing to change: then it says why.
+Type and name appear **only** on the row inspector (`at: "over"`, `leadInspector`). Every timeline element inspector
+(clips, `self.add()`, empty spots, groups, plays, waits, and new plays) shows only that element's own properties.
 
 ![An empty spot pressed: what can go there, in the inspector under the row](images/animate.png)
 
@@ -54,9 +61,10 @@ as ↵ in the one-line field and is a break again in the code. A field you open 
 
 ## Changing the type
 
-Press the type and its pill expands in place into its category's drawer in the usual category order. The other category
-pills slide out from underneath it to the left and right while the other inspector values fade away in a staggered opacity
-transition from far right to far left at the same time. Choose a type, or press Escape, and the active category pill
+Press the type and the sibling category pills slide out from underneath it to the left and right while the other
+inspector values fade away in a staggered opacity transition from far right to far left. Halfway through (`CASCADE`), its
+category's drawer starts opening upward in the usual category order. Choose a type, press Escape, or click outside and the
+motion reverses back to the row's normal inspector: the drawer closes first, then halfway through the active category pill
 collapses back onto the type button while the siblings slide back underneath it and the values fade back in left-to-right.
 The selector and drawer are [the objects guide's](../objects/README.md).
 
@@ -68,8 +76,15 @@ Press something else while it's open and the first inspector finishes its closin
 (`InspectorBand` queues the pending open until leaving animations end). In-place refreshes (`enter: "none"`, e.g. changing a
 thing's type) and reduced motion replace directly.
 
+A row inspector (`at: "over"`) has a rounded pill right end visible while sliding on or off screen (tucked just past the
+right edge once settled at rest). When closing, it sweeps left until its cap meets the rightmost property pill, then
+pushes the pills off with it — starting off-screen if the row is wider than the viewport — so closing looks consistent at
+every horizontal scroll position.
+
 Done, Escape, or a press on anything bare closes it (a finger scrolling the rows doesn't: `unlessScrolling`). Escape goes back to what opened it, or to the row's label if
-that's gone, so the keyboard keeps its place. Tab past either end of the inspector goes there too, and leaves it open.
+that's gone, so the keyboard keeps its place. Undoing a deletion of a selected item (Undo toast, `⌘/Ctrl+Z`, or stacked
+Undo button) re-selects and re-opens the inspector on it (immediately if the deletion bake hasn't landed, or once the
+undo bake lands). Tab past either end of the inspector goes there too, and leaves it open.
 Going to another view closes it at once, and so does its row going from the code (`closeRowless`).
 
 ## How it's put together
@@ -78,7 +93,7 @@ Going to another view closes it at once, and so does its row going from the code
   `rect(anchor)` (where the row is now) and `slot(anchor, height)` (make the room), both the controller's.
 - What's in it is a menu: `menuShell()` builds it, an opener fills it, `dockMenu()` puts it in the band and `undockMenu()`
   takes it out.
-- On a wide screen the band is on the page, not in the timeline, so it can be as wide as the window and over the code pane. Each
+- On a wide screen the band sits in `.tl__band-clip` (past the left tab rail), outside the timeline's scrolling, so it can pass over the code pane without covering the rail. Each
   frame `place()` puts it back at its row, wherever that has scrolled, folded or been pushed to.
 - Narrow, a band on a row is in the scroller among the rows (`inside`), as long as they are, so the browser scrolls them all
   together. `place()` then only moves its pills when the timeline goes by itself.

@@ -63,6 +63,12 @@ kind. A `ValueTracker` plots its value as a curve along its own lane. This metad
 out of the Pyodide engine at bake time ([ADR-0040](/kb/decisions/0040-direct-manipulation-rewrites-source)); the
 timeline is rebuilt from it, never hand-maintained.
 
+Cells where an animation can't be added (waits, plays before an object is created, unnamed rows, or plays the object already animates in) are shaded in the dark inter-row background color (`--bg-footer`) with no hover highlight; clicking one opens a tooltip explaining why. Valid empty cells wear a lighter shade (`rgba(255, 255, 255, .048)`) so they stand out cleanly against blocked cells. All creation and bring-in clips (`Create`, `Write`, `FadeIn`, `GrowFromCenter`, `SpinIn`, `self.add()`, or any object's first clip) share one consistent blue color (`clip--blue`); exits are teal, highlights are purple, and transforms/changes are yellow.
+
+Clicking a timeline element (a clip, row label, play, wait, or group) scrolls to and highlights its line in the code
+(`.cm-line-picked`) without moving the text cursor or stealing focus, so Space still plays/pauses and clicking a clip loops
+its column.
+
 Because the bake is the source of truth, a structural edit is a **round-trip**: dragging a
 clip's edge rewrites `run_time=` on that exact source line and re-bakes, and the timeline
 redraws from the new bake. Until the bake lands the UI shows a provisional state (a stretched
@@ -98,8 +104,9 @@ while the slider's held either (`holdForZoom`). Worked from the keyboard once it
 playhead when that's in view, else about the centre of the view. Tab to it from further along and the timeline
 comes back to the start (`rulerFocused`). The slider position is remembered per scene in `localStorage`.
 
-The fold toggle (`.tl__fold`) is a borderless colored pill reading **Expand** (blue, outward chevrons,
-when rows are folded) or **Collapse** (neutral, inward chevrons, when all rows are open). It folds away rows that have nothing in the visible slice of the
+The fold toggle (`.tl__fold`) is a borderless colored pill reading **Collapsed** (blue, inward chevrons,
+when rows with nothing in view are folded) or **Expanded** (neutral, outward chevrons, when all rows are open). Clicking it
+leaves the current selection and open inspector intact. It folds away rows that have nothing in the visible slice of the
 timeline — like a code peek — and opens them again as their clips scroll into view, the
 scroll itself driving how open each row is (`foldLanes`, `laneOpenness`). A row being worked
 on stays open.

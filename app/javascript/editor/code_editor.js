@@ -7,7 +7,7 @@ import { EditorState, Prec, RangeSet, StateEffect, StateField } from "@codemirro
 import { BlockType, Decoration, GutterMarker, gutterLineClass, gutterWidgetClass, keymap, ViewPlugin, WidgetType } from "@codemirror/view"
 import { PART, partsOf } from "editor/parts"
 import { detent, historyStep, play as sound } from "editor/sounds"
-import { indentWithTab, redo, undo } from "@codemirror/commands"
+import { indentWithTab, redo, redoDepth, undo, undoDepth } from "@codemirror/commands"
 
 // The landing page's look: raised panel, Computer Modern Typewriter, 3Blue1Brown colors.
 const theme = EditorView.theme({
@@ -122,6 +122,7 @@ const marksField = StateField.define({
       }
       add(e.value.error, "cm-line-error")
       add(e.value.playing, "cm-line-playing")
+      add(e.value.picked, "cm-line-picked")
       add(e.value.hover, "cm-line-hover")
       const v = e.value.value // a number being changed from outside the code (a clip's duration handle)
       if (v && v.to <= tr.state.doc.length && v.from < v.to) ranges.push(Decoration.mark({ class: "cm-value-scrub" }).range(v.from, v.to))
@@ -1047,6 +1048,9 @@ export function createEditor(parent, doc, hooks) {
             const at = historyStep(back)
             sound("whisper", s => s.note(at, back ? -.2 : .2), { key: "history", gap: 70 })
           }
+          if (u.docChanged || step) {
+            hooks.onHistory?.({ canUndo: undoDepth(u.state) > 0, canRedo: redoDepth(u.state) > 0 })
+          }
           if (u.selectionSet || u.docChanged) {
             hooks.onCursorLine(u.state.doc.lineAt(u.state.selection.main.head).number)
           }
@@ -1898,6 +1902,19 @@ export function createEditor(parent, doc, hooks) {
       }
       glide = { to, last: from, raf: requestAnimationFrame(step) }
     },
+    // Scrolls a line into view without moving the text cursor or stealing focus (timeline selection highlights it via marks.picked).
+    showLine(line, { still = false } = {}) {
+      if (line < 1 || line > view.state.doc.lines) return
+      if (!(still && inView(line, 24))) this.peekLine(line)
+      const s = view.scrollDOM
+      const l = view.state.doc.line(line)
+      const block = view.lineBlockAt(l.from)
+      const y = view.documentTop + s.scrollTop + block.top - this.scrollTop
+      if (y < 0 || y + block.height > innerHeight) {
+        const calm = matchMedia("(prefers-reduced-motion: reduce)").matches
+        window.scrollTo({ top: scrollY + y - innerHeight / 3, behavior: calm ? "auto" : "smooth" })
+      }
+    },
     // The cursor at the start of a line's code (after its indent), with focus, and the line glided to the middle of
     // the code. Not CodeMirror's scrollIntoView, which also jumps the page itself in one go when the page scrolls (the
     // stacked layout): the page glides too, if the line would be off screen.
@@ -2427,13 +2444,16 @@ export function createEditor(parent, doc, hooks) {
     },
     // Another file (a scene opened, a new one): a fresh state, so its undo history starts here. As one edit, a Cmd+Z
     // right after opening a scene put the last scene's code back in this one, and saved it over this one
+    canUndo() { return undoDepth(view.state) > 0 },
+    canRedo() { return redoDepth(view.state) > 0 },
     setDoc(text) {
       stopFoldAnim()
       fold = null // went with the old state
       view.setState(EditorState.create({ doc: text, extensions }))
-      marks = { playing: null, hover: null, error: null, value: null, erase: null } // the marks went with the old state
+      marks = { playing: null, picked: null, hover: null, error: null, value: null, erase: null } // the marks went with the old state
       if (erasing) { clearTimeout(erasing.timer); erasing = null } // (and what was going from it: it's another file's now)
       hooks.onChange(text)
+      hooks.onHistory?.({ canUndo: false, canRedo: false })
       hooks.onCursorLine(1)
     },
     setLocked(on) {

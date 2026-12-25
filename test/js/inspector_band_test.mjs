@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { InspectorBand, bandPlace, sameAnchor } from "editor/inspector_band"
+import { InspectorBand, SLIDE_MS, bandPlace, easeSlide, overLeaveFrames, sameAnchor } from "editor/inspector_band"
 
 const view = { top: 700, bottom: 890 }, bar = 695, height = 26
 const at = (anchor, row) => bandPlace(anchor, { row, view, bar, height })
@@ -90,8 +90,8 @@ function withFakeDom(fn) {
         if (this.parentElement) this.parentElement.children = this.parentElement.children.filter(c => c !== this)
         this.parentElement = null
       },
-      animate() {
-        const a = { onfinish: null, cancel() {}, finish() { this.onfinish?.() } }
+      animate(kf, opts) {
+        const a = { kf, opts, onfinish: null, cancel() {}, finish() { this.onfinish?.() } }
         anims.push(a)
         return a
       },
@@ -219,4 +219,137 @@ test("reduced motion (calm) switches immediately without waiting", () => {
     assert.equal(host.children[0].children[0], B)
     assert.equal(openedB, 1)
   })
+})
+
+test("easeSlide matches cubic-bezier(0.4, 0, 0.2, 1) endpoints and monotonicity", () => {
+  assert.equal(easeSlide(0), 0)
+  assert.equal(easeSlide(1), 1)
+  let prev = 0
+  for (let i = 1; i <= 20; i++) {
+    const v = easeSlide(i / 20)
+    assert.ok(v >= prev, `expected monotonic at ${i / 20}: ${v} >= ${prev}`)
+    prev = v
+  }
+  assert.ok(Math.abs(easeSlide(0.35) - 0.5) < 0.08, `easeSlide(0.35) = ${easeSlide(0.35)}`)
+})
+
+test("overLeaveFrames holds pills still until cap contacts them, then pushes them flush (desktop unscrolled & scrolled)", () => {
+  for (const contentRight of [520, 370]) {
+    const plan = overLeaveFrames({ vw: 1280, cap: 13, contentRight })
+    assert.equal(plan.startRight, 1293)
+    assert.equal(plan.duration, SLIDE_MS)
+    assert.equal(plan.catchX, contentRight + 6)
+    assert.ok(plan.uCatch > 0 && plan.uCatch < 1)
+    for (const f of plan.frames) {
+      if (f.edge >= plan.catchX - 1e-6) {
+        assert.ok(Math.abs(f.menuWorldDx) < 1e-6, `expected still menu before catch at edge=${f.edge}`)
+        assert.ok(Math.abs(f.bandDx + f.menuLocalDx) < 1e-6)
+      }
+      if (f.edge <= plan.catchX + 1e-6) {
+        assert.ok(Math.abs((contentRight + f.menuWorldDx) - (f.edge - 6)) < 1e-6, `expected flush push at edge=${f.edge}`)
+      }
+    }
+    assert.equal(plan.frames.at(-1).edge, 0)
+  }
+})
+
+test("overLeaveFrames starts pushing immediately when content extends off-screen right, capping duration at 1.35x", () => {
+  const plan = overLeaveFrames({ vw: 390, cap: 13, contentRight: 650 })
+  assert.equal(plan.startRight, 656)
+  assert.equal(plan.uCatch, 0)
+  assert.equal(plan.duration, Math.round(SLIDE_MS * 1.35))
+  for (const f of plan.frames) {
+    if (f.offset > 0) assert.ok(f.menuWorldDx < 0)
+    assert.ok(Math.abs((650 + f.menuWorldDx) - (f.edge - 6)) < 1e-6)
+  }
+})
+
+test("overLeaveFrames leaves menuWorldDx at 0 when all pills are scrolled off-screen left", () => {
+  const plan = overLeaveFrames({ vw: 390, cap: 13, contentRight: -20 })
+  assert.equal(plan.catchX, 0)
+  assert.equal(plan.startRight, 403)
+  assert.equal(plan.uCatch, 1)
+  for (const f of plan.frames) assert.equal(f.menuWorldDx, 0)
+})
+
+test("InspectorBand adds tl__inspector--over only on over anchors", () => {
+  withFakeDom(makeBand => {
+    const { host, band, makeMenu } = makeBand()
+    band.show(makeMenu("row"), { at: "over", name: "title" })
+    assert.equal(host.children[0].className, "tl__inspector tl__inspector--over")
+    band.show(makeMenu("clip"), { at: "under", name: "title" }, { enter: "none" })
+    assert.equal(host.children[0].className, "tl__inspector")
+    band.show(makeMenu("play"), { at: "top" }, { enter: "none" })
+    assert.equal(host.children[0].className, "tl__inspector")
+  })
+})
+
+test("band.align preserves positive and negative offsets, carries with scroll, and resets on rewind", () => {
+  const style = { setProperty() {} }, menu = { style: {} }, body = {}
+  let scrolled = 0
+  const band = new InspectorBand({ calm: () => true, slot() {}, rect: () => ({ row: { top: 742, bottom: 768 }, view, bar, left: 64, scrolled }) })
+  band.now = { el: { style, offsetHeight: height }, menu, anchor: { at: "top" }, waiting: null, shift: 0, origin: 0 }
+  band.align(180)
+  assert.equal(menu.style.left, "180px")
+  band.align(-40)
+  assert.equal(menu.style.left, "-40px")
+  scrolled = 100; band.carry(-100); band.place()
+  assert.equal(menu.style.left, "-140px")
+  scrolled = 0; band.carry(100); band.place()
+  assert.equal(menu.style.left, "-40px")
+  band.rewind(); band.place()
+  assert.equal(menu.style.left, "")
+
+  // Mobile inside mode
+  scrolled = 0
+  const mBand = new InspectorBand({ calm: () => true, slot() {}, inside: () => body, rect: () => ({ row: { top: 742, bottom: 768 }, within: { top: 42, bottom: 68 }, view, bar, left: 0, scrolled }) })
+  mBand.now = { el: { style, offsetHeight: height, parentElement: body, inside: true }, menu, anchor: { at: "under", name: "ball" }, waiting: null, shift: 0, origin: 0 }
+  mBand.align(120)
+  assert.equal(menu.style.left, "120px")
+  scrolled = 80; mBand.carry(-80); mBand.place()
+  assert.equal(menu.style.left, "120px")
+  mBand.align(-25)
+  assert.equal(menu.style.left, "55px")
+  mBand.rewind(); mBand.place()
+  assert.equal(menu.style.left, "80px")
+})
+
+test("InspectorBand respects non-zero host left for --ins-left and over slide distance", () => {
+  const prevDoc = globalThis.document, prevIW = globalThis.innerWidth
+  globalThis.innerWidth = 1000
+  const makeNode = (tag, cls = "") => {
+    const anims = []
+    return {
+      tagName: tag.toUpperCase(),
+      className: cls,
+      children: [],
+      parentElement: null,
+      inert: false,
+      offsetHeight: 26,
+      offsetWidth: 936,
+      style: { setProperty(k, v) { this[k] = v } },
+      append(child) { child.parentElement = this; this.children.push(child) },
+      remove() { this.parentElement = null },
+      animate(kf, opts) { const a = { kf, opts, onfinish: null, cancel() {}, finish() { this.onfinish?.() } }; anims.push(a); return a },
+      _anims: anims,
+    }
+  }
+  globalThis.document = { createElement: tag => makeNode(tag), activeElement: null }
+  try {
+    const host = makeNode("div", "tl__band-clip")
+    const band = new InspectorBand({
+      host,
+      calm: () => false,
+      slot() {},
+      rect: () => ({ row: { top: 742, bottom: 768 }, view, bar, left: 64, scrolled: 0 }),
+    })
+    band.show(makeNode("div", "menu"), { at: "over", name: "title" })
+    assert.equal(host.style["--ins-left"], "64px")
+    const enterAnim = host.children[0]._anims[0]
+    assert.equal(enterAnim.kf[0].transform, "translateX(-949px)") // (1000 - 64) + 13
+    assert.equal(band.away({ at: "over", name: "title" })[1].transform, "translateX(-949px)")
+  } finally {
+    globalThis.document = prevDoc
+    globalThis.innerWidth = prevIW
+  }
 })
