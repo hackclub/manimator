@@ -192,7 +192,7 @@
     {
       "surface": "timeline",
       "img": "editor/timeline/images/scrolled.png",
-      "caption": "Scrolled a little along: the zoom slider and the fold toggle have gone off to the left with the ruler, the plays and the clips, which pass over the row labels.",
+      "caption": "Scrolled a little along: the zoom slider and the fold toggle have gone off to the left with the ruler, while the row label pills and + buttons stay on top of the scrolled clips.",
       "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
       "setup": "As full-timeline, then scroll the rows 30px to the right. Capture the .app__timeline section.",
       "viewport": "desktop",
@@ -264,7 +264,7 @@
     {
       "surface": "objects",
       "img": "editor/objects/images/edit.png",
-      "caption": "Changing what an object is: the selector in place of the inspector's contents, the object's own category first with its current type shown.",
+      "caption": "Changing what an object is: the selector in place of the inspector's contents, the object's own category in its usual slot showing its current type.",
       "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
       "setup": "In a scene of your own holding docs/ui/inspector-demo.py, once it has baked: click the star row's label, then the type at the inspector's left, and press Escape once so only the drawer closes. Capture the .app__timeline section.",
       "viewport": "desktop",

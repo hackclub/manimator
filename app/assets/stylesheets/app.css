@@ -323,7 +323,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__export:disabled { cursor: progress; border-color: var(--line-hover); color: var(--ink-muted); }
 
 /* Scrolls both ways: the row labels stay pinned at the left while the track (as wide as sizeTrack makes it) moves over them */
-.tl__frame { --names: 120px; transition: row-gap .3s cubic-bezier(.3, .7, .2, 1); flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 42px minmax(0, 1fr); row-gap: var(--ins-top, 0px); } /* the ruler, 24px, and the plays bar under it; the lanes under those (the labels are in them) */
+.tl__frame { --names: 120px; --tl-col: #060708; transition: row-gap .3s cubic-bezier(.3, .7, .2, 1); flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 42px minmax(0, 1fr); row-gap: var(--ins-top, 0px); } /* the ruler, 24px, and the plays bar under it; the lanes under those (the labels are in them) */
 /* The inspector's light-midtone surface and the dark text on it (the inverse of the editor): the band's own, and the
    provisional new row's, which it takes the place of */
 .tl__frame, .tl__inspector { --tl-surface: color-mix(in srgb, var(--ink) 74%, var(--bg)); --tl-surface-ink: color-mix(in srgb, var(--bg) 80%, var(--ink)); }
@@ -461,7 +461,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 }
 /* Before time 0, a lead-in as wide as the labels, so nothing's over them until it's scrolled there: it goes off with the
    lanes as they scroll, a line where the video starts */
-.tl__body::before { content: ""; grid-area: 1 / 1; align-self: stretch; box-sizing: border-box; background: var(--bg-footer); border-right: 1px solid var(--line); }
+.tl__body::before { content: ""; grid-area: 1 / 1; align-self: stretch; min-height: 100cqh; margin-bottom: -16px; box-sizing: border-box; background: var(--tl-col); border-right: 1px solid var(--line); }
 /* No system scrollbars (they come and go): the timeline's own, always there (.tl__scroll). Into the bottom one's strip,
    the lanes and their names fade out to nothing. */
 .tl__body { scrollbar-width: none; }
@@ -478,9 +478,9 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   mask-image: linear-gradient(to bottom, #000 calc(100% - var(--bar) - 6px), transparent 100%);
 }
 .tl__scroll { position: absolute; z-index: 4; touch-action: none; }
-/* Up-and-down scrollbar inside .tl__body so clips, playhead and the inspector sit above it, while it stays sticky at
-   the far left and stops just above the bottom fade mask (16px = --bar + 6px) */
-.tl__scroll--y { position: sticky; grid-area: 1 / 1 / 2 / -1; left: 0; top: 0; z-index: 1; width: var(--bar); height: calc(100cqh - var(--bar) - 6px); }
+/* Up-and-down scrollbar inside .tl__body so it sits over the clips and playhead, under the inspector, while staying
+   sticky at the far left and stopping just above the bottom fade mask (16px = --bar + 6px) */
+.tl__scroll--y { position: sticky; grid-area: 1 / 1 / 2 / -1; left: 0; top: 0; z-index: 4; width: var(--bar); height: calc(100cqh - var(--bar) - 6px); }
 .tl__scroll--x { left: var(--names); right: 0; bottom: 0; height: var(--bar); } /* under the lanes */
 .tl__thumb {
   position: absolute; border-radius: 3px; background: #34373c; cursor: grab; /* solid: nothing behind it shows through */
@@ -491,11 +491,10 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__scroll:hover .tl__thumb { background: #4a4e55; }
 .tl__scroll--dragging .tl__thumb { background: #5c6068; cursor: grabbing; }
 .tl__scroll--full .tl__thumb { background: #222428; cursor: default; } /* nothing to scroll: still there, quiet */
-/* The rows' labels: a layer pinned at the left of the view, behind everything on the lanes (the clips, groups, ghosts and
-   playhead, all z-index 1 and up, after it in the page), over only the lanes' own shading. Clips scrolled along slide
-   over them, and take the press where they do; everywhere else in the layer that isn't a label lets it through. */
+/* The rows' labels: a layer pinned at the left of the view, over the lanes, clips, groups and playhead, and under the
+   inspector. Empty space between pills lets clicks through to clips underneath. */
 .tl__names {
-  grid-area: 1 / 1 / 2 / -1; position: sticky; left: 0; z-index: 1; width: var(--names); box-sizing: border-box; pointer-events: none;
+  grid-area: 1 / 1 / 2 / -1; position: sticky; left: 0; z-index: 4; width: var(--names); box-sizing: border-box; pointer-events: none;
   display: flex; flex-direction: column; gap: 4px; padding: 12px 6px 0 20px; font-size: 10px;
   --label: color-mix(in srgb, var(--ink-faint) 78%, var(--bg-footer)); --label-icon: color-mix(in srgb, var(--ink-faint) 60%, var(--bg-footer)); /* (quiet: the clips are what's to look at) */
 }
@@ -510,7 +509,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 }
 .tl__name::before {
   content: ""; position: absolute; inset: 4px 0; z-index: -1; border-radius: 999px;
-  background: var(--bg-footer);
+  background: var(--tl-col);
   transition: background-color .15s, box-shadow .15s;
 }
 /* The type-icon left of a row's name: drawn in currentColor, so it follows the label (faint at rest, ink on hover, and
@@ -522,7 +521,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__name:hover .tl__type-icon, .tl__name--cursor .tl__type-icon, .tl__name--active .tl__type-icon { color: inherit; }
 .tl__name-text { min-width: 0; }
 .tl__name:hover, .tl__name--cursor { color: var(--ink) !important; }
-.tl__name:hover::before { background: color-mix(in srgb, #fff 7%, var(--bg-footer)); }
+.tl__name:hover::before { background: color-mix(in srgb, #fff 8%, var(--tl-col)); }
 /* The row being worked on (its spot picked, its menu open): bright white */
 .tl__name--active { color: #fff !important; font-weight: 600; }
 .tl__name:focus-visible { outline: none; }
@@ -556,7 +555,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 }
 /* On a phone, in among the rows (InspectorBand inside), so the browser scrolls it with them: over both columns and the
    body's own padding, no part in how wide they are. A finger on it is the browser's, but on a number, which it scrubs. */
-.tl__body > .tl__inspector { position: relative; left: auto; z-index: 5; grid-area: 1 / 1 / 2 / 3; align-self: start; width: 0; min-width: calc(100% + 14px); touch-action: pan-x pan-y; }
+.tl__body > .tl__inspector { position: relative; left: auto; z-index: 6; grid-area: 1 / 1 / 2 / 3; align-self: start; width: 0; min-width: calc(100% + 14px); touch-action: pan-x pan-y; }
 .tl__body > .tl__inspector > .tl__menu { min-width: 100vw; }
 .tl__body > .tl__inspector :is(button, input, [tabindex]) { scroll-margin-left: calc(-1 * var(--names)); } /* (not kept clear of the labels, as the lanes' things are: it's over them) */
 .tl__body > .tl__inspector .tl__arg-name.tl__arg-name { touch-action: inherit; }
@@ -575,8 +574,10 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 }
 .tl__menu--leaving { position: absolute; top: 0; } /* (another in its place) */
 .tl__ins-lead { flex: none; display: flex; align-items: center; gap: 6px; }
-.tl__menu-body { flex: 1 0 auto; display: flex; align-items: center; gap: 10px; }
+.tl__menu-body { flex: none; display: flex; align-items: center; gap: 10px; }
+.tl__menu-body:not(:has(> :not(:empty))) { display: none; }
 .tl__menu-title { flex: none; display: flex; align-items: center; gap: 6px; }
+.tl__ins-lead ~ .tl__menu-title, .tl__menu-body:has(> :not(:empty)) + .tl__menu-title { margin-left: 12px; }
 .tl__menu-words { margin-right: 6px; font-size: 12px; line-height: 1.3; }
 .tl__menu-subject { font-weight: 700; }
 .tl__menu-note { flex: none; font-size: 12px; white-space: nowrap; }
@@ -591,16 +592,11 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm) { cursor: pointer; }
 .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-ungroup):is(:hover, :focus-visible) { color: #fff; }
 .app .tl__inspector button:focus-visible { box-shadow: inset 0 0 0 2px var(--blue); } /* (inside, on the dark: on the light it hardly shows, and what scrolls would cut it off) */
-/* What the row is: its type, an icon that opens out to say its name as well when it's pointed at or focused (always, where
-   nothing can point), and its name */
-.app .tl__inspector .tl__ins-type { padding: 0 8px; color: var(--ink); font-size: 13px; }
+/* What the row is: its type (icon and name, always shown) and its name */
+.app .tl__inspector .tl__ins-type { gap: 7px; padding: 0 11px 0 8px; color: var(--ink); font-size: 13px; }
 .app .tl__inspector .tl__ins-type--fixed { cursor: default; }
 .tl__ins-type .tl__type-icon { color: inherit; opacity: 1; }
-.tl__ins-typename { display: grid; grid-template-columns: 0fr; opacity: 0; transition: grid-template-columns .22s cubic-bezier(.2, .7, .3, 1), opacity .18s ease; }
-.tl__ins-typename > span { min-width: 0; overflow: hidden; padding-left: 0; transition: padding .22s cubic-bezier(.2, .7, .3, 1); }
-.tl__ins-type:is(:hover, :focus-visible) .tl__ins-typename { grid-template-columns: 1fr; opacity: 1; }
-.tl__ins-type:is(:hover, :focus-visible) .tl__ins-typename > span { padding: 0 3px 0 7px; }
-@media (hover: none) { .tl__ins-typename { grid-template-columns: 1fr; opacity: 1; } .tl__ins-typename > span { padding: 0 3px 0 7px; } }
+.tl__ins-typename { display: inline-flex; align-items: center; }
 .app .tl__inspector .tl__ins-name { color: #fff; font-size: 13px; font-weight: 700; cursor: text; }
 .app .tl__inspector .tl__name-input { color: #fff; font-size: 13px; font-weight: 700; cursor: text; box-shadow: inset 0 0 0 2px var(--blue); }
 .app .tl__inspector .tl__name-input--bad { box-shadow: inset 0 0 0 2px var(--red); }
@@ -610,7 +606,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app .tl__inspector .tl__menu-confirm[hidden] { display: none; }
 .app .tl__inspector .tl__menu-delete:is(:hover, :focus-visible) { color: var(--red); }
 @media (prefers-reduced-motion: reduce) {
-  .tl__frame, .tl__rulerbox, .tl__body, .tl__names, .tl__name::before, .tl__scroll--y, .tl__scroll--x, .tl__ins-typename, .tl__ins-typename > span { transition: none; }
+  .tl__frame, .tl__rulerbox, .tl__body, .tl__names, .tl__name::before, .tl__scroll--y, .tl__scroll--x { transition: none; }
 }
 /* Segmented pill switch (editor/segswitch.js): one thumb slides AND resizes to hug the active option. Shared by the
    editor's play | wait switch (--tl variant, below) and the Style tab's source switch (--light, see .style section).
@@ -686,6 +682,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__menu-chip-x::after { transform: translate(-50%, -50%) rotate(-45deg); }
 .tl__menu-chip-x:hover, .tl__menu-chip-x:focus-visible { background: color-mix(in srgb, var(--blue) 25%, transparent); color: var(--ink); outline: none; }
 .tl__menu-stage { flex: none; display: flex; align-items: center; gap: 16px; transition: opacity .12s ease, transform .12s ease; }
+.tl__menu-stage:empty { display: none; }
 .tl__menu-stage--out { opacity: 0; transform: translateY(3px); }
 .tl__menu-stage--in { animation: tl-stage-in .22s cubic-bezier(.2, .7, .3, 1); }
 @keyframes tl-stage-in { from { opacity: 0; transform: translateY(4px); } }
@@ -985,7 +982,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 
 .clip:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 .clip {
-  --c: var(--yellow); position: absolute; top: 0; bottom: 0; z-index: 1; /* over the labels (.tl__names) */ min-width: 6px; display: flex; align-items: center; gap: 8px; padding: 0 8px;
+  --c: var(--yellow); position: absolute; top: 0; bottom: 0; z-index: 1; /* under the labels (.tl__names, z4) */ min-width: 6px; display: flex; align-items: center; gap: 8px; padding: 0 8px;
   border-radius: 6px; background: color-mix(in srgb, var(--c) 16%, var(--bg-raised)); border: 1px solid color-mix(in srgb, var(--c) 55%, var(--bg-raised));
   color: var(--c); font-size: 12px; white-space: nowrap; overflow: hidden;
 }
@@ -995,7 +992,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* What a pip by a line number is for (pipHover): lit like the cursor's, a little brighter */
 .clip--peek { border-color: var(--c); background: color-mix(in srgb, var(--c) 34%, var(--bg-raised)); --ring: 0 0 0 1px var(--c), 0 0 14px color-mix(in srgb, var(--c) 45%, transparent); box-shadow: var(--ring); }
 .tl__names > .tl__name.tl__name--peek { color: var(--ink); }
-.tl__names > .tl__name.tl__name--peek::before { background: color-mix(in srgb, #fff 6%, var(--bg-footer)); }
+.tl__names > .tl__name.tl__name--peek::before { background: color-mix(in srgb, #fff 7%, var(--tl-col)); }
 /* (Lit: over the row below it, whose band of folded rows (.tl__lane--fold) would otherwise cut off its
    ring and glow) */
 .clip--cursor, .clip--peek, .clip--in-play, .clip--pending { z-index: 2; }

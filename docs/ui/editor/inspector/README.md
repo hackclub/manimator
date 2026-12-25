@@ -32,16 +32,15 @@ It's one line, the height of a row, at every width and on a phone, and it's [par
 
 Left to right:
 
-1. **The type**: an icon. Point at it, or Tab to it, and it opens out to say its name. Where nothing can hover, the name
-   always shows. Press it to [change what the thing is](#changing-the-type).
+1. **The type**: shows both its icon and name at all times. Press it to [change what the thing is](#changing-the-type).
 2. **The name.** Press it and it's a text field; Enter renames it everywhere in the code. A name that won't do stays in the
    field, with the reason under it.
 3. **What's chosen and what can be**: an animation with an x to swap it, then the values. A value can be scrubbed, typed
    or stepped with the arrow keys (`argPanel`, `args.js`).
-4. **What there is to say**, then **Delete** (or **Ungroup**) and **Done**.
+4. **What there is to say**, then **Delete** (or **Ungroup**) and **Done**, grouped right after the properties with a little extra margin rather than pushed to the far right.
 
-Type and name come first in every inspector about a named row (`leadInspector`), not just the one its label opens. A clip at 0s
-covers its row's label, and its inspector is then the way to both. A play, a wait and a group have neither.
+Type and name come first in every inspector about a named row (`leadInspector`), not just the one its label opens, so you
+can edit the object from either its label or a clip on its row. A play, a wait and a group have neither.
 
 A refusal, such as deleting something another line uses, is shown whole and brought into view (`warnMenu`). What there is to
 say about a clip or a thing is otherwise its tooltip, unless there's nothing to change: then it says why.
@@ -55,10 +54,11 @@ as ↵ in the one-line field and is a break again in the code. A field you open 
 
 ## Changing the type
 
-Press the type and the category selector slides in from the left, pushing everything in the inspector off to the right
-while the other inspector values fade away in a staggered opacity transition from far right to far left. The thing's own
-category is first and shows its current type, and its drawer opens as it arrives. Choose a type, or press Escape,
-and it all runs back. The selector and drawer are [the objects guide's](../objects/README.md).
+Press the type and its pill expands in place into its category's drawer in the usual category order. The other category
+pills slide out from underneath it to the left and right while the other inspector values fade away in a staggered opacity
+transition from far right to far left at the same time. Choose a type, or press Escape, and the active category pill
+collapses back onto the type button while the siblings slide back underneath it and the values fade back in left-to-right.
+The selector and drawer are [the objects guide's](../objects/README.md).
 
 ![The type pressed: the category selector on the band, its drawer open on the current type](images/type.png)
 
@@ -105,7 +105,7 @@ playhead in view while that clip loops or a choice is previewed. The value you'r
 
 ## On a phone
 
-It's the same row, inside the scrolling rows so that it can't trail behind a swipe. The type's name always shows, as nothing can hover, and each pill takes a finger over the row's whole height.
+It's the same row, inside the scrolling rows so that it can't trail behind a swipe. Each pill takes a finger over the row's whole height.
 
 ![The inspector on a phone: one row, the rest of it off to the right](images/mobile.png)
 

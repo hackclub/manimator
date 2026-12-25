@@ -17,9 +17,9 @@ reported, in source order. It is never a parallel model. Each row is a
 (an `iconEl` drawn from `madeOf(lane).fn`, the mobject's constructor name) and a
 `.tl__name-text`. The icon is rendered in `currentColor`, so it follows the label.
 Labels are small and faint at rest (`--label`, 10px: smaller than the clips' words), each set inside a subtle,
-vertically narrow dark pill matching the far-left column (`--bg-footer`) so it stays legible over scrolled lanes and
-waits; one pointed at, or its row being worked on, lights up. The column grows to fit the longest name (`fitNames`)
-and never shrinks to hide long names.
+vertically narrow dark pill matching the darker far-left column (`--tl-col: #060708`, darker than the top ruler corner's
+`--bg-footer`) so it stays legible over scrolled lanes and waits; one pointed at, or its row being worked on, lights up. The
+column grows to fit the longest name (`fitNames`) and never shrinks to hide long names.
 
 Rows carry derived affordances: a mobject that nothing ever puts on screen gets
 `.tl__name--unseen` (a dashed underline) via `unusedAfter(name, line)`; an unnamed row
@@ -31,9 +31,10 @@ name alone in italic, because there is no variable to rename or re-type.
 Pressing a label, anywhere on it, selects the row (deselecting any plays or clips) and opens the inspector over its row (`nameClick`). The type and the name are changed there.
 An unnamed row's label opens its first animation instead.
 
-Labels are **behind** everything in the timeline: a clip that starts at 0s passes over its row's label and takes the press.
-That clip's inspector starts with the same type and name, so nothing is out of reach. Reached with Tab, a covered label lights
-its whole row (`tl__lane--named`), and → goes from it to the row's first clip.
+Label pills and `+` buttons sit **over** the timeline elements (clips, groups, and playhead) and **under** the inspector, so
+they stay legible and clickable even when a clip scrolls behind them. Empty space between pills lets clicks pass through to
+clips underneath. Reached with Tab, a label lights its whole row (`tl__lane--named`), and → goes from it to the row's first
+clip.
 
 ## Adding a row: the "+" gaps
 
@@ -150,13 +151,14 @@ principle behind editing timing by dragging a clip edge to rewrite `run_time=`
   Re-picking the current type is a no-op (exact args and chained methods are kept). The
   next bake redraws the row's type-icon from the new code.
 
-`openTypeChooser` brings the selector in on the inspector: the selector slides in from the left and everything in the
-inspector goes off to the right as one train (`trade`), the inspector's values fading away in a staggered right-to-left
-opacity transition (`fadeMenu`, far right first, ending on the far left). The thing's own category is **first**, its pill already
-showing the current type (`markCatPillTyped`), and its drawer opens as it arrives (`playCommitOpen`).
-`backToInspector` is the same motion run back, whether a type was chosen or not.
+`openTypeChooser` expands the type pill in place into its category's drawer in the usual `INSERTABLE` order (`expandChooser`),
+its pill showing the current type (`markCatPillTyped`). The sibling category pills slide out from underneath it to the left
+and right while the rest of the inspector's values fade away in a staggered right-to-left opacity transition (`fadeMenu`, far
+right first, ending on the far left) at the same time. `backToInspector` (`collapseChooser`) is the same motion run back,
+whether a type was chosen or not: the active category pill collapses back onto the type button while siblings slide back
+underneath it and the values fade back in left-to-right.
 
-![Changing what an object is: the selector in place of the inspector's contents, the object's own category first with its current type shown.](images/edit.png)
+![Changing what an object is: the selector in place of the inspector's contents, the object's own category in its usual slot showing its current type.](images/edit.png)
 
 ## Race handling
 

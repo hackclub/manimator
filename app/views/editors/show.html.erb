@@ -270,9 +270,9 @@
             </div>
           </div>
           <div class="tl__body" data-editor-target="tlBody" data-action="scroll->editor#timelineScrolled wheel->editor#bodyWheel:!passive focusin->editor#timelineFocused">
-            <%# Up-and-down scrollbar: sticky at the far left of the view, under the clips, playhead and inspector (app.css) %>
+            <%# Up-and-down scrollbar: sticky at the far left of the view, over the clips and playhead, under the inspector (app.css) %>
             <div class="tl__scroll tl__scroll--y" data-editor-target="vbar" data-axis="y" data-action="pointerdown->editor#barDown" aria-hidden="true"><div class="tl__thumb"></div></div>
-            <%# The rows' labels, pinned at the left of the view, under everything on the lanes (app.css .tl__names) %>
+            <%# The rows' labels, pinned at the left of the view, over the lanes/clips and under the inspector (app.css .tl__names) %>
             <div class="tl__names" data-editor-target="laneNames" data-action="pointermove->editor#peekTimeline pointerleave->editor#unpeekSoon"></div>
             <div class="tl__track" data-editor-target="timeline" data-action="pointerdown->editor#scrub">
               <div class="tl__waits" data-editor-target="waits"></div>

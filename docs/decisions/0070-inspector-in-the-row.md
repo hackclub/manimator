@@ -12,7 +12,9 @@ category selector ([ADR-0041](0041-in-place-object-selector.md)), right on what 
 buttons side by side, an icon for the type and a name for everything else, and both sat over the clips.
 
 The maintainer asked for one of these: the light band takes over all the bar did and is called **the inspector**; a row's label
-becomes one button, behind the timeline's elements, that opens it; the type and the name move onto it as things to click.
+becomes one button that opens it; the type and the name move onto it as things to click. (Originally placed behind timeline
+elements, the label pills, `+` buttons, and vertical scrollbar were later lifted above them so they stay readable and
+clickable over scrolled clips, while still sitting under the inspector.)
 
 ## Decision
 
@@ -29,22 +31,25 @@ bar is gone.
 
 Under rather than over for a clip, because the clip is what's being edited and must stay in sight.
 
-**What's in it, left to right:** the type (an icon that opens out to icon and name when pointed at or focused), the name,
-then the properties; then what there is to say, and Delete and Done. Everything about a named row starts with the type and name,
-a clip's and a spot's inspector too.
+**What's in it, left to right:** the type (icon and name, always shown), the name,
+then the properties; then what there is to say, and Delete and Done grouped right after with a little extra margin (not pushed
+to the far right). Everything about a named row starts with the type and name, a clip's and a spot's inspector too.
 
 - **The name** pressed is a field, with the checks a rename always had, and the reason said under it when a name won't do.
-- **The type** pressed brings the category selector in from the left. Selector and contents move as one train: what was there
-  (the type, the name, the properties) is pushed off to the right while fading away in a staggered right-to-left opacity
-  transition (far right first, ending on the far left), leaving the same row of pills as before. The thing's own
-  category comes first, showing its current type. Choosing one, or Escape, runs the train back and fades the values back in.
+- **The type** pressed expands in place into its category's drawer in the usual `INSERTABLE` order (it isn't moved to the
+  front): the sibling category pills slide out from underneath it to the left and right while the inspector's other values
+  fade away in a staggered right-to-left opacity transition (far right first, ending on the far left) at the same time.
+  Choosing a type, or Escape, collapses the active category pill back onto the type button while the siblings slide back
+  underneath it and the values fade back in left-to-right.
 - **A new row** ("+") still starts with the category selector, deselecting everything else on the timeline. Once a type is chosen the inspector is open on the new
   row, its name ready to type over, so the options a type showed while it was only pointed at are gone: the same
   properties are there a moment later.
 - **Editing a row** in the inspector selects only that row (deselecting any plays or clips).
 
-**A label is behind the clips.** At rest a clip that starts at 0s may cover it. The way to its thing is then the clip: its
-inspector carries the same type and name. A covered label focused with Tab lights its whole row, so focus isn't lost.
+**Labels, `+` buttons, and the vertical scrollbar sit above the timeline elements** (clips, groups, and playhead) and
+under the inspector, in a darker far-left column (`--tl-col: #060708`) that separates it from the top ruler strip
+(`--bg-footer`). Empty space in the label column passes clicks through to clips underneath. A covered label focused with Tab
+still lights its whole row so focus isn't lost.
 
 **The cases the design left open**
 
@@ -58,8 +63,8 @@ inspector carries the same type and name. A covered label focused with Tab light
 - *On a phone it moves with the rows, not after them:* there the browser scrolls the rows itself, without waiting for a script, so
   a band placed over them each frame trailed behind, juddering. Narrow, a band on a row is in the scroller among the rows
   (`InspectorBand.inside`), and the browser carries both. One under the plays bar stays outside, as that bar does.
-- *Touch:* the type's name always shows where nothing can hover. The row is no taller: each pill takes a finger over the
-  row's whole height. A swipe on a property's name scrolls the timeline; only its number scrubs.
+- *Touch:* the row is no taller: each pill takes a finger over the row's whole height. A swipe on a property's name scrolls
+  the timeline; only its number scrubs.
 - *A finger scrolling the timeline* closes neither the inspector nor the category selector. A press outside closes them, but a
   finger on the rows is only a press once it lifts where it landed; one that travels is scrolling (`unlessScrolling`). The
   scrollbars never close them. (Any touch used to; the maintainer, on a phone, asked for this.) With the selector open the
@@ -102,16 +107,16 @@ inspector carries the same type and name. A covered label focused with Tab light
   and pass over the code pane. It has to follow its row itself, so whatever scrolls the timeline in a frame of its own places it
   again there (`placeBand`), or it's a frame behind.
 - Narrow, it's inside the scroller: the browser scrolls it to what's focused, and it's as long as the rows, so it slides in by its
-  end being uncovered (`slides`). The up-and-down scrollbar sits sticky inside the scroller beneath the clips, playhead, and inspector,
-  so the inspector and timeline elements always pass above it.
-- `openTypeChooser` and `backToInspector` are one motion both ways. Reduced motion skips it, so whatever a
-  choice writes must not depend on when the drawer is taken down.
+  end being uncovered (`slides`). The up-and-down scrollbar sits sticky inside the scroller above the clips and playhead, and
+  under the inspector, so the inspector always passes over it while the scrollbar stays reachable over scrolled clips.
+- `openTypeChooser` (`expandChooser`) and `backToInspector` (`collapseChooser`) are one motion both ways, keeping the usual
+  category order. Reduced motion skips it, so whatever a choice writes must not depend on when the drawer is taken down.
 
 ## Evidence
 
 - `app/javascript/editor/inspector_band.js` (`InspectorBand`, `bandPlace`, `carry`), `test/js/inspector_band_test.mjs`
 - `app/javascript/editor/pan.js` (`Pan`), `test/js/pan_test.mjs`
-- `app/javascript/controllers/editor_controller.js` (`dockMenu`, `leadInspector`, `nameClick`, `openTypeChooser`, `trade`,
+- `app/javascript/controllers/editor_controller.js` (`dockMenu`, `leadInspector`, `nameClick`, `openTypeChooser`, `expandChooser`, `collapseChooser`, `fadeMenu`, `trade`,
   `backToInspector`, `bandRect`, `bandSlot`, `seeBand`, `carryBand`, `placeBand`, `showInBand`, `armRowScroll`, `startPan`, `stopCoast`, `closeRowless`)
 - `app/assets/stylesheets/app.css` (`.tl__inspector`, `.tl__row--under`, `.tl__row--room`, `.tl__frame--top`)
 - Commits `ae93690`, `ea324a5`, `acde807`, `6a357e9`, `df0eb87`

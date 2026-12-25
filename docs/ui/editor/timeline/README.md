@@ -26,15 +26,16 @@ The whole surface is one `.app__timeline` section. Its markup (in
   ticks (`.tl__ruler`), a **play block per `play()`/`wait()`** (`.tl__plays`, each a
   `.tl__playblock`), and the ruler's own piece of the playhead (`.tl__head--ruler`, the piece
   that carries the round knob).
-- **The lanes** — a pinned column of row labels (`.tl__names`, target `laneNames`) behind a scrolling
-  body (`.tl__body` → `.tl__track`): a clip that reaches the left passes over the labels. The track holds the wait shading (`.tl__waits`), the
+- **The lanes** — a pinned column of row labels (`.tl__names`, target `laneNames`) sitting **over** the scrolling
+  body (`.tl__body` → `.tl__track`) and under the inspector, over a darker far-left column (`--tl-col: #060708`): label pills
+  and `+` buttons stay above scrolled clips, while empty space between them passes clicks through. The track holds the wait shading (`.tl__waits`), the
   lanes themselves (`.tl__lanes`, one row per mobject with its `.clip`s), and the body's piece
   of the playhead (`.tl__head`).
 
 The ruler stays put vertically while the lanes scroll under it. The labels are in the lanes' own scroller, stuck to its left, so
 each is always beside its row. The ruler row is a second scroller, brought level sideways by `timelineScrolled` (`levelRuler`).
 
-![Scrolled a little along: the zoom slider and the fold toggle have gone off to the left with the ruler, the plays and the clips, which pass over the row labels.](images/scrolled.png)
+![Scrolled a little along: the zoom slider and the fold toggle have gone off to the left with the ruler, while the row label pills and + buttons stay on top of the scrolled clips.](images/scrolled.png)
 
 ## The inspector, in the rows
 
@@ -49,8 +50,8 @@ The timeline draws its **own** scrollbars (`.tl__scroll--y` sticky inside `.tl__
 `.tl__scroll--x` along the bottom under the lanes), not the system's. They are always visible
 rather than appearing and vanishing, so the layout never reflows when a scrollbar comes and
 goes, and so the timeline can fade out cleanly at its bottom edge. Because `.tl__scroll--y` sits
-inside `.tl__body` below the clips, playhead and inspector, timeline elements and the inspector
-pass cleanly above it while it stays draggable anywhere uncovered. Each is a track with a
+inside `.tl__body` above the clips and playhead and under the inspector, it stays draggable over
+scrolled clips while the inspector passes cleanly above it. Each is a track with a
 `.tl__thumb`, dragged through `editor#barDown`.
 
 ## One lane per mobject, one clip per animation

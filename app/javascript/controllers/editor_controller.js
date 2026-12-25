@@ -2711,6 +2711,9 @@ export default class extends Controller {
     // Opening a category while another drawer is already open: animate that one shut (it rides its own deferred restore) so
     // the close transition actually plays as the new drawer opens, instead of the old instant teardown. With nothing open,
     // just settle any still-pending deferred close before reusing a pill.
+    if (!defer) {
+      for (const c of p.cats) for (const a of c.getAnimations()) if (a.id === "fan") { a.onfinish = null; a.cancel() }
+    }
     if (p.typesel) this.closeTypeSelector(false)
     else this.flushTypeselClose()
     p.category = category
@@ -3037,11 +3040,12 @@ export default class extends Controller {
     )].filter(n => !n.hidden && !n.closest("[hidden]") && n.getClientRects().length)
   }
 
-  // Staggered opacity transition for inspector values when trading with the category selector:
+  // Staggered opacity transition for inspector values when trading with or expanding into the category selector:
   // out=true fades right-to-left (far right first, ending on the far left); out=false mirrors it left-to-right.
-  fadeMenu(menu, out, { fromZero = false } = {}) {
-    const items = this.menuFadeItems(menu)
-    if (!items.length) return
+  // skipType leaves .tl__ins-type out of the fade (the in-place expansion hides and replaces it with the category pill).
+  fadeMenu(menu, out, { fromZero = false, skipType = false } = {}) {
+    const items = this.menuFadeItems(menu).filter(n => !skipType || !n.classList.contains("tl__ins-type"))
+    if (!items.length) return 0
     const mRect = menu.getBoundingClientRect()
     const base = (parseFloat(menu.style.left) || 0) - (this.band.el?.inside ? this.tlBodyTarget.scrollLeft : 0)
     const resting = items.map(el => {
@@ -3052,8 +3056,9 @@ export default class extends Controller {
     // Compute stagger rank over items actually in the viewport so off-screen pills to the right don't delay visible ones
     const inView = resting.filter(x => x.left < innerWidth && x.right > 0)
     const ordered = (inView.length ? inView : resting)
-    const span = ordered.length > 1 ? Math.min(45, Math.floor(240 / (ordered.length - 1))) : 0
+    const span = ordered.length > 1 ? Math.min(45, Math.floor(200 / (ordered.length - 1))) : 0
     const FADE_MS = 180
+    let maxDelay = 0
     resting.forEach(({ el, left, right }) => {
       const prev = el.getAnimations().filter(a => a.id === "trade-fade")
       const cur = fromZero ? 0 : prev.length ? parseFloat(getComputedStyle(el).opacity) : (out ? 1 : 0)
@@ -3067,9 +3072,118 @@ export default class extends Controller {
         // Left-to-right mirror on return
         delay = idx >= 0 ? idx * span : right <= 0 ? 0 : Math.max(0, ordered.length - 1) * span
       }
+      maxDelay = Math.max(maxDelay, delay)
       const a = el.animate([{ opacity: cur }, { opacity: out ? 0 : 1 }], { id: "trade-fade", duration: FADE_MS, delay, easing: "ease", fill: "both" })
       if (!out) a.onfinish = () => a.cancel()
     })
+    return FADE_MS + maxDelay
+  }
+
+  // In-place type expansion: the clicked type pill expands to become its category's drawer in usual INSERTABLE order,
+  // sibling category pills slide out from underneath it (left and right), and the other inspector properties fade out
+  // right-to-left at the same time.
+  expandChooser(p, menu, origin) {
+    if (menu.lead?.type) menu.lead.type.style.visibility = "hidden"
+    for (const c of p.cats) for (const a of c.getAnimations()) if (a.id === "fan") { a.onfinish = null; a.cancel() }
+    const startW = Math.round(origin.width)
+    p.catPill.style.width = `${startW}px`
+    // Measure at startW so right-side siblings compensate accurately as catPill widens linearly alongside their translateX
+    const catRect = p.originCatEl.getBoundingClientRect()
+    const siblingRects = new Map(p.cats.filter(c => c !== p.originCatEl).map(c => [c, c.getBoundingClientRect()]))
+    const originCenter = origin.left + origin.width / 2
+
+    p.reveal.open()
+    this.animatePillWidth(p.catPill, p.pillW, REVEAL_OPEN_MS, DRAWER_EASE_OPEN)
+    p.parked = null
+
+    const selfAnim = p.originCatEl.animate(
+      [{ transform: `translateX(${origin.left - catRect.left}px)` }, { transform: "translateX(0)" }],
+      { id: "fan", duration: REVEAL_OPEN_MS, easing: DRAWER_EASE_OPEN, fill: "both" }
+    )
+    selfAnim.onfinish = () => selfAnim.cancel()
+
+    for (const [c, cRect] of siblingRects) {
+      const startDx = originCenter - (cRect.left + cRect.width / 2)
+      const a = c.animate([
+        { transform: `translateX(${startDx}px) scale(.86)`, opacity: 0 },
+        { opacity: 1, offset: 0.25 },
+        { transform: "translateX(0) scale(1)", opacity: 1 },
+      ], { id: "fan", duration: REVEAL_OPEN_MS, easing: DRAWER_EASE_OPEN, fill: "both" })
+      a.onfinish = () => a.cancel()
+    }
+
+    const fadeEnd = this.fadeMenu(menu, true, { skipType: true })
+    setTimeout(() => { if (this.picking === p) menu.style.visibility = "hidden" }, Math.max(fadeEnd, REVEAL_OPEN_MS))
+  }
+
+  // Reverse of expandChooser: the active category pill shrinks back onto menu.lead.type while the sibling pills slide
+  // back underneath it and fade out, and the other inspector properties fade back in left-to-right at the same time.
+  collapseChooser(p, menu, { fresh = false, activeCat = null, liveRects = null, onDone = null } = {}) {
+    const startOpacity = new Map(p.cats.map(c => {
+      const v = parseFloat(getComputedStyle(c).opacity)
+      return [c, Number.isFinite(v) ? v : 1]
+    }))
+    for (const c of p.cats) for (const a of c.getAnimations()) if (a.id === "fan") { a.onfinish = null; a.cancel() }
+    const target = menu.lead?.type?.getBoundingClientRect()
+    if (!target || !activeCat) {
+      this.fadeMenu(menu, false, { fromZero: fresh, skipType: false })
+      if (menu.lead?.type) menu.lead.type.style.visibility = ""
+      p.catsel.remove()
+      onDone?.()
+      return
+    }
+    activeCat.style.zIndex = "3"
+    menu.lead.type.style.visibility = "hidden"
+    let done = false
+    const flush = () => {
+      if (done) return
+      done = true
+      const current = this.pickingCloseFlush === flush
+      if (current) this.pickingCloseFlush = null
+      if (menu.lead?.type) menu.lead.type.style.visibility = ""
+      p.catsel.remove()
+      if (current) onDone?.()
+    }
+    this.pickingCloseFlush = flush
+
+    const restRect = activeCat.getBoundingClientRect()
+    const liveRect = liveRects?.get(activeCat) ?? restRect
+    const startDx = liveRect.left - restRect.left
+    const endDx = target.left - restRect.left
+    const targetCenter = target.left + target.width / 2
+
+    const selfAnim = activeCat.animate(
+      [{ transform: `translateX(${startDx}px)` }, { transform: `translateX(${endDx}px)` }],
+      { id: "fan", duration: REVEAL_CLOSE_MS, easing: DRAWER_EASE_CLOSE, fill: "both" }
+    )
+    selfAnim.onfinish = flush
+
+    const pill = activeCat.querySelector(".tl__pill")
+    if (pill) {
+      const startW = Math.round(liveRect.width), endW = Math.round(target.width)
+      pill.style.transition = "none" // (snap straight from open-drawer transparent spacer to solid pill)
+      pill.style.overflow = "hidden"
+      if (startW !== endW) {
+        pill.animate([{ width: `${startW}px` }, { width: `${endW}px` }], { duration: REVEAL_CLOSE_MS, easing: DRAWER_EASE_CLOSE, fill: "both" })
+      }
+      pill.animate([{ padding: "0 13px" }, { padding: "0 11px 0 8px" }], { duration: REVEAL_CLOSE_MS, easing: DRAWER_EASE_CLOSE, fill: "both" })
+    }
+
+    for (const c of p.cats) {
+      if (c === activeCat) continue
+      const cRest = c.getBoundingClientRect()
+      const cLive = liveRects?.get(c) ?? cRest
+      const cStartDx = (cLive.left + cLive.width / 2) - (cRest.left + cRest.width / 2)
+      const cEndDx = targetCenter - (cRest.left + cRest.width / 2)
+      const curOp = startOpacity.get(c) ?? 1
+      c.animate([
+        { transform: `translateX(${cStartDx}px) scale(1)`, opacity: curOp },
+        { opacity: curOp, offset: 0.75 },
+        { transform: `translateX(${cEndDx}px) scale(.86)`, opacity: 0 },
+      ], { id: "fan", duration: REVEAL_CLOSE_MS, easing: DRAWER_EASE_CLOSE, fill: "both" })
+    }
+
+    this.fadeMenu(menu, false, { fromZero: fresh, skipType: true })
   }
 
   clearMenuFade(menu) {
@@ -3135,30 +3249,55 @@ export default class extends Controller {
     this.playCommitClose(p, chosen, () => this.backToInspector(p, { edit }))
   }
 
-  // From the category selector back to what the inspector had, which comes back from where it was pushed off to. edit: the
-  // change of type, if there was one: then it's what the new type has. instant: something else is opening.
+  // From the category selector back to what the inspector had, collapsing the active category pill back onto the type
+  // button while siblings slide underneath it and the rest of the inspector fades back in. edit: the change of type, if
+  // there was one: then it's what the new type has. instant: something else is opening.
   backToInspector(p, { edit = null, instant = false } = {}) {
     if (this.picking !== p) return
+    const activeCat = p.catEl ?? p.originCatEl
+    const liveRects = new Map(p.cats.map(c => [c, c.getBoundingClientRect()]))
+    p.committing = false // (this teardown owns closing the drawer now)
     this.closeTypeSelector(true)
     const keys = p.catsel.contains(document.activeElement) || document.activeElement === document.body
     this.endPicking(p)
     let { menu } = p, replaced = false
     menu.inert = false
     menu.style.visibility = ""
+    if (menu.lead?.type) menu.lead.type.style.visibility = ""
     const reopen = edit && menu.retyped?.()
-    if (edit?.()) {
+    const didEdit = !!edit?.()
+    if (didEdit) {
       sound("soft", s => s.arrive())
       const fresh = reopen?.()
       if (fresh) { menu = fresh; replaced = true }
       else this.refreshLead(menu)
     }
     this.placePluses()
-    if (!this.band.holds(menu)) return p.catsel.remove() // (nothing of it left to open on again: closed)
+    if (!this.band.holds(menu)) {
+      if (p.menu?.lead?.type) p.menu.lead.type.style.visibility = ""
+      return p.catsel.remove() // (nothing of it left to open on again: closed)
+    }
     this.band.rewind() // (the timeline may have been scrolled along to the drawer: back to the type and name)
-    if (instant) { p.catsel.remove(); menu.getAnimations().forEach(a => a.cancel()); this.clearMenuFade(menu); return }
+    if (instant || still()) {
+      p.catsel.remove()
+      menu.getAnimations().forEach(a => a.cancel())
+      this.clearMenuFade(menu)
+      if (p.menu?.lead?.type) p.menu.lead.type.style.visibility = ""
+      if (menu.lead?.type) menu.lead.type.style.visibility = ""
+      if (keys) menu.lead?.type.focus({ preventScroll: true })
+      return
+    }
     menu.restore() // (what it was previewing, put away as the category selector came in: back)
-    this.trade(p, menu, false, { fresh: replaced })
-    if (keys) menu.lead?.type.focus({ preventScroll: true })
+    if (activeCat && menu.lead?.fn && (didEdit || activeCat !== p.originCatEl)) {
+      const info = typeInfo(menu.lead.fn)
+      if (info && didEdit) this.markCatPillTyped(activeCat, menu.lead.fn, info.label)
+    }
+    this.collapseChooser(p, menu, {
+      fresh: replaced,
+      activeCat,
+      liveRects,
+      onDone: keys ? () => menu.lead?.type.focus({ preventScroll: true }) : null,
+    })
   }
 
   // Run (and clear) a deferred close's pending restore right now, if one is in flight. Called before reusing the pill
@@ -3260,41 +3399,38 @@ export default class extends Controller {
     this.closeCategorySelector(true)
   }
 
-  // The inspector's type pressed: the category selector slides in from the left, pushing its name and properties off to the
-  // right, and comes to rest as the row of categories a + opens, on the thing's own category with its type shown chosen.
-  // (Its category is put first so its drawer sits at the row's left edge.) The way back is backToInspector.
+  // The inspector's type pressed: the type pill expands in place to become its category's drawer in the usual INSERTABLE
+  // order, the other category pills slide out from underneath it (left and right), and the rest of the inspector fades
+  // out right-to-left at the same time. The way back is backToInspector.
   openTypeChooser(menu) {
     const { lead } = menu, info = typeInfo(lead?.fn)
     if (!info || this.picking?.committing || !this.band.holds(menu)) return // an unknown constructor: nothing to turn into
     this.flushPickingClose()
     if (this.picking) return
+    const origin = lead.type.getBoundingClientRect()
     menu.unlook?.()
     menu.unshowArgs?.()
     this.endPreview()
-    const catsel = this.buildCatsel([INSERTABLE.find(([c]) => c === info.category), ...INSERTABLE.filter(([c]) => c !== info.category)])
+    const catsel = this.buildCatsel()
     this.element.append(catsel)
-    // The thing's own category pill shows its CURRENT type (icon + type label), not the category name — so switching to
-    // another category leaves the current type visible there, and switching back re-parks to it (openTypeSelector). Done
-    // before catselW0 is measured so the natural width that placePicking centres on accounts for the type pill.
-    const catEl = catsel._cats[0]
+    // The thing's own category pill shows its CURRENT type (icon + type label) in its usual INSERTABLE slot, so switching
+    // to another category leaves the current type visible there, and switching back re-parks to it (openTypeSelector).
+    // Done before catselW0 is measured so the natural width that placePicking centres on accounts for the type pill.
+    const ownIndex = INSERTABLE.findIndex(([c]) => c === info.category)
+    const catEl = catsel._cats[ownIndex]
     this.markCatPillTyped(catEl, lead.fn, info.label)
-    const p = this.picking = { mode: "edit", menu, rowEl: this.band.el, editCategory: info.category, editBase: info.base, catsel, cats: catsel._cats, catselW0: catsel.offsetWidth }
+    const p = this.picking = { mode: "edit", menu, rowEl: this.band.el, editCategory: info.category, editBase: info.base, ownIndex, originCatEl: catEl, catsel, cats: catsel._cats, catselW0: catsel.offsetWidth }
     this.element.classList.add("app--picking")
     menu.inert = true
     this.startPickingPlacement()
     this.armCatselKeys(catsel, catsel._cats)
     this.armPickingOutside()
-    // Its own category's drawer, built PARKED to its current type (the end state of a commit-close): collapsed to that type
-    // sitting in the pill, so it rides in showing the type, and opens from it (playCommitOpen).
+    // Its own category's drawer, built PARKED to its current type (collapsed to that type sitting in the pill), then expanded
+    // in place alongside the sibling fan-out and inspector fade.
     this.openTypeSelector(info.category, catEl, { park: info.base, defer: true })
     if (still()) { menu.style.visibility = "hidden"; catEl.focus({ preventScroll: true }); return } // (the drawer's open already)
     catEl.focus({ preventScroll: true }) // so the keyboard (↑/↓ types, ←/→ categories, Esc) works at once
-    this.trade(p, menu, true)
-    // Cascade: the drawer begins opening midway through the slide (CASCADE), so the two overlap.
-    setTimeout(() => {
-      if (this.picking !== p || !p.parked || p.committing) return // torn down, or a commit grabbed the drawer: leave it be
-      this.playCommitOpen(p)
-    }, Math.round(SLIDE_MS * CASCADE))
+    this.expandChooser(p, menu, origin)
   }
 
   // A name not yet used in the code: the base itself, or base2, base3…
@@ -5681,7 +5817,7 @@ export default class extends Controller {
     return this.nameEls?.find(n => n.el.dataset.editorNameParam === name && n.el.isConnected)?.el ?? null
   }
 
-  // What the inspector's row holds, at its start: its type (its icon; pointed at or focused, what it's called beside it)
+  // What the inspector's row holds, at its start: its type (its icon and name, always shown)
   // and its name. The type pressed, the category selector comes in to change it (openTypeChooser); the name, it's a
   // field to type a new one in (startRename).
   leadInspector(menu, name) {
