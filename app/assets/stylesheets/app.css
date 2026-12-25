@@ -137,6 +137,7 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .app__rail-item {
   position: relative; height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   padding: 0; background: none; border: 0; border-left: 2px solid transparent; cursor: pointer; color: var(--ink-faint) !important;
+  transition: color .16s ease, background-color .16s ease, border-color .16s ease, box-shadow .16s ease;
 }
 .app__rail-item:hover { color: var(--ink) !important; }
 .app__rail-item--on { color: var(--ink) !important; border-left-color: var(--blue); }
@@ -265,7 +266,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* The poster over the video, which sits above the bar (38px) */
 .app__stage > .app__poster { top: calc(50% - 19px); border: 0; border-radius: 0; }
 .app__stage canvas {
-  display: block;
+  display: block; max-width: 100%; max-height: 100%;
   /* A finger dragged on it moves the thing under it (stageDown), not the page, which has nothing to pan to; two still
      zoom */
   touch-action: pinch-zoom;
@@ -1215,7 +1216,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app .tok-punct { color: var(--ink-muted); }
 
 /* Line marks in the code */
-.app .cm-value-scrub { background: rgba(88, 196, 221, .22); box-shadow: 0 0 0 1px var(--blue); border-radius: 3px; }
+.app .cm-line { transition: background-color .16s ease, box-shadow .16s ease; }
+.app .cm-value-scrub { background: rgba(88, 196, 221, .22); box-shadow: 0 0 0 1px var(--blue); border-radius: 3px; transition: background-color .16s ease, box-shadow .16s ease; }
 /* What's left to see of an argument just taken out (code_editor erase): struck through, and red, a character shorter each moment */
 .app .cm-value-erase { background: color-mix(in srgb, var(--red, #fc6255) 24%, transparent); box-shadow: 0 0 0 1px var(--red, #fc6255); border-radius: 3px; text-decoration: line-through; }
 .app .cm-line-playing { background: rgba(88, 196, 221, .07); box-shadow: inset 2px 0 0 var(--blue); }
@@ -1881,7 +1883,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .style__savenew.is-shown, .style__savenew.btn-md.is-shown { transform: translateX(0); opacity: 1; pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) {
   .style__savenew, .style__savenew.btn-md { transition: none; transform: none; }
-  .app__left, .app__timeline, .app__stage, .app__stage > .app__hist, .tl__playblock, .tl__divider, .tl__group, .style__placeholder, .style__card, .sound__all, .sound__row { transition: none; animation: none; }
+  .app__left, .app__timeline, .app__stage, .app__stage > .app__hist, .app__rail-item, .app .cm-line, .app .cm-value-scrub, .tl__playblock, .tl__divider, .tl__group, .style__placeholder, .style__card, .sound__all, .sound__row { transition: none; animation: none; }
 }
 
 /* Stacked: selector on top (scrolls), preview below. The preview is content-sized — only as tall as the video
