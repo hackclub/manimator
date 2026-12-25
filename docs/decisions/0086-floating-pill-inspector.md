@@ -56,14 +56,19 @@ Key details:
 3. **2D reveal and dynamic width morphing:**
    - Open (`PILL_OPEN_MS = 320ms`) and reverse close (`PILL_CLOSE_MS = 240ms`) animate `clip-path: inset(... round 14px)`
      on `.tl__pill-body` emanating from `pipX` (vertical slightly leading horizontal), paired with a subtle `5px` shell
-     unfold and crisp opacity reveal on `.tl__menu` — avoiding `transform: scale()` so glyphs stay sharp.
+     unfold and staggered per-item opacity fades (`staggerDelays` / `staggerFadeItems`, radiating outward from `pipX` on
+     open and collapsing inward toward `pipX` on close) — avoiding `transform: scale()` so glyphs stay sharp.
    - Same-anchor swaps (`under ↔ under`, `top ↔ top`) slide old/new menus inside `.tl__pill-body` over
-     `PILL_SWAP_MS = 380ms` while morphing width (`widthTween`) and gliding `left` from the old target midpoint to the
-     new one (`swapTween`).
+     `PILL_SWAP_MS = 380ms` while morphing width (`widthTween`), gliding `left` from the old target midpoint to the
+     new one (`swapTween`), and staggering outgoing/incoming property items in the motion direction (or RTL out / LTR in
+     on crossfades).
    - Cross-anchor switches (`under → under` across different rows, `under ↔ top`, `over → over`, `over ↔ under`,
      `over ↔ top`) stagger the incoming inspector to open at **50%** of the outgoing inspector's close duration
      (`SWITCH_CASCADE = 0.5`), keeping leaving bands `inert` with `pointer-events: none` so clicks pass cleanly to the
      incoming inspector during the overlap.
+   - In-place property updates (`flipMenuArgs`, `menuStage`, `animate_chain_inspector`) share `PROPERTY_ITEM_SELECTOR`
+     with `picking.js`'s `fadeMenu` and stagger entering items left-to-right and exiting items (via an inert
+     `.tl__menu-ghosts` overlay for removed controls) right-to-left while persistent controls FLIP cleanly.
    - Discrete content changes (adding/removing chained `.animate` steps, `play | wait`, arg `×`, `warnMenu`) ease width
      via a frame-clock `widthTween` (`PILL_MORPH_MS = 260ms`, `easeOutPill` = `cubic-bezier(.22, .61, .36, 1)`).
    - Running CSS/WAAPI child width transitions (such as Delete arming's `grid-template-columns` or `menuDrawerButton`'s

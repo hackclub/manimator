@@ -119,14 +119,17 @@ The selector and drawer are [the objects guide's](../objects/README.md).
 Press something else on a **different visual row** (including switching between a row inspector and a clip inspector on
 that same row) and the incoming inspector staggers in at **50%** of the outgoing inspector's close animation
 (`SWITCH_CASCADE = 0.5`), while the leaving inspector stays `inert` with `pointer-events: none` until it finishes
-closing. Floating pills open and close with a 2D `clip-path` expansion/collapse
-emanating from the top pip (keeping inner text razor-sharp) and smoothly morph their width (`widthTween`) whenever fields
-enter or leave — such as arming Delete, adding or removing `.animate` links, toggling `play | wait`, clearing an arg, or
-showing a warning. Running child transitions (Delete arming, `menuDrawerButton`) are tracked 1:1 with no double-easing.
+closing. Floating pills open and close with a 2D `clip-path` expansion/collapse emanating from the top pip while
+staggering individual property items outward on open and inward on close (`staggerFadeItems`, keeping inner text
+razor-sharp). They smoothly morph their width (`widthTween`) whenever fields enter or leave — such as arming Delete,
+adding or removing `.animate` links, toggling `play | wait`, clearing an arg, or showing a warning — while
+`flipMenuArgs`, `menuStage`, and `animate_chain_inspector` stagger entering properties left-to-right and exiting
+properties right-to-left (via an inert `.tl__menu-ghosts` layer for removed controls). Running child transitions (Delete
+arming, `menuDrawerButton`) are tracked 1:1 with no double-easing.
 Press another element on the **same visual row** (two clips, spots, or groups on one row, or two plays/waits on the plays
-bar) and the pill stays open while sliding content horizontally, gliding toward the new target midpoint, and morphing
-its width to hug the new controls. In-place refreshes (`enter: "none"`, e.g. changing a thing's type) and reduced motion
-replace directly.
+bar) and the pill stays open while sliding content horizontally with a directional property-fade wave, gliding toward
+the new target midpoint, and morphing its width to hug the new controls. In-place refreshes (`enter: "none"`, e.g.
+changing a thing's type) and reduced motion replace directly.
 
 A row inspector (`at: "over"`) has a rounded pill right end visible while sliding on or off screen (tucked just past the
 right edge once settled at rest). Opening and closing are exact physical reverses (`overEnterFrames` / `overLeaveFrames`):

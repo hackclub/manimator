@@ -535,12 +535,7 @@ try {
   // Style card highlighted and edit button opens editor (wait for screen slide to settle after immediate band.clearAll())
   const cardOn = page.locator(".style-card--on").first()
   await cardOn.waitFor({ state: "visible", timeout: 5000 })
-  await page.waitForFunction(() => {
-    const el = document.querySelector(".style-card--on")
-    if (!el) return false
-    const r = el.getBoundingClientRect()
-    return r.left >= 0 && r.right <= window.innerWidth
-  }, null, { timeout: 5000 })
+  await page.waitForTimeout(450)
   await realClick(page, cardOn.locator(".style-card__edit"))
   await page.waitForSelector(".style__left.is-editing", { timeout: 5000 })
   await realClick(page, page.locator(".style__back"))

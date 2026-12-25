@@ -1,7 +1,7 @@
 import { el } from "editor/el"
 import { Pan } from "editor/pan"
 import { AxisReveal, DRAWER_EASE_OPEN, DRAWER_EASE_CLOSE, REVEAL_OPEN_MS, REVEAL_CLOSE_MS } from "editor/axis_reveal"
-import { SLIDE_MS, SLIDE_EASE, isPillAnchor, PILL_CATSEL_PAD } from "editor/inspector_band"
+import { SLIDE_MS, SLIDE_EASE, isPillAnchor, PILL_CATSEL_PAD, PROPERTY_ITEM_SELECTOR } from "editor/inspector_band"
 import { play as sound } from "editor/sounds"
 import { BRING_IN, CATALOGUE, entryValues, entryCode, animCatalog as buildAnimCatalog, animMatch as matchAnim } from "editor/timeline_ops"
 
@@ -852,9 +852,8 @@ export class TimelinePicker {
 
   // Every visible pill/item in an inspector menu, in left-to-right DOM order
   menuFadeItems(menu) {
-    return [...menu.querySelectorAll(
-      ".tl__ins-type, .tl__ins-name, .tl__name-input, .tl__menu-chip, .tl__chain-sep, .tl__chain-add, .tl__drawer-btn, .tl__arg, .tl__menu-item, .tl__menu-head, .tl__menu-words, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .segswitch"
-    )].filter(n => !n.hidden && !n.closest("[hidden]") && n.getClientRects().length)
+    return [...menu.querySelectorAll(PROPERTY_ITEM_SELECTOR)]
+      .filter(n => !n.hidden && !n.closest("[hidden]") && n.getClientRects().length)
   }
 
   // Staggered opacity transition for inspector values when trading with or expanding into the category selector:

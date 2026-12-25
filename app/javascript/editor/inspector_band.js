@@ -39,6 +39,103 @@ export const RANGE_SHADOW_Y = 4
 export const isPillAnchor = anchor => !!anchor && (anchor.at === "under" || anchor.at === "top")
 export const pillEdge = frameWidth => (frameWidth < 520 ? PILL_EDGE_NARROW : PILL_EDGE_WIDE)
 
+export const PROPERTY_ITEM_SELECTOR = ".tl__ins-type, .tl__ins-name, .tl__name-input, .tl__menu-chip, .tl__chain-sep, .tl__chain-add, .tl__drawer-btn, .tl__arg, .tl__menu-item, .tl__menu-head, .tl__menu-words, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .segswitch"
+
+// Pure stagger timing calculator (zero DOM deps): returns integer ms delays for `count` items.
+// Supports "ltr", "rtl", "from-origin" (radiate outward from `origin`), and "to-origin" (collapse inward toward `origin`).
+export function staggerDelays(count, { order = "ltr", maxSpread = 80, maxStep = 28, delayOffset = 0, positions = null, origin = null } = {}) {
+  if (count <= 0) return []
+  if (count === 1) return [Math.max(0, Math.round(delayOffset))]
+  const step = Math.min(maxStep, maxSpread / (count - 1))
+  let ranks
+  if ((order === "from-origin" || order === "to-origin") && Array.isArray(positions) && positions.length === count && Number.isFinite(origin)) {
+    const idxs = Array.from({ length: count }, (_, i) => i)
+    idxs.sort((a, b) => {
+      const da = Math.abs((positions[a] ?? origin) - origin)
+      const db = Math.abs((positions[b] ?? origin) - origin)
+      if (Math.abs(da - db) > 0.01) return order === "from-origin" ? da - db : db - da
+      return a - b
+    })
+    ranks = new Array(count)
+    idxs.forEach((origIdx, r) => { ranks[origIdx] = r })
+  } else if (order === "rtl") {
+    ranks = Array.from({ length: count }, (_, i) => count - 1 - i)
+  } else {
+    ranks = Array.from({ length: count }, (_, i) => i)
+  }
+  return ranks.map(r => Math.max(0, Math.round(delayOffset + r * step)))
+}
+
+// Return visible, non-nested inspector property items within `root` so composite controls aren't animated twice.
+export function menuPropertyItems(root) {
+  if (!root?.querySelectorAll) return []
+  const raw = [...root.querySelectorAll(PROPERTY_ITEM_SELECTOR)].filter(n =>
+    !n.hidden && !n.closest?.("[hidden]") && (n.getClientRects ? n.getClientRects().length > 0 : true)
+  )
+  const set = new Set(raw)
+  return raw.filter(n => {
+    let p = n.parentElement
+    while (p && p !== root) {
+      if (set.has(p)) return false
+      p = p.parentElement
+    }
+    return true
+  })
+}
+
+export function staggerFadeItems(items, {
+  out = false,
+  order = out ? "rtl" : "ltr",
+  duration = out ? 120 : 170,
+  maxSpread = out ? 60 : 80,
+  maxStep = 26,
+  delayOffset = 0,
+  offsetY = 0,
+  origin = null,
+  fill = out ? "forwards" : "backwards",
+  easing = out ? "ease-in" : "ease-out",
+  id = undefined,
+} = {}) {
+  if (!items?.length) return { anims: [], totalMs: 0 }
+  const useOrigin = origin != null && Number.isFinite(origin)
+  const positions = useOrigin
+    ? items.map(el => {
+        const r = el.getBoundingClientRect?.()
+        return r && Number.isFinite(r.left) ? r.left + (r.width || 0) / 2 : origin
+      })
+    : null
+  const delays = staggerDelays(items.length, { order, maxSpread, maxStep, delayOffset, positions, origin })
+  const anims = []
+  let maxDelay = 0
+  items.forEach((item, i) => {
+    const delay = delays[i] ?? 0
+    if (delay > maxDelay) maxDelay = delay
+    let startOp = 1
+    if (out && typeof getComputedStyle === "function") {
+      const parsed = parseFloat(getComputedStyle(item)?.opacity)
+      if (Number.isFinite(parsed)) startOp = parsed
+    }
+    const frames = out
+      ? [
+          { opacity: startOp, ...(offsetY ? { transform: "translateY(0px)" } : {}) },
+          { opacity: 0, ...(offsetY ? { transform: `translateY(${px(offsetY)})` } : {}) },
+        ]
+      : [
+          { opacity: 0, ...(offsetY ? { transform: `translateY(${px(offsetY)})` } : {}) },
+          { opacity: 1, ...(offsetY ? { transform: "translateY(0px)" } : {}) },
+        ]
+    const opts = { ...(id ? { id } : {}), duration, delay, easing, fill }
+    const a = item.animate?.(frames, opts)
+    if (a) anims.push(a)
+  })
+  return { anims, totalMs: duration + maxDelay }
+}
+
+const clearMenuGhosts = root => {
+  if (!root?.querySelectorAll) return
+  for (const g of root.querySelectorAll(".tl__menu-ghosts")) g.remove()
+}
+
 const WIDTH_ANIM_PROPS = new Set([
   "width", "min-width", "max-width",
   "padding-left", "padding-right", "gap",
@@ -421,6 +518,7 @@ export class InspectorBand {
     b.enterDuration = null
     if (!pill) band.style.width = ""
     this.flushExiting(b)
+    clearMenuGhosts(band)
     const old = b.menu
     let startTx = 0, startOp = 1
     if (typeof getComputedStyle === "function") {
@@ -430,7 +528,9 @@ export class InspectorBand {
       const op = parseFloat(cs?.opacity)
       if (Number.isFinite(op)) startOp = op
     }
-    old.getAnimations?.().forEach(a => a.cancel?.())
+    ;(old.getAnimations?.({ subtree: true }) ?? old.getAnimations?.() ?? []).forEach(a => a.cancel?.())
+    const oldItems = menuPropertyItems(old)
+    const newItems = menuPropertyItems(menu)
     const oldW = pill ? (b.displayW ?? measureNaturalWidth(old)) : this.contentWidth(old)
     const oldPos = b.pos ?? null
     const oldTargetX = pill ? (b.effectiveTargetX ?? b.lastTarget?.center ?? null) : null
@@ -458,6 +558,52 @@ export class InspectorBand {
     band.inert = false
     ;(b.body ?? band).append(menu)
     const dir = pos != null && oldPos != null && pos !== oldPos ? (pos > oldPos ? 1 : -1) : 0
+    const runSwap = (swapDur, dist) => {
+      if (dir === 0) {
+        if (oldItems.length) {
+          const { totalMs } = staggerFadeItems(oldItems, { out: true, order: "rtl", duration: 150, maxSpread: 70, maxStep: 24, fill: "forwards" })
+          out = old.animate([{ opacity: 1 }, { opacity: 1, offset: 0.99 }, { opacity: 0 }], { duration: Math.max(150, totalMs), easing: "linear", fill: "forwards" })
+        } else {
+          out = old.animate([{ opacity: startOp }, { opacity: 0 }], { duration: FADE_SWAP_MS, easing: "ease-out", fill: "forwards" })
+        }
+        if (newItems.length) {
+          staggerFadeItems(newItems, { out: false, order: "ltr", duration: 170, maxSpread: 80, maxStep: 26, delayOffset: 85, offsetY: -2, fill: "backwards" })
+        } else {
+          menu.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_SWAP_MS, easing: "ease-out" })
+        }
+        return
+      }
+      const waveOrder = dir > 0 ? "ltr" : "rtl"
+      const opts = { duration: swapDur, easing: "cubic-bezier(.22, .68, .28, 1)" }
+      if (oldItems.length) {
+        out = old.animate([
+          { transform: `translateX(${px(startTx)})`, opacity: 1 },
+          { opacity: 1, offset: 0.48 },
+          { transform: `translateX(${px(-dir * dist)})`, opacity: 0 },
+        ], { ...opts, fill: "forwards" })
+        staggerFadeItems(oldItems, { out: true, order: waveOrder, duration: Math.round(swapDur * 0.28), maxSpread: Math.round(swapDur * 0.16), maxStep: 22, fill: "forwards" })
+      } else {
+        out = old.animate([
+          { transform: `translateX(${px(startTx)})`, opacity: startOp },
+          { opacity: 0, offset: 0.42 },
+          { transform: `translateX(${px(-dir * dist)})`, opacity: 0 },
+        ], { ...opts, fill: "forwards" })
+      }
+      if (newItems.length) {
+        menu.animate([
+          { transform: `translateX(${px(dir * dist)})` },
+          { transform: "translateX(0px)" },
+        ], opts)
+        staggerFadeItems(newItems, { out: false, order: waveOrder, duration: Math.round(swapDur * 0.34), maxSpread: Math.round(swapDur * 0.2), maxStep: 24, delayOffset: Math.round(swapDur * 0.22), fill: "backwards" })
+      } else {
+        menu.animate([
+          { transform: `translateX(${px(dir * dist)})`, opacity: 0 },
+          { opacity: 0, offset: 0.22 },
+          { opacity: 1, offset: 0.58 },
+          { transform: "translateX(0px)", opacity: 1 },
+        ], opts)
+      }
+    }
     let out
     if (pill) {
       onOpen?.()
@@ -477,50 +623,16 @@ export class InspectorBand {
         b.swapTween = { dx0: oldTargetX - newTargetX, t0: now, dur: PILL_SWAP_MS }
       }
       this.place(now)
-      if (dir === 0) {
-        const opts = { duration: FADE_SWAP_MS, easing: "ease-out" }
-        out = old.animate([{ opacity: startOp }, { opacity: 0 }], { ...opts, fill: "forwards" })
-        menu.animate([{ opacity: 0 }, { opacity: 1 }], opts)
-      } else {
-        const dist = Math.round(Math.max(90, Math.min(220, Math.max(oldW, newLayout.width) * 0.55 + 24)))
-        const opts = { duration: PILL_SWAP_MS, easing: "cubic-bezier(.22, .68, .28, 1)" }
-        out = old.animate([
-          { transform: `translateX(${px(startTx)})`, opacity: startOp },
-          { opacity: 0, offset: 0.42 },
-          { transform: `translateX(${px(-dir * dist)})`, opacity: 0 },
-        ], { ...opts, fill: "forwards" })
-        menu.animate([
-          { transform: `translateX(${px(dir * dist)})`, opacity: 0 },
-          { opacity: 0, offset: 0.22 },
-          { opacity: 1, offset: 0.58 },
-          { transform: "translateX(0px)", opacity: 1 },
-        ], opts)
-      }
+      const dist = Math.round(Math.max(90, Math.min(220, Math.max(oldW, newLayout.width) * 0.55 + 24)))
+      runSwap(PILL_SWAP_MS, dist)
     } else {
       this.place()
       onOpen?.()
       const newW = this.contentWidth(menu)
       const hostLeft = band.inside ? 0 : Math.round(this.rect(anchor)?.left ?? 0)
       const hostW = Math.max(0, innerWidth - hostLeft)
-      if (dir === 0) {
-        const opts = { duration: FADE_SWAP_MS, easing: "ease-out" }
-        out = old.animate([{ opacity: startOp }, { opacity: 0 }], { ...opts, fill: "forwards" })
-        menu.animate([{ opacity: 0 }, { opacity: 1 }], opts)
-      } else {
-        const dist = Math.round(Math.max(160, Math.min(hostW * 0.65, (oldW + newW) / 2 + 40)))
-        const opts = { duration: SWAP_MS, easing: "cubic-bezier(.22, .68, .28, 1)" }
-        out = old.animate([
-          { transform: `translateX(${px(startTx)})`, opacity: startOp },
-          { opacity: 0, offset: 0.42 },
-          { transform: `translateX(${px(-dir * dist)})`, opacity: 0 },
-        ], { ...opts, fill: "forwards" })
-        menu.animate([
-          { transform: `translateX(${px(dir * dist)})`, opacity: 0 },
-          { opacity: 0, offset: 0.22 },
-          { opacity: 1, offset: 0.58 },
-          { transform: "translateX(0px)", opacity: 1 },
-        ], opts)
-      }
+      const dist = Math.round(Math.max(160, Math.min(hostW * 0.65, (oldW + newW) / 2 + 40)))
+      runSwap(SWAP_MS, dist)
     }
     const ex = { el: old, out, shift: oldShift }
     b.exiting.add(ex)
@@ -696,15 +808,29 @@ export class InspectorBand {
       { opacity: 1, offset: 0.25 },
       { transform: "translateY(0px)", opacity: 1 },
     ], { duration: PILL_OPEN_MS, easing: ease })
-    const menuAnim = b.menu.animate([
-      { opacity: 0, transform: "translateY(-3px)" },
-      { opacity: 1, transform: "translateY(0px)" },
-    ], { duration: Math.round(PILL_OPEN_MS * 0.75), easing: "ease-out" })
     const pipAnim = b.pip.animate([
       { transform: "translateX(-50%) translateY(4px) scaleY(.2)", opacity: 0 },
       { transform: "translateX(-50%) translateY(0px) scaleY(1)", opacity: 1 },
     ], { duration: Math.round(PILL_OPEN_MS * 0.55), easing: "ease-out" })
-    b.enterAnims = [bodyAnim, shellAnim, menuAnim, pipAnim]
+    const items = menuPropertyItems(b.menu)
+    const contentAnims = items.length
+      ? staggerFadeItems(items, {
+          out: false,
+          order: "from-origin",
+          origin: (b.lastPillLeft ?? 0) + px0,
+          duration: 180,
+          maxSpread: 85,
+          maxStep: 26,
+          delayOffset: 25,
+          offsetY: -3,
+          fill: "backwards",
+          easing: "ease-out",
+        }).anims
+      : [b.menu.animate([
+          { opacity: 0, transform: "translateY(-3px)" },
+          { opacity: 1, transform: "translateY(0px)" },
+        ], { duration: Math.round(PILL_OPEN_MS * 0.75), easing: "ease-out" })]
+    b.enterAnims = [bodyAnim, shellAnim, pipAnim, ...contentAnims]
     b.enterStart = this.clock()
     b.enterDuration = PILL_OPEN_MS
     bodyAnim.onfinish = () => {
@@ -805,6 +931,7 @@ export class InspectorBand {
         if (plan.uCatch > 0) b.menu.animate(plan.frames.map(f => ({ transform: `translateX(${px(f.menuLocalDx)})`, offset: f.offset })), time)
       }
     } else if (isPillAnchor(b.anchor)) {
+      clearMenuGhosts(b.el)
       const W = b.displayW || b.el.offsetWidth || PILL_HEIGHT
       const H = b.el.offsetHeight || PILL_HEIGHT
       const r = Math.ceil(H / 2)
@@ -829,11 +956,26 @@ export class InspectorBand {
         { opacity: 1, offset: 0.78 },
         { transform: "translateY(-5px)", opacity: 0, offset: 1 },
       ], opts)
-      b.menu.animate([
-        { opacity: 1, offset: 0 },
-        { opacity: 0, offset: 0.65 },
-        { opacity: 0, offset: 1 },
-      ], opts)
+      const items = menuPropertyItems(b.menu)
+      if (items.length) {
+        staggerFadeItems(items, {
+          out: true,
+          order: "to-origin",
+          origin: (b.lastPillLeft ?? 0) + px0,
+          duration: Math.round(dur * 0.45),
+          maxSpread: Math.round(dur * 0.25),
+          maxStep: 22,
+          delayOffset: 0,
+          fill: "forwards",
+          easing: "ease-in",
+        })
+      } else {
+        b.menu.animate([
+          { opacity: 1, offset: 0 },
+          { opacity: 0, offset: 0.65 },
+          { opacity: 0, offset: 1 },
+        ], opts)
+      }
       b.pip.animate([
         { transform: "translateX(-50%) translateY(0px) scaleY(1)", opacity: 1, offset: 0 },
         { transform: "translateX(-50%) translateY(0px) scaleY(1)", opacity: 1, offset: 0.55 },

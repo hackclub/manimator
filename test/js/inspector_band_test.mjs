@@ -26,6 +26,10 @@ import {
   overLeaveFrames,
   sameAnchor,
   underSlideFrames,
+  PROPERTY_ITEM_SELECTOR,
+  staggerDelays,
+  menuPropertyItems,
+  staggerFadeItems,
 } from "editor/inspector_band"
 
 const view = { top: 700, bottom: 890 }, bar = 695, height = 26
@@ -1210,4 +1214,122 @@ test("a leaving inside band does not overwrite host --ins-left when a top band i
     globalThis.document = prevDoc
     globalThis.innerWidth = prevIW
   }
+})
+
+test("staggerDelays handles ltr, rtl, from-origin, to-origin, and spread/step caps", () => {
+  assert.deepEqual(staggerDelays(0), [])
+  assert.deepEqual(staggerDelays(1, { delayOffset: 20 }), [20])
+  assert.deepEqual(staggerDelays(4, { order: "ltr", maxSpread: 75, maxStep: 25, delayOffset: 10 }), [10, 35, 60, 85])
+  assert.deepEqual(staggerDelays(4, { order: "rtl", maxSpread: 75, maxStep: 25, delayOffset: 10 }), [85, 60, 35, 10])
+  // Capped by maxSpread when count is high
+  assert.deepEqual(staggerDelays(5, { order: "ltr", maxSpread: 80, maxStep: 40 }), [0, 20, 40, 60, 80])
+  // Capped by maxStep when count is small
+  assert.deepEqual(staggerDelays(3, { order: "ltr", maxSpread: 200, maxStep: 24 }), [0, 24, 48])
+  // Radiate outward from origin (center index 1 closest, index 2 next, index 0 farthest)
+  const positions = [100, 200, 240]
+  assert.deepEqual(staggerDelays(3, { order: "from-origin", origin: 205, positions, maxSpread: 80, maxStep: 25 }), [50, 0, 25])
+  // Collapse inward toward origin (outer index 0 fades first, center index 1 last)
+  assert.deepEqual(staggerDelays(3, { order: "to-origin", origin: 205, positions, maxSpread: 80, maxStep: 25 }), [0, 50, 25])
+})
+
+test("menuPropertyItems filters nested composite matches and staggerFadeItems returns totalMs", () => {
+  const outer = { hidden: false, parentElement: null, closest: () => null, getClientRects: () => [{}], getBoundingClientRect: () => ({ left: 0, width: 40 }), animate(kf, opts) { return { kf, opts } } }
+  const nested = { hidden: false, parentElement: outer, closest: () => null, getClientRects: () => [{}], getBoundingClientRect: () => ({ left: 5, width: 20 }), animate(kf, opts) { return { kf, opts } } }
+  const sib = { hidden: false, parentElement: null, closest: () => null, getClientRects: () => [{}], getBoundingClientRect: () => ({ left: 60, width: 40 }), animate(kf, opts) { return { kf, opts } } }
+  const root = {
+    querySelectorAll(sel) {
+      assert.equal(sel, PROPERTY_ITEM_SELECTOR)
+      return [outer, nested, sib]
+    },
+  }
+  outer.parentElement = root
+  sib.parentElement = root
+  const items = menuPropertyItems(root)
+  assert.deepEqual(items, [outer, sib])
+  const { anims, totalMs } = staggerFadeItems(items, { out: false, order: "ltr", duration: 150, maxStep: 30, delayOffset: 10 })
+  assert.equal(anims.length, 2)
+  assert.equal(anims[0].opts.delay, 10)
+  assert.equal(anims[1].opts.delay, 40)
+  assert.equal(totalMs, 190)
+})
+
+test("floating pill open, close, and same-anchor swap stagger property items (skipped when calm)", () => {
+  const makeItem = (left, width = 40) => {
+    const anims = []
+    return {
+      hidden: false,
+      parentElement: null,
+      closest: () => null,
+      getClientRects: () => [{}],
+      getBoundingClientRect: () => ({ left, right: left + width, width }),
+      animate(kf, opts) { const a = { kf, opts, onfinish: null, cancel() {}, finish() { this.onfinish?.() } }; anims.push(a); return a },
+      _anims: anims,
+    }
+  }
+  const attachItems = (menu, rects) => {
+    const items = rects.map(([l, w]) => {
+      const it = makeItem(l, w)
+      it.parentElement = menu
+      return it
+    })
+    menu.querySelectorAll = () => items
+    return items
+  }
+
+  withFakeDom(makeBand => {
+    // target center 500, menu width 240 -> pillLeft = 380, pipX = 120 -> origin = 500
+    const { host, band, makeMenu } = makeBand({
+      rect: () => ({ row: { top: 742, bottom: 768 }, view, bar, left: 64, frameWidth: 936, vw: 1000, vh: 800, scrolled: 0, target: { left: 480, right: 520, center: 500 } }),
+    })
+    const m1 = makeMenu("m1", 240)
+    const items1 = attachItems(m1, [[390, 40], [480, 40], [560, 40]]) // centers 410 (d=90), 500 (d=0), 580 (d=80)
+    band.show(m1, { at: "under", name: "ball" }, { pos: 10 })
+
+    // Open: bodyAnim stays at enterAnims[0], items radiate outward from pip (center 500 first, 580 next, 410 last)
+    const bodyEl = pillBodyOf(host.children[0])
+    assert.equal(band.now.enterAnims[0], bodyEl._anims[0])
+    const openDelays = items1.map(it => it._anims[0].opts.delay)
+    assert.ok(openDelays[1] < openDelays[2] && openDelays[2] < openDelays[0], `expected from-origin delays, got ${openDelays}`)
+
+    // Same-anchor swap dir > 0 (pos 60 > 10): outgoing and incoming stagger ltr
+    const m2 = makeMenu("m2", 240)
+    const items2 = attachItems(m2, [[390, 40], [480, 40], [560, 40]])
+    band.show(m2, { at: "under", name: "ball" }, { pos: 60 })
+    const outDelaysFwd = items1.map(it => it._anims.at(-1).opts.delay)
+    const inDelaysFwd = items2.map(it => it._anims.at(-1).opts.delay)
+    assert.ok(outDelaysFwd[0] < outDelaysFwd[1] && outDelaysFwd[1] < outDelaysFwd[2])
+    assert.ok(inDelaysFwd[0] < inDelaysFwd[1] && inDelaysFwd[1] < inDelaysFwd[2])
+
+    // Same-anchor swap dir < 0 (pos 5 < 60): stagger rtl
+    const m3 = makeMenu("m3", 240)
+    const items3 = attachItems(m3, [[390, 40], [480, 40], [560, 40]])
+    band.show(m3, { at: "under", name: "ball" }, { pos: 5 })
+    const outDelaysRev = items2.map(it => it._anims.at(-1).opts.delay)
+    const inDelaysRev = items3.map(it => it._anims.at(-1).opts.delay)
+    assert.ok(outDelaysRev[2] < outDelaysRev[1] && outDelaysRev[1] < outDelaysRev[0])
+    assert.ok(inDelaysRev[2] < inDelaysRev[1] && inDelaysRev[1] < inDelaysRev[0])
+
+    // Same-anchor crossfade (dir === 0, equal pos): out rtl, in ltr
+    const m4 = makeMenu("m4", 240)
+    const items4 = attachItems(m4, [[390, 40], [480, 40], [560, 40]])
+    band.show(m4, { at: "under", name: "ball" }, { pos: 5 })
+    const outDelaysFade = items3.map(it => it._anims.at(-1).opts.delay)
+    const inDelaysFade = items4.map(it => it._anims.at(-1).opts.delay)
+    assert.ok(outDelaysFade[2] < outDelaysFade[1] && outDelaysFade[1] < outDelaysFade[0])
+    assert.ok(inDelaysFade[0] < inDelaysFade[1] && inDelaysFade[1] < inDelaysFade[2])
+
+    // Close: items collapse inward toward pip (410 farthest -> first, 580 next, 500 center -> last)
+    band.hide(m4)
+    const closeDelays = items4.map(it => it._anims.at(-1).opts.delay)
+    assert.ok(closeDelays[0] < closeDelays[2] && closeDelays[2] < closeDelays[1], `expected to-origin delays, got ${closeDelays}`)
+  })
+
+  withFakeDom(makeBand => {
+    const { band, makeMenu } = makeBand({ calm: true })
+    const m = makeMenu("calm", 240)
+    const items = attachItems(m, [[10, 40], [60, 40]])
+    band.show(m, { at: "under", name: "ball" })
+    band.hide(m)
+    assert.ok(items.every(it => it._anims.length === 0))
+  })
 })

@@ -3,7 +3,7 @@ import { clipKind, timelineLineKinds } from "editor/clip_kind"
 import { el } from "editor/el"
 import { EXAMPLES } from "editor/examples"
 import { FrameStore } from "editor/frames"
-import { InspectorBand, isPillAnchor, PILL_GAP, PILL_PIP_H, PILL_HEIGHT } from "editor/inspector_band"
+import { InspectorBand, isPillAnchor, menuPropertyItems, staggerFadeItems, PILL_GAP, PILL_PIP_H, PILL_HEIGHT } from "editor/inspector_band"
 import { OutsideDock } from "editor/menu_dock"
 import { advance, projectFrame } from "editor/playback"
 import { BakeSession } from "editor/bake_session"
@@ -4852,14 +4852,25 @@ export default class extends Controller {
       if (had !== document.activeElement && had?.isConnected && menu.contains(had)) had.focus({ preventScroll: true })
       stage.classList.remove("tl__menu-stage--in")
       if (animate) {
-        void stage.offsetWidth // restart its fade in
-        stage.classList.add("tl__menu-stage--in")
+        const inItems = menuPropertyItems(stage)
+        if (inItems.length) {
+          staggerFadeItems(inItems, { out: false, order: "ltr", duration: 165, maxSpread: 75, maxStep: 24, offsetY: 3, fill: "backwards", easing: "ease-out" })
+        } else {
+          void stage.offsetWidth // restart its fade in
+          stage.classList.add("tl__menu-stage--in")
+        }
       }
       if (keys) (stage.querySelector(".tl__menu-item:not([aria-pressed='true'])") ?? stage.querySelector(".tl__menu-item") ?? stage.querySelector(".segswitch-opt[tabindex='0']") ?? stage.querySelector(".segswitch-opt") ?? menu.confirm)?.focus({ preventScroll: true })
     }
     if (!stage.childElementCount || still()) return show(false)
-    stage.classList.add("tl__menu-stage--out")
-    setTimeout(show, 120)
+    const outItems = menuPropertyItems(stage)
+    if (outItems.length) {
+      const { totalMs } = staggerFadeItems(outItems, { out: true, order: "rtl", duration: 95, maxSpread: 55, maxStep: 20, offsetY: 2, fill: "forwards", easing: "ease-in" })
+      setTimeout(show, Math.max(100, totalMs))
+    } else {
+      stage.classList.add("tl__menu-stage--out")
+      setTimeout(show, 120)
+    }
   }
 
   // A chosen animation's (or new thing's) arguments, all at once: a row of their names (manim's own), each with its
@@ -4868,37 +4879,83 @@ export default class extends Controller {
   //   when nothing's written; fallback(name) → manim's default; note(name) → a word on it, in its tooltip
   // where(name): the stretch of code a value is (or, unwritten, what it would go in), lit up and glided to while it's
   // pointed at, scrubbed or typed in
-  // FLIP-animate persistent pills and fade newly appearing arg chips when an inspector's argument row swaps in place.
+  // FLIP-animate persistent pills and stagger entering/exiting property items when an inspector's controls swap in place.
   flipMenuArgs(menu, mutate) {
     if (!menu?.isConnected || still() || document.documentElement.classList.contains("scrubbing-value")) { mutate(); return }
-    const sel = ".tl__arg, .tl__drawer-btn, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__menu-title, .tl__menu-item"
-    const argKey = el => {
-      if (!el.classList.contains("tl__arg")) return null
-      const name = el.querySelector(".tl__arg-name")?.textContent
+    const parent = menu.parentElement
+    if (parent) for (const g of parent.querySelectorAll(".tl__menu-ghosts")) g.remove()
+    const sel = ".tl__arg, .tl__drawer-btn, .tl__menu-chip, .tl__chain-sep, .tl__chain-add, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__menu-title, .tl__menu-item, .segswitch"
+    const matchItems = root => {
+      const raw = [...root.querySelectorAll(sel)].filter(n => !n.hidden && !n.closest("[hidden]"))
+      const set = new Set(raw)
+      return raw.filter(n => {
+        let p = n.parentElement
+        while (p && p !== root) {
+          if (set.has(p)) return false
+          p = p.parentElement
+        }
+        return true
+      })
+    }
+    const itemKey = node => {
+      if (node.dataset?.flipKey) return node.dataset.flipKey
+      if (!node.classList.contains("tl__arg")) return null
+      const name = node.querySelector(".tl__arg-name")?.textContent
       if (!name) return null
       return name === "run_time" || name === "duration" ? "arg:time" : `arg:${name}`
     }
-    const elLefts = new Map(), argLefts = new Map()
-    for (const node of menu.querySelectorAll(sel)) {
+    const parentRect = (parent ?? menu).getBoundingClientRect()
+    const elLefts = new Map(), keyLefts = new Map(), beforeEntries = []
+    for (const node of matchItems(menu)) {
       const r = node.getBoundingClientRect()
       if (!r.width) continue
+      const key = itemKey(node)
       elLefts.set(node, r.left)
-      const k = argKey(node)
-      if (k) argLefts.set(k, r.left)
+      if (key) keyLefts.set(key, r.left)
+      if (!node.classList.contains("tl__menu-title")) beforeEntries.push({ node, key, rect: r })
     }
     mutate()
     const ease = { duration: 180, easing: "cubic-bezier(.22, .68, .28, 1)" }
-    for (const node of menu.querySelectorAll(sel)) {
+    const survivingNodes = new Set(), survivingKeys = new Set(), entering = []
+    for (const node of matchItems(menu)) {
       const r = node.getBoundingClientRect()
       if (!r.width) continue
-      const k = argKey(node)
-      const before = elLefts.has(node) ? elLefts.get(node) : (k && argLefts.has(k) ? argLefts.get(k) : null)
+      const key = itemKey(node)
+      survivingNodes.add(node)
+      if (key) survivingKeys.add(key)
+      const before = elLefts.has(node) ? elLefts.get(node) : (key && keyLefts.has(key) ? keyLefts.get(key) : null)
       if (before == null) {
-        if (k) node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 130, delay: 75, easing: "ease-out", fill: "backwards" })
+        if (!node.classList.contains("tl__menu-title")) entering.push(node)
       } else {
         const dx = before - r.left
         if (Math.abs(dx) >= 1) node.animate([{ transform: `translateX(${dx}px)` }, { transform: "translateX(0px)" }], ease)
       }
+    }
+    if (entering.length) {
+      staggerFadeItems(entering, { out: false, order: "ltr", duration: 145, maxSpread: 85, maxStep: 28, delayOffset: 50, offsetY: -2, fill: "backwards", easing: "ease-out" })
+    }
+    const exiting = beforeEntries.filter(e => !survivingNodes.has(e.node) && !(e.key && survivingKeys.has(e.key)))
+    if (exiting.length && parent) {
+      const layer = el("div", "tl__menu-ghosts")
+      layer.inert = true
+      layer.setAttribute("aria-hidden", "true")
+      layer.style.cssText = "position:absolute;inset:0;pointer-events:none;overflow:hidden"
+      const ghosts = exiting.map(({ node, rect }) => {
+        const g = node.cloneNode(true)
+        g.style.position = "absolute"
+        g.style.left = `${rect.left - parentRect.left}px`
+        g.style.top = `${rect.top - parentRect.top}px`
+        g.style.width = `${rect.width}px`
+        g.style.height = `${rect.height}px`
+        g.style.margin = "0"
+        layer.append(g)
+        return g
+      })
+      parent.append(layer)
+      const { anims } = staggerFadeItems(ghosts, { out: true, order: "rtl", duration: 115, maxSpread: 65, maxStep: 24, offsetY: 2, fill: "forwards", easing: "ease-in" })
+      const last = anims.at(-1)
+      if (last) last.onfinish = () => layer.remove()
+      else layer.remove()
     }
   }
 
@@ -5451,6 +5508,8 @@ export default class extends Controller {
       back.focus({ preventScroll: true })
     }
     this.band.hide(menu, instant)
+    const p = menu.parentElement
+    if (p) for (const g of p.querySelectorAll(".tl__menu-ghosts")) g.remove()
   }
 
   // Shows a planned edit in the code and, once the pointer rests on it, runs the scene with it
