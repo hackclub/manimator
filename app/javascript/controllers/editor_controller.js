@@ -2626,6 +2626,7 @@ export default class extends Controller {
   // Returns the catsel with its buttons on `._cats`. `order` lets the edit flow put an element's own category first.
   buildCatsel(order = INSERTABLE) {
     const catsel = el("div", "tl__catsel")
+    catsel._openedAt = performance.now()
     const cats = order.filter(Boolean).map(([category]) => {
       // A div (role=button), not a <button>, because when its drawer opens its type rows (role=menuitem buttons) become
       // descendants of it — and a <button> may not contain interactive descendants. activateCatKey handles Enter/Space.
@@ -2638,7 +2639,15 @@ export default class extends Controller {
       const pill = el("span", "tl__pill")
       pill.append(el("span", "tl__category-label", category))
       cat.append(pill)
-      cat.addEventListener("click", e => { e.stopPropagation(); this.openTypeSelector(category, cat) })
+      cat.addEventListener("click", e => {
+        e.stopPropagation()
+        if (e.detail !== 0) {
+          const coarse = matchMedia("(pointer: coarse)").matches
+          const guardMs = coarse ? 240 : this.stacked ? 180 : 0
+          if (guardMs && performance.now() - catsel._openedAt < guardMs) return
+        }
+        this.openTypeSelector(category, cat)
+      })
       catsel.append(cat)
       return cat
     })
