@@ -6351,7 +6351,7 @@ export default class extends Controller {
       return
     }
     this.flipMenuArgs(menu, () => menu.classList.add("tl__menu--warn"))
-    if (words && !still()) words.animate([{ opacity: 0, transform: "translateX(-4px)" }, { opacity: 1, transform: "translateX(0px)" }], { duration: 180, easing: "ease-out" })
+    if (words && !still()) words.animate([{ opacity: 0, transform: "translateX(-4px)" }, { opacity: 1, transform: "translateX(0px)" }], { duration: 160, delay: 65, easing: "ease-out", fill: "backwards" })
     this.showInBand(words)
   }
 
@@ -6573,8 +6573,13 @@ export default class extends Controller {
   // FLIP-animate persistent pills and fade newly appearing arg chips when an inspector's argument row swaps in place.
   flipMenuArgs(menu, mutate) {
     if (!menu?.isConnected || still() || document.documentElement.classList.contains("scrubbing-value")) { mutate(); return }
-    const sel = ".tl__arg, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__menu-title, .tl__menu-item"
-    const argKey = el => el.classList.contains("tl__arg") ? (el.querySelector(".tl__arg-name")?.textContent ?? null) : null
+    const sel = ".tl__arg, .tl__drawer-btn, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__menu-title, .tl__menu-item"
+    const argKey = el => {
+      if (!el.classList.contains("tl__arg")) return null
+      const name = el.querySelector(".tl__arg-name")?.textContent
+      if (!name) return null
+      return name === "run_time" || name === "duration" ? "arg:time" : `arg:${name}`
+    }
     const elLefts = new Map(), argLefts = new Map()
     for (const node of menu.querySelectorAll(sel)) {
       const r = node.getBoundingClientRect()
@@ -6591,7 +6596,7 @@ export default class extends Controller {
       const k = argKey(node)
       const before = elLefts.has(node) ? elLefts.get(node) : (k && argLefts.has(k) ? argLefts.get(k) : null)
       if (before == null) {
-        if (k) node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" })
+        if (k) node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 130, delay: 75, easing: "ease-out", fill: "backwards" })
       } else {
         const dx = before - r.left
         if (Math.abs(dx) >= 1) node.animate([{ transform: `translateX(${dx}px)` }, { transform: "translateX(0px)" }], ease)
