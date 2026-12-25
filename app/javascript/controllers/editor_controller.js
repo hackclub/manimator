@@ -3730,8 +3730,8 @@ export default class extends Controller {
     const fadeEnd = CAT_FADE_MS + Math.max(0, p.cats.length - 1) * CAT_STAGGER
     p.cats.forEach((c, i) => c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CAT_FADE_MS, delay: i * CAT_STAGGER, easing: "ease", fill: "forwards" }))
     if (p.mode === "new") {
-      smoothHeight(p.nameRow, null)
-      smoothHeight(p.laneRow, null)
+      smoothHeight(p.nameRow, null, { hold: true })
+      smoothHeight(p.laneRow, null, { hold: true })
     }
     timer = setTimeout(finish, Math.max(fadeEnd, animated ? REVEAL_CLOSE_MS : 0)) // (not before the drawer's shut)
   }
