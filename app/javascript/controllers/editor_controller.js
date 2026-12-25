@@ -2060,16 +2060,16 @@ export default class extends Controller {
       ?? (laneRows.length ? [Math.min(...laneRows), Math.max(...laneRows)] : null)
     const r = ran() ?? sec
     const anchor = rows ? { at: "under", name: this.laneData[rows[1]]?.name } : { at: "top" }
-    const targetScroll = r ? this.centerSpanInView(r.start, r.end) : this.tlBodyTarget.scrollLeft
     this.dockMenu(menu, () => this.closeMakeMenu(), anchor, {
       enter,
       pos: r ? (r.start + r.end) / 2 : null,
       onMount: () => {
+        const targetScroll = r ? this.centerSpanInView(r.start, r.end) : this.tlBodyTarget.scrollLeft
         const t = this.groupEls?.find(g => g.line === line && g.index === index)?.el ?? this.playEls?.find(p => p.line === line)?.el
         if (t) this.centerBandUnder(t, menu, this.tlBodyTarget.scrollLeft - targetScroll)
+        if (r && this.makeMenu === menu) this.glideTo(r.start)
       },
     })
-    if (r) this.glideTo(r.start)
     this.dirty = true
     this.dock.show("make", ev => this.pressedAway(ev, ".tl__strip, .tl__group-tab", () => this.closeMakeMenu()))
     this.cascadeGroup(line, index)
@@ -4486,10 +4486,10 @@ export default class extends Controller {
     const spotSpan = spot.mode === "join" && spot.join
       ? [spot.join.start, spot.join.end]
       : spot.after ? [spot.after.at, spot.after.at + Math.max(1, Math.round((spot.after.duration ?? 1) * this.store.fps))] : null
-    const targetScroll = spotSpan ? this.centerSpanInView(spotSpan[0], spotSpan[1]) : this.tlBodyTarget.scrollLeft
     this.dockMenu(menu, () => this.clearPick(), { at: "under", name: n }, {
       pos: spotSpan ? (spotSpan[0] + spotSpan[1]) / 2 : null,
       onMount: () => {
+        const targetScroll = spotSpan ? this.centerSpanInView(spotSpan[0], spotSpan[1]) : this.tlBodyTarget.scrollLeft
         const t = this.lanesTarget.querySelector(".tl__ghost--picked") ?? this.waitsTarget.querySelector(".tl__band--picked")
         if (t) this.centerBandUnder(t, menu, this.tlBodyTarget.scrollLeft - targetScroll)
         if (on) this.openAnimAdder(menu, spot, n)
@@ -5025,16 +5025,16 @@ export default class extends Controller {
     menu.renamed = to => { clip.lane = menu.subject = to; if (this.editing) this.editing.lane = to; menu.say(said()) }
     this.showPickedLine(line, { still: true })
     const sec = this.store?.sections[clip.section]
-    const targetScroll = sec ? this.centerSpanInView(sec.start, sec.end) : this.centerSpanInView(clip.start, clip.end)
     this.dockMenu(menu, () => this.closeEditMenu(), { at: "under", name: clip.lane }, {
       enter,
       pos: (clip.start + clip.end) / 2,
       onMount: () => {
+        const targetScroll = sec ? this.centerSpanInView(sec.start, sec.end) : this.centerSpanInView(clip.start, clip.end)
         const c = this.clipEls?.find(x => x.lane === clip.lane && x.line === line && x.section === clip.section && x.start === clip.start) ?? clip
         if (c?.el?.isConnected) this.centerBandUnder(c.el, menu, this.tlBodyTarget.scrollLeft - targetScroll)
+        if (this.editMenu === menu) this.loopEdited()
       },
     })
-    this.loopEdited()
     this.dock.show("edit", ev => this.pressedAway(ev, ".tl__lanes, .tl__strip", () => this.closeEditMenu()))
     return menu
   }
@@ -5470,11 +5470,11 @@ export default class extends Controller {
     this.cursorUnlit = true
     this.focusOn(addLine ?? line)
     const addClip = addLine != null ? this.clipEls?.find(c => c.add && c.lane === name && c.line === addLine) : null
-    const targetScroll = addClip ? this.centerSpanInView(addClip.start, addClip.end) : this.tlBodyTarget.scrollLeft
     this.dockMenu(menu, () => this.closeMakeMenu(), { at: addLine != null ? "under" : "over", name }, {
       enter,
       pos: addClip ? (addClip.start + addClip.end) / 2 : null,
       onMount: addClip ? () => {
+        const targetScroll = this.centerSpanInView(addClip.start, addClip.end)
         const c = this.clipEls?.find(x => x.add && x.lane === name && x.line === addLine) ?? addClip
         if (c?.el?.isConnected) this.centerBandUnder(c.el, menu, this.tlBodyTarget.scrollLeft - targetScroll)
       } : null,
@@ -5695,16 +5695,16 @@ export default class extends Controller {
     menu.focusLine = line
     this.showPickedLine(line)
     const s = this.store.sections[section()]
-    const targetScroll = s ? this.centerSpanInView(s.start, s.end) : this.tlBodyTarget.scrollLeft
     this.dockMenu(menu, () => this.closeMakeMenu(), { at: "top" }, {
       enter,
       pos: s ? (s.start + s.end) / 2 : null,
       onMount: () => {
+        const targetScroll = s ? this.centerSpanInView(s.start, s.end) : this.tlBodyTarget.scrollLeft
         const p = this.playEls?.find(x => x.line === line)
         if (p?.el) this.centerBandUnder(p.el, menu, this.tlBodyTarget.scrollLeft - targetScroll)
+        if (this.makeMenu === menu) this.glideTo(s?.start ?? this.frame)
       },
     })
-    this.glideTo(s?.start ?? this.frame)
     this.dirty = true
     // Keep lanes and names open through pointerdown so clicking an empty cell in this play picks it on pointerup
     this.dock.show("make", ev => this.pressedAway(ev, ".tl__names, .tl__lanes, .tl__strip", () => this.closeMakeMenu()))
