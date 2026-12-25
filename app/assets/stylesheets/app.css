@@ -485,8 +485,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__scroll--y .tl__thumb { left: 2px; right: 2px; top: 0; height: 0; }
 .tl__scroll--x .tl__thumb { top: 2px; bottom: 2px; left: 0; width: 0; }
 .tl__scroll:hover .tl__thumb { background: #4a4e55; }
-.tl__scroll--dragging .tl__thumb { background: #5c6068; cursor: grabbing; }
-.tl__scroll--full .tl__thumb { background: #222428; cursor: default; } /* nothing to scroll: still there, quiet */
+.tl__scroll.tl__scroll--dragging .tl__thumb { background: #5c6068; cursor: grabbing; }
+.tl__scroll.tl__scroll--full .tl__thumb { background: #222428; cursor: default; } /* nothing to scroll: still there, quiet */
 /* The rows' labels: a layer pinned at the left of the view, over the lanes, clips, groups and playhead, and under the
    inspector. Empty space between pills lets clicks through to clips underneath. */
 .tl__names {
@@ -988,15 +988,16 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 }
 .tl__lane.tl__lane--fold {
   z-index: 1; border-radius: calc(6px * (1 - var(--s))); /* (over the waits' hatching, under the labels' side of the band) */
-  background: color-mix(in srgb, var(--bg-footer) calc(var(--s) * 100%), rgba(255, 255, 255, .015));
+  background: color-mix(in srgb, var(--bg-footer) calc(var(--s) * 100%), rgba(255, 255, 255, .048));
 }
 .tl__lane--fold > * { opacity: var(--ot); transition: none; }
 .tl__names > .tl__name.tl__name--fold {
   position: relative; color: color-mix(in srgb, var(--label) calc(var(--ot) * 100%), transparent) !important;
   border-radius: calc(999px * (1 - var(--s)));
+  margin-left: calc(-20px * var(--s) - 6px * (1 - var(--s))); margin-right: calc(-6px * var(--s)); padding-left: calc(20px * var(--s) + 6px * (1 - var(--s)));
 }
 .tl__names > .tl__name.tl__name--fold[data-folded] {
-  align-self: stretch; max-width: none; margin-left: calc(-20px * var(--s) - 6px * (1 - var(--s))); margin-right: calc(-6px * var(--s)); padding-left: calc(20px * var(--s) + 6px * (1 - var(--s)));
+  align-self: stretch; max-width: none;
 }
 .tl__names > .tl__name.tl__name--fold::before { opacity: var(--ot); transition: none; }
 .tl__name--fold[data-folded]::after {

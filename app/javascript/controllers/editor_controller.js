@@ -6891,7 +6891,7 @@ export default class extends Controller {
   // (besides), whose presses go on from it. Nor on a + between the labels: its click closes this and opens its own, and the
   // rows moving under the press would take the + from under the pointer. The category selector up, its own way out has it (armPickingOutside).
   pressedAway(ev, besides, close) {
-    if (this.picking || (this.menuDrawer && !this.menuDrawer.closing) || ev.target.closest?.(`.tl__inspector, .tl__catsel, .tl__drawer-portal, .tl__gap, .tl__fold, ${besides}`)) return
+    if (this.picking || (this.menuDrawer && !this.menuDrawer.closing) || ev.target.closest?.(`.tl__inspector, .tl__catsel, .tl__drawer-portal, .tl__gap, .tl__fold, .tl__zoom, ${besides}`)) return
     const cur = this.band.now?.menu ?? this.band.queued?.menu
     this.unlessScrolling(ev, () => { if ((this.band.now?.menu ?? this.band.queued?.menu) === cur) close() })
   }
@@ -8700,15 +8700,33 @@ export default class extends Controller {
     const r = bar.getBoundingClientRect()
     const along = ev => (y ? ev.clientY - r.top : ev.clientX - r.left) - 3
     const thumb = bar.firstElementChild
+    if (this.barEaseRaf) { cancelAnimationFrame(this.barEaseRaf); this.barEaseRaf = 0 }
     if (e.target !== thumb) {
       const at = y ? b.scrollTop : b.scrollLeft
-      const want = (along(e) - size / 2) * per
-      this.scrollTimelineBy(y ? 0 : want - at, y ? want - at : 0)
+      const want = Math.max(0, Math.min(room, (along(e) - size / 2) * per))
+      if (still() || Math.abs(want - at) < 2) {
+        this.scrollTimelineBy(y ? 0 : want - at, y ? want - at : 0)
+      } else {
+        const t0 = performance.now(), dur = 180
+        let prev = at
+        const step = now => {
+          const p = Math.min(1, (now - t0) / dur)
+          const eased = 1 - (1 - p) ** 3
+          const cur = at + (want - at) * eased
+          const delta = cur - prev
+          prev = cur
+          if (delta) this.scrollTimelineBy(y ? 0 : delta, y ? delta : 0)
+          if (p < 1) this.barEaseRaf = requestAnimationFrame(step)
+          else this.barEaseRaf = 0
+        }
+        this.barEaseRaf = requestAnimationFrame(step)
+      }
     }
     let last = along(e)
     bar.classList.add("tl__scroll--dragging")
     try { bar.setPointerCapture(e.pointerId) } catch {}
     const move = ev => {
+      if (this.barEaseRaf) { cancelAnimationFrame(this.barEaseRaf); this.barEaseRaf = 0 }
       const now = along(ev), d = (now - last) * per
       last = now
       this.userScrolledRows()
@@ -8958,11 +8976,9 @@ export default class extends Controller {
     body.scrollLeft = Math.max(0, at * this.pps - anchor)
     this.sizeTrack()
     this.ownScrolled()
-    if (this.folding || this.foldEasing) {
-      this.foldLanes()
-      this.placeBand()
-      this.placeGroups()
-    }
+    if (this.folding || this.foldEasing) this.foldLanes()
+    this.placeBand()
+    this.placeGroups()
     this.draw()
   }
 
