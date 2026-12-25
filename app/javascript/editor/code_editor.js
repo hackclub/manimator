@@ -35,18 +35,16 @@ const theme = EditorView.theme({
     borderRadius: "50%", backgroundColor: "color-mix(in srgb, var(--blue) 55%, transparent)", transition: "background-color .15s",
   },
   ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line::after": { backgroundColor: "var(--blue)" },
-  // Coloured as what it's for in the timeline is (its clip's colour; a wait's grey; where a row's thing is made, white).
+  // Coloured as what it's for in the timeline is (appear: green, animate: blue, depart: red; wait: grey; where a row's thing is made: white).
   // Pointed at: bigger, full colour, a ring, a pointer (it picks that thing in the timeline: hooks.onPipClick).
-  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--blue::after": { backgroundColor: "color-mix(in srgb, var(--blue) 60%, transparent)" },
-  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--teal::after": { backgroundColor: "color-mix(in srgb, var(--teal) 60%, transparent)" },
-  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--purple::after": { backgroundColor: "color-mix(in srgb, var(--purple) 60%, transparent)" },
-  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--yellow::after": { backgroundColor: "color-mix(in srgb, var(--yellow) 60%, transparent)" },
+  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--appear::after": { backgroundColor: "color-mix(in srgb, var(--green) 60%, transparent)" },
+  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--animate::after": { backgroundColor: "color-mix(in srgb, var(--blue) 60%, transparent)" },
+  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--depart::after": { backgroundColor: "color-mix(in srgb, var(--red) 60%, transparent)" },
   ".cm-lineNumbers .cm-gutterElement.cm-tl-line--muted::after": { backgroundColor: "color-mix(in srgb, var(--ink-muted) 60%, transparent)" },
   ".cm-lineNumbers .cm-gutterElement.cm-tl-line--ink::after": { backgroundColor: "color-mix(in srgb, var(--ink) 55%, transparent)" },
-  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--blue::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--blue.cm-tl-line--hot::after": { backgroundColor: "var(--blue)" },
-  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--teal::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--teal.cm-tl-line--hot::after": { backgroundColor: "var(--teal)" },
-  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--purple::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--purple.cm-tl-line--hot::after": { backgroundColor: "var(--purple)" },
-  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--yellow::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--yellow.cm-tl-line--hot::after": { backgroundColor: "var(--yellow)" },
+  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--appear::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--appear.cm-tl-line--hot::after": { backgroundColor: "var(--green)" },
+  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--animate::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--animate.cm-tl-line--hot::after": { backgroundColor: "var(--blue)" },
+  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--depart::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--depart.cm-tl-line--hot::after": { backgroundColor: "var(--red)" },
   ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--muted::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--muted.cm-tl-line--hot::after": { backgroundColor: "var(--ink-muted)" },
   ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--ink::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--ink.cm-tl-line--hot::after": { backgroundColor: "var(--ink)" },
   ".cm-lineNumbers .cm-gutterElement.cm-tl-line::after ": { transition: "background-color .15s, transform .15s, box-shadow .15s" },
@@ -1562,7 +1560,7 @@ export function createEditor(parent, doc, hooks) {
   return {
     view,
     // Line numbers (1-based) with something in the timeline: a pip by each
-    // (each a number, or [line, kind]: the colour its pip is, blue teal purple yellow muted or ink)
+    // (each a number, or [line, kind]: the colour its pip is, appear animate depart muted or ink)
     setTimelineLines(lines) {
       const doc = view.state.doc
       const kinds = new Map()

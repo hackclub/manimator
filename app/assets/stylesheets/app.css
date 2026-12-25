@@ -1050,9 +1050,9 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 
 .clip:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 .clip {
-  --c: var(--yellow); position: absolute; top: 0; bottom: 0; z-index: 1; /* under the labels (.tl__names, z4) */ min-width: 6px; display: flex; align-items: center; gap: 8px; padding: 0 8px;
+  --c: var(--blue); position: absolute; top: 0; bottom: 0; z-index: 1; /* under the labels (.tl__names, z4) */ min-width: 6px; display: flex; align-items: center; gap: 8px; padding: 0 8px;
   border-radius: 6px; background: color-mix(in srgb, var(--c) 16%, var(--bg-raised)); border: 1px solid color-mix(in srgb, var(--c) 55%, var(--bg-raised));
-  color: var(--c); font-size: 12px; white-space: nowrap; overflow: hidden;
+  color: color-mix(in srgb, var(--c) 72%, var(--ink)); font-size: 12px; white-space: nowrap; overflow: hidden;
 }
 /* (lit, the part still to play stays as a clip at rest: what the fill has passed stands out against it) */
 .clip:hover { border-color: var(--c); }
@@ -1065,13 +1065,12 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
    ring and glow) */
 .clip--cursor, .clip--peek, .clip--in-play, .clip--pending { z-index: 2; }
 .clip--cursor { border-color: var(--c); --ring: 0 0 0 1px var(--c), 0 0 12px color-mix(in srgb, var(--c) 35%, transparent); box-shadow: var(--ring); }
-.clip--blue { --c: var(--blue); }
-.clip--teal { --c: var(--teal); }
-.clip--purple { --c: var(--purple); }
-.clip--yellow { --c: var(--yellow); }
+.clip--appear { --c: var(--green); }
+.clip--animate { --c: var(--blue); }
+.clip--depart { --c: var(--red); }
 .clip--muted { --c: var(--ink-muted); }
 .clip__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* cut short to fit (sizeClip) */
-.clip__props { opacity: .6; } /* what's set on it (and a text's words, where it comes in): clipProps */
+.clip__props { opacity: .68; } /* what's set on it (and a text's words, where it comes in): clipProps */
 .clip--tiny { min-width: 3px; padding: 0; }
 /* A clip's own length, dragged by its right edge (retimeClip): a grip there. Out, unless its play's run_time sets its
    length whatever its own says (markTimed): then it comes out when the clip's pointed at, or held. */
@@ -1110,6 +1109,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   opacity: 0; transition: opacity .2s, border-color .2s, box-shadow .2s;
   background: color-mix(in srgb, var(--c) 40%, var(--bg-raised));
 }
+.clip::before { background: color-mix(in srgb, var(--c) 34%, var(--bg-raised)); }
 .tl__playblock { --c: var(--ink); }
 .clip > .clip__label, .clip > .clip__props, .tl__playblock > .tl__playblock-dur { position: relative; z-index: 1; }
 .clip--on::before, .tl__playblock--on::before {
@@ -1135,14 +1135,14 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* The add menu's preview, its own clip (editor_controller isPendingClip): provisional still, as the ghost it was
    (.tl__ghost, .tl__ghost--named), with what it adds on it. Not lit by the cursor or the playhead: it isn't written yet */
 .tl__lanes .clip.clip--pending {
-  border: 1px solid color-mix(in srgb, var(--blue) 60%, transparent); background: color-mix(in srgb, var(--blue) 12%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--blue) 30%, transparent); color: color-mix(in srgb, var(--blue) 70%, var(--ink-muted));
+  border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); background: color-mix(in srgb, var(--c) 12%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 30%, transparent); color: color-mix(in srgb, var(--c) 70%, var(--ink-muted));
   animation: none; filter: none;
 }
 .tl__lanes .clip.clip--pending-new { border-style: dashed; }
 /* (no name on it: not an animation in the code yet, only where one would go) */
 .tl__lanes .clip.clip--pending > .clip__label { visibility: hidden; }
-.tl__lanes .clip.clip--pending:hover { border-color: color-mix(in srgb, var(--blue) 85%, transparent); }
+.tl__lanes .clip.clip--pending:hover { border-color: color-mix(in srgb, var(--c) 85%, transparent); }
 .tl__lanes .clip.clip--pending::before, .tl__lanes .clip.clip--pending::after { display: none; }
 @keyframes pass-done-fill {
   0% { opacity: 1; filter: brightness(1.3) saturate(1.1); }

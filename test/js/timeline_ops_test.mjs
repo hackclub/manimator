@@ -3,12 +3,15 @@ import assert from "node:assert/strict"
 import { clipKind, isWaitSection, animCatalog, animMatch, spotAllowed, spliceOptimisticPlay } from "editor/timeline_ops"
 
 test("clipKind and isWaitSection classify timeline items", () => {
-  assert.equal(clipKind("Create"), "blue")
-  assert.equal(clipKind("add"), "blue")
-  assert.equal(clipKind("Rotate", true), "blue")
-  assert.equal(clipKind("FadeOut"), "teal")
-  assert.equal(clipKind("Indicate"), "purple")
-  assert.equal(clipKind("Rotate"), "yellow")
+  assert.equal(clipKind("Create"), "appear")
+  assert.equal(clipKind("Write"), "appear")
+  assert.equal(clipKind("FadeIn"), "appear")
+  assert.equal(clipKind("add"), "appear")
+  assert.equal(clipKind("FadeOut"), "depart")
+  assert.equal(clipKind("ShrinkToCenter"), "depart")
+  assert.equal(clipKind("Indicate"), "animate")
+  assert.equal(clipKind("Rotate"), "animate")
+  assert.equal(clipKind(".animate.set_value"), "animate")
 
   assert.equal(isWaitSection({ kind: "wait", clips: [] }), true)
   assert.equal(isWaitSection({ kind: "play", clips: [] }), false)

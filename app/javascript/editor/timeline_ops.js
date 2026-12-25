@@ -4,13 +4,7 @@
 
 import { CALL_ARGS, METHOD_ARG, summary, turnWords } from "editor/args_parse"
 
-// Clip colors follow what an animation does: creation/bring-in (blue), take-out (teal), highlight (purple), or change (yellow).
-export function clipKind(label, creates = false) {
-  if (creates || label === "add" || /^(Create|Write|FadeIn|Grow|SpinIn|DrawBorderThenFill|ShowCreation|SpiralIn|AddText)/.test(label)) return "blue"
-  if (/^(FadeOut|Uncreate|Unwrite|ShrinkToCenter)/.test(label)) return "teal"
-  if (/^(Indicate|Circumscribe|Wiggle|Flash|ShowPassingFlash|FocusOn|ApplyWave)/.test(label)) return "purple"
-  return "yellow"
-}
+export { CLIP_KINDS, APPEAR_LABELS, DEPART_LABELS, clipKind, timelineLineKinds } from "editor/clip_kind"
 
 export function isWaitSection(s) {
   return !!s && (s.kind ? s.kind === "wait" : !s.clips?.length)

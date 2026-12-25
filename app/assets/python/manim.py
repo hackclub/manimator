@@ -2540,6 +2540,13 @@ class Animation:
     def label(self):
         return type(self).__name__
 
+    def clip_kind(self):
+        if self.introducer and not self.remover:
+            return "appear"
+        if self.remover and not self.introducer:
+            return "depart"
+        return "animate"
+
 
 class Wait(Animation):
     def __init__(self, run_time=1, **kwargs):
@@ -2951,6 +2958,8 @@ class ApplyPointwiseFunction(Transform):
 
 
 class ShrinkToCenter(Transform):
+    remover = True
+
     def create_target(self):
         return self.mobject.copy().scale(0)
 
@@ -3053,6 +3062,9 @@ class Broadcast(Animation):
         self.remover = remover
         if isinstance(focal_point, Mobject):
             self.lane_target = focal_point
+
+    def clip_kind(self):
+        return "animate"
 
     def interpolate_submobject(self, m, s, alpha):
         if len(s.points) == 0:
@@ -3410,7 +3422,7 @@ class Scene:
                     if (info["lane"], id(a)) in seen:
                         continue
                     seen.add((info["lane"], id(a)))
-                    clips.append({**info, "label": a.label(), "start": first, "end": last, "group": g})
+                    clips.append({**info, "label": a.label(), "kind": a.clip_kind(), "start": first, "end": last, "group": g})
         # Each group in the play, in frames, with the rows of what's in it (the timeline draws a bracket round them)
         for i, g in enumerate(groups):
             g["start"] = start + int(round(g.pop("t0") * self.fps))
