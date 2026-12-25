@@ -4349,6 +4349,9 @@ export default class extends Controller {
       tip.setAttribute("role", "status")
       document.body.append(tip)
     }
+    clearTimeout(this.blockTipHideTimer)
+    this.blockTipHideTimer = null
+    const wasHidden = tip.hidden
     tip.textContent = block.why
     tip.style.left = tip.style.top = "0px" // (measured where it has all its room: not squeezed by where it was last)
     tip.hidden = false
@@ -4357,11 +4360,21 @@ export default class extends Controller {
     const w = tip.offsetWidth, h = tip.offsetHeight
     tip.style.left = `${Math.max(8, x + 14 + w > innerWidth - 8 ? x - 14 - w : x + 14)}px`
     tip.style.top = `${Math.max(8, y + 18 + h > innerHeight - 8 ? y - 12 - h : y + 18)}px`
+    if (wasHidden && !still()) void tip.offsetWidth
+    tip.classList.add("is-open")
   }
 
   hideBlockedWhy() {
     this.blockTipKey = null
-    if (this.blockTip) this.blockTip.hidden = true
+    clearTimeout(this.blockTipHideTimer)
+    this.blockTipHideTimer = null
+    const tip = this.blockTip
+    if (!tip || tip.hidden) return
+    tip.classList.remove("is-open")
+    if (still()) { tip.hidden = true; return }
+    this.blockTipHideTimer = setTimeout(() => {
+      if (this.blockTip && !this.blockTip.classList.contains("is-open")) this.blockTip.hidden = true
+    }, 150)
   }
 
   // The choices for the picked spot (a play joined, or a new one at a border's +), one after another: what to do,

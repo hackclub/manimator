@@ -768,9 +768,10 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 @keyframes tl-no-in { from { opacity: 0; } }
 .tl__why {
   position: fixed; z-index: 60; max-width: 300px; padding: 7px 10px; border-radius: 8px; background: var(--ink); color: var(--bg);
-  font: 12px/1.45 var(--mono); pointer-events: none; box-shadow: 0 4px 14px rgb(0 0 0 / .35); animation: tl-no-in .15s ease-out;
+  font: 12px/1.45 var(--mono); pointer-events: none; box-shadow: 0 4px 14px rgb(0 0 0 / .35); opacity: 0; transition: opacity .14s ease-out;
 }
-@media (prefers-reduced-motion: reduce) { .tl__no { transition: none; } .tl__why { animation: none; } }
+.tl__why.is-open { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .tl__no { transition: none; } .tl__why { transition: none; } }
 .tl__ghost--echo { opacity: .55; } /* another turn of the same play, in a loop */
 .tl__ghost--hover { opacity: .45; }
 .tl__ghost--picked { box-shadow: 0 0 0 1px color-mix(in srgb, var(--blue) 30%, transparent); }
