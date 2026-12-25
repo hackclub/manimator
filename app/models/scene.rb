@@ -27,7 +27,7 @@ class Scene < ApplicationRecord
   FRAME_PREFIX = "data:image/jpeg;base64,"
   MAX_FRAME = 400.kilobytes
 
-  # Everyone has a copy of this one among their scenes, a regular scene of their own (User#add_feature_demo).
+  # Everyone has a copy of this one among their scenes, a regular scene of their own (User#ensure_feature_demo!).
   FEATURE_DEMO = Rails.root.join("db/scenes/feature_demo.py").read.freeze
 
   # The examples a scene can be a copy of (its example), each by its key: a copy can be reset to it (#reset!).

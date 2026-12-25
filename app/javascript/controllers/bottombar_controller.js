@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
 // Narrow (vertical) screens have no room for the top bar, so its bits move down into the preview's bottom control
-// bar: the scene name at the left, play + time in the middle, the sound button and the goal dial at the right.
+// bar: the sound button at the left, play + time in the middle, the goal dial at the right. The scene's name isn't shown.
 // There's no top bar and no "Manimator" label in this view. Tapping the goal dial slides the Ship button in from the
 // right edge, packing the bar to fit it; touching anything else slides it back out.
 //
@@ -23,9 +23,8 @@ export default class extends Controller {
     }
     const editorBar = (narrow, home) => narrow && !home // the preview's bottom bar
     this.movables = [
-      spot(".app__crumb--scene", (n, h) => (editorBar(n, h) ? "left" : null)),
       // Sound: the preview bar when editing, the home content on home, the top bar when wide.
-      spot(".app__sound-box", (n, h) => (!n ? null : h ? "homeSound" : "right")),
+      spot(".app__sound-box", (n, h) => (!n ? null : h ? "homeSound" : "left")),
       spot(".goal", (n, h) => (editorBar(n, h) ? "right" : null)),
       spot(".app__ship", (n, h) => (editorBar(n, h) ? "right" : null)), // rightmost: slides in from the right edge
     ].filter(Boolean)

@@ -225,12 +225,20 @@
 
         <section class="app__stage" data-editor-target="wrap">
           <canvas data-editor-target="stage" data-action="pointerdown->editor#stageDown mousemove->editor#hover mouseleave->editor#unhover click->editor#jump"></canvas>
+          <button type="button" class="app__hist app__hist--undo" aria-label="Undo" title="Undo (⌘/Ctrl+Z)" disabled data-editor-target="undoBtn" data-action="editor#undoAction">
+            <span class="app__hist-label">Undo</span>
+            <svg class="app__hist-glyph" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5 4 10l5 5"/><path d="M4 10h10a5.5 5.5 0 0 1 0 11h-3"/></svg>
+          </button>
+          <button type="button" class="app__hist app__hist--redo" aria-label="Redo" title="Redo (⌘/Ctrl+Shift+Z)" disabled data-editor-target="redoBtn" data-action="editor#redoAction">
+            <span class="app__hist-label">Redo</span>
+            <svg class="app__hist-glyph" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l5 5-5 5"/><path d="M20 10H10a5.5 5.5 0 0 0 0 11h3"/></svg>
+          </button>
           <div class="app__tooltip" hidden data-editor-target="tooltip"></div>
           <%# Play, time and export: a low row under the video on a wide screen; stacked, editor_controller moves them to
               the bottom row %>
           <div class="app__controls" data-editor-target="controls" data-bottombar-target="controls">
-            <%# Narrow screens: the top bar's bits move in here (bottombar_controller) — scene name at the left,
-                play/time in the middle, sound + progress dial (and Ship) at the right. Empty (display:none) on wide. %>
+            <%# Narrow screens: the top bar's bits move in here (bottombar_controller) — sound at the left,
+                play/time in the middle, the progress dial (and Ship) at the right. Empty (display:none) on wide. %>
             <div class="app__cbar app__cbar--left" data-bottombar-target="left"></div>
             <div class="tl__transport" data-editor-target="transport">
             <button class="tl__play" aria-label="Play" aria-keyshortcuts="Space Control+Enter Meta+Enter" title="Play (space; ⌘/Ctrl+Enter in the code)" data-editor-target="play" data-action="editor#toggle">▶</button>
@@ -247,41 +255,40 @@
         </section>
 
         <section class="app__timeline">
-          <%# The inspector: one bar, always there, its size fixed, where what's picked in the timeline shows its choices and
-              values (each menu docks into it: editor_controller dockMenu). Nothing picked: a hint. %>
-          <div class="tl__inspector tl__inspector--empty" data-editor-target="inspector"></div>
           <%# Two rows: the ruler (always in sight), then the lanes, which scroll; the ruler follows them sideways %>
           <div class="tl__frame" data-editor-target="tlFrame">
-          <%# The zoom, level with the ruler above the lane names %>
-          <div class="tl__corner" data-editor-target="corner">
-            <input type="range" class="tl__zoom" min="0" max="100" step="any" aria-label="Timeline zoom" title="Timeline zoom" data-editor-target="zoom" data-action="input->editor#zoom">
-            <%# Folding rows with nothing in view (on unless turned off). Its chevrons meet while it's on (rows folded) and
-                part while it's off; pointed at, it shows what a click would make it (app.css .tl__fold--preview) %>
-            <button type="button" class="tl__fold" aria-label="Fold rows with nothing in view" aria-pressed="true" data-editor-target="fold" data-action="editor#toggleFold pointerenter->editor#foldEnter pointerleave->editor#foldLeave">
-              <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+          <div class="tl__rulerbox" data-editor-target="rulerBox" data-action="wheel->editor#rulerWheel:!passive focusin->editor#rulerFocused focusout->editor#rulerBlurred scroll->editor#rulerScrolled">
+          <%# The zoom, level with the ruler, above the lane names: before 0s, so it goes off with the ruler %>
+          <div class="tl__corner">
+            <input type="range" class="tl__zoom" min="0" max="100" step="any" aria-label="Timeline zoom" title="Timeline zoom" data-editor-target="zoom" data-action="pointerdown->editor#holdForZoom input->editor#zoom">
+            <%# Folding rows with nothing in view (on unless turned off). A borderless colored pill naming its current state
+                ("Collapsed" when rows with nothing in view are folded, "Expanded" when all are open), with matching chevrons %>
+            <button type="button" class="tl__fold" aria-label="Rows collapsed: expand all rows" aria-pressed="true" data-editor-target="fold" data-action="editor#toggleFold">
+              <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
                 <path class="tl__fold-top" d="M3 1.5 6 4.5 9 1.5"/><path class="tl__fold-bottom" d="M3 10.5 6 7.5 9 10.5"/>
               </svg>
+              <span class="tl__fold-label">Collapsed</span>
             </button>
           </div>
-          <div class="tl__rulerbox" data-editor-target="rulerBox" data-action="pointerdown->editor#scrub wheel->editor#rulerWheel:!passive">
-            <div class="tl__strip" data-editor-target="strip">
+            <div class="tl__strip" data-editor-target="strip" data-action="pointerdown->editor#scrub">
               <div class="tl__ruler" data-editor-target="ruler"></div>
               <%# A block per play() (and wait()), always in sight: its length, and the handle that changes it %>
               <div class="tl__plays" data-editor-target="plays" data-action="pointermove->editor#peekTimeline pointerleave->editor#unpeekSoon"></div>
               <div class="tl__head tl__head--ruler" data-editor-target="rulerHead"></div>
             </div>
           </div>
-          <div class="tl__names" data-editor-target="laneNames" data-action="pointermove->editor#peekTimeline pointerleave->editor#unpeekSoon wheel->editor#namesWheel:!passive pointerdown->editor#namesDown scroll->editor#namesScrolled"></div>
           <div class="tl__body" data-editor-target="tlBody" data-action="scroll->editor#timelineScrolled wheel->editor#bodyWheel:!passive focusin->editor#timelineFocused">
+            <%# Up-and-down scrollbar: sticky at the far left of the view, over the clips and playhead, under the inspector (app.css) %>
+            <div class="tl__scroll tl__scroll--y" data-editor-target="vbar" data-axis="y" data-action="pointerdown->editor#barDown" aria-hidden="true"><div class="tl__thumb"></div></div>
+            <%# The rows' labels, pinned at the left of the view, over the lanes/clips and under the inspector (app.css .tl__names) %>
+            <div class="tl__names" data-editor-target="laneNames" data-action="pointermove->editor#peekTimeline pointerleave->editor#unpeekSoon"></div>
             <div class="tl__track" data-editor-target="timeline" data-action="pointerdown->editor#scrub">
               <div class="tl__waits" data-editor-target="waits"></div>
               <div class="tl__lanes" data-editor-target="lanes" data-action="pointermove->editor#peekTimeline pointerleave->editor#unpeekSoon pointermove->editor#hoverSpot pointerleave->editor#unhoverSpot"></div>
               <div class="tl__head" data-editor-target="playhead"></div>
             </div>
           </div>
-          <%# The timeline's own scrollbars, always there (not the system's, which come and go): up and down at the far left,
-              beside the names; along at the bottom, under the lanes, where the timeline fades out (app.css) %>
-          <div class="tl__scroll tl__scroll--y" data-editor-target="vbar" data-axis="y" data-action="pointerdown->editor#barDown" aria-hidden="true"><div class="tl__thumb"></div></div>
+          <%# Along scrollbar at the bottom, under the lanes, where the timeline fades out (app.css) %>
           <div class="tl__scroll tl__scroll--x" data-editor-target="hbar" data-axis="x" data-action="pointerdown->editor#barDown" aria-hidden="true"><div class="tl__thumb"></div></div>
           </div>
         </section>

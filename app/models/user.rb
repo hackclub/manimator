@@ -17,7 +17,7 @@ class User < ApplicationRecord
   # Another Slack account: that the bot couldn't DM the last one says nothing about this one
   before_update { self.slack_dm_failed_at = nil if slack_id_changed? }
 
-  after_create :add_feature_demo
+  after_create :ensure_feature_demo!
   after_create { Style.seed_for!(self) }
 
   # Where to post things, from Hack Club Auth (its address claim), as wrong tool keeps it: street_address, locality,
@@ -137,10 +137,12 @@ class User < ApplicationRecord
     nil
   end
 
+  # Everyone always has an open copy of FeatureDemo among their scenes, dated when they joined so it sits under
+  # anything they make and the editor never opens it in place of their own work.
+  def ensure_feature_demo!
+    return if scenes.making.where(example: "feature_demo").exists?
+    scenes.create!(code: Scene::FEATURE_DEMO, example: "feature_demo", edited_at: created_at - 1.second)
+  end
+
   private
-    # Everyone starts with the feature demo among their scenes, dated when they joined so it sits under anything
-    # they make and the editor never opens it in place of their own work.
-    def add_feature_demo
-      scenes.create!(code: Scene::FEATURE_DEMO, example: "feature_demo", edited_at: created_at - 1.second)
-    end
 end

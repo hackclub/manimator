@@ -1,9 +1,9 @@
-<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/controllers/scrub_controller.js -->
+<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/pan.js, app/javascript/controllers/scrub_controller.js -->
 # Scrubbing, the glide, and clicks inside the track
 
 The timeline's core gesture is **press-and-drag to move the playhead**. One handler,
-`editor#scrub`, is wired to both the ruler box (`.tl__rulerbox`) and the lane track
-(`.tl__track`) by `pointerdown`. This page is about how that one gesture coexists with the
+`editor#scrub`, is wired to both the ruler's strip (`.tl__strip`: the seconds and the plays, not the zoom and the
+fold beside them) and the lane track (`.tl__track`) by `pointerdown`. This page is about how that one gesture coexists with the
 buttons, clips and play blocks that live *inside* the same track — a tension resolved in
 [ADR-0039](/kb/decisions/0039-pointer-capture-scrubbing) — and about the spring that makes the playhead glide
 to where you press.
@@ -52,6 +52,12 @@ scrub. So on touch, over the lanes, `scrub()` treats only a **tap** (a press tha
 travel) as moving the playhead and picking what's under it; a travelling finger scrolls.
 Over the **ruler**, a finger scrubs exactly as the mouse does.
 
+What's open over the rows (the inspector, the category selector) goes by the same rule: a tap outside
+it closes it, a finger scrolling the rows doesn't (`unlessScrolling`).
+
+The browser does this scrolling, except with the category selector open: then the editor does (`editor/pan`), coasting on when
+the finger lets go, so the selector stays exactly on its row. A touch that stops the coast does nothing else (`stopCoast`).
+
 ## Press glides, drag tracks
 
 Scrubbing distinguishes a **press** from a **drag**:
@@ -88,7 +94,7 @@ Every conversion goes through `this.pps` (pixels per second, set by the zoom sli
 So scrubbing is purely a mapping from pointer-x to a frame index into the baked `FrameStore`;
 the preview and the playhead both read that one frame.
 
-![A clip clicked open: its values dock into the inspector bar, each one a number you can scrub, with a reset-timing control. Clicking the clip is a reconstructed click from scrub().](images/clip-inspector.png)
+![A clip clicked open: its inspector comes out from under its row, each value a number you can scrub. Clicking the clip is a reconstructed click from scrub().](images/clip-inspector.png)
 
 ## Sound
 

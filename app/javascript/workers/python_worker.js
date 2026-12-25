@@ -1,6 +1,7 @@
 // Python worker: boots Pyodide once, then bakes scenes into frame buffers and
 // streams them to the main thread after every self.play() / self.wait().
 // Runs as a module worker outside the importmap, so it imports nothing by bare name.
+// Served with a COEP header of its own, which Safari needs to run it (ADR-0078).
 const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/"
 
 let interrupt = null

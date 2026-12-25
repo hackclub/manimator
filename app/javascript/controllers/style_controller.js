@@ -34,7 +34,7 @@ export default class extends Controller {
 
   connect() {
     this.styles = this.stylesValue.map(s => ({ ...s, palette: { ...s.palette } }))
-    this.appliedId = this.currentIdValue || null   // the style your video uses (persisted on the scene); rings its card
+    this.appliedId = this.resolveStyleId(this.currentIdValue) // the style your video uses (persisted on the scene); rings its card
     this.edit = null                               // the open edit session, or null (see openEditor)
     this.sceneId = this.sceneIdValue || null       // the open scene, which a pick is saved on (null until its first save)
     this.mine = this.mineValue                     // its code as it is now, which "Your video" previews (codeChanged)
@@ -66,7 +66,7 @@ export default class extends Controller {
       this.closeEditor({ restore: true })
     }
     document.addEventListener("click", this.onNav, true)
-    if (this.app?.dataset.view === "style") { this.shown = true; this.ensureStarted() }
+    if (this.app?.dataset.view === "style") { this.shown = true; this.ensureStarted(); this.revealAppliedCard() }
   }
 
   // In view: started the first time, and since then your code or your scene may have changed under it.
@@ -80,6 +80,25 @@ export default class extends Controller {
     } else this.ensureStarted()
     this.refit()
     this.syncPlay()
+    this.revealAppliedCard()
+  }
+
+  resolveStyleId(id) {
+    return (id && this.styleOf(id)?.id) || this.styles[0]?.id || null
+  }
+
+  revealAppliedCard() {
+    requestAnimationFrame(() => {
+      const card = this.cardsTarget.querySelector(".style-card--on")
+      const sel = this.selectorTarget
+      if (!card || !sel) return
+      const sr = sel.getBoundingClientRect()
+      const cr = card.getBoundingClientRect()
+      if (sr.height < 2 || cr.height < 2) return
+      if (cr.top < sr.top || cr.bottom > sr.bottom) {
+        sel.scrollTop = Math.max(0, sel.scrollTop + (cr.top - sr.top) - (sel.clientHeight - cr.height) / 2)
+      }
+    })
   }
 
   // The scene's code as you edit it, and as another one opens (editor:changed). Baked now if the tab's in view, or
@@ -102,8 +121,16 @@ export default class extends Controller {
     }
     this.unkeptId = null
     if (this.edit) this.closeEditor({ restore: true })
-    this.appliedId = detail.styleId ?? null
+    this.appliedId = this.resolveStyleId(detail.styleId)
     this.markCards()
+    if (this.shown && !this.edit) {
+      this.cancelSlide()
+      this.serveFromCache(this.source)
+      this.bake()
+      this.syncPlaceholder()
+      this.syncPlay()
+      this.revealAppliedCard()
+    }
   }
 
   disconnect() {

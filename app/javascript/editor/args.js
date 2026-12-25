@@ -3,6 +3,7 @@
 // Values are kept as the code that's written (null: not written, manim's own default).
 
 import { el } from "editor/el"
+import { stringValue, stringCode, oneLine, manyLines } from "editor/python_string"
 import { detent, play as sound } from "editor/sounds"
 
 const VECTORS = {
@@ -103,19 +104,6 @@ export const makeDefaultOf = (fn, name) => MAKE_DEFAULTS[`${fn}.${name}`] ?? { c
 
 // The words a text object shows, by manim's name for its first argument: Text("Hi") is text, MathTex(r"x^2") tex_strings
 export const TEXT_ARG = { Text: "text", MarkupText: "text", Paragraph: "text", Title: "text", Tex: "tex_strings", MathTex: "tex_strings" }
-
-// A Python string literal, read ("Hi", r'x^2', """…""") and written back the way it was quoted. Null if it isn't one.
-export function stringValue(code) {
-  const m = /^([rRuUbB]{0,2})("""|'''|"|')([\s\S]*)\2$/.exec(String(code ?? "").trim())
-  if (!m || /f/i.test(m[1])) return null
-  const raw = /r/i.test(m[1])
-  return { prefix: m[1], quote: m[2], raw, text: raw ? m[3] : m[3].replace(/\\(["'\\])/g, "$1").replace(/\\n/g, "\n") }
-}
-export function stringCode(text, like = null) {
-  const { prefix = "", quote = '"', raw = false } = like ?? {}
-  const body = raw || quote.length === 3 ? text : text.replace(/\\/g, "\\\\").replace(new RegExp(quote, "g"), `\\${quote}`).replace(/\n/g, "\\n")
-  return `${prefix}${quote}${body}${quote}`
-}
 
 // x.animate.<method>(value): the method's argument, by manim's name for it
 export const METHOD_ARG = {
@@ -219,7 +207,7 @@ export function summary(name, code) {
   if ((kind === "vector" || kind === "point") && Array.isArray(v)) return coords(v)
   if (kind === "number" && typeof v === "number") return num(v)
   if (kind === "string" && stringValue(code)) {
-    const t = stringValue(code).text
+    const t = oneLine(stringValue(code).text)
     return `"${t.length > 30 ? `${t.slice(0, 29)}…` : t}"`
   }
   return code.length > 18 ? `${code.slice(0, 17)}…` : code
@@ -314,7 +302,7 @@ export function scrubValue(name, code, start, { set, done }) {
     write = ([i]) => NAMES[i]
   } else if (spec.kind === "string" && stringValue(start)) {
     // Words: shown in quotes, typed without them (written back quoted the way they were)
-    const t = stringValue(start).text
+    const t = oneLine(stringValue(start).text)
     wrap.append(el("span", "tl__arg-code", `"${t.length > 30 ? `${t.slice(0, 29)}…` : t}"`))
   } else {
     // Anything else (a name, a call): typed
@@ -332,34 +320,45 @@ export function scrubValue(name, code, start, { set, done }) {
     if (tick) detent(value / n.step) // (a key's step; a drag says nothing on the way: picked up, let go)
     set(write(values), live)
   }
+  const startScrub = (n, e, captureEl = n.s) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    e.stopPropagation()
+    const pid = e.pointerId
+    try { captureEl.setPointerCapture(pid) } catch { /* not a live pointer */ }
+    const x0 = e.clientX, from = values[n.i]
+    let moved = false, ended = false
+    document.documentElement.classList.add("scrubbing-value")
+    const move = ev => {
+      if (ev.pointerId !== pid) return
+      if (ev.pointerType === "mouse" && !(ev.buttons & 1)) return up({ type: "pointerup", pointerId: pid })
+      if (!moved && Math.abs(ev.clientX - x0) < 3) return
+      if (!moved) sound("whisper", s => s.grab()) // (picked up)
+      moved = true
+      change(n, from + Math.round((ev.clientX - x0) / n.px) * n.step, true, false)
+    }
+    const up = ev => {
+      if (ev && "pointerId" in ev && ev.pointerId !== pid) return
+      if (ended) return
+      ended = true
+      window.removeEventListener("pointermove", move)
+      window.removeEventListener("pointerup", up)
+      window.removeEventListener("pointercancel", up)
+      window.removeEventListener("blur", up)
+      try { if (captureEl?.hasPointerCapture?.(pid)) captureEl.releasePointerCapture(pid) } catch {}
+      document.documentElement.classList.remove("scrubbing-value")
+      if (moved && ev?.type === "pointerup") sound("whisper", s => s.release()) // let go: the press's own pluck
+      if (moved) done()
+      else if (ev?.type === "pointerup") type(n)
+    }
+    window.addEventListener("pointermove", move)
+    window.addEventListener("pointerup", up)
+    window.addEventListener("pointercancel", up)
+    window.addEventListener("blur", up)
+  }
   for (const n of nums) {
-    n.s.addEventListener("pointerdown", e => {
-      if (e.button) return
-      e.preventDefault()
-      e.stopPropagation()
-      try { n.s.setPointerCapture(e.pointerId) } catch { /* not a live pointer */ }
-      const x0 = e.clientX, from = values[n.i]
-      let moved = false
-      document.documentElement.classList.add("scrubbing-value")
-      const move = ev => {
-        if (!moved && Math.abs(ev.clientX - x0) < 3) return
-        if (!moved) sound("whisper", s => s.grab()) // (picked up)
-        moved = true
-        change(n, from + Math.round((ev.clientX - x0) / n.px) * n.step, true, false)
-      }
-      const up = ev => {
-        n.s.removeEventListener("pointermove", move)
-        n.s.removeEventListener("pointerup", up)
-        n.s.removeEventListener("pointercancel", up)
-        document.documentElement.classList.remove("scrubbing-value")
-        if (moved && ev.type === "pointerup") sound("whisper", s => s.release()) // let go: the press's own pluck
-        if (moved) done()
-        else if (ev.type === "pointerup") type(n)
-      }
-      n.s.addEventListener("pointermove", move)
-      n.s.addEventListener("pointerup", up)
-      n.s.addEventListener("pointercancel", up)
-    })
+    n.s.addEventListener("pointerdown", e => startScrub(n, e, n.s))
+    n.s._startScrub = (e, captureEl = n.s) => startScrub(n, e, captureEl)
     n.s.addEventListener("keydown", e => {
       const d = { ArrowUp: 1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key]
       const end = { Home: n.min, End: n.max }[e.key]
@@ -408,10 +407,11 @@ export function scrubValue(name, code, start, { set, done }) {
       return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex) ? `"${hex.toUpperCase()}"` : t
     }
     const isColor = spec.kind === "color"
-    const shown = str ? str.text : isColor && code in COLORS ? code.toLowerCase() : code ?? ""
+    const shown = str ? oneLine(str.text) : isColor && code in COLORS ? code.toLowerCase() : code ?? ""
     const input = Object.assign(el("input", "tl__arg-input"), { type: "text", value: shown, spellcheck: !!str, placeholder: str ? "" : start ?? "default" })
     input.setAttribute("aria-label", name)
     input.size = Math.max(4, shown.length + 1)
+    const untouched = input.value // (as the field holds it: code over several lines comes out on one)
     let finished = false, entered = false, sent = shown // words go in as they're typed: what the code has now
     const finish = keep => {
       if (finished) return
@@ -419,12 +419,12 @@ export function scrubValue(name, code, start, { set, done }) {
       if (str) { // words: kept as typed (spaces too), quoted back; Escape puts back what was there
         const want = keep ? input.value : shown
         if (keep && entered && want !== shown) sound("whisper", s => s.tick(3))
-        if (want !== shown || sent !== shown) set(stringCode(want, str), false)
+        if (want !== shown || sent !== shown) set(stringCode(manyLines(want), str), false)
         else done()
         return
       }
       const typed = input.value.trim(), t = isColor && typed ? asColor(typed) : typed
-      if (keep && t !== (code ?? "")) { if (entered) sound("whisper", s => s.tick(3)); set(t || null, false) }
+      if (keep && input.value !== untouched && t !== (code ?? "")) { if (entered) sound("whisper", s => s.tick(3)); set(t || null, false) }
       else done()
     }
     input.addEventListener("keydown", e => {
@@ -434,7 +434,7 @@ export function scrubValue(name, code, start, { set, done }) {
     })
     input.addEventListener("input", () => {
       input.size = Math.max(4, input.value.length + 1)
-      if (str && input.value !== sent) { sent = input.value; set(stringCode(sent, str), true) } // the preview follows
+      if (str && input.value !== sent) { sent = input.value; set(stringCode(manyLines(sent), str), true) } // the preview follows
     })
     input.addEventListener("blur", () => finish(true))
     input.addEventListener("pointerdown", e => e.stopPropagation())

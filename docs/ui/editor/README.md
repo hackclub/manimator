@@ -11,7 +11,7 @@ Everything that matters runs in the browser. The Rails server stores the scene J
 
 One rail on the left (`.app__rail`) switches between five full-screen views. Each view is π or one of its friends, drawn as a glyph (`friend_glyph`, `FriendsHelper`). You meet them in the story, all but Φ (style):
 
-- **home** — pick up where you left off: a resume card with a self-playing preview and your other scenes.
+- **home** — pick up where you left off: a resume card with a self-playing preview and your other scenes (recent scenes, with example scenes like `FeatureDemo` always kept available).
 - **code** — the editor proper: resizable code / preview / timeline.
 - **docs** — the recipe and reference pane. See [code & docs](code-and-docs/README.md).
 - **proof** — what your video is about, step by step (`config/proofs.yml`).
@@ -48,7 +48,7 @@ Below 960px the whole frame restacks: the rail becomes a row of browser-style ta
 - [The shell](shell.md) — the sliding filmstrip, node relocation across layouts, the bottom bar.
 - [The timeline](timeline/README.md)
 - [Objects](objects/README.md)
-- [The inspector bar](inspector/README.md)
+- [The inspector](inspector/README.md)
 - [Style](style/README.md)
 - [Code & docs](code-and-docs/README.md)
 - [Export & ship](export-and-ship/README.md)

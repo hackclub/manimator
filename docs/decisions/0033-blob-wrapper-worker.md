@@ -1,6 +1,6 @@
 # ADR-0033: Spawn the Pyodide worker from a blob: URL so it inherits the page's COEP
 
-- **Status:** accepted
+- **Status:** accepted; its claim that the blob is enough is corrected by [ADR-0078](0078-coep-header-on-the-worker-script.md) (Safari needs the header too)
 - **Date:** 2026-12-21
 - **Deciders:** manimator maintainers
 

@@ -60,7 +60,8 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0030](0030-manim-compatible-engine.md) — Reimplement a Manim-compatible engine in pure Python · evolving
 - [0031](0031-vector-frame-baking.md) — Bake vector frames to a float32 buffer, draw in JS · accepted
 - [0032](0032-cross-origin-isolation-sab.md) — Cross-origin isolation for SharedArrayBuffer bake interruption · accepted
-- [0033](0033-blob-wrapper-worker.md) — Spawn the Pyodide worker from a blob: URL to inherit COEP · accepted
+- [0033](0033-blob-wrapper-worker.md) — Spawn the Pyodide worker from a blob: URL to inherit COEP · accepted, see 0078
+- [0078](0078-coep-header-on-the-worker-script.md) — Send the worker's script with its own COEP header, for Safari · accepted
 - [0034](0034-mathjax-glyph-outlines.md) — LaTeX via a headless MathJax build returning glyph outlines · accepted
 - [0035](0035-webcodecs-mp4-export.md) — In-browser MP4 export with WebCodecs + mp4-muxer · accepted
 - [0036](0036-style-via-engine-globals.md) — Apply Style by mutating engine globals per bake · accepted
@@ -70,9 +71,9 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0038](0038-canvas2d-manim-coordinates.md) — Render to Canvas2D in Manim coordinates, per-instance font · accepted
 - [0039](0039-pointer-capture-scrubbing.md) — Pointer-capture scrubbing; scrub() yields to clickable children · accepted
 - [0040](0040-direct-manipulation-rewrites-source.md) — Direct-manipulation timing edits that rewrite the source · evolving
-- [0041](0041-in-place-object-selector.md) — One in-place object/type selector anchored to the object column · evolving
+- [0041](0041-in-place-object-selector.md) — One in-place object/type selector anchored to the object column · evolving, amended by [0070](0070-inspector-in-the-row.md)
 - [0042](0042-sliding-filmstrip-shell.md) — One shell with sliding full-screen tabs (the "3a" design) · evolving
-- [0043](0043-docked-inspector-bar.md) — Dock contextual menus into one fixed inspector bar · accepted
+- [0043](0043-docked-inspector-bar.md) — Dock contextual menus into one fixed inspector bar · **superseded** by [0070](0070-inspector-in-the-row.md)
 - [0044](0044-node-relocation-across-layouts.md) — Relocate DOM nodes between layouts instead of duplicating · accepted
 - [0045](0045-style-tab-two-pane-auto-apply.md) — Style tab: two panes, auto-apply, built-ins as templates · accepted
 - [0046](0046-style-preview-lru-cache.md) — Style preview: own worker, coalesced bakes, bounded LRU cache · accepted
@@ -81,6 +82,8 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0049](0049-soundtrack-pipeline.md) — Compressed soundtrack + YAML manifest, streamed bed · accepted
 - [0050](0050-section-comment-folding.md) — Section-heading comment convention that drives folding · accepted
 - [0051](0051-frame-clock-easing-and-recorder.md) — Frame-clock easing + a pointer-event recorder · accepted
+- [0070](0070-inspector-in-the-row.md) — The inspector is a light band in the timeline's rows, on what it's about · accepted
+- [0079](0079-zoom-and-fold-on-the-timeline.md) — The zoom and the fold are on the timeline, before 0s, and scroll with it · accepted
 
 ## Product domain lifecycles
 - [0052](0052-ship-gate-and-seal.md) — Ship gate (3h) that seals the scene immutably · accepted

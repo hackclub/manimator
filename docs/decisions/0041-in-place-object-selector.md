@@ -1,6 +1,7 @@
 # ADR-0041: Make row-creation and type-editing one in-place selector anchored to the object column
 
-- **Status:** evolving
+- **Status:** evolving; amended by [ADR-0070](0070-inspector-in-the-row.md): a row's label is one button, and changing its type
+  starts from the type on the inspector, not from an icon in the label
 - **Date:** 2026-12-21
 - **Deciders:** manimator maintainers
 

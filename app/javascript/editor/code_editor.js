@@ -7,7 +7,7 @@ import { EditorState, Prec, RangeSet, StateEffect, StateField } from "@codemirro
 import { BlockType, Decoration, GutterMarker, gutterLineClass, gutterWidgetClass, keymap, ViewPlugin, WidgetType } from "@codemirror/view"
 import { PART, partsOf } from "editor/parts"
 import { detent, historyStep, play as sound } from "editor/sounds"
-import { indentWithTab, redo, undo } from "@codemirror/commands"
+import { indentWithTab, invertedEffects, isolateHistory, redo, redoDepth, undo, undoDepth } from "@codemirror/commands"
 
 // The landing page's look: raised panel, Computer Modern Typewriter, 3Blue1Brown colors.
 const theme = EditorView.theme({
@@ -122,6 +122,7 @@ const marksField = StateField.define({
       }
       add(e.value.error, "cm-line-error")
       add(e.value.playing, "cm-line-playing")
+      add(e.value.picked, "cm-line-picked")
       add(e.value.hover, "cm-line-hover")
       const v = e.value.value // a number being changed from outside the code (a clip's duration handle)
       if (v && v.to <= tr.state.doc.length && v.from < v.to) ranges.push(Decoration.mark({ class: "cm-value-scrub" }).range(v.from, v.to))
@@ -983,8 +984,20 @@ const pythonForManim = new LanguageSupport(pythonLanguage, [
 // How long scrollTo takes to glide the code to a line and back
 const GLIDE_MS = 200
 
+// Carries the timeline selection before/after an edit across CodeMirror's undo/redo history.
+// Intentionally unmapped: each snapshot describes the document at that history point, and when
+// edits coalesce ([newer, ..., older]), undo restores effs.at(-1).target while inverting stores
+// { target: effs[0].opposite, opposite: effs.at(-1).target } for redo.
+const historySelEffect = StateEffect.define()
+
 
 export function createEditor(parent, doc, hooks) {
+  const historyOpts = (opts = {}) => {
+    const out = {}
+    if (opts.historySel) out.effects = historySelEffect.of({ target: opts.historySel.before, opposite: opts.historySel.after })
+    if (opts.isolate) out.annotations = isolateHistory.of("full")
+    return out
+  }
   // A shipped video's code stays as it shipped: no typing, no scrubbing a number, no dragging a clip
   let locked = false
   let timelineLines = { key: null, doc: null } // the pips last set, and on which text
@@ -1013,6 +1026,17 @@ export function createEditor(parent, doc, hooks) {
         partFolding,
         wrapIndented,
         EditorState.transactionFilter.of(tr => (locked && tr.docChanged ? [] : tr)), // a new file (setDoc) is a new state, not a change
+        invertedEffects.of(tr => {
+          if (!tr.docChanged) return []
+          const effs = tr.effects.filter(e => e.is(historySelEffect))
+          if (tr.isUserEvent("undo") || tr.isUserEvent("redo")) {
+            if (!effs.length) return []
+            return [historySelEffect.of({ target: effs[0].value.opposite, opposite: effs.at(-1).value.target })]
+          }
+          if (effs.length) return effs
+          const sel = hooks.getSelection?.() ?? { kind: "none" }
+          return [historySelEffect.of({ target: sel, opposite: sel })]
+        }),
         numberScrubber(hooks.onScrub, () => locked),
         EditorView.updateListener.of((u) => {
           // A line coming out of the strip above it: the bottom of it shown, its top still in the strip. Its own box,
@@ -1037,7 +1061,12 @@ export function createEditor(parent, doc, hooks) {
               if (marks.erase) marks = { ...marks, erase: { pos: erasing.pos, text: erasing.text } }
             }
           }
-          if (u.docChanged) hooks.onChange(u.state.doc.toString(), u) // (u: where each line went, for the timeline)
+          if (u.docChanged) {
+            const isHistory = u.transactions.some(tr => tr.isUserEvent("undo") || tr.isUserEvent("redo"))
+            const histEffs = isHistory ? u.transactions.flatMap(tr => tr.effects.filter(e => e.is(historySelEffect))) : []
+            const restoredSelection = isHistory ? (histEffs.length ? histEffs.at(-1).value.target : null) : undefined
+            hooks.onChange(u.state.doc.toString(), u, restoredSelection) // (u: where each line went, for the timeline)
+          }
           // Undo and redo (⌘Z, ⌘⇧Z, the timeline's keys): a plucked note, lower going back and higher going forward. The
           // Undo button on a "Took out…" note has its own three bells, and the same key keeps this one quiet then.
           const step = u.transactions.find(tr => tr.isUserEvent("undo") || tr.isUserEvent("redo"))
@@ -1046,6 +1075,9 @@ export function createEditor(parent, doc, hooks) {
             // (back and forth through the history walks down and up the scale, a step each)
             const at = historyStep(back)
             sound("whisper", s => s.note(at, back ? -.2 : .2), { key: "history", gap: 70 })
+          }
+          if (u.docChanged || step) {
+            hooks.onHistory?.({ canUndo: undoDepth(u.state) > 0, canRedo: redoDepth(u.state) > 0 })
           }
           if (u.selectionSet || u.docChanged) {
             hooks.onCursorLine(u.state.doc.lineAt(u.state.selection.main.head).number)
@@ -1898,6 +1930,19 @@ export function createEditor(parent, doc, hooks) {
       }
       glide = { to, last: from, raf: requestAnimationFrame(step) }
     },
+    // Scrolls a line into view without moving the text cursor or stealing focus (timeline selection highlights it via marks.picked).
+    showLine(line, { still = false } = {}) {
+      if (line < 1 || line > view.state.doc.lines) return
+      if (!(still && inView(line, 24))) this.peekLine(line)
+      const s = view.scrollDOM
+      const l = view.state.doc.line(line)
+      const block = view.lineBlockAt(l.from)
+      const y = view.documentTop + s.scrollTop + block.top - this.scrollTop
+      if (y < 0 || y + block.height > innerHeight) {
+        const calm = matchMedia("(prefers-reduced-motion: reduce)").matches
+        window.scrollTo({ top: scrollY + y - innerHeight / 3, behavior: calm ? "auto" : "smooth" })
+      }
+    },
     // The cursor at the start of a line's code (after its indent), with focus, and the line glided to the middle of
     // the code. Not CodeMirror's scrollIntoView, which also jumps the page itself in one go when the page scrolls (the
     // stacked layout): the page glides too, if the line would be off screen.
@@ -1971,7 +2016,7 @@ export function createEditor(parent, doc, hooks) {
     // Renames a variable wherever the code uses it: where it's made and every reference, but not a keyword argument
     // that happens to share its name (circle=...) or an attribute (self.circle). One edit, so one undo puts it back.
     // Returns how many places changed.
-    renameVariable(from, to) {
+    renameVariable(from, to, opts = {}) {
       const state = view.state
       const tree = ensureSyntaxTree(state, state.doc.length, 500)
       if (!tree) return 0
@@ -1984,7 +2029,7 @@ export function createEditor(parent, doc, hooks) {
           changes.push({ from: node.from, to: node.to, insert: to })
         },
       })
-      if (changes.length) view.dispatch({ changes, userEvent: "rename" })
+      if (changes.length) view.dispatch({ changes, userEvent: "rename", ...historyOpts(opts) })
       return changes.length
     },
     // The self.play(...) a line belongs to, if another animation can join it: a play in construct(), straight in it or
@@ -2015,16 +2060,16 @@ export function createEditor(parent, doc, hooks) {
       if (!callee || state.sliceDoc(callee.from, callee.to).replace(/\s/g, "") !== "self.play") return { why: "that line isn't a self.play(...)" }
       const args = call.getChild("ArgList")
       // After the last animation (positional arguments come before run_time= and the like)
-      let after = args.from + 1, any = false
+      let after = args.from + 1, any = false, hasKw = false
       for (let c = args.firstChild; c; c = c.nextSibling) {
         if (["(", ")", ","].includes(c.name)) continue
-        if (c.name === "VariableName" && c.nextSibling?.name === "AssignOp") break // the first keyword argument
+        if (c.name === "VariableName" && c.nextSibling?.name === "AssignOp") { hasKw = true; break } // the first keyword argument
         if (c.name === "AssignOp") continue
         after = c.to
         any = true
       }
       const where = fnInfo(state, fn)
-      return { from: stmt.from, line: doc.lineAt(stmt.from).number, insertAt: after, any, inLoop, helper: where.name === "construct" ? null : where }
+      return { from: stmt.from, line: doc.lineAt(stmt.from).number, insertAt: after, any, hasKw, inLoop, helper: where.name === "construct" ? null : where }
     },
     // The function (a method: construct() or a helper) a line is in: { name, from, to } (its first and last lines), or null
     functionAt(line) {
@@ -2164,7 +2209,7 @@ export function createEditor(parent, doc, hooks) {
       const end = value?.to, methods = []
       while (value?.name === "CallExpression") {
         const head = value.firstChild, args = value.getChild("ArgList")
-        if (head?.name === "VariableName" && args) return { fn: state.sliceDoc(head.from, head.to), args: argListOf(state, args), methods: methods.reverse(), end }
+        if (head?.name === "VariableName" && args) return { fn: state.sliceDoc(head.from, head.to), args: argListOf(state, args), methods: methods.reverse(), end, base: { from: value.from, to: value.to } }
         if (head?.name === "MemberExpression" && args) {
           const prop = head.getChild("PropertyName")
           methods.push({ name: prop ? state.sliceDoc(prop.from, prop.to) : "", args: argListOf(state, args), from: head.firstChild.to, to: value.to })
@@ -2177,20 +2222,20 @@ export function createEditor(parent, doc, hooks) {
     undo() { return undo(view) },
     redo() { return redo(view) },
     // Makes changes ({ from, to, insert }, one or several) as one edit, which one undo takes back
-    change(changes) {
-      view.dispatch({ changes, userEvent: "input" })
+    change(changes, opts = {}) {
+      view.dispatch({ changes, userEvent: "input", ...historyOpts(opts) })
     },
     // Takes a stretch of code ({ from, to }) out, seen going a character at a time from its end: an argument seen
     // leaving, not just gone. It's out of the code at once, in one edit with any other changes given (one undo
     // brings it all back, and the code runs meanwhile); what goes a character at a time is only what's shown of it,
     // struck through where it was (EraseWidget). With motion off, it's just gone. False if nothing changed (a
     // locked scene).
-    erase(range, { also = [], ms = 30 } = {}) {
+    erase(range, { also = [], ms = 30, historySel = null, isolate = false } = {}) {
       this.stopErase()
       const len = view.state.doc.length
       if (!range || range.from < 0 || range.to > len || range.from >= range.to) return false
       const text = view.state.doc.sliceString(range.from, range.to)
-      const tr = view.state.update({ changes: [...also, { from: range.from, to: range.to }], userEvent: "input" })
+      const tr = view.state.update({ changes: [...also, { from: range.from, to: range.to }], userEvent: "input", ...historyOpts({ historySel, isolate }) })
       const pos = tr.changes.mapPos(range.from, -1)
       const was = view.state.doc
       view.dispatch(tr)
@@ -2253,18 +2298,20 @@ export function createEditor(parent, doc, hooks) {
       return null
     },
     // Adds an animation to a self.play(...) (playAt says if it can). Returns where its text went.
-    joinPlay(line, anim) {
+    joinPlay(line, anim, opts = {}) {
       const plan = this.planJoin(line, anim)
       if (!plan) return null
-      view.dispatch({ changes: { from: plan.from, insert: plan.insert }, userEvent: "input" })
-      const from = plan.from + plan.insert.length - anim.length
+      view.dispatch({ changes: { from: plan.from, insert: plan.insert }, userEvent: "input", ...historyOpts(opts) })
+      const from = plan.from + plan.animOffset
       return { from, to: from + anim.length, line: view.state.doc.lineAt(from).number }
     },
-    // The change joinPlay would make, without making it: { from, insert, line }
+    // The change joinPlay would make, without making it: { from, insert, animOffset, line }
     planJoin(line, anim) {
       const play = this.playAt(line)
       if (play.insertAt == null) return null
-      return { from: play.insertAt, insert: play.any ? `, ${anim}` : anim, line: view.state.doc.lineAt(play.insertAt).number }
+      const insert = play.any ? `, ${anim}` : play.hasKw ? `${anim}, ` : anim
+      const animOffset = play.any ? 2 : 0
+      return { from: play.insertAt, insert, animOffset, line: view.state.doc.lineAt(play.insertAt).number }
     },
     // Shows a planned change as ghost text (null takes it away), and brings it into view. A plan with a `to` replaces
     // from..to instead of inserting
@@ -2291,10 +2338,11 @@ export function createEditor(parent, doc, hooks) {
     // Puts a new statement in construct(), just after (or before) the statement that holds a line: the whole
     // statement, so one written over several lines isn't split. With no such line, at the end of construct(). Returns
     // the new line's number, or null if there's no construct() to put it in.
-    insertStatement(text, line, where = "after") {
+    insertStatement(text, line, where = "after", opts = {}) {
       const plan = this.planStatement(text, line, where)
       if (!plan) return null
-      view.dispatch({ changes: { from: plan.from, insert: plan.insert }, userEvent: "input" })
+      const historySel = typeof opts.historySel === "function" ? opts.historySel(plan) : opts.historySel
+      view.dispatch({ changes: { from: plan.from, insert: plan.insert }, userEvent: "input", ...historyOpts({ ...opts, historySel }) })
       return plan.line
     },
     // The change insertStatement would make, without making it: { from, insert, line (the new line's number) }
@@ -2370,6 +2418,7 @@ export function createEditor(parent, doc, hooks) {
       if (/run_time\s*=\s*[\d.]+/.test(text)) text = text.replace(/(run_time\s*=\s*)[\d.]+/, `$1${value}`)
       else if (/\.wait\(\s*\)/.test(text)) text = text.replace(/\.wait\(\s*\)/, `.wait(${value})`)
       else if (/\.wait\(\s*[\d.]+/.test(text)) text = text.replace(/(\.wait\(\s*)[\d.]+/, `$1${value}`)
+      else if (/\.play\(\s*\)\s*$/.test(text)) text = text.replace(/\(\s*\)\s*$/, `(run_time=${value})`)
       else if (/\.play\(.*\)\s*$/.test(text)) text = text.replace(/\)\s*$/, `, run_time=${value})`)
       else return false
       if (text === l.text) return true
@@ -2385,7 +2434,7 @@ export function createEditor(parent, doc, hooks) {
     // match, and selects them. They go before a closing self.wait(), so the scene still ends on its pause. Returns the
     // first new line's number, or null if there's no construct() to add to.
     // To `scene`'s construct (the class the video is of, when a file has more than one), else the file's last one
-    addToConstruct(lines, scene = null) {
+    addToConstruct(lines, scene = null, opts = {}) {
       const doc = view.state.doc
       const indentOf = text => text.match(/^[ \t]*/)[0].length
       let def = 0, inScene = false, found = 0
@@ -2416,6 +2465,7 @@ export function createEditor(parent, doc, hooks) {
         selection: { anchor: start + indent, head: start + text.length },
         effects: EditorView.scrollIntoView(start, { y: "center" }),
         userEvent: "input",
+        ...historyOpts(opts),
       })
       return before ? last : last + 1 + gap.length
     },
@@ -2427,13 +2477,16 @@ export function createEditor(parent, doc, hooks) {
     },
     // Another file (a scene opened, a new one): a fresh state, so its undo history starts here. As one edit, a Cmd+Z
     // right after opening a scene put the last scene's code back in this one, and saved it over this one
+    canUndo() { return undoDepth(view.state) > 0 },
+    canRedo() { return redoDepth(view.state) > 0 },
     setDoc(text) {
       stopFoldAnim()
       fold = null // went with the old state
       view.setState(EditorState.create({ doc: text, extensions }))
-      marks = { playing: null, hover: null, error: null, value: null, erase: null } // the marks went with the old state
+      marks = { playing: null, picked: null, hover: null, error: null, value: null, erase: null } // the marks went with the old state
       if (erasing) { clearTimeout(erasing.timer); erasing = null } // (and what was going from it: it's another file's now)
       hooks.onChange(text)
+      hooks.onHistory?.({ canUndo: false, canRedo: false })
       hooks.onCursorLine(1)
     },
     setLocked(on) {

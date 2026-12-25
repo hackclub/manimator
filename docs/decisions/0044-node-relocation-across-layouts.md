@@ -27,7 +27,8 @@ listeners across layouts.
 
 No duplicated markup and no divergence; element identity (and CodeMirror/goal state) is
 preserved. Cost: imperative reparenting logic and anchor-comment bookkeeping to restore order.
-Relates to the sliding-shell layout ([ADR-0042](0042-sliding-filmstrip-shell.md)).
+(The scene name no longer moves: narrow screens don't show it, and sound has its place at the
+left of the bar.) Relates to the sliding-shell layout ([ADR-0042](0042-sliding-filmstrip-shell.md)).
 
 ## Evidence
 
