@@ -19,6 +19,24 @@ async function realClick(page, locator, { timeout = 8000 } = {}) {
   await page.mouse.up()
 }
 
+async function scrollClipIntoView(page, selector) {
+  const ok = await page.evaluate(sel => {
+    const el = document.querySelector(sel)
+    const body = document.querySelector(".tl__body")
+    if (!el || !body) return false
+    const er = el.getBoundingClientRect()
+    const br = body.getBoundingClientRect()
+    const names = document.querySelector(".tl__names")?.getBoundingClientRect().width ?? 110
+    body.scrollLeft += (er.left + er.width / 2) - (br.left + names + (br.width - names) / 2)
+    body.scrollTop += (er.top + er.height / 2) - (br.top + br.height / 2)
+    return true
+  }, selector)
+  assert.ok(ok, `Could not find clip ${selector}`)
+  await page.waitForTimeout(200)
+}
+
+const UNDO_KEY = process.platform === "darwin" ? "Meta+z" : "Control+z"
+
 const browser = await chromium.launch({ headless: true, executablePath: CHROMIUM_PATH })
 const pageErrors = []
 const consoleErrors = []
@@ -71,18 +89,22 @@ try {
     assert.ok(await opts.nth(0).evaluate(n => n.classList.contains("is-on")), "First segswitch option (play) toggled back on")
     await page.keyboard.press("Escape")
     await page.waitForTimeout(450)
-    // Undo our inserted play so the scene stays clean
-    await page.keyboard.press("Meta+z").catch(() => {})
-    await page.keyboard.press("Control+z").catch(() => {})
-    await page.waitForTimeout(500)
+    // Undo our inserted play + play/wait toggles so the scene returns cleanly to playsBefore
+    for (let u = 0; u < 3; u++) {
+      await page.keyboard.press(UNDO_KEY)
+      await page.waitForTimeout(250)
+    }
+    await page.waitForFunction(n => document.querySelectorAll(".tl__playblock").length === n, playsBefore, { timeout: 25000 })
+    const playsRestored = await page.locator(".tl__playblock").count()
+    assert.equal(playsRestored, playsBefore, `Expected playblock count to restore (${playsBefore} vs ${playsRestored})`)
   }
 
-  // 3. Clip click -> under-row inspector opens (no × on chip)
-  console.log("3. Clip click → under-row inspector, no × on chip")
+  // 3. Clip click -> under-row inspector opens (no × on animation chip)
+  console.log("3. Clip click → under-row inspector, no × on animation chip")
   const clip = page.locator(".clip").first()
   await realClick(page, clip)
   await page.waitForSelector(".tl__inspector .tl__menu", { timeout: 5000 })
-  const hasChipX = await page.locator(".tl__inspector .tl__menu-chip-x").count()
+  const hasChipX = await page.locator(".tl__inspector .tl__menu-chip .tl__menu-chip-x").count()
   assert.equal(hasChipX, 0, "No × button inside animation chips")
   // Try scrubbing a numeric arg if present
   const argNum = page.locator(".tl__inspector .tl__arg-num").first()
@@ -136,6 +158,129 @@ try {
     console.log("   (no unoccupied play-column cell found in starter scene; skipping 3b click)")
   }
 
+  // 3c. Semantic timeline clip & gutter pip colors (ADR-0084)
+  console.log("3c. Semantic timeline clip & gutter pip colors")
+  const CHAIN_SEL = '.clip[title*="shift + set_color"]'
+  const VT_SEL = '.clip[title*="set_value"]'
+  const CAM_SEL = '.clip[title*="scale + move_to"]'
+  const colorCheck = await page.evaluate(({ chainSel, vtSel, camSel }) => ({
+    appear: document.querySelectorAll(".clip--appear").length,
+    animate: document.querySelectorAll(".clip--animate").length,
+    depart: document.querySelectorAll(".clip--depart").length,
+    legacyClip: document.querySelectorAll(".clip--blue, .clip--teal, .clip--purple, .clip--yellow, .clip--muted").length,
+    vtIsAnimate: !!document.querySelector(`${vtSel}.clip--animate`),
+    camIsAnimate: !!document.querySelector(`${camSel}.clip--animate`),
+    hasChain: !!document.querySelector(chainSel),
+    pipAppear: document.querySelectorAll(".cm-tl-line--appear").length,
+    pipAnimate: document.querySelectorAll(".cm-tl-line--animate").length,
+    pipDepart: document.querySelectorAll(".cm-tl-line--depart").length,
+    pipMuted: document.querySelectorAll(".cm-tl-line--muted").length,
+    pipInk: document.querySelectorAll(".cm-tl-line--ink").length,
+    legacyPip: document.querySelectorAll(".cm-tl-line--blue, .cm-tl-line--teal, .cm-tl-line--purple, .cm-tl-line--yellow").length,
+  }), { chainSel: CHAIN_SEL, vtSel: VT_SEL, camSel: CAM_SEL })
+  assert.ok(colorCheck.appear > 0 && colorCheck.animate > 0 && colorCheck.depart > 0, `Missing semantic clips: ${JSON.stringify(colorCheck)}`)
+  assert.equal(colorCheck.legacyClip, 0, "No legacy clip color classes remain")
+  assert.ok(colorCheck.hasChain, "Chained shift + set_color clip found")
+  assert.ok(colorCheck.vtIsAnimate, "ValueTracker set_value clip is .clip--animate")
+  assert.ok(colorCheck.camIsAnimate, "Camera scale + move_to clip is .clip--animate")
+  assert.ok(colorCheck.pipAppear + colorCheck.pipAnimate + colorCheck.pipDepart + colorCheck.pipMuted + colorCheck.pipInk > 0, "Gutter pips rendered")
+  assert.equal(colorCheck.legacyPip, 0, "No legacy gutter pip color classes remain")
+
+  // 3d. Chained .animate inspector & drawer flows (ADR-0083)
+  console.log("3d. Chained .animate inspector, danger hover color, Add change, ValueTracker, and camera filters")
+  // Expand all rows if folded so chained/ValueTracker/camera rows are visible.
+  // Scroll back to 0 first so .tl__corner / .tl__fold is on screen (it scrolls off-left per ADR-0079).
+  await page.evaluate(() => {
+    const body = document.querySelector(".tl__body")
+    const ruler = document.querySelector(".tl__rulerbox")
+    if (body) body.scrollLeft = 0
+    if (ruler) ruler.scrollLeft = 0
+  })
+  await page.waitForTimeout(150)
+  const foldBtn = page.locator(".tl__fold")
+  if (await foldBtn.isVisible().catch(() => false)) {
+    const foldTxt = await foldBtn.textContent()
+    if (/Collapsed/i.test(foldTxt || "")) {
+      await realClick(page, foldBtn)
+      await page.waitForFunction(() => /Expanded/i.test(document.querySelector(".tl__fold")?.textContent || ""), { timeout: 3000 })
+      await page.waitForTimeout(350)
+    }
+  }
+  // 1) Read-only ValueTracker & camera checks while FeatureDemo is fully baked and idle
+  await scrollClipIntoView(page, VT_SEL)
+  await realClick(page, page.locator(VT_SEL).first())
+  await page.waitForSelector(".tl__inspector .tl__chain", { timeout: 5000 })
+  await page.waitForTimeout(450)
+  assert.equal(await page.locator(".tl__inspector .tl__chain-add").count(), 0, "ValueTracker hides + button")
+  assert.equal(await page.locator(".tl__inspector .tl__menu-chip--fixed").count(), 1, "ValueTracker chip is fixed")
+  await page.keyboard.press("Escape")
+  await page.waitForSelector(".tl__inspector", { state: "detached", timeout: 2500 })
+
+  await scrollClipIntoView(page, CAM_SEL)
+  await realClick(page, page.locator(CAM_SEL).first())
+  await page.waitForSelector(".tl__inspector .tl__chain-add", { timeout: 5000 })
+  await page.waitForTimeout(450)
+  await realClick(page, page.locator(".tl__inspector .tl__chain-add"))
+  await page.waitForSelector(".tl__drawer-portal", { timeout: 5000 })
+  await page.waitForTimeout(450)
+  const camOpts = await page.locator(".tl__drawer-portal .tl__typesel-opt[role='menuitem']").allTextContents()
+  assert.deepEqual(camOpts.map(s => s.trim()), ["Move", "Move to", "Rotate", "Scale"], "Camera Add change filters to 4 options")
+  await page.keyboard.press("Escape")
+  await page.waitForSelector(".tl__drawer-portal", { state: "detached", timeout: 2500 })
+  await page.keyboard.press("Escape")
+  await page.waitForSelector(".tl__inspector", { state: "detached", timeout: 2500 })
+
+  // 2) Mutating chained .animate check (shift + set_color)
+  await scrollClipIntoView(page, CHAIN_SEL)
+  await realClick(page, page.locator(CHAIN_SEL).first())
+  await page.waitForSelector(".tl__inspector .tl__chain", { timeout: 5000 })
+  await page.waitForTimeout(450)
+  assert.equal(await page.locator(".tl__inspector .tl__chain-step").count(), 2, "2 chain steps")
+  assert.equal(await page.locator(".tl__inspector .tl__chain-sep").count(), 1, "1 + separator")
+  assert.equal(await page.locator(".tl__inspector .tl__chain-add").count(), 1, "+ button shown")
+  assert.equal(await page.locator(".tl__inspector .tl__chain-time").count(), 1, "run_time chip shown")
+  assert.equal(await page.locator(".tl__inspector .tl__menu-chip .tl__menu-chip-x").count(), 0, "No × inside method chips")
+
+  // Link drawer: header role, chosen highlight, red danger hover (CSS specificity), two-step Escape
+  await realClick(page, page.locator(".tl__inspector .tl__chain-step .tl__menu-chip").first())
+  await page.waitForSelector(".tl__drawer-portal", { timeout: 5000 })
+  await page.waitForTimeout(450)
+  const headText = (await page.locator(".tl__drawer-portal .tl__typesel-head[role='presentation']").textContent())?.trim()
+  assert.equal(headText, "Change It", "Drawer header is Change It with role=presentation")
+  const chosenText = (await page.locator(".tl__drawer-portal .tl__typesel-opt--chosen").textContent())?.trim()
+  assert.equal(chosenText, "Move", "Current link Move is highlighted as chosen")
+  const dangerOpt = page.locator(".tl__drawer-portal .tl__typesel-opt--danger")
+  assert.equal((await dangerOpt.textContent())?.trim(), "Remove", "Danger option is Remove")
+  const db = await dangerOpt.boundingBox()
+  await page.mouse.move(db.x + db.width / 2, db.y + db.height / 2)
+  await page.waitForTimeout(200)
+  const dangerRgb = await dangerOpt.evaluate(n => getComputedStyle(n).color)
+  const m = dangerRgb.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/)
+  assert.ok(m && Number(m[1]) > Number(m[3]), `Remove hover color should be red, got ${dangerRgb}`)
+  // Clicking non-selectable header keeps drawer open
+  await realClick(page, page.locator(".tl__drawer-portal .tl__typesel-head"))
+  await page.waitForTimeout(150)
+  assert.equal(await page.locator(".tl__drawer-portal").count(), 1, "Clicking drawer header does not close drawer")
+  // Escape closes drawer first while inspector stays open
+  await page.keyboard.press("Escape")
+  await page.waitForSelector(".tl__drawer-portal", { state: "detached", timeout: 2500 })
+  assert.equal(await page.locator(".tl__inspector").count(), 1, "Inspector stays open after closing drawer")
+
+  // Add change -> Opacity -> 3 steps -> Undo back to 2 steps
+  await realClick(page, page.locator(".tl__inspector .tl__chain-add"))
+  await page.waitForSelector(".tl__drawer-portal", { timeout: 5000 })
+  await page.waitForTimeout(450)
+  assert.equal((await page.locator(".tl__drawer-portal .tl__typesel-head[role='presentation']").textContent())?.trim(), "Add change")
+  assert.equal(await page.locator(".tl__drawer-portal .tl__typesel-opt--danger").count(), 0, "Add change has no Remove row")
+  await realClick(page, page.locator(".tl__drawer-portal .tl__typesel-opt[role='menuitem']", { hasText: "Opacity" }))
+  await page.waitForFunction(() => document.querySelectorAll(".tl__inspector .tl__chain-step").length === 3, { timeout: 5000 })
+  await page.keyboard.press(UNDO_KEY)
+  await page.waitForFunction(() => document.querySelectorAll(".tl__inspector .tl__chain-step").length === 2, { timeout: 5000 })
+  await page.keyboard.press("Escape")
+  await page.waitForSelector(".tl__inspector", { state: "detached", timeout: 2500 })
+  await page.waitForTimeout(1800)
+  await page.waitForSelector(CAM_SEL, { state: "attached", timeout: 15000 })
+
   // Helper: find a .tl__name whose over-row inspector has a non-fixed .tl__ins-type
   async function openEditableTypeSelector() {
     const count = await page.locator(".tl__name").count()
@@ -160,6 +305,11 @@ try {
 
   // 4. Row label click -> over-row inspector -> type drawer -> Escape (3x: drawer → catsel → inspector)
   console.log("4. Row label click → over-row inspector → type drawer → Escape")
+  await page.evaluate(() => {
+    const body = document.querySelector(".tl__body")
+    if (body) { body.scrollTop = 0; body.scrollLeft = 0 }
+  })
+  await page.waitForTimeout(200)
   const editableIdx = await openEditableTypeSelector()
   assert.ok(editableIdx >= 0, "Found at least one row with a changeable (non-fixed) type")
   const catText = await page.locator(".tl__catsel").textContent()
@@ -217,5 +367,7 @@ try {
   assert.equal(consoleErrors.length, 0, `console.errors: ${consoleErrors.join("; ")}`)
   console.log("✓ All Playwright smoke checks passed (0 pageerror, 0 console.error)")
 } finally {
+  if (pageErrors.length) console.error("Captured pageErrors:", pageErrors)
+  if (consoleErrors.length) console.error("Captured consoleErrors:", consoleErrors)
   await browser.close()
 }

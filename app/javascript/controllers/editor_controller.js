@@ -2612,6 +2612,7 @@ export default class extends Controller {
   }
 
   deselect() {
+    this.pendingRestore = null
     this.editNewPlay = null
     this.closeEditMenu()
     this.closeMakeMenu()

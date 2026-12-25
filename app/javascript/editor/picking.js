@@ -1700,10 +1700,11 @@ export class TimelinePicker {
     const closing = [...this.closingDrawers]
     if (!active && !closing.length) return
     const hostLeft = this.syncBandHostLeft()
-    const br = this.ctl.tlBodyTarget.getBoundingClientRect()
+    const isTop = this.ctl.band.now?.anchor.at === "top"
+    const br = isTop ? null : this.ctl.tlBodyTarget.getBoundingClientRect()
     for (const d of [...closing, ...(active ? [active] : [])]) {
       const pr = d.btn.getBoundingClientRect()
-      const out = !d.btn.isConnected || pr.width === 0 || pr.bottom < br.top - 4 || pr.top > br.bottom + 4
+      const out = !d.btn.isConnected || pr.width === 0 || (br && (pr.bottom < br.top - 4 || pr.top > br.bottom + 4))
       if (out) {
         if (d === active) this.closeMenuDrawer(true)
         else this.finishMenuDrawer(d)

@@ -118,6 +118,8 @@ test("edge cases: .animate method names, engine kind override, fallbacks, and Fe
   assert.equal(clipKind({ label: "FadeOut", kind: "bogus" }), "depart")
   assert.equal(clipKind({ label: "Write", kind: null }), "appear")
   assert.equal(clipKind({ label: "anything", add: true }), "appear")
+  assert.equal(clipKind({ label: "add", animate: true }), "animate")
+  assert.equal(clipKind({ label: "remove", animate: true }), "animate")
   assert.equal(clipKind(null), "animate")
   assert.equal(clipKind(undefined), "animate")
   assert.equal(clipKind(""), "animate")
@@ -130,15 +132,36 @@ test("edge cases: .animate method names, engine kind override, fallbacks, and Fe
 })
 
 test("every concrete Animation class and alias in manim.py matches clipKind()", () => {
-  // Parse class definitions and top-level aliases from app/assets/python/manim.py
+  // Parse class definitions, class-level introducer/remover/clip_kind, and top-level aliases from app/assets/python/manim.py
   const classes = new Map()
   const aliases = new Map()
-  for (const line of MANIM_PY.split(/\r?\n/)) {
+  const lines = MANIM_PY.split(/\r?\n/)
+  let curClass = null
+  for (const line of lines) {
     const cm = line.match(/^class\s+([A-Za-z_]\w*)(?:\(([^)]*)\))?:/)
     if (cm) {
       const bases = (cm[2] ?? "").split(",").map(s => s.trim()).filter(Boolean)
-      classes.set(cm[1], bases)
+      curClass = { name: cm[1], bases, introducer: undefined, remover: undefined, overrideKind: undefined }
+      classes.set(cm[1], curClass)
       continue
+    }
+    if (curClass) {
+      if (/^\S/.test(line) && !line.startsWith("#")) {
+        curClass = null
+      } else {
+        const im = line.match(/^    introducer\s*=\s*(True|False)\b/)
+        if (im) curClass.introducer = im[1] === "True"
+        const rm = line.match(/^    remover\s*=\s*(True|False)\b/)
+        if (rm) curClass.remover = rm[1] === "True"
+        const km = line.match(/^    def clip_kind\(self\):\s*$/)
+        if (km) curClass.sawClipKind = true
+        else if (curClass.sawClipKind) {
+          const rmKind = line.match(/^        return\s+"(appear|animate|depart)"\s*$/)
+          if (rmKind) curClass.overrideKind = rmKind[1]
+          curClass.sawClipKind = false
+        }
+        continue
+      }
     }
     const am = line.match(/^([A-Za-z_]\w*)\s*=\s*([A-Za-z_]\w*)\s*(?:#.*)?$/)
     if (am) aliases.set(am[1], am[2])
@@ -148,8 +171,32 @@ test("every concrete Animation class and alias in manim.py matches clipKind()", 
     if (seen.has(name)) return false
     seen.add(name)
     if (name === "Animation") return true
-    const bases = classes.get(name)
-    return !!bases && bases.some(b => isAnim(b, seen))
+    const info = classes.get(name)
+    return !!info && info.bases.some(b => isAnim(b, seen))
+  }
+
+  const resolveAttr = (name, attr, seen = new Set()) => {
+    if (seen.has(name)) return undefined
+    seen.add(name)
+    const info = classes.get(name)
+    if (!info) return undefined
+    if (info[attr] !== undefined) return info[attr]
+    for (const b of info.bases) {
+      const v = resolveAttr(b, attr, seen)
+      if (v !== undefined) return v
+    }
+    return undefined
+  }
+
+  const pyClipKind = name => {
+    const target = aliases.get(name) ?? name
+    const override = resolveAttr(target, "overrideKind")
+    if (override) return override
+    const intro = !!resolveAttr(target, "introducer")
+    const rem = !!resolveAttr(target, "remover")
+    if (intro && !rem) return "appear"
+    if (rem && !intro) return "depart"
+    return "animate"
   }
 
   const nonClip = new Set(["Animation", "Wait", "_FadeBase", "AnimationGroup", "LaggedStart", "Succession"])
@@ -217,13 +264,21 @@ test("every concrete Animation class and alias in manim.py matches clipKind()", 
   assert.deepEqual([...concrete].sort(), Object.keys(expected).sort(),
     "expected map must cover every concrete Animation class and alias in manim.py")
   for (const [name, kind] of Object.entries(expected)) {
-    assert.equal(clipKind(name), kind, `manim.py animation ${name} should be ${kind}`)
+    assert.equal(clipKind(name), kind, `JS clipKind(${name}) should be ${kind}`)
+    assert.equal(pyClipKind(name), kind, `Python ${name}.clip_kind() (via inheritance) should be ${kind}`)
   }
 
-  // Verify manim.py exports clip_kind properly and fixes ShrinkToCenter + Broadcast
+  // Verify Animation.__init__ accepts introducer/remover kwargs, temp effects declare class-level remover=True,
+  // ShrinkToCenter resets scale on clean_up, and Scene.add + Scene.play emit kind.
+  assert.match(MANIM_PY, /if "introducer" in kwargs:\s*\n\s*self\.introducer = bool\(kwargs\["introducer"\]\)/)
+  assert.match(MANIM_PY, /if "remover" in kwargs:\s*\n\s*self\.remover = bool\(kwargs\["remover"\]\)/)
+  for (const cls of ["Circumscribe", "Flash", "ShowPassingFlash", "FocusOn"]) {
+    assert.equal(classes.get(cls)?.remover, true, `${cls} should declare class-level remover = True`)
+  }
   assert.match(MANIM_PY, /class Animation:[\s\S]*?def clip_kind\(self\):/)
-  assert.match(MANIM_PY, /class ShrinkToCenter\(Transform\):\s*\n\s*remover = True/)
+  assert.match(MANIM_PY, /class ShrinkToCenter\(Transform\):[\s\S]*?def clean_up\(self, scene\):/)
   assert.match(MANIM_PY, /class Broadcast\(Animation\):[\s\S]*?def clip_kind\(self\):\s*\n\s*return "animate"/)
+  assert.match(MANIM_PY, /self\._adds\.append\(\{\*\*self\._lane_info\(m, name_frame\), "kind": "appear"/)
   assert.match(MANIM_PY, /clips\.append\(\{\*\*info, "label": a\.label\(\), "kind": a\.clip_kind\(\)/)
 })
 

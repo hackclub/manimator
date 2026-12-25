@@ -7,6 +7,7 @@ import {
   chainMethodByName,
   chainMethodLabel,
   chainMethodCall,
+  chainSigOf,
   formatClipChainLabel,
   parsePlayCall,
   kwargChange,
@@ -278,4 +279,60 @@ test("kwargChange inserts, updates, and removes keyword args cleanly", () => {
   assert.equal(applyTextChange(src, kwargChange(p.play, "run_time", "4")), `self.play(Create(c), run_time=4)`)
   assert.equal(applyTextChange(src, kwargChange(p.play, "lag_ratio", "0.5")), `self.play(Create(c), run_time=2, lag_ratio=0.5)`)
   assert.equal(applyTextChange(src, kwargChange(p.play, "run_time", null)), `self.play(Create(c))`)
+})
+
+test("methodArgChange refuses to clear required primary kwargs", () => {
+  const src = `self.play(a.animate.shift(vector=RIGHT).set_color(color=RED))`
+  const anim = parsePlay(src).anims[0]
+  const shiftSpec = methodArgSpecs(anim.methods[0], METHOD_ARG)[0]
+  const colorSpec = methodArgSpecs(anim.methods[1], METHOD_ARG)[0]
+  assert.equal(shiftSpec.positional, false)
+  assert.equal(shiftSpec.clearable, false)
+  assert.equal(colorSpec.positional, false)
+  assert.equal(colorSpec.clearable, false)
+  assert.equal(methodArgChange(anim.methods[0], shiftSpec, null), null)
+  assert.equal(methodArgChange(anim.methods[1], colorSpec, null), null)
+  assert.equal(
+    applyTextChange(src, methodArgChange(anim.methods[0], shiftSpec, "LEFT")),
+    `self.play(a.animate.shift(vector=LEFT).set_color(color=RED))`,
+  )
+})
+
+test("parsePlayCall tolerates incomplete or malformed Lezer parse trees", () => {
+  const parseRaw = src => {
+    const tree = pythonParser.parse(src)
+    let stmt = null
+    tree.iterate({ enter(n) { if (!stmt && n.name === "ExpressionStatement") stmt = n.node } })
+    return parsePlayCall(stmt, (from, to) => src.slice(from, to))
+  }
+  assert.equal(parseRaw("self.play"), null)
+  const missingArgs = parseRaw("self.play(circle.animate.shift)")
+  assert.ok(missingArgs)
+  assert.equal(missingArgs.anims[0].kind, "other")
+  const missingInner = parseRaw("self.play(circle.animate.shift.set_color(RED))")
+  assert.ok(missingInner)
+  assert.equal(missingInner.anims[0].kind, "other")
+})
+
+test("removeChainMethod removes index 0 cleanly on multiline backslash chains", () => {
+  const src = "self.play(circle.animate \\\n    .shift(UP) \\\n    .set_color(RED))"
+  const anim = parsePlay(src).anims[0]
+  assert.equal(
+    applyTextChange(src, removeChainMethod(anim, 0)),
+    "self.play(circle.animate \\\n    .set_color(RED))",
+  )
+})
+
+test("methodArgSpecs handles secondary-only kwargs and chainSigOf tracks shape", () => {
+  const src = `self.play(a.animate.set_fill(opacity=0.5))`
+  const anim = parsePlay(src).anims[0]
+  const specs = methodArgSpecs(anim.methods[0], METHOD_ARG)
+  assert.equal(specs.length, 2)
+  assert.equal(specs[0].argName, "color")
+  assert.equal(specs[0].item, null)
+  assert.equal(specs[0].clearable, false)
+  assert.equal(specs[1].argName, "opacity")
+  assert.equal(specs[1].clearable, true)
+  assert.equal(chainSigOf(anim, METHOD_ARG), "a|set_fill:colorp,opacityk")
+  assert.equal(chainSigOf(null, METHOD_ARG), "")
 })
