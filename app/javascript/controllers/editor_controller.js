@@ -6073,7 +6073,7 @@ export default class extends Controller {
   // After a Delete from a bar, an Undo for a while: the keys aren't there on a touch screen, and the bar that had the
   // Delete is gone, focus with it, so Undo takes focus (it's where a keyboard user is now). Any other edit drops it.
   offerUndo(text) {
-    this.dropUndo()
+    this.dropUndo(true)
     const note = el("div", "tl__undo", text)
     note.setAttribute("role", "status")
     const undo = el("button", "tl__undo-btn", "Undo")
@@ -6101,10 +6101,14 @@ export default class extends Controller {
     if (this.undoNote.style.bottom !== bottom) this.undoNote.style.bottom = bottom
   }
 
-  dropUndo() {
+  dropUndo(instant = false) {
     clearTimeout(this.undoTimer)
-    this.undoNote?.remove()
+    const note = this.undoNote
+    if (!note) return
     this.undoNote = null
+    if (instant || still()) return note.remove()
+    note.classList.add("is-leaving")
+    setTimeout(() => note.remove(), 170)
   }
 
   // Which occurrence (0-based) of a looped line a section index is

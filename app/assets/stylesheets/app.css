@@ -1482,11 +1482,12 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app__saved-choice:hover { border-color: var(--ink); }
 /* After a Delete from a bar: what went, and Undo, at the timeline's foot for a while */
 .app__timeline { position: relative; }
-.tl__undo { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; font-size: 13px; color: var(--ink); background: var(--bg-raised); border: 1px solid var(--line-hover); border-radius: 6px; box-shadow: 0 6px 20px rgb(0 0 0 / .4); white-space: nowrap; animation: tl-undo-in .18s ease-out; }
+.tl__undo { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; font-size: 13px; color: var(--ink); background: var(--bg-raised); border: 1px solid var(--line-hover); border-radius: 6px; box-shadow: 0 6px 20px rgb(0 0 0 / .4); white-space: nowrap; animation: tl-undo-in .18s ease-out; transition: bottom .16s ease-out, opacity .16s ease-out, transform .16s ease-out; }
+.tl__undo.is-leaving { opacity: 0; transform: translate(-50%, 4px); pointer-events: none; }
 .tl__undo-btn { font: inherit; color: var(--bg); background: var(--blue); border: 0; border-radius: 4px; padding: 3px 10px; cursor: pointer; }
 .tl__undo-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 @keyframes tl-undo-in { from { opacity: 0; transform: translate(-50%, 6px); } }
-@media (prefers-reduced-motion: reduce) { .tl__undo { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tl__undo { animation: none; transition: none; } }
 
 /* ---------------------------------------------------------------------------
    Opening (editor_controller reveal): the shroud over the editor until its first bake is in and drawn, its colours
