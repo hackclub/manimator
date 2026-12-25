@@ -591,7 +591,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__menu-note { flex: none; font-size: 12px; white-space: nowrap; }
 .tl__menu-head { flex: none; font-size: 11px; font-weight: 600; white-space: nowrap; }
 /* Its pills: dark on the light, as the categories are */
-.app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__drawer-btn, .tl__menu-item, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__name-input), .tl__menu-chip, .tl__arg {
+.app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__drawer-btn, .tl__menu-item, .tl__menu-chip, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__name-input), .tl__arg {
   flex: none; box-sizing: border-box; height: 20px; display: inline-flex; align-items: center; padding: 0 11px; border: 0; border-radius: 999px;
   background: var(--pill); box-shadow: var(--pill-line); color: var(--ink-muted); font: 12px/1 var(--mono); white-space: nowrap; outline: none;
   transition: color .15s, background-color .15s, box-shadow .15s;
@@ -682,7 +682,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
    picked. Muted where it starts (default), blue and glowing once picked (on) */
 .tl__menu-group { flex: none; display: flex; align-items: center; gap: 7px; }
 .tl__menu-items { flex: none; display: flex; align-items: center; gap: 6px; }
-.tl__menu-items.tl__choice { position: relative; isolation: isolate; gap: 0; border-radius: 999px; background: var(--pill); box-shadow: var(--pill-line); }
+.tl__menu-items.tl__choice { position: relative; isolation: isolate; gap: 0; height: 20px; padding: 2px; box-sizing: border-box; border-radius: 999px; background: var(--pill); box-shadow: var(--pill-line); }
 .tl__choice-thumb {
   position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: -1; border-radius: 999px; pointer-events: none; opacity: 0;
   transition: left .28s cubic-bezier(.3, .8, .3, 1), top .28s cubic-bezier(.3, .8, .3, 1), width .28s cubic-bezier(.3, .8, .3, 1),
@@ -691,7 +691,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__choice--set > .tl__choice-thumb { opacity: 1; }
 .tl__choice--default > .tl__choice-thumb { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 40%, transparent); }
 .tl__choice--on > .tl__choice-thumb { background: color-mix(in srgb, var(--blue) 20%, var(--panel)); box-shadow: inset 0 0 0 1px var(--blue); }
-.app .tl__inspector .tl__choice .tl__menu-item { position: relative; background: none; box-shadow: none; }
+.app .tl__inspector .tl__choice .tl__menu-item { position: relative; height: 16px; padding: 0 11px; background: none; box-shadow: none; }
 .app .tl__inspector .tl__choice .tl__menu-item:focus-visible { box-shadow: inset 0 0 0 2px var(--blue); }
 .app .tl__inspector .tl__choice--default .tl__menu-item[aria-pressed="true"] { color: color-mix(in srgb, var(--blue) 65%, var(--ink-muted)); }
 .app .tl__inspector .tl__choice--on .tl__menu-item[aria-pressed="true"] { color: var(--blue); text-shadow: var(--glow); }
@@ -708,10 +708,14 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* The steps: what's chosen (each a pill with an x), then the next step's choices, which fade out and in */
 .tl__menu-trail { flex: none; display: flex; align-items: center; gap: 6px; }
 .tl__menu-trail:empty { display: none; }
-.tl__menu-chip { gap: 3px; padding: 0 3px 0 11px; color: var(--blue); text-shadow: var(--glow); }
-.tl__menu-chip:not(.tl__menu-chip--fixed) { cursor: pointer; }
-.tl__menu-chip:not(.tl__menu-chip--fixed):hover { color: #fff; }
-.tl__menu-chip--fixed { padding-right: 11px; } /* (what's being edited: no x) */
+.app .tl__inspector .tl__menu-chip { padding: 0 11px; color: var(--blue); text-shadow: var(--glow); }
+.app .tl__inspector .tl__menu-chip:not(.tl__menu-chip--fixed) { cursor: pointer; }
+.app .tl__inspector .tl__menu-chip:not(.tl__menu-chip--fixed):is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--blue) 14%, var(--pill));
+  color: var(--blue); text-shadow: var(--glow);
+}
+.tl__menu-chip-label { display: inline-flex; align-items: center; gap: 5px; }
+.tl__menu-chip .tl__type-icon, .tl__menu-chip .tl__type-icon svg { width: 13px; height: 13px; color: inherit; opacity: 1; }
 .tl__menu-chip-x {
   position: relative; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; color: var(--ink-muted);
 }
@@ -744,8 +748,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* On a touch screen: the same row, each thing in it taking a finger over the row's whole height, and its fields' text big
    enough that iOS doesn't zoom the page in on them */
 @media (pointer: coarse) {
-  .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm), .tl__arg-num, .tl__arg-code[tabindex], .segswitch--tl .segswitch-opt { position: relative; }
-  .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm)::after,
+  .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-chip, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm), .tl__arg-num, .tl__arg-code[tabindex], .segswitch--tl .segswitch-opt { position: relative; }
+  .app .tl__inspector :is(.tl__ins-type, .tl__ins-name, .tl__menu-item, .tl__menu-chip, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm)::after,
   .tl__arg-num::after, .tl__arg-code[tabindex]::after, .segswitch--tl .segswitch-opt::after { content: ""; position: absolute; inset: -5px -2px; }
   .tl__arg-num { display: inline-block; min-width: 24px; box-sizing: border-box; text-align: center; }
   .app .tl__inspector .tl__name-input, .tl__arg .tl__arg-input { font-size: 16px; } /* over .tl__arg-input's own, further down */

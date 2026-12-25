@@ -1437,6 +1437,11 @@ export default class extends Controller {
     return lane.line ? this.editor?.madeAt(lane.line, lane.name) ?? null : null
   }
 
+  laneFn(name) {
+    const lane = this.laneData?.find(l => l.name === name && !l.unnamed)
+    return lane ? this.madeOf(lane)?.fn ?? null : null
+  }
+
   // What a clip shows after its name: what's set on its animation (Rotate 90°, move_to (2.5, -1), FadeOut (0, 1)).
   // Creation clips show only their animation's own properties, not the row's. Its run_time is the plays bar's.
   clipProps(c, lane) {
@@ -2447,11 +2452,11 @@ export default class extends Controller {
   // Edit flow: show a category pill as the edited element's CURRENT type — its icon + type label, wearing the chosen-type look
   // (CSS .tl__catsel-cat--typed) — instead of the category name. The drawer's collapsed state is the same chip, so collapsing
   // back to it on close/switch is seamless, and the selection stays visible while another category is open.
-  markCatPillTyped(catEl, fn, label) {
+  markCatPillTyped(catEl, fn, label, { icon = !!fn } = {}) {
     const pill = catEl?.querySelector(".tl__pill")
     if (!pill) return
     for (const n of [...pill.childNodes]) if (!n.classList?.contains("tl__typesel-body")) n.remove()
-    if (fn) pill.prepend(iconEl(fn), el("span", "tl__category-label", label))
+    if (icon) pill.prepend(iconEl(fn), el("span", "tl__category-label", label))
     else pill.prepend(el("span", "tl__category-label", label))
     catEl.classList.add("tl__catsel-cat--typed")
   }
@@ -2815,6 +2820,7 @@ export default class extends Controller {
         const w = this.animWrite(p, item)
         b.title = w.code ?? w.statement ?? item.label
         b.dataset.base = item.label
+        if (category === "Transform It") b.append(iconEl(this.laneFn(item.label)))
         b.append(el("span", "tl__typesel-label", item.label))
       } else {
         const [label, base, code, what] = item
@@ -3281,7 +3287,7 @@ export default class extends Controller {
       if (startW !== endW) {
         pill.animate([{ width: `${startW}px` }, { width: `${endW}px` }], { duration: REVEAL_CLOSE_MS, easing: DRAWER_EASE_CLOSE, fill: "both" })
       }
-      pill.animate([{ padding: "0 13px" }, { padding: p.kind === "anim" ? "0 3px 0 11px" : "0 11px 0 8px" }], { duration: REVEAL_CLOSE_MS, easing: DRAWER_EASE_CLOSE, fill: "both" })
+      pill.animate([{ padding: "0 13px" }, { padding: p.kind === "anim" ? "0 11px" : "0 11px 0 8px" }], { duration: REVEAL_CLOSE_MS, easing: DRAWER_EASE_CLOSE, fill: "both" })
     }
 
     p.cats.forEach((c, i) => {
@@ -3420,7 +3426,12 @@ export default class extends Controller {
     menu.restore() // (what it was previewing, put away as the category selector came in: back)
     if (activeCat && !(drawer && activeCat === drawer.cat)) {
       if (p.kind === "anim" && didEdit) {
-        this.markCatPillTyped(activeCat, null, triggerOf(menu)?.querySelector(".tl__menu-chip-label")?.textContent ?? "")
+        if (activeCat.dataset.category === "Transform It") {
+          const t = triggerOf(menu)?.dataset.transformTarget
+          if (t) this.markCatPillTyped(activeCat, this.laneFn(t), t, { icon: true })
+        } else {
+          this.markCatPillTyped(activeCat, null, triggerOf(menu)?.querySelector(".tl__menu-chip-label")?.textContent ?? "")
+        }
       } else if (menu.lead?.fn && (didEdit || activeCat !== p.originCatEl)) {
         const info = typeInfo(menu.lead.fn)
         if (info && didEdit) this.markCatPillTyped(activeCat, menu.lead.fn, info.label)
@@ -3650,7 +3661,11 @@ export default class extends Controller {
     this.bandHost.append(catsel)
     const ownIndex = catalog.findIndex(([c]) => c === match.category)
     const catEl = catsel._cats[ownIndex]
-    this.markCatPillTyped(catEl, null, currentLabel)
+    if (match.category === "Transform It" && match.entry) {
+      this.markCatPillTyped(catEl, this.laneFn(match.entry.label), match.entry.label, { icon: true })
+    } else {
+      this.markCatPillTyped(catEl, null, currentLabel)
+    }
     const p = this.picking = {
       mode: "edit-anim", kind: "anim", menu, clip, spot, target: a.target, catalog,
       rowEl: this.band.el, originEl: trigger, centerTarget: trigger,
@@ -3953,7 +3968,8 @@ export default class extends Controller {
       if (row && !target.closest(".clip") && this.somethingOpen()) {
         sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
         this.hideBlockedWhy()
-        return this.deselect()
+        this.deselect()
+        return true
       }
       // A cell that can't be picked, pressed: show the reason tooltip immediately and play a soft no
       const block = row && !target.closest(".clip") && this.blockedCell([...this.lanesTarget.children].indexOf(row), clientX)
@@ -3965,7 +3981,8 @@ export default class extends Controller {
       return this.clearPick()
     }
     if (!row || target.closest(".clip")) return none()
-    const spot = this.spotFrom(target, row, clientX)
+    const raw = this.spotFrom(target, row, clientX)
+    const spot = this.spotAllowed(raw) ? raw : null
     if (!spot) return none()
     this.hideBlockedWhy()
     spot.at ??= this.frameAtX(clientX) // the moment clicked (spotAt's, less the gap): joining, the playhead stays there
@@ -3996,6 +4013,20 @@ export default class extends Controller {
     if (!spot.past && spot.section >= 0 && !spot.join) return null // (its play can't be joined: blockedCell)
     spot.mode = spot.join && !(spot.past && spot.after) ? "join" : "new" // past the end: a new play there
     return spot
+  }
+
+  // While an inspector is open, only allow creating new elements on the same row (element/add/row inspector)
+  // or within the same column (play inspector); any other empty cell has no hover highlight and clicks dismiss.
+  spotAllowed(spot) {
+    if (!spot) return false
+    if (this.editMenu && this.editing) return spot.name === this.editing.lane
+    if (this.addMenu && this.picked) return spot.name === this.picked.name
+    if (this.makeMenu?.playLine != null) {
+      return spot.mode === "join" && this.store?.sections?.[spot.section]?.line === this.makeMenu.playLine
+    }
+    if (this.makeMenu?.groupKey != null) return false
+    if (this.makeMenu?.subject != null) return spot.name === this.makeMenu.subject
+    return true
   }
 
   // The playhead on the moment being added to: a play's start, or the end of the block a new play would follow
@@ -4111,7 +4142,8 @@ export default class extends Controller {
     const row = e.target.closest(".tl__lane")
     if (this.addMenu && this.store?.preview) { this.hideBlockedWhy(); return off() } // (the preview's timeline: pickSpot)
     if (!row || e.target.closest(".clip, .tl__ghost--picked")) { this.hideBlockedWhy(); return off() }
-    const spot = this.spotFrom(e.target, row, e.clientX)
+    const raw = this.spotFrom(e.target, row, e.clientX)
+    const spot = this.spotAllowed(raw) ? raw : null
     const p = this.picked
     const same = spot && p && p.row === spot.row && p.section === spot.section && p.mode === spot.mode
     this.drawGhost(same ? null : spot, true)
@@ -4216,9 +4248,73 @@ export default class extends Controller {
       this.previewChange(plan, spot.mode === "join" && w.code ? { section: spot.section } : { line: plan?.line })
     }
     const on = spot.mode === "join" ? spot.join.onScreen : spot.after.onScreen
-    const fallback = on ? null : { entry: BRING_IN[0] }
+    let fallback = null
+    let committed = false
+    if (!on) {
+      const entries = spot.mode === "new" ? [...BRING_IN, APPEAR] : BRING_IN
+      const buttons = entries.map(entry => {
+        const b = this.menuButton(entry.label, writes(entry, entryValues(entry)).code ?? entry.statement?.(n))
+        b.addEventListener("pointerenter", e => {
+          if (e.pointerType !== "mouse" || committed || menu.inert) return
+          this.choiceTo(items, b, "default")
+          this.pickedLabel = entry.label
+          this.drawGhost()
+          lookAt(entry, entryValues(entry))
+        })
+        b.addEventListener("focus", () => {
+          if (committed || menu.inert) return
+          this.choiceTo(items, b, "default")
+          this.pickedLabel = entry.label
+          this.drawGhost()
+          lookAt(entry, entryValues(entry))
+        })
+        b.addEventListener("click", e => {
+          e.stopPropagation()
+          if (committed || menu.inert) return
+          committed = true
+          this.choiceTo(items, b, "on")
+          if (this.renaming && menu.contains(this.renaming.input)) this.renaming.finish(true)
+          const root = this.laneStep(n)
+          sound("soft", s => s.place([root, root + 2]))
+          this.pickedLabel = entry.label
+          this.drawGhost()
+          this.endPreview(false)
+          const w = writes(entry, entryValues(entry))
+          if (w.code) this.editNewClip = { lane: n }
+          this.addAnimation(spot, w)
+        })
+        return b
+      })
+      const g = this.menuGroup(null, buttons)
+      const items = g.querySelector(".tl__menu-items")
+      items.classList.add("tl__choice")
+      items.prepend(el("span", "tl__choice-thumb"))
+      fallback = { entry: BRING_IN[0], b: buttons[0] }
+      items.addEventListener("pointerleave", e => {
+        if (e.pointerType !== "mouse" || committed || menu.inert) return
+        this.choiceTo(items, fallback.b, "default")
+        this.pickedLabel = fallback.entry.label
+        this.drawGhost()
+        menu.restore()
+      })
+      items.addEventListener("keydown", e => {
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return
+        e.preventDefault()
+        e.stopPropagation()
+        const i = buttons.indexOf(document.activeElement)
+        const next = Math.max(0, Math.min(buttons.length - 1, (i < 0 ? 0 : i) + (e.key === "ArrowRight" ? 1 : -1)))
+        buttons[next]?.focus({ preventScroll: true })
+      })
+      this.choiceTo(items, fallback.b, "default")
+      menu.choiceSizer = new ResizeObserver(es => {
+        for (const e of es) { const c = e.target.closest(".tl__choice"); if (c?.choice) this.choiceTo(c, c.choice.b, c.choice.state, true) }
+      })
+      for (const x of [items, ...buttons]) menu.choiceSizer.observe(x, { box: "border-box" })
+      this.menuStage(menu, [g])
+    }
     const chooseFallback = () => {
-      if (!fallback) return false
+      if (!fallback || committed) return false
+      committed = true
       if (this.renaming && menu.contains(this.renaming.input)) this.renaming.finish(true)
       const root = this.laneStep(n)
       sound("soft", s => s.place([root, root + 2]))
@@ -4252,7 +4348,7 @@ export default class extends Controller {
       onMount: () => {
         const t = this.lanesTarget.querySelector(".tl__ghost--picked") ?? this.waitsTarget.querySelector(".tl__band--picked")
         if (t) this.centerBandUnder(t, menu, this.tlBodyTarget.scrollLeft - targetScroll)
-        this.openAnimAdder(menu, spot, n)
+        if (on) this.openAnimAdder(menu, spot, n)
       },
     }) // Esc lets go of the spot too, as a press elsewhere does (and the tip says)
     // A press anywhere else closes it, but not one on the lanes: that picks the spot (and the menu follows it) or a clip
@@ -4579,11 +4675,7 @@ export default class extends Controller {
     const anim = () => now()?.anims[index]
     const a = anim()
     const fn = a.kind === "call" ? a.fn : null
-    // Its arguments: an animation's (those worth offering, and any others written), or an .animate's methods' values.
-    // Creation clips show only their animation's own properties, not the row's.
-    let names
-    if (a.kind === "call") names = [...new Set([...(CALL_ARGS[fn] ?? []), ...a.args.items.filter(i => i.name).map(i => i.name), "run_time"])]
-    else names = [...new Set([...a.methods.map(m => METHOD_ARG[m.name] ?? m.name), "run_time"])]
+    const isBringIn = a.kind === "call" && !!a.target && BRING_IN.some(e => e.fn === a.fn)
     const madeLine = this.laneData?.find(l => l.name === clip.lane)?.line
     const method = name => anim()?.methods?.find(m => (METHOD_ARG[m.name] ?? m.name) === name)
     // run_time: the animation's own if it has one; with none but the play's (which wins), the play's
@@ -4679,36 +4771,106 @@ export default class extends Controller {
     // Its x: back to choosing what animation it is, the one chosen taking this one's place
     // Named as the add menu names it ("Move to", "Scale + Color"), not as code
     const methodLabel = m => CATALOGUE.find(e => e.method === m.name)?.label ?? m.name
-    this.menuChip(menu, 0, a.kind === "call" ? fn : a.methods.map(methodLabel).join(" + "), null, () => this.openAnimChooser(menu, clip))
-    this.menuStage(menu, this.argPanel(menu, {
-      names, get, set,
-      // Unset, a value shows manim's own default (an .animate's duration, 1s, as a call's is)
-      base: name => defaultOf(fn, name),
-      fallback: name => defaultOf(fn, name),
-      note: name => (name === "run_time" && playsTime() ? "This is the whole play's run_time, which sets every animation in it." : null),
-      settle: () => { if (this.retiming?.dragging) { this.retiming.dragging = false; this.endRetime() } }, // a run_time let go
-      where: name => {
-        // The value's own text; unwritten, the call it would go in (the play or the animation)
-        const x = now(), y = x?.anims[index]
-        if (!y) return null
-        if (name === "run_time" && playsTime()) {
-          const it = x.play.items.find(i => i.name === "run_time")
-          return { from: it.from, to: it.to }
+    const makeArgs = () => {
+      const cur = anim()
+      const curFn = cur?.kind === "call" ? cur.fn : null
+      const curNames = cur?.kind === "call"
+        ? [...new Set([...(CALL_ARGS[curFn] ?? []), ...cur.args.items.filter(i => i.name).map(i => i.name), "run_time"])]
+        : [...new Set([...(cur?.methods ?? []).map(m => METHOD_ARG[m.name] ?? m.name), "run_time"])]
+      return this.argPanel(menu, {
+        names: curNames, get, set,
+        // Unset, a value shows manim's own default (an .animate's duration, 1s, as a call's is)
+        base: name => defaultOf(anim()?.kind === "call" ? anim().fn : null, name),
+        fallback: name => defaultOf(anim()?.kind === "call" ? anim().fn : null, name),
+        note: name => (name === "run_time" && playsTime() ? "This is the whole play's run_time, which sets every animation in it." : null),
+        settle: () => { if (this.retiming?.dragging) { this.retiming.dragging = false; this.endRetime() } }, // a run_time let go
+        where: name => {
+          // The value's own text; unwritten, the call it would go in (the play or the animation)
+          const x = now(), y = x?.anims[index]
+          if (!y) return null
+          if (name === "run_time" && playsTime()) {
+            const it = x.play.items.find(i => i.name === "run_time")
+            return { from: it.from, to: it.to }
+          }
+          let it = null
+          if (y.kind === "call") it = y.args.items.find(i => i.name === name)
+          else if (name === "run_time") it = y.animateArgs?.items.find(i => i.name === "run_time")
+          else it = method(name)?.args.items.find(i => !i.name)
+          return it ? { from: it.from, to: it.to } : { from: y.from, to: y.to }
+        },
+      })
+    }
+    if (isBringIn) {
+      const head = el("div", "tl__menu-items tl__args")
+      let unshowArg = null
+      const sw = segswitch(
+        BRING_IN.map(e => ({ value: e.fn, label: e.label, title: `${e.fn}(${a.target ?? clip.lane})` })),
+        {
+          value: a.fn, variant: "tl", ariaLabel: "How to bring it in",
+          sound: v => sound("whisper", s => s.tick(BRING_IN.findIndex(e => e.fn === v))),
+          onChange: nextFn => {
+            const x = anim()
+            if (!x || x.kind !== "call" || x.fn === nextFn) return
+            const entry = BRING_IN.find(e => e.fn === nextFn)
+            if (!entry) return
+            const v = entryValues(entry)
+            const rt = x.args.items.find(i => i.name === "run_time")?.text
+            if (rt != null) v.run_time = rt
+            const code = entryCode(entry, x.target ?? clip.lane, v)
+            const sel = this.captureSelection()
+            editor.change({ from: x.from, to: x.to, insert: code }, { isolate: true, historySel: { before: sel, after: sel } })
+            const live = this.clipEls?.find(c => c.lane === clip.lane && c.line === line && c.section === clip.section && c.start === clip.start) ?? clip
+            if (live) {
+              live.name = entry.fn
+              if (live.label?.firstChild?.nodeType === 3) live.label.firstChild.data = entry.fn
+              if (live.propsEl) live.propsEl.textContent = ""
+            }
+            clearTimeout(this.debounce)
+            this.requestRun(editor.code)
+            if (!this.playing) this.requestSeek(editor.code, this.frame)
+            menu.say(said())
+            renderArgs()
+          },
         }
-        let it = null
-        if (y.kind === "call") it = y.args.items.find(i => i.name === name)
-        else if (name === "run_time") it = y.animateArgs?.items.find(i => i.name === "run_time")
-        else it = method(name)?.args.items.find(i => !i.name)
-        return it ? { from: it.from, to: it.to } : { from: y.from, to: y.to }
-      },
-    }))
+      )
+      const renderArgs = () => {
+        unshowArg?.()
+        const panel = makeArgs()
+        unshowArg = menu.unshowArgs
+        const refresh = menu.refreshArgs
+        if (!sw.el.parentElement) head.append(sw.el)
+        for (const c of [...head.children]) if (c !== sw.el) c.remove()
+        head.append(...(panel[0]?.childNodes ?? []))
+        menu.refreshArgs = () => {
+          const curFn = anim()?.kind === "call" ? anim().fn : null
+          if (curFn && BRING_IN.some(e => e.fn === curFn)) sw.set(curFn)
+          refresh?.()
+        }
+        menu.unshowArgs = () => { unshowArg?.(); sw.dispose() }
+      }
+      renderArgs()
+      this.menuStage(menu, [head])
+    } else {
+      const isTransform = a.kind === "call" && (a.fn === "Transform" || /Transform/.test(a.fn))
+      const transformTarget = isTransform ? a.args?.items?.filter(i => !i.name)[1]?.text ?? null : null
+      if (transformTarget) {
+        const chipLabel = `Transform into ${transformTarget}`
+        const chipContent = [el("span", "", "Transform into "), iconEl(this.laneFn(transformTarget)), el("span", "", transformTarget)]
+        const chip = this.menuChip(menu, 0, chipLabel, null, () => this.openAnimChooser(menu, clip), chipContent)
+        chip.dataset.transformTarget = transformTarget
+      } else {
+        this.menuChip(menu, 0, a.kind === "call" ? fn : a.methods.map(methodLabel).join(" + "), null, () => this.openAnimChooser(menu, clip))
+      }
+      this.menuStage(menu, makeArgs())
+    }
     this.menuDelete(menu, "Delete", "Take this animation out of the code (Delete key)", () => {
       // Taken out: three bells falling (a whole thing, four)
+      const curFn = anim()?.fn ?? fn
       const beforeSel = this.captureSelection()
       if (this.deleteAnimation(line, index, { isolate: true, historySel: { before: beforeSel, after: { kind: "none" } } })) {
         sound("soft", s => s.drop([4, 2]))
         this.closeEditMenu()
-        this.offerUndo(`Took out ${fn ?? clip.lane + ".animate"}`)
+        this.offerUndo(`Took out ${curFn ?? clip.lane + ".animate"}`)
       }
     })
     this.editMenu = menu
@@ -6073,22 +6235,21 @@ export default class extends Controller {
     b.addEventListener("click", () => pick())
   }
 
-  // What's chosen in the trail, at this step (any after it go): in a box with an x that takes it back. It flies there
-  // from the choice clicked.
-  menuChip(menu, step, label, from, clear) {
+  // What's chosen in the trail, at this step (any after it go): a clickable pill when `clear` is given, else fixed.
+  menuChip(menu, step, label, from, clear, content = null) {
     const was = from?.getBoundingClientRect()
     ;[...menu.trail.children].slice(step).forEach(c => c.remove())
-    const chip = el("span", `tl__menu-chip${clear ? "" : " tl__menu-chip--fixed"}`)
-    chip.append(el("span", "tl__menu-chip-label", label))
+    const chip = el(clear ? "button" : "span", `tl__menu-chip${clear ? "" : " tl__menu-chip--fixed"}`)
+    const labelEl = el("span", "tl__menu-chip-label")
+    if (content) labelEl.append(...content)
+    else labelEl.textContent = label
+    chip.append(labelEl)
     if (clear) {
-      const fire = () => { sound("whisper", s => s.tick(0)); clear() }
+      chip.type = "button"
+      chip.setAttribute("aria-haspopup", "menu")
       chip.title = `Change ${label}`
-      chip.addEventListener("click", fire)
-      const x = el("button", "tl__menu-chip-x")
-      x.type = "button"
-      x.title = x.ariaLabel = `Take back ${label}`
-      x.addEventListener("click", e => { e.stopPropagation(); fire() })
-      chip.append(x)
+      chip.setAttribute("aria-label", `Change ${label}`)
+      chip.addEventListener("click", () => { sound("whisper", s => s.tick(0)); clear() })
     }
     menu.trail.append(chip)
     if (was && !still()) {
@@ -6096,6 +6257,7 @@ export default class extends Controller {
       chip.animate([{ transform: `translate(${was.left - now.left}px, ${was.top - now.top}px)` }, { transform: "none" }],
         { duration: 280, easing: "cubic-bezier(.2, .7, .3, 1)" })
     }
+    return chip
   }
 
   // Something's chosen: the Add button shows (and says what it adds, to a screen reader)
@@ -6292,6 +6454,7 @@ export default class extends Controller {
   dockMenu(menu, close, anchor, { enter, pos = null, onMount = null } = {}) {
     this.pendingRestore = null // (a manual selection supersedes any pending undo-restore)
     this.editNewPlay = null
+    this.drawGhost(null, true)
     if (this.picking && this.picking.menu !== menu) this.dropPicking() // (the category selector goes with what it was for)
     menu.close = close
     // What opened it (a clip, a row's name, a + in the ruler): Esc goes back there, so the keyboard keeps its place
@@ -6304,7 +6467,7 @@ export default class extends Controller {
     menu.addEventListener("keydown", e => {
       menu.pointer = "key"
       // (←/→ walk them all, values too, in the order they sit; ↑/↓ on a value change it, so there they don't walk)
-      const items = [...menu.querySelectorAll(".tl__ins-type, .tl__ins-name, .tl__drawer-btn, .tl__menu-item, .tl__menu-chip-x, .tl__arg-num, .tl__arg-code[tabindex], .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm:not([hidden])")]
+      const items = [...menu.querySelectorAll(".tl__ins-type, .tl__ins-name, .tl__drawer-btn, .tl__menu-item, button.tl__menu-chip, .tl__menu-chip-x, .tl__arg-num, .tl__arg-code[tabindex], .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm:not([hidden])")]
         .filter(x => x.offsetParent)
       const i = items.indexOf(document.activeElement)
       const step = { ArrowDown: 1, ArrowUp: -1, ArrowRight: 1, ArrowLeft: -1 }[e.key]
