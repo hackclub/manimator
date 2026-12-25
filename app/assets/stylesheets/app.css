@@ -402,7 +402,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 @media (prefers-reduced-motion: reduce) { .tl__playblock-handle::after { transition: none; } }
 /* Its run_time broken by one of its animations' own (popHandle): the grip swells past the block as it goes */
 .tl__playblock--popping { overflow: visible; z-index: 3; }
-.tl__playblock.tl__playblock--popping::before { opacity: 0; } /* (its fill, slid in from the left, isn't let out with it; beats --on/--past) */
+.tl__playblock.tl__playblock--popping::before { opacity: 0; transition: opacity 0s; } /* (its fill, slid in from the left, isn't let out with it; beats --on/--past) */
 .tl__playblock-handle:hover::after, .tl__playblock-handle:active::after { background: var(--ink); }
 .tl__playblock--picked { z-index: 2; }
 
@@ -410,7 +410,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__playblock-handle:focus-visible::after { background: var(--ink); }
 /* Too short for any padding: exactly as wide as its time, the grip on its right edge and the grab area over the gap */
 .tl__playblock--tiny { padding: 0; overflow: visible; }
-.tl__playblock.tl__playblock--tiny::before { opacity: 0; }
+.tl__playblock.tl__playblock--tiny::before { opacity: 0; transition: opacity 0s; }
 .tl__playblock--tiny .tl__playblock-handle { right: -5px; width: 10px; padding: 0 4px 0 0; z-index: 1; }
 @media (pointer: coarse) { .tl__playblock-handle { width: 18px; } .tl__playblock--tiny .tl__playblock-handle { right: -9px; width: 18px; padding-right: 8px; } }
 /* Where each play() or wait() ends: a faint line down the whole timeline, centred in the 2px gap between one play's
@@ -1883,7 +1883,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .style__savenew.is-shown, .style__savenew.btn-md.is-shown { transform: translateX(0); opacity: 1; pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) {
   .style__savenew, .style__savenew.btn-md { transition: none; transform: none; }
-  .app__left, .app__timeline, .app__stage, .app__stage > .app__hist, .app__rail-item, .app .cm-line, .app .cm-value-scrub, .tl__playblock, .tl__divider, .tl__group, .style__placeholder, .style__card, .sound__all, .sound__row { transition: none; animation: none; }
+  .app__left, .app__timeline, .app__stage, .app__stage > .app__hist, .app__rail-item, .app .cm-line, .app .cm-value-scrub, .tl__playblock, .tl__playblock::before, .clip::before, .tl__divider, .tl__group, .style__placeholder, .style__card, .sound__all, .sound__row { transition: none; animation: none; }
 }
 
 /* Stacked: selector on top (scrolls), preview below. The preview is content-sized — only as tall as the video
