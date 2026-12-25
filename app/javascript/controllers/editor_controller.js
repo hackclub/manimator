@@ -2233,22 +2233,40 @@ export default class extends Controller {
     const range = this.editor?.statementLines(secs?.[section]?.line, { helpers: true })
     const at = range && { line: before ? range[0] : range[1], where: before ? "before" : "after" }
     if (!at || !this.editor || !this.store) return
+    let insertAt = null
+    if (before && range) {
+      const s0 = secs.find(x => x.line >= range[0] && x.line <= range[1]) ?? secs[section]
+      insertAt = s0?.start ?? 0
+    } else if (range) {
+      let j = section
+      while (secs[j + 1] && secs[j + 1].line >= range[0] && secs[j + 1].line <= range[1]) j++
+      insertAt = secs[j]?.end ?? 0
+    }
     const beforeSel = this.captureSelection()
+    const keepTop = this.makeMenu?.playLine != null && this.band.now?.anchor.at === "top"
     if (this.picking) this.dropPicking()
-    this.closeAddMenu(true)
-    this.closeEditMenu(true)
-    this.closeMakeMenu(true)
-    this.clearPick()
+    this.closeMenuDrawer(true)
+    if (keepTop) {
+      this.makeMenu.inert = true
+    } else {
+      this.closeAddMenu()
+      this.closeEditMenu()
+      this.closeMakeMenu()
+      this.clearPick()
+    }
     const beforeCode = this.editor.code
     const line = this.editor.insertStatement("self.play()", at.line, at.where, {
       isolate: true,
       historySel: plan => ({ before: beforeSel, after: { kind: "play", line: plan.line } }),
     })
-    if (!line || this.editor.code === beforeCode) return
+    if (!line || this.editor.code === beforeCode) {
+      if (keepTop && this.makeMenu) this.makeMenu.inert = false
+      return
+    }
     // Something new made: a glassy plink, at the note of where in the video it goes
     sound("soft", s => s.plink(this.playStep(section) % 3, panAt(pip.getBoundingClientRect().left)))
     this.showPickedLine(line)
-    this.editNewPlay = { line, code: this.editor.code }
+    this.editNewPlay = { line, code: this.editor.code, insertAt }
     clearTimeout(this.debounce)
     this.requestRun(this.editor.code)
   }
@@ -3935,6 +3953,7 @@ export default class extends Controller {
   }
 
   deselect() {
+    this.editNewPlay = null
     this.closeEditMenu()
     this.closeMakeMenu()
     this.clearPick()
@@ -5790,33 +5809,46 @@ export default class extends Controller {
 
     if (!exists()) {
       if (immediate) {
-        this.closeEditMenu()
-        this.closeMakeMenu()
-        this.clearPick()
+        const sameBand =
+          (want.kind === "play" && this.makeMenu?.playLine != null && this.band.now?.anchor.at === "top")
+          || (want.kind === "clip" && this.editMenu && this.editing?.lane === want.lane && this.band.now?.anchor.at === "under" && this.band.now.anchor.name === want.lane)
+        if (sameBand) {
+          if (want.kind === "play") want.shiftedRight = want.line <= this.makeMenu.playLine
+          ;(this.makeMenu ?? this.editMenu).inert = true
+        } else {
+          this.closeEditMenu()
+          this.closeMakeMenu()
+          this.clearPick()
+        }
       } else {
         this.pendingRestore = null
       }
       return
     }
 
-    const isSame =
+    const isSame = !this.makeMenu?.inert && !this.editMenu?.inert && (
       (want.kind === "clip" && this.editMenu && this.editing?.line === want.line && this.editing.index === want.index && this.editing.lane === want.lane)
       || (want.kind === "row" && this.makeMenu?.byName && this.makeMenu.addLine == null && this.makeMenu.subject === want.name && this.makeMenu.madeLine === want.line)
       || (want.kind === "add" && this.makeMenu?.addLine === want.addLine && this.makeMenu.subject === want.name)
       || (want.kind === "play" && this.makeMenu?.playLine === want.line)
       || (want.kind === "group" && this.makeMenu?.groupKey === `${want.line}:${want.index}`)
+    )
 
     const opts = isSame ? { again: true, enter: "none" } : {}
     this.pendingRestore = null
     if (want.kind === "clip") {
       const clip = this.findClipForRestore(want)
-      if (clip) this.openEditMenu(clip, { ...opts, forceIndex: want.index })
+      if (clip) this.openEditMenu(clip, { again: true, enter: opts.enter, forceIndex: want.index })
     } else if (want.kind === "add") {
       this.openMakeMenu(want.name, want.line, { addLine: want.addLine, enter: opts.enter })
     } else if (want.kind === "row") {
       this.openMakeMenu(want.name, want.line, { enter: opts.enter })
     } else if (want.kind === "play") {
-      this.openPlayMenu(want.line, opts)
+      if (want.shiftedRight && this.band.now?.anchor.at === "top" && this.band.now.pos != null) {
+        const s = this.store.sections.find(x => x.line === want.line)
+        if (s) this.band.now.pos += s.end - s.start
+      }
+      this.openPlayMenu(want.line, { again: true, enter: opts.enter })
     } else if (want.kind === "group") {
       this.openGroupMenu(want.line, want.index, opts)
     }
@@ -6594,7 +6626,11 @@ export default class extends Controller {
     const want = this.editNewPlay
     if (!want?.line || !this.store?.done || this.store.preview || this.store.code !== want.code || this.editor?.code !== want.code) return
     this.editNewPlay = null
-    this.openPlayMenu(want.line)
+    if (this.band.now?.anchor.at === "top" && want.insertAt != null && this.band.now.pos != null) {
+      const s = this.store.sections.find(x => x.line === want.line)
+      if (s && want.insertAt <= this.band.now.pos) this.band.now.pos += s.end - s.start
+    }
+    this.openPlayMenu(want.line, { again: true })
   }
 
   // A previewed animation's moment, played over and over: the play it joins, or the new one
@@ -8936,7 +8972,7 @@ export default class extends Controller {
     // An open bar's values that are read off the bake (where a thing starts) show it now, unless a value in it
     // is being typed or dragged: the bar opened by a stage drag came up before its bake and said "(0, 0)"
     for (const m of [this.makeMenu, this.editMenu]) {
-      if (m?.isConnected && !m.querySelector(".tl__arg-input") && !this.editing?.pinned) {
+      if (m?.isConnected && !m.inert && !m.querySelector(".tl__arg-input") && !this.editing?.pinned) {
         if (this.rec?.on && m.refreshArgs) this.rec.note("args-refreshed", { menu: m === this.editMenu ? "edit" : "make", held: document.documentElement.classList.contains("scrubbing-value"), retiming: this.retiming ? { bar: !!this.retiming.bar, dragging: !!this.retiming.dragging } : null })
         m.refreshArgs?.()
         this.refreshLead(m)
