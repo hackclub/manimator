@@ -1366,7 +1366,7 @@ export default class extends Controller {
       this.passOver(b, "tl__playblock", frame, was)
       b.el.classList.toggle("tl__playblock--cursor", b.line === (this.editing?.line ?? fallbackLine))
       b.el.classList.toggle("tl__playblock--hover", b.line === this.hoverLine)
-      b.el.classList.toggle("tl__playblock--picked", b.line === this.makeMenu?.playLine)
+      b.el.classList.toggle("tl__playblock--picked", b.line === (this.makeMenu?.playLine ?? this.pendingPlayLine))
     }
     for (const g of this.groupEls ?? []) g.el.classList.toggle("tl__group--picked", `${g.line}:${g.index}` === this.makeMenu?.groupKey)
     this.editor?.setMarks({ playing: sec?.line ?? null, hover: this.hoverLine, picked: this.pickedLine })
@@ -1614,7 +1614,7 @@ export default class extends Controller {
       const past = this.frame >= s.end
       const isCursor = s.line === (this.editing?.line ?? fallbackLine)
       const isHover = s.line === this.hoverLine
-      const isPicked = s.line === this.makeMenu?.playLine
+      const isPicked = s.line === (this.makeMenu?.playLine ?? this.pendingPlayLine)
       const cls = [
         "tl__playblock",
         wait && "tl__playblock--wait",
@@ -1884,7 +1884,7 @@ export default class extends Controller {
       b.el.classList.toggle("tl__playblock--past", b.past)
       b.el.classList.toggle("tl__playblock--cursor", b.line === (this.editing?.line ?? fallbackLine))
       b.el.classList.toggle("tl__playblock--hover", b.line === this.hoverLine)
-      b.el.classList.toggle("tl__playblock--picked", b.line === this.makeMenu?.playLine)
+      b.el.classList.toggle("tl__playblock--picked", b.line === (this.makeMenu?.playLine ?? this.pendingPlayLine))
       setFill(b)
     }
     for (const g of this.groupEls ?? []) g.el.classList.toggle("tl__group--picked", `${g.line}:${g.index}` === this.makeMenu?.groupKey)
@@ -2458,8 +2458,13 @@ export default class extends Controller {
       if (keepTop && this.band.now?.anchor.at === "top" && this.band.now.pos != null && insertAt <= this.band.now.pos) {
         this.band.now.pos += spliced.len
       }
-      this.renderTimeline()
-      this.openPlayMenu(line, { again: true })
+      this.pendingPlayLine = line
+      try {
+        this.renderTimeline()
+        this.openPlayMenu(line, { again: true })
+      } finally {
+        this.pendingPlayLine = null
+      }
       this.animateNewPlayColumn(spliced.start, spliced.end, spliced.idx)
       clearTimeout(this.debounce)
       this.requestRun(this.editor.code)
