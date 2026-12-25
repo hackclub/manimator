@@ -688,7 +688,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app .tl__inspector .tl__choice .tl__menu-item:focus-visible { box-shadow: inset 0 0 0 2px var(--blue); }
 .app .tl__inspector .tl__choice--default .tl__menu-item[aria-pressed="true"] { color: color-mix(in srgb, var(--blue) 65%, var(--ink-muted)); }
 .app .tl__inspector .tl__choice--on .tl__menu-item[aria-pressed="true"] { color: var(--blue); text-shadow: var(--glow); }
-@media (prefers-reduced-motion: reduce) { .tl__choice-thumb { transition: opacity .2s; } }
+@media (prefers-reduced-motion: reduce) { .tl__choice-thumb { transition: none; } }
 /* A clip being dragged to another play, and the play it would join */
 .clip.clip--moving { z-index: 5; opacity: .85; cursor: grabbing; box-shadow: 0 4px 14px rgb(0 0 0 / .45); transition: none; }
 /* …or, dropped on a wait or past the end, a new play just after it: a bright bar at its right edge */
@@ -973,7 +973,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   transition: opacity .16s, visibility .16s, background-color .25s ease, box-shadow .25s ease,
     margin-bottom .3s cubic-bezier(.3, .7, .2, 1);
 }
-@media (prefers-reduced-motion: reduce) { .tl__lane, .tl__names > .tl__name { transition: opacity .16s, visibility .16s; } }
+@media (prefers-reduced-motion: reduce) { .tl__lane, .tl__names > .tl__name, .tl__lane.tl__row--room, .tl__names > .tl__name.tl__row--room { transition: none; } }
 /* Part folded (--fold: --o how open, 0 to 1; --s how much it's the strip where a run of folded rows was, 0 to 1;
    --ot and --st, what's in it and the strip's words, taking turns): what's in it fades as it closes, and as it becomes the strip it takes the strip's look. The strip: a dark band
    across both columns, like the code's "⋯ N lines" (.cm-peek-gap) but quieter, the name's side saying how many rows
@@ -1867,9 +1867,12 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .style__actions { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
 .style__delete[hidden] { display: none; }
 /* Save as New Style: pinned top-right of the editor header, slides in from the right once a built-in draft is dirty. */
-.style__savenew { flex: none; transform: translateX(140%); opacity: 0; pointer-events: none; transition: transform .3s ease, opacity .2s ease; }
-.style__savenew.is-shown { transform: translateX(0); opacity: 1; pointer-events: auto; }
-@media (prefers-reduced-motion: reduce) { .style__savenew { transition: opacity .2s ease; transform: none; } }
+.style__savenew, .style__savenew.btn-md { flex: none; transform: translateX(140%); opacity: 0; pointer-events: none; transition: transform .3s ease, opacity .2s ease; }
+.style__savenew.is-shown, .style__savenew.btn-md.is-shown { transform: translateX(0); opacity: 1; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) {
+  .style__savenew, .style__savenew.btn-md { transition: none; transform: none; }
+  .app__left, .app__timeline, .app__stage, .app__stage > .app__hist, .tl__playblock, .tl__divider, .tl__group, .style__placeholder, .style__card, .sound__all, .sound__row { transition: none; animation: none; }
+}
 
 /* Stacked: selector on top (scrolls), preview below. The preview is content-sized — only as tall as the video
    needs (full width 16:9), capped at half the area by the controller (fitCanvas); the selector takes the rest. */

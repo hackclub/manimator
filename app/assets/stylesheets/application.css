@@ -66,8 +66,10 @@ a:hover { color: #9fdcec; }
 .btn--ghost:hover { border-color: var(--ink); color: var(--ink); }
 
 /* Every button springs: it squashes while held and bounces back past its size when let go (the sound is in application.js) */
-.btn, .btn-sm, .btn-md, .btn-xs, .pill, .resume__open { transition: transform .45s cubic-bezier(.34, 2.2, .5, 1); }
-:is(.btn, .btn-sm, .btn-md, .btn-xs, .pill, .resume__open):active:not(:disabled) { transform: scale(.92); transition: transform .08s ease-out; }
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .btn-sm, .btn-md, .btn-xs, .pill, .resume__open { transition: transform .45s cubic-bezier(.34, 2.2, .5, 1); }
+  :is(.btn, .btn-sm, .btn-md, .btn-xs, .pill, .resume__open):active:not(:disabled) { transform: scale(.92); transition: transform .08s ease-out; }
+}
 
 /* Things that lift on hover would move out from under a pointer resting on their bottom edge: the hover ends, they
    drop back under it, lift again, and flicker. While one's hovered, an unseen strip hangs under it, as deep as it
