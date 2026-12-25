@@ -403,7 +403,7 @@ export class TimelinePicker {
     // just off screen so no rounded end floats on screen — the cap shows only as the row animates in/out. (cap = the pill's
     // corner radius, half its 20px height; opening a category switches base to the margin, so the row nudges over by cap+edge.)
     const cap = Math.round((p.cats?.[0]?.querySelector(".tl__pill")?.offsetHeight || 20) / 2)
-    let base = !overflow ? fl.left + Math.round((vw - w0) / 2) : (p.typesel ? fl.left + PICK_EDGE : fl.left - cap)
+    let base = !overflow ? fl.left + Math.round((vw - w0) / 2) : (p.typesel ? fl.left + this.deps.PICK_EDGE : fl.left - cap)
     if (p.kind === "anim" && !overflow && p.centerTarget?.isConnected) {
       if (p.anchorCenterX == null) {
         const tr = p.centerTarget.getBoundingClientRect()
