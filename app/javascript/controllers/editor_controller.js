@@ -4537,11 +4537,23 @@ export default class extends Controller {
     this.after("undo", 8000, () => this.dropUndo())
   }
 
-  // Clear of the inspector, when one's opened down where it is (which would cover it, and its button with it)
+  // Clear of the inspector (and any still-sliding leaving band that overlaps it horizontally),
+  // so the z-index:210 band never covers the undo toast or its button.
   liftUndo() {
-    const pane = this.undoNote.parentElement.getBoundingClientRect(), band = this.band.el?.getBoundingClientRect()
-    const under = band && band.bottom > pane.bottom - 18 - this.undoNote.offsetHeight && band.top < pane.bottom - 6
-    const bottom = under ? `${Math.round(pane.bottom - band.top + 6)}px` : ""
+    const pane = this.undoNote.parentElement.getBoundingClientRect()
+    const note = this.undoNote.getBoundingClientRect()
+    const foot = pane.bottom - 18 - this.undoNote.offsetHeight
+    let top = Infinity
+    const check = (el, leaving) => {
+      if (!el) return
+      const r = el.getBoundingClientRect()
+      if (!r.height || r.bottom <= foot || r.top >= pane.bottom - 6) return
+      if (leaving && (r.right <= note.left - 8 || r.left >= note.right + 8)) return
+      if (r.top < top) top = r.top
+    }
+    check(this.band.el, false)
+    for (const b of this.band.leaving) check(b.el, true)
+    const bottom = top < Infinity ? `${Math.round(pane.bottom - top + 6)}px` : ""
     if (this.undoNote.style.bottom !== bottom) this.undoNote.style.bottom = bottom
   }
 
