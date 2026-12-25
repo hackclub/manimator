@@ -109,3 +109,30 @@ test("classifyAuditScope enforces tunable maxAgents cap (1..6)", () => {
   assert.throws(() => classifyAuditScope(fullDiff, { maxAgents: 0 }))
   assert.throws(() => classifyAuditScope(fullDiff, { maxAgents: 9 }))
 })
+
+test("classifyAuditScope computes risk-scaled bidirectional kb audit domains", () => {
+  const skip = classifyAuditScope([{ file: "test/models/scene_test.rb", lines: 20 }])
+  assert.equal(skip.kb.intensity, "skip")
+  assert.equal(skip.kb.recommendedAgents, 0)
+  assert.equal(skip.kb.needsScreenshots, false)
+
+  const smoke = classifyAuditScope([{ file: "app/models/pledge.rb", lines: 15 }])
+  assert.equal(smoke.kb.intensity, "smoke")
+  assert.deepEqual(smoke.kb.domains, ["platform-growth-backend"])
+  assert.equal(smoke.kb.needsScreenshots, false)
+
+  const targeted = classifyAuditScope([
+    { file: "app/javascript/controllers/style_controller.js", lines: 85 },
+    { file: "app/views/editors/_style.html.erb", lines: 20 },
+  ])
+  assert.equal(targeted.kb.intensity, "targeted")
+  assert.ok(targeted.kb.domains.includes("style-docs-sound-ship"))
+  assert.equal(targeted.kb.needsScreenshots, true)
+
+  const full = classifyAuditScope([{ file: "docs/engineering-principles.md", lines: 12 }])
+  assert.equal(full.kb.intensity, "full")
+  assert.equal(full.kb.recommendedAgents, 6)
+
+  const capped = classifyAuditScope([{ file: "docs/engineering-principles.md", lines: 12 }], { maxAgents: 3 })
+  assert.equal(capped.kb.recommendedAgents, 3)
+})

@@ -24,6 +24,14 @@ export const ALL_PERSONA_IDS = [
   "vuser-5",
   "vuser-6",
 ]
+export const ALL_KB_DOMAINS = [
+  "homepage-onboarding",
+  "editor-shell-timeline",
+  "style-docs-sound-ship",
+  "components-principles",
+  "platform-growth-backend",
+  "engine-tooling-meta",
+]
 
 // Transition integrity rules (shared with script/transition_audit/changed.mjs).
 export const TRANSITION_RULES = [
@@ -117,6 +125,65 @@ export const VIRTUAL_USER_RULES = [
     forceFull: true,
     shipSensitive: true,
     hint: "Run full 6-user virtual-user QA suite after harness/scoping changes",
+  },
+]
+
+// Bidirectional KB <-> codebase alignment rules.
+export const KB_RULES = [
+  {
+    re: /^(docs\/ui\/(homepage|onboarding)\/|app\/assets\/stylesheets\/(landing|story)\.css|app\/views\/(pages|onboarding)\/|app\/controllers\/(pages|onboarding)_controller\.rb|app\/models\/onboarding_visit\.rb|app\/javascript\/controllers\/(story|particles|deck|scrub|hours|walk|menu|pi)_controller\.js|app\/javascript\/onboarding\/|config\/demo_questions\.yml|config\/demos\/|docs\/decisions\/(0009|0012|0063|0068|0077)-)/,
+    domains: ["homepage-onboarding"],
+    visual: true,
+    hint: "Align homepage/onboarding guides, screenshots, and ADRs 0009/0012/0063/0068/0077",
+  },
+  {
+    re: /^(docs\/ui\/editor\/(README|shell)\.md|docs\/ui\/editor\/(timeline|objects|inspector)\/|app\/javascript\/controllers\/(editor|shell|bottombar|gaze)_controller\.js|app\/javascript\/editor\/(animate_chain|animate_chain_inspector|args|args_parse|clip_kind|code_ast|code_editor|examples|highlight|inspector_band|pan|playback|recorder|timeline_ops)|app\/assets\/stylesheets\/app\.css|app\/views\/editors\/(show|_shroud|_goal)\.html\.erb|db\/scenes\/feature_demo\.py|docs\/decisions\/(0037|0038|0039|0040|0041|0042|0043|0044|0050|0051|0070|0079|0080|0081|0082|0083|0084)-)/,
+    domains: ["editor-shell-timeline"],
+    visual: true,
+    hint: "Align editor shell/timeline/inspector guides, sources comments, and ADRs 0037-0044/0050-0051/0070/0079-0084",
+  },
+  {
+    re: /^(docs\/ui\/editor\/(style|code-and-docs|export-and-ship|sound)\/|app\/javascript\/controllers\/(style|docs_filter|docs_live|sound|sound_options|goal|heartbeat)_controller\.js|app\/javascript\/editor\/(exporter|style_fonts|style_apply)\.js|app\/javascript\/(sfx|audio)\.js|app\/models\/(style|scene|proof|heartbeat|activity)\.rb|app\/controllers\/(styles|ships|scenes|docs|heartbeats)_controller\.rb|app\/views\/(docs\/|editors\/_(style|proof)\.html\.erb)|config\/proofs\.yml|docs\/decisions\/(0035|0036|0045|0046|0047|0048|0049|0052|0053|0074|0076)-)/,
+    domains: ["style-docs-sound-ship"],
+    visual: true,
+    hint: "Align style/docs/sound/export/ship guides, sources comments, and ADRs 0035-0036/0045-0049/0052-0053/0074/0076",
+  },
+  {
+    re: /^(docs\/ui\/components\/|app\/javascript\/editor\/(segswitch|reel|axis_reveal|reduced_motion|el|picking|inspector_band|menu_dock)\.js|app\/javascript\/aura\.js)/,
+    domains: ["components-principles"],
+    visual: true,
+    hint: "Align shared UI primitive docs under docs/ui/components/ and UI/UX principles",
+  },
+  {
+    re: /^(docs\/(engineering-principles|ui-ux-principles|refactoring-notes)\.md)/,
+    domains: "all",
+    broad: true,
+    forceFull: true,
+    hint: "Principles or refactoring notes changed — check code and docs alignment across all domains",
+  },
+  {
+    re: /^(app\/models\/|app\/controllers\/|config\/|db\/schema\.rb|Dockerfile|docs\/decisions\/(0002|0003|0004|0005|0006|0007|0008|0010|0011|0013|0014|0015|0016|0017|0018|0019|0020|0021|0022|0023|0024|0025|0026|0027|0028|0056|0057|0058|0059|0060|0061|0062|0064|0065|0066|0067|0071|0072|0075)-)/,
+    domains: ["platform-growth-backend"],
+    hint: "Align backend models/controllers/config/schema with platform, security, and growth ADRs",
+  },
+  {
+    re: /^db\/schema\.rb$/,
+    domains: "all",
+    broad: true,
+    forceFull: true,
+    hint: "Database schema changed — verify data-model ADRs and two-step migration notes",
+  },
+  {
+    re: /^(app\/assets\/python\/manim\.py|app\/javascript\/workers\/|app\/javascript\/editor\/(frames|renderer|python_worker_host|bake_session)\.js|app\/controllers\/kb_controller\.rb|docs\/ui\/(MAINTAINING\.md|screenshots\.manifest\.json)|docs\/decisions\/(0001|0029|0030|0031|0032|0033|0034|0069|0073|0078|0085|0086|0087|0088)-|AGENTS\.md|GEMINI\.md|\.agents\/skills\/|bin\/(transition-audit|virtual-user-qa|kb-audit)|script\/(transition_audit|virtual_user_qa)\/|script\/audit_scope\.mjs)/,
+    domains: ["engine-tooling-meta"],
+    hint: "Align engine/tooling docs, ADR Evidence paths, AGENTS.md, and skills",
+  },
+  {
+    re: /^(docs\/decisions\/README\.md|script\/kb_audit\/)/,
+    domains: "all",
+    broad: true,
+    forceFull: true,
+    hint: "ADR index or kb-audit harness changed — run full bidirectional KB audit",
   },
 ]
 
@@ -294,6 +361,7 @@ export function classifyAuditScope(
     maxAgents = MAX_PARALLEL_AGENTS,
     allTransitionGroups = ALL_TRANSITION_GROUPS,
     allPersonaIds = ALL_PERSONA_IDS,
+    allKbDomains = ALL_KB_DOMAINS,
   } = {}
 ) {
   const requested = validateIntensity(intensity)
@@ -433,6 +501,66 @@ export function classifyAuditScope(
   }
   if (focusClean) vHints.unshift(`Task focus: ${focusClean}`)
 
+  // --- Bidirectional KB <-> codebase alignment scope ---
+  const kMatched = []
+  const kHighRisk = []
+  const kDomains = new Set()
+  const kHints = []
+  let kForceFull = false
+  let kVisual = false
+  let kLines = 0
+
+  for (const s of stats) {
+    let hit = false
+    let broad = false
+    for (const rule of KB_RULES) {
+      if (!rule.re.test(s.file)) continue
+      hit = true
+      if (rule.domains === "all") {
+        for (const d of allKbDomains) kDomains.add(d)
+      } else {
+        for (const d of rule.domains) kDomains.add(d)
+      }
+      if (rule.broad) broad = true
+      if (rule.forceFull) kForceFull = true
+      if (rule.visual) kVisual = true
+      if (rule.hint) kHints.push(rule.hint)
+    }
+    if (hit) {
+      kMatched.push(s.file)
+      kLines += s.lines
+      if (broad) kHighRisk.push(s.file)
+    }
+  }
+
+  const kAuto = pickAutoIntensity({
+    matchedFiles: kMatched,
+    relevantLines: kLines,
+    highRiskFiles: kHighRisk,
+    subsystemCount: kDomains.size,
+    forceFull: kForceFull,
+  })
+  const kIntensity = requested === "auto" ? kAuto.intensity : requested
+  const kReason = requested === "auto" ? kAuto.reason : `Forced intensity=${requested}`
+
+  let finalDomains = []
+  let needsScreenshots = false
+  if (kIntensity === "full") {
+    finalDomains = allKbDomains.slice(0, cap)
+    needsScreenshots = kVisual || stats.some(s => s.file.startsWith("docs/ui/"))
+  } else if (kIntensity === "targeted") {
+    finalDomains = allKbDomains.filter(d => kDomains.has(d))
+    if (!finalDomains.length) finalDomains = allKbDomains.slice(0, 3)
+    finalDomains = finalDomains.slice(0, Math.min(4, cap))
+    needsScreenshots = kVisual
+  } else if (kIntensity === "smoke") {
+    finalDomains = allKbDomains.filter(d => kDomains.has(d))
+    if (!finalDomains.length) finalDomains = [allKbDomains[0]]
+    finalDomains = finalDomains.slice(0, Math.min(2, cap))
+    needsScreenshots = false
+  }
+  if (focusClean) kHints.unshift(`Task focus: ${focusClean}`)
+
   return {
     changedFiles: stats.map(s => s.file),
     totalLines,
@@ -463,6 +591,18 @@ export function classifyAuditScope(
       recommendedAgents: finalPersonas.length,
       requireShip,
       focusHints: uniq(vHints),
+    },
+    kb: {
+      intensity: kIntensity,
+      reason: kReason,
+      maxAgents: cap,
+      matchedFiles: kMatched,
+      relevantLines: kLines,
+      highRiskFiles: kHighRisk,
+      domains: finalDomains,
+      recommendedAgents: finalDomains.length,
+      needsScreenshots,
+      focusHints: uniq(kHints),
     },
   }
 }

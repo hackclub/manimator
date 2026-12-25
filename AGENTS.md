@@ -83,3 +83,12 @@ The `/kb` viewer is commentable (dev only): selecting text leaves a note in
   (`dev!vuser-1@example.test` .. `dev!vuser-6@example.test`) shipping real
   WebCodecs MP4s with 3h gate checks, before/after H.264 clips, and open-question
   logging. See `docs/decisions/0086` and `docs/decisions/0087`.
+- **KB ↔ codebase alignment audit (remote-first, up to 6 parallel subagents):** `bin/kb-audit` and
+  `.agents/skills/kb-audit/SKILL.md` verify bidirectional drift (KB → code:
+  `<!-- sources: -->`, ADR index/supersede symmetry/evidence paths, relative links,
+  `screenshots.manifest.json`, `tmp/kb_comments.jsonl`, `"Hack Club"` spelling;
+  code → KB: ADRs 0064/0066/0072, scoped stylesheets, `reduced_motion.js`,
+  `spawnPythonWorker`). Run `bin/kb-audit scope --changed --json` and
+  `bin/kb-audit check --changed --fail-on=high`; multi-subagent reviews and
+  screenshot re-shoots run on the linked remote host, tunable via `--max-agents=1..6`.
+  See `docs/decisions/0088`.
