@@ -450,6 +450,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__pip:active::after { transform: translateX(-50%) scale(.95); transition-duration: .06s; }
 .tl__pip:focus-visible { outline: none; }
 .tl__pip--start { margin-left: 2px; } /* at 0s: clear of the zoom */
+@media (prefers-reduced-motion: reduce) { .tl__pip, .tl__pip::before, .tl__pip::after { transition: none; } }
 .tl__body {
   min-width: 0; min-height: 0; overflow: auto; container-type: size; display: grid; grid-template-columns: var(--names) max-content; align-items: start;
   padding: 0 20px 16px 0; scroll-padding-left: var(--names);

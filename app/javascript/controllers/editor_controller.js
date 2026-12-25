@@ -1577,8 +1577,10 @@ export default class extends Controller {
     // and in the plays bar a block for each, its length in it and its right edge the handle that changes it
     // In the ruler, where each play() or wait() ends (and at the very start), a small pip pointing down at the plays
     // bar: a new play there. Each moves as its line does (one of dividerEls).
+    const nearIdx = store.sections.findIndex(s => this.frame >= s.start && this.frame < s.end)
     const pip = (section, before, at) => {
-      const p = el("button", `tl__pip${before ? " tl__pip--start" : ""}`)
+      const near = nearIdx >= 0 && (before ? nearIdx === 0 && section === 0 : section === nearIdx || section === nearIdx - 1)
+      const p = el("button", `tl__pip${before ? " tl__pip--start" : ""}${near ? " tl__pip--near" : ""}`)
       p.type = "button"
       p.dataset.action = "pointerdown->editor#newPlayDown click->editor#newPlayClick"
       p.dataset.editorSectionParam = section
@@ -1592,7 +1594,7 @@ export default class extends Controller {
       return p
     }
     this.stripTarget.querySelectorAll(".tl__pip").forEach(p => p.remove())
-    this.pipPerkKey = null // (perkPips marks the new ones)
+    this.pipPerkKey = nearIdx // (applied upfront so rebuilds never replay the pop-in transition)
     if (store.sections.length) pip(0, true, 0)
     this.dividerEls = store.sections.flatMap((s, i) => {
       const d = el("div", "tl__divider")
