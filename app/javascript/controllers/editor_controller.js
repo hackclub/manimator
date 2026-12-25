@@ -7229,7 +7229,7 @@ export default class extends Controller {
       done = true
       const to = input.value.trim()
       this.renaming = null
-      why.remove()
+      hideWhy()
       window.removeEventListener("resize", placeWhy)
       const typing = document.activeElement === input
       input.replaceWith(button)
@@ -7260,6 +7260,25 @@ export default class extends Controller {
       const r = input.getBoundingClientRect(), up = r.bottom + 40 > innerHeight // (no room under it: over it)
       Object.assign(why.style, { left: `${r.left}px`, top: up ? "" : `${r.bottom + 5}px`, bottom: up ? `${innerHeight - r.top + 5}px` : "" })
     }
+    let whyHideTimer = null
+    const hideWhy = () => {
+      clearTimeout(whyHideTimer)
+      whyHideTimer = null
+      if (!why.isConnected) return
+      why.classList.remove("is-open")
+      if (still()) return why.remove()
+      whyHideTimer = setTimeout(() => { if (!why.classList.contains("is-open")) why.remove() }, 150)
+    }
+    const showWhy = () => {
+      clearTimeout(whyHideTimer)
+      whyHideTimer = null
+      if (!why.isConnected) {
+        document.body.append(why)
+        placeWhy()
+        if (!still()) void why.offsetWidth
+      } else placeWhy()
+      why.classList.add("is-open")
+    }
     window.addEventListener("resize", placeWhy)
     input.addEventListener("input", () => {
       const reason = problem(input.value.trim())
@@ -7267,10 +7286,9 @@ export default class extends Controller {
       input.setAttribute("aria-invalid", !!reason)
       input.title = reason ?? `Rename ${name} everywhere in the code`
       fit()
-      why.textContent = reason ? `${reason}. Esc keeps ${name}.` : ""
-      if (!reason) return why.remove()
-      if (!why.isConnected) document.body.append(why)
-      placeWhy()
+      if (!reason) return hideWhy()
+      why.textContent = `${reason}. Esc keeps ${name}.`
+      showWhy()
     })
     input.addEventListener("keydown", ev => {
       ev.stopPropagation() // (the inspector's own keys, arrows and Enter and Escape, aren't the field's)
