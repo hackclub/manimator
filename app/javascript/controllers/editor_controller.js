@@ -1657,6 +1657,11 @@ export default class extends Controller {
 
     // Names already shown: a lane not among them is new, and grows in (none on the first drawing)
     const shown = this.drawnOnce ? new Set([...this.laneNamesTarget.querySelectorAll(":scope > .tl__name")].map(n => n.dataset.editorNameParam ?? n.value)) : null
+    if (shown && this.renamedAliases?.size) {
+      for (const group of new Set(this.renamedAliases.values())) {
+        if ([...group].some(n => shown.has(n))) for (const n of group) shown.add(n)
+      }
+    }
     this.drawnOnce = true
     this.clipEls = []
     this.nameEls = []
@@ -1803,6 +1808,10 @@ export default class extends Controller {
     this.markTimed()
     this.previewRetime()
     if (shown) lanes.forEach((l, k) => { if (!shown.has(l.name)) growIn(this.nameEls[k].el, this.lanesTarget.children[k]) })
+    if (this.renamedCode && this.store?.code === this.renamedCode) {
+      this.renamedAliases = null
+      this.renamedCode = null
+    }
     if (fresh.length) {
       this.newClip = null
       if (!still()) {
@@ -7523,6 +7532,12 @@ export default class extends Controller {
     if (this.newClip?.lane === name) this.newClip.lane = to
     if (this.picked?.name === name) this.picked.name = to
     this.laneOrder = this.laneOrder?.map(n => (n === name ? to : n)) ?? null // (its row keeps its place: lanes)
+    this.renamedAliases ??= new Map()
+    const group = this.renamedAliases.get(name) ?? this.renamedAliases.get(to) ?? new Set()
+    group.add(name)
+    group.add(to)
+    for (const alias of group) this.renamedAliases.set(alias, group)
+    this.renamedCode = this.editor?.code ?? null
     this.timelineSig = "renamed" // (drawn again at the next bake whatever it says: undone by then, the old name's back)
   }
 
