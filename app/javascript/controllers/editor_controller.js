@@ -5902,6 +5902,8 @@ export default class extends Controller {
     }
     if (d.closing) return
     d.closing = true
+    d.btn.classList.remove("tl__drawer-btn--open")
+    d.btn.setAttribute("aria-expanded", "false")
     this.animatePillWidth(d.btn, d.w0, REVEAL_CLOSE_MS, DRAWER_EASE_CLOSE)
     this.animatePillWidth(d.portal, d.w0, REVEAL_CLOSE_MS, DRAWER_EASE_CLOSE)
     d.reveal.close(() => { if (this.menuDrawer === d) this.closeMenuDrawer(true) })
@@ -6593,6 +6595,13 @@ export default class extends Controller {
       } else if (e.key === "Escape") {
         e.preventDefault()
         sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
+        if (this.menuDrawer && !this.menuDrawer.closing) {
+          e.stopPropagation()
+          const btn = this.menuDrawer.btn
+          this.closeMenuDrawer()
+          btn?.focus({ preventScroll: true })
+          return
+        }
         close()
         // (unless the close put focus somewhere itself; the bar, fading, may still hold it)
         const now = document.activeElement, back = home()
@@ -10312,6 +10321,14 @@ export default class extends Controller {
     // just clicked keeps focus too: there Space still plays (a key press makes it :focus-visible, so that can't tell).
     const control = e.target.closest?.("button, a[href], summary, [role=button], [role=slider], [role=checkbox]")
     if (e.code === "Space" && control && !control.contains(this.clickFocused)) return
+    if (e.key === "Escape" && this.menuDrawer && !this.menuDrawer.closing) {
+      e.preventDefault()
+      sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
+      const btn = this.menuDrawer.btn
+      this.closeMenuDrawer()
+      btn?.focus({ preventScroll: true })
+      return
+    }
     if (e.key === "Escape" && this.picking && !this.picking.committing) { // a commit in flight can't be interrupted
       sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
       return this.picking.typesel ? this.closeTypeSelector() : this.closeCategorySelector()
