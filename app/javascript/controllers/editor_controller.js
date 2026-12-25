@@ -7531,7 +7531,7 @@ export default class extends Controller {
     else if (this.foldHold?.top) body.scrollTop = 0
     else if (this.foldHold?.bottom) body.scrollTop = body.scrollHeight - at
     if (this.foldHold?.give) this.foldHold.at = row ? row.offsetTop - body.scrollTop : body.scrollHeight - body.scrollTop
-    if (!easing && this.lanesTarget.style.minHeight) { // (openStrip's room: theirs now)
+    if (!this.foldEasing && this.lanesTarget.style.minHeight) { // (openStrip's room: theirs now)
       this.lanesTarget.style.minHeight = ""
     }
     this.foldScrollTop = body.scrollTop // (timelineScrolled: this scroll is the fold's, not yours)
