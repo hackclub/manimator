@@ -973,6 +973,7 @@ export default class extends Controller {
       this.zoomSeenWidth = w
       if (!this.store || this.retiming || this.scrubbing) return
       const body = this.tlBodyTarget, at = body.scrollLeft < 1 ? 0 : (body.scrollLeft + w / 2) / this.pps
+      this.fitNames()
       this.fitZoom()
       if (!this.timelineDirty || this.renaming) return
       this.renderTimeline()
@@ -1313,26 +1314,25 @@ export default class extends Controller {
     this.headDrawnAt = null // (the clips may be new, or another one lit: each fill set afresh)
     this.placeHead()
     const sec = store?.sectionAt(frame)
-    // (deselect: its things not lit until it moves. A spot picked to add to, or the add or new-play bar open: that's
-    // what's selected now, not what the cursor's on, which stays where it was in the code)
-    const cursor = this.cursorUnlit || this.picked || this.addMenu || this.insertMenu ? null : this.cursorLine
+    // (deselect: its things not lit until it moves. A spot picked to add to, a row being edited, or the add, new-play
+    // or category selector open: that's what's selected now, not what the cursor's on, which stays where it was in the code)
+    const lane = this.pickedLane
+    const cursor = this.cursorUnlit || this.picked || this.addMenu || this.insertMenu || this.picking || lane ? null : this.cursorLine
     const was = this.passFrame ?? frame
     this.passFrame = frame
-    // (a row picked by its name: all of it lit, its clips as a play's are, its background a shade brighter)
-    const lane = this.pickedLane
     for (const c of this.clipEls ?? []) {
       this.passOver(c, "clip", frame, was)
-      // A clip being edited: just it (its play's bar is lit too). Otherwise every clip of the cursor's line.
+      // A clip being edited: just it (its play's bar is lit too). Editing a row selects only the row, not its clips.
       const e = this.editing
-      c.el.classList.toggle("clip--cursor", e ? c.lane === e.lane && c.line === e.line : lane ? c.lane === lane : c.line === cursor)
+      c.el.classList.toggle("clip--cursor", e ? c.lane === e.lane && c.line === e.line : c.line === cursor)
     }
     const rows = this.lanesTarget.children
     ;(this.laneData ?? []).forEach((l, i) => rows[i]?.classList.toggle("tl__lane--picked", !!lane && l.name === lane))
     this.drawColumnPick()
     for (const n of this.nameEls ?? []) {
       n.el.classList.toggle("tl__name--cursor", n.line === cursor)
-      // The row being worked on (a spot picked on it, its menu open): its name bright white
-      const busy = this.picked?.name ?? this.editing?.lane
+      // The row being worked on (a spot picked on it, a clip on it, or the row itself): its name bright white
+      const busy = this.picked?.name ?? this.editing?.lane ?? lane
       n.el.classList.toggle("tl__name--active", !!busy && n.el.dataset.editorNameParam === busy)
     }
     for (const b of this.playEls ?? []) {
@@ -1621,6 +1621,7 @@ export default class extends Controller {
       this.nameEls.push({ el: name, line: l.line })
       return name
     }))
+    this.fitNames()
     this.lanesTarget.replaceChildren(...lanes.map(l => {
       const row = el("div", pickedLane && l.name === pickedLane ? "tl__lane tl__lane--picked" : "tl__lane")
       const made = this.madeOf(l)
@@ -1799,6 +1800,8 @@ export default class extends Controller {
     this.closeAddMenu(true)
     this.closeInsertMenu(true)
     this.closeMakeMenu(true)
+    this.clearPick()
+    this.dirty = true
     this.clearPick()
     const group = () => editor.animationsAt(line)?.groups?.[index] ?? null
     const ran = () => this.store.sections.find(s => s.line === line)?.groups?.[index] ?? null
@@ -2348,11 +2351,15 @@ export default class extends Controller {
     if (this.picking?.committing) return // a new-row commit is playing — don't tear it down
     const same = this.picking?.anchor === anchorEl
     this.closeCategorySelector(true)
-    // one interface at a time
+    // one interface at a time, and creating a new row deselects everything else
     this.closeInsertMenu(true)
     this.closeAddMenu(true)
     this.closeEditMenu(true)
     this.closeMakeMenu(true)
+    this.clearPick()
+    this.focusOn(null)
+    this.cursorUnlit = true
+    this.dirty = true
     if (same) return // its + again: just closes
 
     // The row goes in both columns where the + was. The +s step aside (placePluses, held off while picking, puts them back on close).
@@ -2989,19 +2996,77 @@ export default class extends Controller {
     this.endPicking(p)
     p.nameRow.remove(); p.laneRow.remove() // (synchronous with the real row's going in: no paint between)
     if (!this.insertThing({ base, code }, at, anchor)) { p.catsel.remove(); this.placePluses(); return } // insert failed: still bring the +s back around the real rows
-    this.trade(p, this.makeMenu)
+    this.trade(p, this.makeMenu, false, { fresh: true })
   }
 
   // The category selector and what the inspector has, trading places: one train, going left as the selector leaves and
-  // right as it comes, so the one always pushes the other.
-  trade(p, menu, inward = false) {
-    const { catsel } = p, dist = innerWidth
-    if (still()) { if (!inward) catsel.remove(); return }
-    if (inward) { this.ride(catsel, 0, -dist); this.ride(menu, dist); return }
+  // right as it comes, so the one always pushes the other. As the selector comes in, the inspector's values fade out in a
+  // right-to-left stagger (and fade back in left-to-right on return), then hide so sideways scroll never reveals them.
+  trade(p, menu, inward = false, { fresh = false } = {}) {
+    const { catsel } = p, dist = Math.max(innerWidth, Math.ceil(catsel.offsetWidth + Math.max(0, parseFloat(catsel.style.left) || 0) + 16))
+    if (still()) {
+      this.clearMenuFade(menu)
+      if (!inward) catsel.remove()
+      return
+    }
+    if (inward) {
+      this.ride(catsel, 0, -dist)
+      this.fadeMenu(menu, true)
+      this.ride(menu, dist).onfinish = () => { if (this.picking?.menu === menu) menu.style.visibility = "hidden" }
+      return
+    }
     this.pickingCloseFlush = () => { this.pickingCloseFlush = null; catsel.remove() }
     const flush = this.pickingCloseFlush
     this.ride(catsel, -dist).onfinish = () => { if (this.pickingCloseFlush === flush) flush(); else catsel.remove() }
     this.ride(menu, 0, dist)
+    this.fadeMenu(menu, false, { fromZero: fresh })
+  }
+
+  // Every visible pill/item in an inspector menu, in left-to-right DOM order
+  menuFadeItems(menu) {
+    return [...menu.querySelectorAll(
+      ".tl__ins-type, .tl__ins-name, .tl__name-input, .tl__menu-chip, .tl__arg, .tl__menu-item, .tl__menu-note, .tl__menu-head, .tl__menu-words, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__seg"
+    )].filter(n => !n.hidden && !n.closest("[hidden]") && n.getClientRects().length)
+  }
+
+  // Staggered opacity transition for inspector values when trading with the category selector:
+  // out=true fades right-to-left (far right first, ending on the far left); out=false mirrors it left-to-right.
+  fadeMenu(menu, out, { fromZero = false } = {}) {
+    const items = this.menuFadeItems(menu)
+    if (!items.length) return
+    const mRect = menu.getBoundingClientRect()
+    const base = (parseFloat(menu.style.left) || 0) - (this.band.el?.inside ? this.tlBodyTarget.scrollLeft : 0)
+    const resting = items.map(el => {
+      const r = el.getBoundingClientRect()
+      const left = r.left - mRect.left + base
+      return { el, left, right: left + r.width }
+    })
+    // Compute stagger rank over items actually in the viewport so off-screen pills to the right don't delay visible ones
+    const inView = resting.filter(x => x.left < innerWidth && x.right > 0)
+    const ordered = (inView.length ? inView : resting)
+    const span = ordered.length > 1 ? Math.min(45, Math.floor(240 / (ordered.length - 1))) : 0
+    const FADE_MS = 180
+    resting.forEach(({ el, left, right }) => {
+      const prev = el.getAnimations().filter(a => a.id === "trade-fade")
+      const cur = fromZero ? 0 : prev.length ? parseFloat(getComputedStyle(el).opacity) : (out ? 1 : 0)
+      prev.forEach(a => { a.onfinish = null; a.cancel() })
+      const idx = ordered.findIndex(x => x.el === el)
+      let delay
+      if (out) {
+        // Right-to-left: off-screen right starts at 0, rightmost visible starts at 0, leftmost ends last
+        delay = idx >= 0 ? (ordered.length - 1 - idx) * span : left >= innerWidth ? 0 : Math.max(0, ordered.length - 1) * span
+      } else {
+        // Left-to-right mirror on return
+        delay = idx >= 0 ? idx * span : right <= 0 ? 0 : Math.max(0, ordered.length - 1) * span
+      }
+      const a = el.animate([{ opacity: cur }, { opacity: out ? 0 : 1 }], { id: "trade-fade", duration: FADE_MS, delay, easing: "ease", fill: "both" })
+      if (!out) a.onfinish = () => a.cancel()
+    })
+  }
+
+  clearMenuFade(menu) {
+    if (!menu) return
+    for (const a of menu.getAnimations({ subtree: true })) if (a.id === "trade-fade") { a.onfinish = null; a.cancel() }
   }
 
   // Slides something sideways to x, from where it is (turned back midway) or from an x given
@@ -3069,22 +3134,22 @@ export default class extends Controller {
     this.closeTypeSelector(true)
     const keys = p.catsel.contains(document.activeElement) || document.activeElement === document.body
     this.endPicking(p)
-    let { menu } = p
+    let { menu } = p, replaced = false
     menu.inert = false
     menu.style.visibility = ""
     const reopen = edit && menu.retyped?.()
     if (edit?.()) {
       sound("soft", s => s.arrive())
       const fresh = reopen?.()
-      if (fresh) menu = fresh
+      if (fresh) { menu = fresh; replaced = true }
       else this.refreshLead(menu)
     }
     this.placePluses()
     if (!this.band.holds(menu)) return p.catsel.remove() // (nothing of it left to open on again: closed)
     this.band.rewind() // (the timeline may have been scrolled along to the drawer: back to the type and name)
-    if (instant) { p.catsel.remove(); menu.getAnimations().forEach(a => a.cancel()); return }
+    if (instant) { p.catsel.remove(); menu.getAnimations().forEach(a => a.cancel()); this.clearMenuFade(menu); return }
     menu.restore() // (what it was previewing, put away as the category selector came in: back)
-    this.trade(p, menu)
+    this.trade(p, menu, false, { fresh: replaced })
     if (keys) menu.lead?.type.focus({ preventScroll: true })
   }
 
@@ -4149,6 +4214,8 @@ export default class extends Controller {
     this.closeAddMenu(true)
     this.closeInsertMenu(true)
     this.closeMakeMenu(true)
+    this.clearPick()
+    this.dirty = true
     const line = clip.line
     const now = () => editor.animationsAt(line) // read again for every change: the code moves under it
     const anim = () => now()?.anims[index]
@@ -4661,6 +4728,8 @@ export default class extends Controller {
     this.closeAddMenu(true)
     this.closeInsertMenu(true)
     this.closeMakeMenu(true)
+    this.clearPick()
+    this.dirty = true
     const fn = first?.fn ?? null, positional = MAKE_POSITIONAL[fn] ?? []
     // always_redraw makes it again every frame from its lambda: nothing here to change, and a .shift() on it would
     // be lost the next frame
@@ -4824,6 +4893,8 @@ export default class extends Controller {
     this.closeAddMenu(true)
     this.closeInsertMenu(true)
     this.closeMakeMenu(true)
+    this.clearPick()
+    this.dirty = true
     this.clearPick()
     const section = () => this.store.sections.findIndex(s => s.line === line)
     const secsNow = () => {
@@ -5869,41 +5940,36 @@ export default class extends Controller {
   }
 
   // ---------------------------------------------------------------------------
-  // Row labels: one too long for their width fades out at its right edge (app.css). Pointing at one pushes the start of
-  // the lanes along to show it whole; clicking it goes to its line and opens the inspector on its row (nameClick), where
-  // its name is a button that turns into a field (startRename).
+  // Row labels: the column grows to fit the longest name (fitNames) and never shrinks to hide one; clicking a label
+  // selects the row and opens the inspector on it (nameClick), where its name is a button that turns into a field (startRename).
   // ---------------------------------------------------------------------------
 
-  // Widens the labels to fit a name pointed at; widenNames(null) puts them back
-  widenNames(text, shownIn) {
-    const frame = this.tlFrameTarget
-    if (text == null) return frame.style.removeProperty("--names")
+  // Sizes the row-label column to fit every row's full name (at least the base width for the corner's zoom and fold)
+  fitNames() {
+    if (!this.hasTlFrameTarget || !this.hasLaneNamesTarget) return
+    const base = this.stacked ? 84 : 120
     const col = getComputedStyle(this.laneNamesTarget), px = s => parseFloat(s) || 0
-    const icon = shownIn.querySelector(".tl__type-icon") ? 19 : 0 // (and its gap)
-    const need = textWidth(text, getComputedStyle(shownIn).font) + icon + 14 + px(col.paddingLeft) - 6 + px(col.paddingRight) + 2 // (14: a label's own padding, pointed at; 6 of it out past the column's)
-    if (need > this.namesBase) frame.style.setProperty("--names", `${Math.ceil(need)}px`)
-    else frame.style.removeProperty("--names")
+    const pad = px(col.paddingLeft) - 6 + px(col.paddingRight) + 2
+    let need = base
+    for (const n of this.nameEls ?? []) {
+      const text = n.el.querySelector(".tl__name-text")?.textContent ?? ""
+      const icon = n.el.querySelector(".tl__type-icon") ? 17 : 0 // (12px icon + 5px gap)
+      const w = textWidth(text, getComputedStyle(n.el).font) + icon + 13 + pad // (13: a label's own padding; 6 of it out past the column's)
+      if (w > need) need = w
+    }
+    const width = Math.ceil(need), changed = width !== this.namesWidth
+    this.namesWidth = width
+    if (width > base) this.tlFrameTarget.style.setProperty("--names", `${width}px`)
+    else this.tlFrameTarget.style.removeProperty("--names")
+    if (changed) this.placePluses()
   }
 
-  nameHover({ currentTarget, params: { name } }) {
+  nameHover({ currentTarget }) {
     if (currentTarget.classList.contains("tl__name--fold-strip")) return // (a band: no one name)
-    currentTarget.classList.add("tl__name--open")
-    this.widenNames(name, currentTarget)
     for (const g of this.gapsAround(currentTarget)) g?.classList.add("tl__gap--near")
   }
 
-  nameUnhover({ currentTarget, pointerType }) {
-    // A tap is a hover that ends as the finger lifts, so a long name (cut off in a phone's narrow column, with no
-    // tooltip on touch) was never there to read: after a tap it stays open until the next touch anywhere
-    if (pointerType === "touch" && !this.nameHeld) {
-      this.nameHeld = () => {
-        this.nameHeld = null
-        this.nameUnhover({ currentTarget })
-      }
-      return setTimeout(() => window.addEventListener("pointerdown", this.nameHeld, { once: true, capture: true }))
-    }
-    currentTarget.classList.remove("tl__name--open")
-    this.widenNames(null)
+  nameUnhover({ currentTarget }) {
     for (const g of this.gapsAround(currentTarget)) g?.classList.remove("tl__gap--near")
   }
 
@@ -5941,10 +6007,11 @@ export default class extends Controller {
     this.dirty = true
   }
 
-  // The row picked by its name (not a clip on it, nor an add): its name, while its bar's open
+  // The row picked by its name (not a clip on it, nor an add): its name, while its bar's open (including while its type
+  // chooser is up on it)
   get pickedLane() {
     const m = this.makeMenu
-    return m?.byName && !m.inert ? m.laneOf?.() ?? null : null
+    return m?.byName && (!m.inert || this.picking?.menu === m) ? m.laneOf?.() ?? null : null
   }
 
   // A play picked (its bar open): a band behind its whole column, each turn of it, easing in and out (app.css
@@ -6325,7 +6392,7 @@ export default class extends Controller {
         // fading as the other comes (a row with no strip coming: what's in it simply fades as it closes)
         e.style.setProperty("--ot", Math.max(0, Math.min(1, (v - sv) / (1 - sv || 1))).toFixed(3))
         e.style.setProperty("--st", Math.max(0, Math.min(1, (sv - v) / (1 - v || 1))).toFixed(3))
-        if (sv > 0) e.dataset.folded = label(k)
+        if (sv > 0.35) e.dataset.folded = label(k)
         else delete e.dataset.folded
         if (base === "tl__name" && v <= 0 && sv > 0.5) e.setAttribute("aria-label", `${label(k)} folded away: show every row`)
         else if (base === "tl__name") e.removeAttribute("aria-label")
@@ -7481,9 +7548,9 @@ export default class extends Controller {
     return this.tlBodyTarget.getBoundingClientRect().left + this.leadWidth
   }
 
-  // The labels' width at rest (app.css --names)
+  // The labels' width (app.css --names, grown by fitNames so long names are never hidden)
   get namesBase() {
-    return this.stacked ? 84 : 120
+    return this.namesWidth || (this.stacked ? 84 : 120)
   }
 
   // The view's width as if the labels had their resting width. A name widening (on hover) pushes time 0 along, but that

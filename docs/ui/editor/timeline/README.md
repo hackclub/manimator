@@ -21,8 +21,8 @@ The whole surface is one `.app__timeline` section. Its markup (in
 `app/views/editors/show.html.erb`) stacks two things, each in two columns (what's before 0s, as wide as the labels, and what's after):
 
 - **The ruler row** (`.tl__rulerbox`). Always in sight as the rows scroll up and down; sideways it goes with them.
-  First **the corner** (`.tl__corner`): the zoom slider (`.tl__zoom`) and the fold toggle (`.tl__fold`), which go off to the
-  left with the seconds ([ADR-0079](/kb/decisions/0079-zoom-and-fold-on-the-timeline)). Then `.tl__strip`, which holds the seconds
+  First **the corner** (`.tl__corner`): the zoom slider (`.tl__zoom`) and the fold toggle (`.tl__fold`), separated from the
+  pinned labels below by a bottom border and scrolling off to the left with the seconds ([ADR-0079](/kb/decisions/0079-zoom-and-fold-on-the-timeline)). Then `.tl__strip`, which holds the seconds
   ticks (`.tl__ruler`), a **play block per `play()`/`wait()`** (`.tl__plays`, each a
   `.tl__playblock`), and the ruler's own piece of the playhead (`.tl__head--ruler`, the piece
   that carries the round knob).
@@ -45,10 +45,12 @@ keeps it at its row each frame, and its pills go along as you scroll sideways ([
 
 ## Custom scrollbars, always there
 
-The timeline draws its **own** scrollbars (`.tl__scroll--y` at the far left by the names,
+The timeline draws its **own** scrollbars (`.tl__scroll--y` sticky inside `.tl__body` at the far left beside the names,
 `.tl__scroll--x` along the bottom under the lanes), not the system's. They are always visible
 rather than appearing and vanishing, so the layout never reflows when a scrollbar comes and
-goes, and so the timeline can fade out cleanly at its bottom edge. Each is a track with a
+goes, and so the timeline can fade out cleanly at its bottom edge. Because `.tl__scroll--y` sits
+inside `.tl__body` below the clips, playhead and inspector, timeline elements and the inspector
+pass cleanly above it while it stays draggable anywhere uncovered. Each is a track with a
 `.tl__thumb`, dragged through `editor#barDown`.
 
 ## One lane per mobject, one clip per animation

@@ -16,7 +16,10 @@ reported, in source order. It is never a parallel model. Each row is a
 `nameButton({ name, line, ... })`: one `.tl__name` button holding the type's icon
 (an `iconEl` drawn from `madeOf(lane).fn`, the mobject's constructor name) and a
 `.tl__name-text`. The icon is rendered in `currentColor`, so it follows the label.
-Labels are small and faint at rest (`--label`, 10px: smaller than the clips' words), so the clips lead; one pointed at, or its row being worked on, lights up.
+Labels are small and faint at rest (`--label`, 10px: smaller than the clips' words), each set inside a subtle,
+vertically narrow dark pill matching the far-left column (`--bg-footer`) so it stays legible over scrolled lanes and
+waits; one pointed at, or its row being worked on, lights up. The column grows to fit the longest name (`fitNames`)
+and never shrinks to hide long names.
 
 Rows carry derived affordances: a mobject that nothing ever puts on screen gets
 `.tl__name--unseen` (a dashed underline) via `unusedAfter(name, line)`; an unnamed row
@@ -25,7 +28,7 @@ name alone in italic, because there is no variable to rename or re-type.
 
 ## One label, one button
 
-Pressing a label, anywhere on it, opens the inspector over its row (`nameClick`). The type and the name are changed there.
+Pressing a label, anywhere on it, selects the row (deselecting any plays or clips) and opens the inspector over its row (`nameClick`). The type and the name are changed there.
 An unnamed row's label opens its first animation instead.
 
 Labels are **behind** everything in the timeline: a clip that starts at 0s passes over its row's label and takes the press.
@@ -42,7 +45,7 @@ the rows have moved, then are placed again. The "+" is pinned to a fixed
 pixel offset, not `left: 50%`, so a hovering name widening the column can't drag it
 sideways.
 
-Clicking a "+" calls `openCategorySelector(j, gap)`. While the selector is up,
+Clicking a "+" deselects everything else on the timeline and calls `openCategorySelector(j, gap)`. While the selector is up,
 `placePluses()` bails (`if (this.picking) return`) — the selector stands *in place of*
 the pluses, which return when it closes.
 
@@ -148,7 +151,8 @@ principle behind editing timing by dragging a clip edge to rewrite `run_time=`
   next bake redraws the row's type-icon from the new code.
 
 `openTypeChooser` brings the selector in on the inspector: the selector slides in from the left and everything in the
-inspector goes off to the right, as one train (`trade`). The thing's own category is **first**, its pill already
+inspector goes off to the right as one train (`trade`), the inspector's values fading away in a staggered right-to-left
+opacity transition (`fadeMenu`, far right first, ending on the far left). The thing's own category is **first**, its pill already
 showing the current type (`markCatPillTyped`), and its drawer opens as it arrives (`playCommitOpen`).
 `backToInspector` is the same motion run back, whether a type was chosen or not.
 

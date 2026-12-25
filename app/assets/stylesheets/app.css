@@ -329,16 +329,17 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__frame, .tl__inspector { --tl-surface: color-mix(in srgb, var(--ink) 74%, var(--bg)); --tl-surface-ink: color-mix(in srgb, var(--bg) 80%, var(--ink)); }
 /* The ruler's row stays put as the rows scroll up and down; sideways, what's in it goes with the lanes (timelineScrolled),
    laid out as they are: the zoom and the fold before 0s, as wide as the labels, then the ruler and the plays (.tl__strip) */
-.tl__rulerbox { position: relative; overflow: hidden; display: grid; grid-template-columns: var(--names) max-content; transition: grid-template-columns .15s ease; }
+.tl__rulerbox { position: relative; overflow: hidden; display: grid; grid-template-columns: var(--names) max-content; }
 .tl__strip { position: relative; height: 42px; cursor: pointer; touch-action: none; user-select: none; }
 /* Two lines, as the ruler beside it: the zoom, the whole width, level with the seconds; the fold under it, level with
    the plays bar */
 .tl__corner {
-  position: relative; display: grid; grid-template-rows: 24px 18px; align-items: center; min-width: 0; padding: 0 10px 0 12px;
-  background: var(--bg-footer); border-right: 1px solid var(--line);
+  position: relative; display: grid; grid-template-rows: 24px 17px; align-items: center; height: 42px; box-sizing: border-box;
+  min-width: 0; padding: 0 10px 0 12px;
+  background: var(--bg-footer); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
 }
 .tl__corner > .tl__zoom { width: 100%; min-width: 0; }
-.tl__corner > * { scroll-margin-left: 120px; } /* (reached with Tab from further along: all the way back to the start) */
+.tl__corner > * { scroll-margin-left: var(--names); } /* (reached with Tab from further along: all the way back to the start) */
 .app .tl__corner > .tl__fold { margin: 0; height: 16px; justify-self: start; }
 /* Beside it, folding rows with nothing in view: a small button with an edge. On (the default): blue, its chevrons
    meeting (rows closed up). Off: grey, its chevrons parting (every row open). Pointed at, it shows what a click would
@@ -460,8 +461,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__pip:focus-visible { outline: none; }
 .tl__pip--start { margin-left: 2px; } /* at 0s: clear of the zoom */
 .tl__body {
-  min-width: 0; min-height: 0; overflow: auto; display: grid; grid-template-columns: var(--names) max-content; align-items: start;
-  padding: 0 20px 16px 0; scroll-padding-left: var(--names); transition: grid-template-columns .15s ease;
+  min-width: 0; min-height: 0; overflow: auto; container-type: size; display: grid; grid-template-columns: var(--names) max-content; align-items: start;
+  padding: 0 20px 16px 0; scroll-padding-left: var(--names);
 }
 /* Before time 0, a lead-in as wide as the labels, so nothing's over them until it's scrolled there: it goes off with the
    lanes as they scroll, a line where the video starts */
@@ -482,8 +483,10 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   mask-image: linear-gradient(to bottom, #000 calc(100% - var(--bar) - 6px), transparent 100%);
 }
 .tl__scroll { position: absolute; z-index: 4; touch-action: none; }
-.tl__scroll--y { left: 0; top: calc(42px + var(--ins-top, 0px)); transition: top .3s cubic-bezier(.3, .7, .2, 1), opacity .15s; bottom: var(--bar); width: var(--bar); } /* the far left, beside the names */
-.tl__scroll--x { left: var(--names); right: 0; bottom: 0; height: var(--bar); transition: left .15s ease; } /* under the lanes */
+/* Up-and-down scrollbar inside .tl__body so clips, playhead and the inspector sit above it, while it stays sticky at
+   the far left and stops just above the bottom fade mask (16px = --bar + 6px) */
+.tl__scroll--y { position: sticky; grid-area: 1 / 1 / 2 / -1; left: 0; top: 0; z-index: 1; width: var(--bar); height: calc(100cqh - var(--bar) - 6px); }
+.tl__scroll--x { left: var(--names); right: 0; bottom: 0; height: var(--bar); } /* under the lanes */
 .tl__thumb {
   position: absolute; border-radius: 3px; background: #34373c; cursor: grab; /* solid: nothing behind it shows through */
   transition: background-color .15s;
@@ -498,20 +501,22 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
    over them, and take the press where they do; everywhere else in the layer that isn't a label lets it through. */
 .tl__names {
   grid-area: 1 / 1 / 2 / -1; position: sticky; left: 0; z-index: 1; width: var(--names); box-sizing: border-box; pointer-events: none;
-  display: flex; flex-direction: column; gap: 4px; padding: 12px 11px 0 20px; font-size: 10px; transition: width .15s ease;
+  display: flex; flex-direction: column; gap: 4px; padding: 12px 6px 0 20px; font-size: 10px;
   --label: color-mix(in srgb, var(--ink-faint) 78%, var(--bg-footer)); --label-icon: color-mix(in srgb, var(--ink-faint) 60%, var(--bg-footer)); /* (quiet: the clips are what's to look at) */
 }
 .tl__names > * { pointer-events: auto; }
 .tl__track { grid-area: 1 / 2; }
-/* A label: its type's icon and its name, one button (it opens the inspector on its row). As wide as what it says. */
+/* A label: its type's icon and its name, one button (it opens the inspector on its row). Always as wide as what it says,
+   carrying a vertically narrow pill matching the far-left column so it stays legible over scrolled lanes and waits. */
 .tl__name {
-  flex: none; align-self: flex-start; box-sizing: border-box; max-width: calc(100% + 6px); margin-left: -6px;
-  /* Too long for the labels' width: it fades out at the right edge rather than stopping dead (a short one's words end
-     before the fade: its right padding) */
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
-  height: 26px; display: flex; align-items: center; gap: 7px; padding: 0 18px 0 6px; background: none; border: 0; border-radius: 6px; text-align: left;
-  font: 10px var(--mono) !important; color: var(--label) !important; cursor: pointer; white-space: nowrap; overflow: hidden;
+  position: relative; isolation: isolate; flex: none; align-self: flex-start; box-sizing: border-box; margin-left: -6px;
+  height: 26px; display: flex; align-items: center; gap: 5px; padding: 0 7px 0 6px; background: none; border: 0; border-radius: 999px; text-align: left;
+  font: 10px var(--mono) !important; color: var(--label) !important; cursor: pointer; white-space: nowrap;
+}
+.tl__name::before {
+  content: ""; position: absolute; inset: 4px 0; z-index: -1; border-radius: 999px;
+  background: var(--bg-footer); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 55%, transparent);
+  transition: background-color .15s, box-shadow .15s;
 }
 /* The type-icon left of a row's name: drawn in currentColor, so it follows the label (faint at rest, ink on hover, and
    blue later when its pill is open). A hair dimmer than the text, so the name still leads. */
@@ -519,15 +524,14 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__type-icon svg { display: block; width: 16px; height: 16px; }
 .tl__name > .tl__type-icon, .tl__name > .tl__type-icon svg { width: 12px; height: 12px; }
 .tl__name > .tl__type-icon { color: var(--label-icon); }
-.tl__name:hover .tl__type-icon, .tl__name--cursor .tl__type-icon, .tl__name--active .tl__type-icon, .tl__name--open .tl__type-icon { color: inherit; }
+.tl__name:hover .tl__type-icon, .tl__name--cursor .tl__type-icon, .tl__name--active .tl__type-icon { color: inherit; }
 .tl__name-text { min-width: 0; }
 .tl__name:hover, .tl__name--cursor { color: var(--ink) !important; }
-.tl__name:hover { background: rgba(255, 255, 255, .07); }
+.tl__name:hover::before { background: color-mix(in srgb, #fff 7%, var(--bg-footer)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line-hover) 55%, transparent); }
 /* The row being worked on (its spot picked, its menu open): bright white */
 .tl__name--active { color: #fff !important; font-weight: 600; }
-/* Pointed at: the labels have widened to fit it, so it shows whole, a button to press */
-.tl__name--open { -webkit-mask-image: none; mask-image: none; padding-right: 8px; color: var(--ink) !important; background: rgba(255, 255, 255, .07); }
-.tl__name:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.tl__name:focus-visible { outline: none; }
+.tl__name:focus-visible::before { box-shadow: inset 0 0 0 1.5px var(--blue); }
 /* A "+" in each gap between lane names (editor_controller placePluses), centred in the column over the gap so nothing
    moves. Hidden until you point at a name (the two around it show) or at the + itself */
 .tl__gap {
@@ -560,8 +564,6 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__body > .tl__inspector { position: relative; left: auto; z-index: 5; grid-area: 1 / 1 / 2 / 3; align-self: start; width: 0; min-width: calc(100% + 14px); touch-action: pan-x pan-y; }
 .tl__body > .tl__inspector > .tl__menu { min-width: 100vw; }
 .tl__body > .tl__inspector :is(button, input, [tabindex]) { scroll-margin-left: calc(-1 * var(--names)); } /* (not kept clear of the labels, as the lanes' things are: it's over them) */
-/* (the up-and-down bar would be drawn across it) */
-.tl__frame:has(> .tl__body > .tl__inspector) > .tl__scroll--y { opacity: 0; pointer-events: none; }
 .tl__body > .tl__inspector .tl__arg-name.tl__arg-name { touch-action: inherit; }
 /* (it's part of the code view: gone with it) */
 .tl__inspector, .tl__catsel { transition: opacity .2s ease, visibility .2s; }
@@ -613,7 +615,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app .tl__inspector .tl__menu-confirm[hidden] { display: none; }
 .app .tl__inspector .tl__menu-delete:is(:hover, :focus-visible) { color: var(--red); }
 @media (prefers-reduced-motion: reduce) {
-  .tl__frame, .tl__rulerbox, .tl__body, .tl__names, .tl__scroll--y, .tl__scroll--x, .tl__ins-typename, .tl__ins-typename > span { transition: none; }
+  .tl__frame, .tl__rulerbox, .tl__body, .tl__names, .tl__name::before, .tl__scroll--y, .tl__scroll--x, .tl__ins-typename, .tl__ins-typename > span { transition: none; }
 }
 /* Segmented pill switch (editor/segswitch.js): one thumb slides AND resizes to hug the active option. Shared by the
    editor's play | wait switch (--tl variant, below) and the Style tab's source switch (--light, see .style section).
@@ -954,12 +956,12 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__lane--fold > * { opacity: var(--ot); transition: none; }
 .tl__names > .tl__name.tl__name--fold {
   position: relative; color: color-mix(in srgb, var(--label) calc(var(--ot) * 100%), transparent) !important;
-  align-self: stretch; max-width: none; margin-left: calc(-20px * var(--s) - 6px * (1 - var(--s))); margin-right: calc(-11px * var(--s)); padding-left: calc(20px * var(--s) + 6px * (1 - var(--s)));
-  border-radius: calc(6px * (1 - var(--s)));
-  /* (its fade at the right edge goes as it becomes the band, which runs right across) */
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), rgb(0 0 0 / var(--s)));
-  mask-image: linear-gradient(to right, #000 calc(100% - 18px), rgb(0 0 0 / var(--s)));
+  border-radius: calc(999px * (1 - var(--s)));
 }
+.tl__names > .tl__name.tl__name--fold[data-folded] {
+  align-self: stretch; max-width: none; margin-left: calc(-20px * var(--s) - 6px * (1 - var(--s))); margin-right: calc(-6px * var(--s)); padding-left: calc(20px * var(--s) + 6px * (1 - var(--s)));
+}
+.tl__names > .tl__name.tl__name--fold::before { opacity: var(--ot); transition: none; }
 .tl__name--fold[data-folded]::after {
   content: "⋯ " attr(data-folded); position: absolute; top: 50%; left: calc(20px * var(--s)); transform: translateY(-50%);
   font: 9.5px/1 var(--mono); color: var(--ink-ghost); letter-spacing: .2px; opacity: var(--st); white-space: nowrap;
@@ -997,7 +999,8 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* The cursor's line in the code */
 /* What a pip by a line number is for (pipHover): lit like the cursor's, a little brighter */
 .clip--peek { border-color: var(--c); background: color-mix(in srgb, var(--c) 34%, var(--bg-raised)); --ring: 0 0 0 1px var(--c), 0 0 14px color-mix(in srgb, var(--c) 45%, transparent); box-shadow: var(--ring); }
-.tl__names > .tl__name.tl__name--peek { color: var(--ink); background: rgba(255, 255, 255, .06); }
+.tl__names > .tl__name.tl__name--peek { color: var(--ink); }
+.tl__names > .tl__name.tl__name--peek::before { background: color-mix(in srgb, #fff 6%, var(--bg-footer)); }
 /* (Lit: over the row below it, whose band of folded rows (.tl__lane--fold) would otherwise cut off its
    ring and glow) */
 .clip--cursor, .clip--peek, .clip--in-play, .clip--pending { z-index: 2; }
@@ -1334,7 +1337,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   /* Stacked: the lanes that don't fit its third scroll inside, by the labels or the track */
   .tl__body { padding-right: 14px; }
   .tl__frame { --names: 84px; }
-  .tl__names { padding-left: 14px; }
+  .tl__names { padding-left: 18px; padding-right: 4px; }
   .tl__track { touch-action: pan-x pan-y; }
   /* (the category selector up: the rows go only as far as keeps it in view, and it's held to them by the editor, so their
      scrolling is too: unlessScrolling) */

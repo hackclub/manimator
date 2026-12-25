@@ -13,7 +13,8 @@ the timeline, as part of the same structure as the ruler and the plays bar.
 
 ## Decision
 
-The corner (`.tl__corner`) is the first column of the ruler's row (`.tl__rulerbox`), as wide as the labels; the ruler and the plays
+The corner (`.tl__corner`) is the first column of the ruler's row (`.tl__rulerbox`), as wide as the labels, with a bottom
+border matching the plays bar to visually separate it from the pinned labels below; the ruler and the plays
 (`.tl__strip`) are the second. That's how the rows below are laid out, so one `scrollLeft` moves both. Up and down, the whole
 row stays, as before.
 

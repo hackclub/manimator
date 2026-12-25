@@ -35,11 +35,13 @@ a clip's and a spot's inspector too.
 
 - **The name** pressed is a field, with the checks a rename always had, and the reason said under it when a name won't do.
 - **The type** pressed brings the category selector in from the left. Selector and contents move as one train: what was there
-  (the type, the name, the properties) is pushed off to the right, leaving the same row of pills as before. The thing's own
-  category comes first, showing its current type. Choosing one, or Escape, runs the train back.
-- **A new row** ("+") still starts with the category selector. Once a type is chosen the inspector is open on the new
+  (the type, the name, the properties) is pushed off to the right while fading away in a staggered right-to-left opacity
+  transition (far right first, ending on the far left), leaving the same row of pills as before. The thing's own
+  category comes first, showing its current type. Choosing one, or Escape, runs the train back and fades the values back in.
+- **A new row** ("+") still starts with the category selector, deselecting everything else on the timeline. Once a type is chosen the inspector is open on the new
   row, its name ready to type over, so the options a type showed while it was only pointed at are gone: the same
   properties are there a moment later.
+- **Editing a row** in the inspector selects only that row (deselecting any plays or clips).
 
 **A label is behind the clips.** At rest a clip that starts at 0s may cover it. The way to its thing is then the clip: its
 inspector carries the same type and name. A covered label focused with Tab lights its whole row, so focus isn't lost.
@@ -100,7 +102,8 @@ inspector carries the same type and name. A covered label focused with Tab light
   and pass over the code pane. It has to follow its row itself, so whatever scrolls the timeline in a frame of its own places it
   again there (`placeBand`), or it's a frame behind.
 - Narrow, it's inside the scroller: the browser scrolls it to what's focused, and it's as long as the rows, so it slides in by its
-  end being uncovered (`slides`). The up-and-down scrollbar, which would be drawn across it, hides while it's open.
+  end being uncovered (`slides`). The up-and-down scrollbar sits sticky inside the scroller beneath the clips, playhead, and inspector,
+  so the inspector and timeline elements always pass above it.
 - `openTypeChooser` and `backToInspector` are one motion both ways. Reduced motion skips it, so whatever a
   choice writes must not depend on when the drawer is taken down.
 

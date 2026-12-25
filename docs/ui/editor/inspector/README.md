@@ -55,7 +55,8 @@ as ↵ in the one-line field and is a break again in the code. A field you open 
 
 ## Changing the type
 
-Press the type and the category selector slides in from the left, pushing everything in the inspector off to the right. The thing's own
+Press the type and the category selector slides in from the left, pushing everything in the inspector off to the right
+while the other inspector values fade away in a staggered opacity transition from far right to far left. The thing's own
 category is first and shows its current type, and its drawer opens as it arrives. Choose a type, or press Escape,
 and it all runs back. The selector and drawer are [the objects guide's](../objects/README.md).
 
