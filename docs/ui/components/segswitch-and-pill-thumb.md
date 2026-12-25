@@ -21,27 +21,19 @@ It owns everything that makes the control correct, so callers don't:
 | Site | Variant | Sound | Options |
 |---|---|---|---|
 | `editor_controller.js` `playWaitSwitch()` | `tl` (blue, inset ring) | `s.tick` | play \| wait |
-| `style_controller.js` `buildSourceSwitch()` | `light` (grey thumb on footer) | none | Your video \| Feature demo |
+| `editor_controller.js` `openAddMenu()` (`!on` Bring-in) | `tl` (`preview: true`, `allowReselect: true`) | `s.place` | Create \| Fade in \| … |
+| `style_controller.js` `buildSourceSwitch()` | `light` (grey thumb on footer) | `s.tick` | Your video \| Feature demo |
 
 > **The "slider-switch" is this.** The control that picks the style preview video *is* `segswitch` variant `light` — not a slider, and not a separate component. The only thing that *slides* when you flip it is the preview itself, a persistent two-cell CSS strip (`.style__reel`); changing the *style* is what uses the [filmstrip](filmstrip.md) (`reel.js`). No hand-rolled segmented pills remain anywhere else; binary on/off buttons (`sound__all`, `toggleShip`) are correctly *not* segswitches — they have no thumb travel.
 
-CSS: `.segswitch` base, `.segswitch--tl`, `.segswitch--light`.
+CSS: `.segswitch` base, `.segswitch--tl`, `.segswitch--tl.segswitch--preview` / `.is-committed`, `.segswitch--light`.
 
-## The `pillThumb` core (extract-pending)
+## Preview / commit mode (resolved)
 
-There is a **second, independent implementation** of the exact "thumb slides and resizes to hug the active cell" motion: `choiceTo()` in `editor_controller.js` (with `.tl__choice-thumb`), used by the add/animate menu's choice groups. It overlaps `segswitch`'s `moveThumb` by ~70% — the same placement math, the same first-vs-slide gating, the same not-yet-laid-out retry — but adds two things segswitch doesn't need: a **2-D** thumb (x *and* y) and **tri-state** selection with a "perk" scale.
-
-The decided merge extracts the shared placement core so both build on it:
-
-```
-pillThumb(container, { axes: 'x' | 'xy' }) → moveTo(cell, { quiet })
-```
-
-- `pillThumb` owns `offsetLeft`/`offsetWidth` placement, the `is-ready` first-vs-slide gate, the layout-retry (`ResizeObserver`/rAF), and the `still()` reduced-motion guard.
-- `segswitch` keeps `radiogroup` + keyboard + sound on top (1-D).
-- The add-menu choice groups keep tri-state + perk (2-D).
-- `choiceTo` is **deleted** in favour of the core.
-
-**Why it matters beyond dedup:** this "slide a thumb to hug a shrinking set of cells" is precisely the motion the [drawer selector](drawer-selector.md) needs to **compact a row of categories into a single pill**. Extracting `pillThumb` is the highest-leverage concrete merge available today — it kills a real twin *and* supplies a piece the drawer is specced to need.
+`choiceTo()` and `.tl__choice` / `.tl__choice-thumb` have been **deleted**. `segswitch` now natively supports optional
+`preview: true` (hover/focus slides the thumb and fires `onPreview(value)` without changing committed `value`; leaving
+snaps back and fires `onLeave()`) and `allowReselect: true` (clicking the default option commits and fires `onChange`),
+so `openAddMenu()`'s Bring-in switch runs through the exact same `segswitch` module and `ResizeObserver` lifecycle as
+`play | wait` and the Style source switch.
 
 See the segmented switch in context in the [style guide](/kb/ui/editor/style/README) (source switch) and the [timeline guide](/kb/ui/editor/timeline/README) (play\|wait).

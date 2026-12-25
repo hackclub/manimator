@@ -1,187 +1,65 @@
 # Refactoring notes — duplication & architecture
 
 A review of the codebase for messy / poorly-architected code and for components
-duplicated across areas that should be generalized and merged. Every finding was
-re-verified against the code at `d372b6f`, after the three-phase refactor
-(PR #26, PR #27, then `494c793`..`d372b6f`). **What's still open comes first; what
-the refactor closed is one line each under [Resolved](#resolved).** Findings keep
-their original numbers and letters, since other docs cite them.
+duplicated across areas that should be generalized and merged. Re-verified and
+updated at `ea3355a` on `t3/despaghettify-phase-3` after Waves 1A–4C (post-merge
+from `indy-main` `dc44883`). **What's still open comes first; what's closed is
+one line each under [Resolved](#resolved).** Findings keep their original
+numbers and letters, since other docs cite them.
 
-The one dominant theme: **copy-paste where a shared seam was never created.** In
-every multi-site case the copies had measurably drifted — twice into live bugs,
-once into a broken correctness invariant. The fix is almost always "introduce the
-missing importable unit, route every site through it."
-
-> The [review of the whole codebase and these docs](#open--behaviour-found-in-review-not-fixed) on 2026-12-22 fixed
-> what had one clear answer. What's listed there is what's left: each needs someone to choose what should happen.
-
-## Priority order (open findings, severity vs effort)
-
-| Finding | Severity | Effort | Why now |
-|---------|----------|--------|---------|
-| H1, H2. Two string-editing bugs in the inspector | **high** | **small** | clicking a text value and away can rewrite the code |
-| A. Carve up `editor_controller.js` | **high** | large | do incrementally; next is `bake_session`, then the menus |
-| I1. Motion that ignores "reduce motion" | medium | medium | the homepage flashes and shakes regardless |
-| C. Raw timers that outlive `disconnect()` | medium | medium | the scheduler exists; the rest need moving onto it |
-| 5. Shared syntax-token palette | medium | **small** | verbatim-copy cleanup |
-| E, 10, 11. Scaffolding, sliders, fold duration | low | **small** | tidiness |
-
-## Open — behaviour found in review, not fixed
+## Open — still deliberately deferred
 
 ### G. On the server
-1. *(Resolved: shipping.)*
-2. *(Resolved: Slack errors.)*
 3. **Closing the browser isn't signing out.** Signing out forgets the visitor, but closing the browser only ends the
-   session. The next person on a shared computer then isn't given the last one's email, but their steps are still recorded
-   on the last one's `OnboardingVisit`.
-4. **A slot nudge Slack doesn't take is lost.** `Nudge` rescues every error per person, `SlackBot::Failed` included, and
-   the next run is already outside the 15-minute slot. (A booked sit-down has a 30-minute window, so it gets another run,
-   and cheers are retried by their job.) [ADR-0061](decisions/0061-slackbot-raw-nethttp.md) expects a retry.
-5. **A Loops batch can keep the staler of two visits** with one email (`OnboardingVisit::LoopsSync` breaks the tie by
-   whichever sorted first) and marks both as sent.
-6. **A shipped video's style can still be changed.** `Scene#stays_as_shipped` covers the code, not `style_id`. The MP4
-   doesn't change, but how the scene looks when opened does ([ADR-0052](decisions/0052-ship-gate-and-seal.md)).
-7. **The story's offline copy never opens.** When saving the story's scene fails it's left in `localStorage`, which the
-   editor reads only for someone with no scenes, and everyone now starts with the feature demo.
-8. **A pledge that doesn't save isn't noticed** (`story_controller#sign`): π says it's official either way, and
-   nobody's told. The answers survive only on the `OnboardingVisit`, so they'd have to know to go back to `/start`.
+   session; a shared computer still records the next person's steps on the last visitor's `OnboardingVisit`.
+4. **A slot nudge Slack doesn't take is lost.** `Nudge` rescues errors per person and the next run is already outside
+   the 15-minute slot ([ADR-0061](decisions/0061-slackbot-raw-nethttp.md)). Needs a product call on retry windows.
+7. **The story's offline copy never opens.** Everyone starts with the feature demo, so the `localStorage` fallback is
+   only read for someone with no scenes.
+8. **A pledge that doesn't save isn't noticed** (`story_controller#sign`): π says it's official either way.
 
+### Schema cleanup (deferred for zero-downtime deploy)
+- **Drop `ideas` table and `scenes.idea_id` / `scenes.whatif` columns.** Deferred per
+  [ADR-0075](decisions/0075-deploy-on-orchard.md) / [ADR-0077](decisions/0077-questions-from-files-not-idea-cards.md)
+  until after `19c2a5d` is deployed on Orchard.
 
-### H. In the editor
-1. **A text value with a line break loses it** (`editor/args.js`): it's edited in a one-line field, which drops the
-   break, so clicking `Text("Hello\nWorld")`'s words and away writes `HelloWorld`.
-2. **An escaped backslash before an n is read as a line break** (`stringValue` in `editor/args.js`): the same click on
-   `MathTex("\\neq")` breaks the formula. Unescape in one pass.
-3. **Space and ⌘Z still work the editor from other tabs.** `key()` stops only for Home, so on Style, Docs and Proof they
-   play a hidden video or undo code out of sight.
-4. **The view switch leaves an open object, play or group bar up**: `viewChanged()` closes the other menus, not that one.
+### A. Remaining `editor_controller.js` & `story_controller.js` work — medium
+`editor_controller.js` is now **8,935 lines** (down from 10,733 after `dc44883`). Extracted so far:
+`python_worker_host.js`, `bake_session.js`, `picking.js`, `axis_reveal.js`, `reduced_motion.js`, `segswitch.js`,
+`reel.js`, `inspector_band.js`, `pan.js`, `playback.js`, `scrub.js`, `menu_dock.js`, `el.js`, `args_parse.js`,
+`code_ast.js`, `timeline_ops.js`, `python_string.js`, `style_fonts.js`.
+Still inside `editor_controller.js`: the RAF/render loop around `playback.js`, the timeline lane layout & pointer-capture
+gestures (`scrub`, `retime`), and save/conflict handling.
 
-### I. Against the interface principles
-1. **Motion that ignores "reduce motion":** the homepage's particles, flash and shake, π's hops, and most of the story.
-   There are also a dozen separate copies of the check itself, which don't all agree; principle 2 asks for one `still()`.
-2. **Things move at the hand-off from the story to the editor:** the story still sizes its stage the way the editor used
-   to (`targetRect()` against `fitStage`), and its rail has 8 friends, one of whom (Φ) you never meet, to the editor's 5.
-3. **The Ship, Export and Sound dialogs** open and close with no transition, and **the Style tab** makes no sound.
+`story_controller.js` (~2,740 lines) still owns stateful canvas drawing (`drawSketch`, `drawCage`, `drawPortal`, `frame`)
+and beat choreography; `onboarding/question_order.js` (`spread`) and `onboarding/pen.js` are already extracted.
 
-### J. Nothing uses these
-`Activity.for_range`, `Scene.approved`, `Proof#title`/`#shows`, some of `Nudge::Stats`, `POSTCARD_RULE` (its words are
-written out again in the story and the goal dial), several Stimulus targets nothing reads, and the
-"end" variant of `pi_controller.js`. `labelOf` in `editor/args.js` only looks unused: it returns what it's given, but the
-editor calls it twice (inline those, then delete it).
+### I. Remaining interface alignment
+2. **Story → editor hand-off:** the story still has its own stage sizing (`targetRect()` vs `fitStage`) and 8 rail
+   friends (including Φ) vs the editor's 5.
 
-## Open — duplication
+### J. Verified-keep items (not dead)
+- `OnboardingHelper::POSTCARD_RULE` — asserted directly as a copy contract in `test/helpers/onboarding_helper_test.rb`.
+- `Nudge::Stats` — used by `lib/tasks/nudges.rake`.
+- `.card` in `application.css` — used by `app/views/nudge_links/stop.html.erb`.
+- `.tl__menu-head` in `app.css` — used by `editor_controller.js`.
+- `.story__choice-wrap` / `.story__choice-link` / `.story__choices--list` in `story.css` — used by `story_controller.js`.
 
-### 5. Syntax-highlight token palette, defined 3× — **confirmed**, medium
-The `.tok-*` rules in `app.css` and `docs.css` are identical bar the root prefix
-(`.app` vs `.docs`); `story.css` is a third hand with its own class names (`.c-kw`,
-`.c-fn`, …) and a **different** mapping (keywords purple rather than yellow, strings
-yellow rather than green). Define token colors once (`.tok-kw{color:var(--kw)}`) and
-let each root set only the `--kw…` custom properties; decide explicitly whether
-story tracks the editor.
-
-### 10. Custom range-slider theming, 3× — **confirmed**, low
-`.tl__zoom` and `.resume__scrub` in `app.css` · `.story__slider` in `story.css`. One
-`.range` base class driven by `--track-h`/`--thumb`/`--thumb-color`; prefer
-`accent-color` where the native look suffices (`.sound__volume` and
-the homepage's `.hours` slider already do).
-
-### 11. A CSS duration re-declared as a JS constant — **confirmed**, low
-`FOLD_MS = 180` in `code_editor.js` ↔ the 180ms `peek-shrink`, `peek-grow` and
-`peek-gap-in` animations in `app.css`, kept equal by comment only. Expose a
-`--fold-ms` custom property parsed once in JS, or drive `animation-duration` from
-the JS constant. (`FOLD_LANES_MS` in `editor_controller.js`, first listed here too,
-has no CSS twin: `foldLanes` eases the rows itself.)
-
-## Open — architecture & messiness
-
-### A. `editor_controller.js` is an 8,400-line god-object — **confirmed**, high
-It owns the RAF loop, canvas draw, lane-timeline layout, some 2,400 lines of
-floating menus, the bake state machine, retime/stretch, scrub/zoom gestures, style
-sync, and save/conflict handling, on one `this` with 53 static targets. Phases 1
-and 3 took out the pure cores — `editor/python_worker_host.js` (the spawn),
-`editor/playback.js` (the clock), `editor/scrub.js` (pointer → frame),
-`editor/menu_dock.js` (each menu's outside-click listener) and `editor/el.js` —
-but the stateful parts are all still here, and the interrupt-or-restart branch is
-still written out in both `requestRun` and `requestSeek`.
-**Refactor:** next is `editor/bake_session.js` (cleanest boundary — already
-message-based, and the editor, Style tab and docs each still run their own reply
-loop over the shared spawn), then the menus themselves, the RAF loop around
-`playback.js`, and `editor/timeline/`. Peer modules under `app/javascript/editor/`
-already prove the pattern ([ADR-0028](decisions/0028-editor-on-stimulus.md),
-[ADR-0047](decisions/0047-shared-ui-primitives.md)). Large — do incrementally, and
-check the gesture code with a real pointer
-([ADR-0039](decisions/0039-pointer-capture-scrubbing.md)).
-
-`story_controller.js` (2,730 lines) is the second one. Only its question ordering
-has come out (`onboarding/question_order.js`); the stateful canvas drawing
-(`drawSketch`, `drawCage`, `drawPortal`, `frame`) hasn't.
-
-### C. Hand-rolled timer/race-guard sprawl — **confirmed**, medium
-`d734b55` added the named scheduler: `after(key, ms, fn)` / `clearTimer(key)` /
-`clearTimers()`, drained by `disconnect()`. Eight timers use it (`blockTip`,
-`auraWait`, `shroud`, `newClip`, `retry`, `peek`, `value`, `error`), and their
-durations are named constants. Still open in `editor_controller.js`:
-
-- **Raw timer fields** — `undoTimer`, `pipTimer`, `laneFollowTimer`, `laneViewTimer`,
-  `foldPlusTimer`, `resumeTimer` and others are plain `setTimeout`s that
-  `disconnect()` doesn't clear, so they can fire after teardown. (`styleDebounce`,
-  `stuckTimer`, `exportedTimer` and `unpeekTimer` are cleared there by hand.)
-- **Magic wall-clock windows** — `performance.now() - h.at < 150`, `< 700` and
-  `< 1500` where a menu docks, `< 600` and `< 1200` in `followLanes`. A mismatched
-  window silently double-fires an animation or misplaces focus
-  ([ADR-0039](decisions/0039-pointer-capture-scrubbing.md),
-  [ADR-0051](decisions/0051-frame-clock-easing-and-recorder.md)).
-
-Move the one-shots onto `after()` and hoist the windows into named constants beside
-the others.
-
-### E. Inert default Rails scaffolding presented as live — **confirmed**, low
-`application_mailer.rb` and its `mailer` layouts (no mailer subclasses exist — all
-email goes through Loops, [ADR-0064](decisions/0064-email-via-loops-airtable.md)),
-`content_security_policy.rb` (100% commented — [ADR-0019](decisions/0019-csp-disabled.md)),
-`config/locales/en.yml` (stub `hello`, never read — [ADR-0067](decisions/0067-english-only-i18n-unused.md)).
-In a repo where every model has a careful header, these read as accidental and
-invite cargo-culting. Delete the mailer + `en.yml` stub; most valuably, turn the
-CSP initializer into an enforced (or report-only) policy covering the PostHog
-proxy and asset hosts.
+### E. Remaining default Rails stubs
+- `config/initializers/content_security_policy.rb` (commented out — [ADR-0019](decisions/0019-csp-disabled.md)).
+- `config/locales/en.yml` (stub — [ADR-0067](decisions/0067-english-only-i18n-unused.md)).
 
 ## Resolved
 
-- **Latent bug: leaked object URL** — `4b29f27`, then by construction in PR #26: `spawnPythonWorker` in `editor/python_worker_host.js` revokes it for every site.
-- **Latent bug: hang on Pyodide load failure** — `4b29f27` surfaces the failure on the bake in flight; since the 2026-12-22 review the Style tab also drops the dead worker and starts another for the next bake.
-- **1. Python worker spawn, copied across 4 sites** — PR #26: `editor/python_worker_host.js`. All four spawn through `spawnPythonWorker`; the exporter also uses `PythonWorkerHost` for the reply protocol. (The three bespoke reply loops are part of A.)
-- **2. Hash bucketing, 3 ways + a `rand` holdout** — PR #26: `Experiment.bucket` / `Experiment.holdout?` in `app/models/experiment.rb`, always namespaced; the follow-up holdout is now deterministic.
-- **3. Timezone fallback + the 2am day boundary** — PR #26: `Activity.zone_for`, `Activity.day_start` and `Activity::DAY_BOUNDARY_HOUR`.
-- **4. `el()` copied verbatim** — `538218c`: `editor/el.js`.
-- **7. Editor chrome dimensions hardcoded in `story.css`** — `ab4f28f`, `87fae79`: the `--ed-*` tokens on `:root` in `app.css`. (The 1240px breakpoint is still written in both sheets; a media query can't read a custom property.)
-- **9. Three hand-rolled `Net::HTTP` clients** — `a68b13a` (PR #27): `Http.run` in `app/models/http.rb`; each caller keeps its own timeouts and rescues.
-- **12. jsonb columns validated ad hoc** — closed on re-check, no code change: the user-writable ones are all bounded (`OnboardingVisit` caps `answers` and slices `utm`; `Style` allows only known roles with hex values), and `Idea`'s come from the repo's own seed file.
-- **B. Dual-owner identity reimplemented per model** — PR #26: the `Owned` concern in `app/models/concerns/owned.rb`; `User#adopt!` iterates `Owned.models`, and check constraints back it on `activities` and `scenes`.
-- **D. `Nudge::Context` mixed facts, policy, and copy** — `7561d3b`: split into `Nudge::Context`, `Nudge::Eligibility` and `Nudge::Vars`.
-
-**From the 2026-12-22 review of the code against these docs:**
-
-- **`/ingest` builds its address more strictly** — the path is set on PostHog's URL, never resolved against it ([ADR-0010](decisions/0010-posthog-first-party-proxy.md)).
-- **`kb.css` changed the font tokens of every page**, production included — scoped to `.kb-body`.
-- **A style picked after opening another scene was saved on the first one**, and "Your video" previewed the code from page load — the Style tab follows the editor ([ADR-0074](decisions/0074-scene-style-outside-the-concurrency-guard.md)).
-- **Edits that couldn't be saved were dropped when switching scenes** — you're asked first, as when signing out.
-- **Shipping could send a video in an older style, or one whose code hadn't saved** — both are checked.
-- **Two saves at once could both pass the version check** — under a row lock.
-- **A style's font could be measured before it loaded**, and the home preview, scene cards and postcard picture didn't use it — both fixed. If Google Fonts hangs, a preview waits 3 seconds and an export 10, then they draw with the fallback.
-- **Every page tried to load a dozen modules that don't exist, and preloaded all 17 gallery controllers** — gone with the gallery.
-- **6, 8, F, and the idea cards (was G9)** — the 17-generation gallery, its stylesheet with a second copy of π's dialogue box, and the unused card pipeline are removed ([ADR-0077](decisions/0077-questions-from-files-not-idea-cards.md)). Still to do: drop the `ideas` table in a later release.
-- **Shipping locked a scene before its video was stored** (was G1) — the video is uploaded first, then the scene is locked with it; one that can't be stored doesn't ship ([ADR-0052](decisions/0052-ship-gate-and-seal.md)).
-- **Any Slack error stopped someone's messages for good** (was G2) — only the ones about the person do (`SlackBot::UNREACHABLE`), and people marked before then get another try ([ADR-0061](decisions/0061-slackbot-raw-nethttp.md)).
-- **The visitor cookie outlived signing out** (was G3) — it's deleted, and the email of a visit that's somebody's is never offered.
-- **Resetting a scene took no lock** — it does now, as saving does.
-- **Unused code removed** — `onboarding/scenes.js`, `StylesController#index`, `onboarding_classes`, unreachable branches in the story and the renderer, unused CSS rules.
-
-## Overall assessment
-
-Architectural health is **good on the Rails side, mixed in the browser**. The
-refactor closed the top three findings of the first review (worker host,
-`Experiment` helper, time helper) along with the ownership invariant, and each now
-has one seam and tests around it. What remains, beyond the choices in G to I, is mostly the two large Stimulus
-controllers, whose stateful parts are harder to move safely because their bugs only
-show under a real pointer, plus a handful of small CSS and loading cleanups. Take
-the small ones first; then carve `bake_session` out of the editor.
+- **H1, H2 — String-editing bugs in the inspector** — fixed by `app/javascript/editor/python_string.js` (single-pass unescape, line breaks preserved, rejects concatenated literals like `"a" + "b"`).
+- **H3 — Space / ⌘Z leaking across editor tabs** — Wave 1B (`1c7c0fe`): `key()` guards on `this.view !== "code"`.
+- **H4 — View switch leaving open menus/picking/inert state** — Wave 1B (`1c7c0fe`) & Wave 4B (`51d4f7a`): `viewChanged()` calls `picker.dispose()` and closes all menus.
+- **G5 — Loops sync tie-breaking** — Wave 1A (`21c2c8b`): newest-updated visit wins.
+- **G6 — Shipped-scene style seal** — Wave 2 (`562f4ad`): `Scene#stays_as_shipped` seals `style_id`/`ship_note`, `Style#locked_by_ship?` blocks edits/deletes (`before_destroy prepend: true` + validation + 403s + Style tab read-only hint).
+- **Wave 1A Rails fixes (`21c2c8b`)** — `HEAD /ingest` + `Net::HTTPBadResponse` rescues, `SlackBot` nil-body/error handling, `Nudge` orphan-row/rate-limit/lock-ordering/2am-timezone fixes, production-memoized `Proof.demos`/`demo`/`proof_questions`, `/kb` dev-only guard, `DevController#approve` auth guard, `OnboardingVisit#email_pledged?` blank guard, `Scene#ship!` `attached` flag.
+- **Wave 1B frontend lifecycle fixes (`1c7c0fe`)** — `clearInertMenus()`, `disconnect()` full cleanup, `scrub()` bail fix, `seeBand()` RAF timestamp, `code_editor.js` observer/timer cleanup, `style_controller.js` `sceneStyleId` vs `appliedId` & `tabOnly` switch & clock clamp, `story_controller.js` dt clamps & timer cleanup.
+- **Wave 2 pure modules & browser smoke suite (`562f4ad`)** — `args_parse.js` (deleted identity `labelOf`), `timeline_ops.js`, `code_ast.js`, importmap-aware `test/js/loader.mjs`, `script/verify_editor_browser.mjs` real-pointer Playwright suite.
+- **Wave 4A shared primitives & reduced motion (`f1231ae`)** — `editor/reduced_motion.js`, `editor/axis_reveal.js`, unified `editor/segswitch.js` (preview/commit + `allowReselect`, deleted `choiceTo()` / `.tl__choice`), reduced-motion gating in `particles_controller.js`, `pi_controller.js`, and all 4 stylesheets (**I1**).
+- **Wave 4B major extractions (`51d4f7a`)** — `TimelinePicker` (`editor/picking.js`) and dependency-injected `BakeSession` (`editor/bake_session.js`, 6 Node tests).
+- **Wave 4C dead sweep, timers, polish & CSS DRY (`ea3355a`)** — deleted dead JS (`replaceClip`, `menuOption`, `menuReady`, `menuUnchoose`, dead constants, `.tl__menu--bare`, unread `b.menu.leaving`, dead `pi_controller` `"end"` variant), dead backend (`Activity.for_range`, `Scene.approved`, `Proof#shows`), inert mailer scaffolding + `action_mailer/railtie`, dead CSS, routed raw `editor_controller.js` timers onto `after()` and hoisted magic wall-clock windows (**C**), added Style tab Web Audio sounds and `.ship` `<dialog>` `@starting-style` transitions (**I3**), unified `--tok-*` syntax tokens (**5**), shared range-slider base (**10**), and synced `--ed-fold-ms`/`--ed-room-ms`/`--ed-under-ms` (**11**).
+- **Prior PR #26 / #27 / phase-3 resolutions** — `python_worker_host.js` (URL revoke + load failure surface), `Experiment.bucket`/`holdout?`, `Activity.zone_for`/`day_start`, `editor/el.js`, `--ed-*` chrome tokens, `Http.run`, `Owned` concern, `Nudge::Context` split (`Eligibility` + `Vars`).

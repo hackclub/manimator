@@ -4,9 +4,14 @@
 // A Python string literal, read ("Hi", r'x^2', """…""") and written back the way it was quoted. Null if it isn't one.
 export function stringValue(code) {
   const m = /^([rRuUbB]{0,2})("""|'''|"|')([\s\S]*)\2$/.exec(String(code ?? "").trim())
-  if (!m || /f/i.test(m[1])) return null
-  const raw = /r/i.test(m[1])
-  return { prefix: m[1], quote: m[2], raw, text: raw ? m[3] : m[3].replace(/\\(["'\\n])/g, (_, c) => c === "n" ? "\n" : c) }
+  if (!m) return null
+  const quote = m[2], body = m[3], raw = /r/i.test(m[1])
+  // Reject concatenated expressions like "a" + "b" where the opening quote closes before the end of the literal.
+  for (let i = 0; i < body.length; i++) {
+    if (!raw && body[i] === "\\") { i++; continue }
+    if (body.startsWith(quote, i)) return null
+  }
+  return { prefix: m[1], quote, raw, text: raw ? body : body.replace(/\\(["'\\n])/g, (_, c) => c === "n" ? "\n" : c) }
 }
 export function stringCode(text, like = null) {
   let { prefix = "", quote = '"', raw = false } = like ?? {}

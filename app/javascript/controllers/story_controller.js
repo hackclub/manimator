@@ -9,6 +9,7 @@ import { Renderer } from "editor/renderer"
 import { bake } from "docs/engine"
 import { parse, source } from "docs/code"
 import { partsOf } from "editor/parts"
+import { prefersReducedMotion } from "editor/reduced_motion"
 
 // Onboarding (/start, onboarding/story.html.erb), as a story. π drops into a vector field, and as the story goes on you
 // meet friends, each a math symbol, who show you something and bring a tool along: ∫ the examples, { } the code, ∞ your
@@ -317,7 +318,15 @@ export default class extends Controller {
     this.abandoned()
     cancelAnimationFrame(this.holdRaf)
     if (this.autoTimer) clearTimeout(this.autoTimer)
+    this._timers?.forEach(id => clearTimeout(id))
+    this._timers?.clear()
     if (this.onJumpOutside) removeEventListener("pointerdown", this.onJumpOutside, true)
+  }
+
+  later(fn, ms) {
+    const id = setTimeout(() => { this._timers?.delete(id); if (!this.gone) fn() }, ms)
+    ;(this._timers ||= new Set()).add(id)
+    return id
   }
 
   // ── The editor, piece by piece ───────────────────────────────────────────────────────────────────────────────
@@ -378,9 +387,9 @@ export default class extends Controller {
     this.element.append(el)
     const place = () => { const r = slot.getBoundingClientRect(); el.style.top = `${r.top + r.height / 2}px` }
     requestAnimationFrame(place)
-    setTimeout(place, 850) // the rail may still be sliding in
-    setTimeout(() => el.classList.add("story__toast--out"), 2600)
-    setTimeout(() => el.remove(), 3200)
+    this.later(place, 850) // the rail may still be sliding in
+    this.later(() => el.classList.add("story__toast--out"), 2600)
+    this.later(() => el.remove(), 3200)
   }
 
   // The code pane: what you're looking at, as manim code. Lines light up as someone talks about them. Once it's your
@@ -616,7 +625,7 @@ export default class extends Controller {
       this.skipTyping = () => { i = text.length }
       const step = now => {
         if (this.gone) return
-        acc += (now - last) / 1000 * 40; last = now
+        acc += Math.max(0, now - last) / 1000 * 40; last = now
         while (acc >= 1 && i < text.length) {
           acc -= 1; i++
           const c = text[i - 1]
@@ -675,7 +684,7 @@ export default class extends Controller {
       const b = this.choicesTarget.querySelector("button"), fill = b.querySelector(".story__hold-fill")
       let held = false, k = 0, last = 0
       const tick = now => {
-        const dt = now - last; last = now
+        const dt = Math.max(0, now - last); last = now
         k = clamp(k + (held ? dt / HOLD_MS : -dt / 350), 0, 1)
         this.holdK = k
         fill.style.transform = `scaleX(${k})`
@@ -1158,7 +1167,7 @@ export default class extends Controller {
     this.epiStart = this.clock
     this.lineUp()
     const cheer = () => { clearTimeout(cheering); this.setPose("hooray"); if (this.actors.pi) this.actors.pi.cheerAt = this.clock }
-    const cheering = setTimeout(cheer, EPI_LOOP * 1000)
+    const cheering = this.later(cheer, EPI_LOOP * 1000)
     // Click and π is drawn at once: the circles jump to the end of their turn.
     await this.say("int", "I'm ∫! I collect scenes. Watch: circles riding on circles can draw anything. Even π.",
       { until: this.clock + EPI_LOOP + .6, rush: () => { this.epiStart = Math.min(this.epiStart, this.clock - EPI_LOOP); cheer() } })
@@ -1353,7 +1362,7 @@ export default class extends Controller {
       <div class="pick__more-row"><button type="button" class="story__choice" data-more>Show me 3 more</button>
         <button type="button" class="story__choice" data-own>I have my own idea</button></div>`
     const grid = el.querySelector(".pick__grid"), more = el.querySelector("[data-more]"), slot = el.querySelector(".pick__own-slot")
-    const scroller = this.dialogTarget, calm = matchMedia("(prefers-reduced-motion: reduce)").matches
+    const scroller = this.dialogTarget, calm = prefersReducedMotion()
     const cards = new Map() // card element → its question
     let selected = null, busy = false
 
@@ -2110,7 +2119,7 @@ export default class extends Controller {
   }
 
   frame(now) {
-    const dt = Math.min(.05, (now - this.last) / 1000)
+    const dt = Math.min(.05, Math.max(0, (now - this.last) / 1000))
     this.last = now
     this.clock += dt
 

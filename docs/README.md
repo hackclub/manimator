@@ -20,6 +20,9 @@ read together:
 - **[refactoring-notes.md](refactoring-notes.md)** — verified duplication and
   architecture findings, ranked. The to-do list the principles imply.
 
+- **[ui/](ui/README.md)** — visual & interactive guide to every user-facing
+  surface and shared UI component, with `<!-- sources: -->` pointers and screenshots.
+
 New to the project? Read `engineering-principles.md` first (and
 `ui-ux-principles.md` if you're touching the interface), then dip into the ADRs they
 link for anything you're about to touch.

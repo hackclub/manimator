@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/editor/inspector_band.js, app/javascript/editor/animate_chain.js, app/javascript/editor/pan.js, app/javascript/controllers/editor_controller.js, app/javascript/editor/args.js, app/javascript/editor/python_string.js, app/javascript/editor/parts.js -->
+<!-- sources: app/javascript/editor/inspector_band.js, app/javascript/editor/picking.js, app/javascript/editor/axis_reveal.js, app/javascript/editor/segswitch.js, app/javascript/editor/animate_chain.js, app/javascript/editor/pan.js, app/javascript/controllers/editor_controller.js, app/javascript/editor/args.js, app/javascript/editor/args_parse.js, app/javascript/editor/python_string.js, app/javascript/editor/parts.js -->
 # The inspector
 
 The **inspector** is where everything in [the timeline](../timeline/README.md) is edited: a light band, a row
@@ -168,7 +168,7 @@ It's the same row, inside the scrolling rows so that it can't trail behind a swi
 ## Related
 
 - [ADR-0070 — The inspector in the timeline's rows](/kb/decisions/0070-inspector-in-the-row)
-- [ADR-0080 — Chained `.animate` methods inline in the inspector](/kb/decisions/0080-chained-animate-inspector)
+- [ADR-0083 — Chained `.animate` methods inline in the inspector](/kb/decisions/0083-chained-animate-inspector)
 - [ADR-0041 — The in-place object selector](/kb/decisions/0041-in-place-object-selector)
 - [ADR-0040 — Direct manipulation rewrites the source](/kb/decisions/0040-direct-manipulation-rewrites-source)
 - [The objects guide](../objects/README.md) and [the timeline guide](../timeline/README.md)

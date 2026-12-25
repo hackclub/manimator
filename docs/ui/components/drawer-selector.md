@@ -1,4 +1,4 @@
-<!-- sources: docs/decisions/0041-in-place-object-selector.md, app/javascript/controllers/editor_controller.js -->
+<!-- sources: docs/decisions/0041-in-place-object-selector.md, app/javascript/editor/picking.js, app/javascript/editor/axis_reveal.js, app/javascript/controllers/editor_controller.js -->
 # Drawer selector (net-new)
 
 ## What it is

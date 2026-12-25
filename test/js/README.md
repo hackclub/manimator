@@ -15,15 +15,20 @@ node --import ./test/js/register.mjs --test 'test/js/**/*_test.mjs'
 
 ## Scope
 
-- **Pure logic only.** `FrameStore` and the frame-header layout (frames.js), `renderPayload`
-  (style_fonts.js), the worker reply protocol (python_worker_host.js), the playback clock
-  (`advance()`, playback.js), the scrub position maths (scrub.js), `OutsideDock` (menu_dock.js)
-  and the idea step's `spread()` (onboarding/question_order.js). These import cleanly under
-  plain Node.
-- **Not here:** anything touching `document`, Stimulus, a real `Worker`, pointer capture, or
-  `requestAnimationFrame`. DOM/pointer interactions are verified with the in-repo `?rec=1`
-  recorder replay fixtures or a real-pointer (CDP) driver — synthetic `.click()` is actively
-  misleading for the pointer-capture class (ADR-0039). See `docs/refactoring-notes.md`.
+- **Pure / dependency-injected logic only.** `FrameStore` and the frame-header layout (`frames.js`),
+  `renderPayload` / font loading (`style_fonts.js`), the worker reply protocol (`python_worker_host.js`),
+  the bake/seek/interrupt session manager (`bake_session.js`), the playback clock (`advance()`,
+  `playback.js`), the scrub position maths (`scrub.js`), `OutsideDock` (`menu_dock.js`), `InspectorBand`
+  and `Pan` (`inspector_band.js`, `pan.js`), `AxisReveal` (`axis_reveal.js`), `segswitch` (`segswitch.js`),
+  Python string parsing (`python_string.js`), argument parsing/formatting (`args_parse.js`),
+  CodeMirror AST & undo-selection inversion (`code_ast.js`), timeline clip/catalog/optimistic-play ops
+  (`timeline_ops.js`), part headings (`parts.js`), docs snippet parsing (`docs/code.js`), and the idea
+  step's `spread()` (`onboarding/question_order.js`).
+- **Importmap-aware loader.** `loader.mjs` resolves both `config/importmap.rb` app pins and vendored
+  `@codemirror/*` / `@lezer/*` packages under `vendor/javascript/`.
+- **Not here:** real browser pointer-capture, canvas rendering, real `Worker` / Pyodide, or
+  `requestAnimationFrame` timing. For those, run the headless Chromium real-pointer smoke suite:
+  `node script/verify_editor_browser.mjs [http://127.0.0.1:3027]` (ADR-0039). See `docs/refactoring-notes.md`.
 
 ## Why these first
 

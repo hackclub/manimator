@@ -28,3 +28,10 @@ test("a line break survives a one-line field", () => {
   assert.equal(oneLine("a\nb"), "a↵b")
   assert.equal(manyLines(oneLine("a\nb")), "a\nb")
 })
+
+test("concatenated string expressions are not misparsed as a single literal", () => {
+  assert.equal(stringValue('"a" + "b"'), null)
+  assert.equal(stringValue("'x' + 'y'"), null)
+  assert.equal(stringValue('"""a""" + """b"""'), null)
+  assert.equal(stringValue(String.raw`"say \"hi\""`).text, 'say "hi"')
+})

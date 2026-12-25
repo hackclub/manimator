@@ -39,4 +39,4 @@ come from Google Fonts (`editor/style_fonts.js`), as [ADR-0076](0076-style-fonts
 ## Evidence
 
 - `Gemfile` (propshaft; no tailwind/cssbundling/dartsass)
-- `app/assets/stylesheets/` (9 hand-written `.css` files, ~3,080 lines, no `.scss`); `application.css` (`@font-face` + `:root` tokens); `app.css` (header: `.app` scoping; `:root`: the `--ed-*` chrome dimensions `story.css` shares)
+- `app/assets/stylesheets/` (9 hand-written `.css` files, no `.scss`); `application.css` (`@font-face` + `:root` tokens); `app.css` (header: `.app` scoping; `:root`: shared `--ed-*` chrome/timing tokens and `--tok-*` syntax tokens reused by `docs.css` and `code_editor.js`)

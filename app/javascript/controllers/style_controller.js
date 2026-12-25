@@ -4,7 +4,9 @@ import { FrameStore } from "editor/frames"
 import { spawnPythonWorker } from "editor/python_worker_host"
 import { FONTS, ROLES, renderPayload, ensureFontLinks, loadStyleFont } from "editor/style_fonts"
 import { segswitch } from "editor/segswitch"
+import { play as sound } from "editor/sounds"
 import { slideSwap } from "editor/reel"
+import { prefersReducedMotion } from "editor/reduced_motion"
 
 // The Style tab: pick a font and a palette (a Style) for your video, edit it, or make your own, and see it on a scene
 // you can scrub. Two panes are always in view — the style selector and the preview. Clicking a style applies it to your
@@ -28,13 +30,15 @@ export default class extends Controller {
                     "srcSwitch", "left", "selector", "editor", "back", "screen", "previewPane",
                     "placeholder", "phAa", "phDots"]
   static values = {
-    styles: Array, currentId: Number, sceneId: Number, scenesUrl: String, stylesUrl: String,
+    styles: Array, currentId: Number, sceneId: Number, shipped: Boolean, scenesUrl: String, stylesUrl: String,
     mine: String, demo: String, worker: String, manim: String, tex: String,
   }
 
   connect() {
     this.styles = this.stylesValue.map(s => ({ ...s, palette: { ...s.palette } }))
-    this.appliedId = this.resolveStyleId(this.currentIdValue) // the style your video uses (persisted on the scene); rings its card
+    this.sceneStyleId = this.currentIdValue || null           // what's actually persisted on the scene (null = plain Manim)
+    this.sceneShipped = this.shippedValue
+    this.appliedId = this.resolveStyleId(this.sceneStyleId)  // visual ring on the grid (falls back to first card when null)
     this.edit = null                               // the open edit session, or null (see openEditor)
     this.sceneId = this.sceneIdValue || null       // the open scene, which a pick is saved on (null until its first save)
     this.mine = this.mineValue                     // its code as it is now, which "Your video" previews (codeChanged)
@@ -114,6 +118,11 @@ export default class extends Controller {
   // Another scene's open (editor:switched), or this one has just been saved for the first time: picks go to it from
   // here on, and it's its own style that's in use.
   sceneSwitched({ detail }) {
+    if (detail.tabOnly) {
+      if (detail.code != null) this.mine = detail.code
+      this.revealAppliedCard()
+      return
+    }
     this.sceneId = detail.id
     if (detail.made) { // (a style picked before there was a scene to keep it on)
       if (this.unkeptId) this.persistSceneStyle(this.unkeptId)
@@ -121,7 +130,9 @@ export default class extends Controller {
     }
     this.unkeptId = null
     if (this.edit) this.closeEditor({ restore: true })
-    this.appliedId = this.resolveStyleId(detail.styleId)
+    this.sceneShipped = !!detail.shipped
+    this.sceneStyleId = detail.styleId || null
+    this.appliedId = this.resolveStyleId(this.sceneStyleId)
     this.markCards()
     if (this.shown && !this.edit) {
       this.cancelSlide()
@@ -133,8 +144,17 @@ export default class extends Controller {
     }
   }
 
+  onSceneShipped({ detail }) {
+    if (detail?.id !== this.sceneId) return
+    this.sceneShipped = true
+    const s = this.styleOf(this.sceneStyleId)
+    if (s) s.locked = true
+  }
+
   disconnect() {
     this.flushNow()
+    clearTimeout(this.savedTimer)
+    this._endScrub?.()
     this.app?.removeEventListener("shell:changed", this.onView)
     window.removeEventListener("resize", this.onResize)
     document.removeEventListener("click", this.onNav, true)
@@ -149,7 +169,8 @@ export default class extends Controller {
   buildSourceSwitch() {
     this.srcSwitch = segswitch(
       [{ value: "mine", label: "Your video" }, { value: "demo", label: "Feature demo" }],
-      { value: this.source, variant: "light", ariaLabel: "What to preview", onChange: v => this.setSource(v) }
+      { value: this.source, variant: "light", ariaLabel: "What to preview",
+        sound: v => sound("whisper", s => s.tick(v === "demo" ? 2 : 0)), onChange: v => this.setSource(v) }
     )
     this.srcSwitchTarget.append(this.srcSwitch.el)
   }
@@ -265,11 +286,15 @@ export default class extends Controller {
     // one comes in from the top.
     const fromIndex = opts.fromIndex != null ? opts.fromIndex : this.styleIndex(this.appliedId)
     const toIndex = this.styles.indexOf(style)
-    const changed = this.appliedId !== id
+    if (this.appliedId !== id && this.appliedId != null) sound("whisper", s => s.tick(2), { key: "style-pick", gap: 90 })
+    const changed = this.appliedId !== id || (!this.sceneShipped && this.sceneStyleId !== id)
+    if (!this.sceneShipped) this.sceneStyleId = id
     this.appliedId = id
     this.markCards()
-    this.persistSceneStyle(id)
-    this.dispatch("changed", { detail: { style, apply: true } })
+    if (!this.sceneShipped) {
+      this.persistSceneStyle(id)
+      this.dispatch("changed", { detail: { style, apply: true } })
+    }
     if (!this.edit) {
       this.serveFromCache(this.source)   // if we've rendered this style before, hydrate the channel now — no re-bake
       // Slide on every real style change — even to a style that's still warm in the channel. "Already baked" doesn't
@@ -289,6 +314,7 @@ export default class extends Controller {
   styleIndex(id) { return this.styles.findIndex(s => s.id === id) }
 
   async persistSceneStyle(styleId) {
+    if (this.sceneShipped) return
     this.unkeptId = this.sceneId ? null : styleId
     if (!this.sceneId) return
     await this.api(`${this.scenesUrlValue}/${this.sceneId}`, "PATCH", { scene: { style_id: styleId } })
@@ -296,9 +322,9 @@ export default class extends Controller {
 
   // ---- editing (the pencil → the sliding editor) -----------------------------------------------------------------
 
-  // The pencil: if this style isn't the one in use, switch to it first (so the preview animates to it), then edit it.
+  // The pencil: if this style isn't the one persisted on the scene (even when pre-ringed on a nil scene), apply it first.
   editStyle(id) {
-    if (id !== this.appliedId) this.applyStyle(id)
+    if (id !== this.sceneStyleId) this.applyStyle(id)
     this.openEditor(id)
   }
 
@@ -308,23 +334,26 @@ export default class extends Controller {
     this.pause()   // editing holds on a still frame (easier to judge colours); playback resumes when the editor closes
     // A fresh working copy. For your own styles we also write straight back to the real one as you go (auto-save); for a
     // built-in the draft stays separate until you Save as New Style — the built-in isn't touched.
+    const readOnly = !!(style.built_in || style.locked)
     this.edit = {
       base: style,
-      builtIn: !!style.built_in,
+      builtIn: readOnly,
       draft: { id: style.id, name: style.name, font: style.font, palette: { ...style.palette } },
       dirty: false,
       nameAuto: true,  // the name is still the style's own — a colour/font change may auto-rename it to a Variant
     }
-    this.editTitleTarget.textContent = style.built_in ? `Edit ${style.name}` : "Edit style"
-    this.editHintTarget.hidden = !style.built_in
+    this.editTitleTarget.textContent = readOnly ? `Edit ${style.name}` : "Edit style"
+    this.editHintTarget.hidden = !readOnly
     if (style.built_in) this.editHintTarget.textContent = "A built-in is a template — your changes save as a new style."
+    else if (style.locked) this.editHintTarget.textContent = "Used by a shipped video — your changes save as a new style."
     this.nameTarget.value = style.name
     this.fontTarget.value = style.font
-    this.deleteTarget.hidden = !!style.built_in
+    this.deleteTarget.hidden = readOnly
     this.saveNewTarget.classList.remove("is-shown")   // slides in once a built-in draft is dirty
     this.savedTarget.textContent = ""
     this.renderRoles(this.edit.draft)
     this.leftTarget.classList.add("is-editing")
+    sound("soft", s => s.arrive())
     this.editorTarget.removeAttribute("aria-hidden"); this.editorTarget.inert = false
     this.selectorTarget.setAttribute("aria-hidden", "true"); this.selectorTarget.inert = true
     this.bake()
@@ -403,6 +432,7 @@ export default class extends Controller {
   // The back arrow: close the editor, asking first if a built-in draft has unsaved changes.
   back() {
     if (this.isDirtyDraft() && !confirm(DISCARD_MSG)) return
+    sound("whisper", s => s.press())
     this.closeEditor({ restore: true })
   }
 
@@ -438,8 +468,9 @@ export default class extends Controller {
     this.pendingSaveStyle = null
     const body = { name: style.name, font: style.font, palette: pick(style.palette, ROLES) }
     const res = await this.api(`${this.stylesUrlValue}/${style.id}`, "PATCH", { style: body })
-    this.savedTarget.textContent = res?.ok ? "saved" : "couldn't save"
-    if (res?.ok) setTimeout(() => { if (this.savedTarget.textContent === "saved") this.savedTarget.textContent = "" }, 1500)
+    this.savedTarget.textContent = res?.ok ? "saved" : (res?.body?.error || "couldn't save")
+    clearTimeout(this.savedTimer)
+    if (res?.ok) this.savedTimer = setTimeout(() => { if (this.element.isConnected && this.savedTarget.textContent === "saved") this.savedTarget.textContent = "" }, 1500)
   }
 
   // Persist a debounced edit at once — before leaving the editor, or on teardown — so a quick back-out doesn't lose it.
@@ -457,6 +488,7 @@ export default class extends Controller {
     if (!res?.ok) { this.savedTarget.textContent = "couldn't save"; return }
     const created = { ...res.body, palette: { ...res.body.palette } }
     this.styles.push(created)
+    sound("notable", s => s.chime([2, 4, 7], .06))
     this.closeEditor({ restore: true })      // put the built-in's look back, then…
     this.renderCards()
     this.applyStyle(created.id)              // …use the new style
@@ -469,6 +501,7 @@ export default class extends Controller {
     if (!res?.ok) { this.flashNewStyleError(); return }   // never fail silently — tell the user it didn't take
     const created = { ...res.body, palette: { ...res.body.palette } }
     this.styles.push(created)
+    sound("notable", s => s.chime([2, 4, 7], .06))
     this.renderCards()
     this.applyStyle(created.id)   // a new style is yours to use…
     this.openEditor(created.id)   // …and drops you straight into editing it
@@ -489,7 +522,7 @@ export default class extends Controller {
     const style = e.base
     if (!confirm(`Delete “${style.name}”?`)) return
     const res = await this.api(`${this.stylesUrlValue}/${style.id}`, "DELETE")
-    if (!res?.ok) return
+    if (!res?.ok) { if (res?.body?.error) this.savedTarget.textContent = res.body.error; return }
     const fromIndex = this.styleIndex(style.id)   // where the deleted style sat — the slide's "from"
     this.styles = this.styles.filter(s => s.id !== style.id)
     if (this.appliedId === style.id) this.appliedId = null   // so applyStyle below counts as a real switch
@@ -498,7 +531,7 @@ export default class extends Controller {
     // …and switch to a random remaining style, which animates the preview over to it (there are always built-ins).
     const pool = this.styles
     if (pool.length) this.applyStyle(pool[Math.floor(Math.random() * pool.length)].id, { fromIndex })
-    else { this.appliedId = null; this.persistSceneStyle(null); this.dispatch("changed", { detail: { style: null, apply: true } }) }
+    else { this.sceneStyleId = null; this.appliedId = null; this.persistSceneStyle(null); this.dispatch("changed", { detail: { style: null, apply: true } }) }
   }
 
   // ---- preview bake + playback ----------------------------------------------------------------------------------
@@ -738,6 +771,7 @@ export default class extends Controller {
     this.bakeId = (this.bakeId || 0) + 1
     this.bakeFor = src
     this.bakingKey = this.keyFor(src)
+    this.bakingStyle = this.previewStyle()
     this.incoming = new FrameStore(this.bakeId)
     if (src === this.source) { this.statusTarget.textContent = "rendering…"; this.noteTarget.hidden = true }
     this.worker.postMessage({ type: "run", id: this.bakeId, code: this.codeFor(src), fps: 30, scene: null, style: this.styleKey() })
@@ -787,16 +821,17 @@ export default class extends Controller {
       chan.frame = Math.min(chan.frame, Math.max(0, this.incoming.length - 1))
       this.cacheStore(src, chan.key, chan.store)   // keep it, so flipping back to this style later is instant
       this.baking = false
-      this.land(src)
+      this.land(src, this.bakingStyle)
       this.pump()   // bake the other source next (or re-bake this one, if the style moved on while it ran)
     }
   }
 
   // A finished bake for a source: load its font, then draw it into its canvas; if it's the active one, clear "rendering".
-  async land(src) {
+  async land(src, style = this.previewStyle()) {
     const chan = this.chans[src]
     const store = chan.store
-    await loadStyleFont(this.previewStyle(), { onLate: () => {
+    await loadStyleFont(style, { onLate: () => {
+      if (!this.element.isConnected || chan.store !== store) return
       this.rends[src].widthCache.clear() // measured in the font standing in for it
       if (chan.key === this.keyFor(src)) this.drawChan(src)
     } })
@@ -907,7 +942,7 @@ export default class extends Controller {
     const step = now => {
       if (!this.playing) return
       const a = this.active()   // playback pauses on a source switch, so this stays the channel we started on
-      a.frame += ((now - this.last) / 1000) * a.store.fps
+      a.frame += (Math.max(0, now - this.last) / 1000) * a.store.fps
       this.last = now
       if (a.frame >= a.store.length - 1) a.frame = 0   // loop the selected preview rather than stopping at the end
       this.draw()
@@ -937,9 +972,19 @@ export default class extends Controller {
       this.draw()
     }
     move(e)
-    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up) }
+    this._endScrub?.()
+    const up = () => {
+      window.removeEventListener("pointermove", move)
+      window.removeEventListener("pointerup", up)
+      window.removeEventListener("pointercancel", up)
+      window.removeEventListener("blur", up)
+      this._endScrub = null
+    }
+    this._endScrub = up
     window.addEventListener("pointermove", move)
     window.addEventListener("pointerup", up)
+    window.addEventListener("pointercancel", up)
+    window.addEventListener("blur", up)
   }
 
   // ---- helpers ---------------------------------------------------------------------------------------------------
@@ -967,7 +1012,6 @@ export default class extends Controller {
   }
 }
 
-function prefersReducedMotion() { return window.matchMedia("(prefers-reduced-motion: reduce)").matches }
 function csrf() { return document.querySelector('meta[name="csrf-token"]')?.content || "" }
 function pick(obj, keys) { return Object.fromEntries(keys.filter(k => obj[k] != null).map(k => [k, obj[k]])) }
 function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])) }

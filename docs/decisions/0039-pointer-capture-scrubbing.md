@@ -40,4 +40,5 @@ it appears dead — a regression that reproduces only under a real pointer, not 
 
 - `app/javascript/controllers/editor_controller.js` (`scrub()` with `setPointerCapture`; strip/touch/stacked branches; click reconstruction; `newPlayDown` stopPropagation)
 - `app/javascript/editor/scrub.js` (the pointer-to-frame arithmetic, `frameFromX`, tested in `test/js/scrub_test.mjs`)
+- `script/verify_editor_browser.mjs` (real-pointer headless Chromium smoke suite covering playblock, ruler `+` & `play | wait`, clip inspector, arg scrub, empty cell, row label/type drawer, Escape, and tab switch cleanup)
 - `app/views/editors/show.html.erb` (`.tl__track` `pointerdown → editor#scrub`)

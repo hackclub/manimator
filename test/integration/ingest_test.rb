@@ -42,6 +42,26 @@ class IngestTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "HEAD requests and EOF/protocol errors return cleanly instead of 500" do
+    run = Http.method(:run)
+    with_posthog_host("https://us.i.posthog.com") do
+      fake_response = Data.define(:code, :body, :headers) do
+        def [](key) = headers[key]
+      end
+      Http.define_singleton_method(:run) { |*, **| fake_response.new("200", "", {}) }
+      head "/ingest/static/array.js"
+      assert_response :ok
+
+      [ Net::WriteTimeout, EOFError, Net::HTTPBadResponse ].each do |err|
+        Http.define_singleton_method(:run) { |*, **| raise err }
+        get "/ingest/e/"
+        assert_response :bad_gateway
+      end
+    end
+  ensure
+    Http.define_singleton_method(:run, run)
+  end
+
   private
     def with_posthog_host(host)
       was = Rails.configuration.x.posthog_host

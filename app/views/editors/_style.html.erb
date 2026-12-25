@@ -3,10 +3,11 @@
     The editor slides in over the selector from the RIGHT when you edit a style. Cards and the font list are rendered by
     the controller so edits, new styles and deletes update live. The preview runs its own Python worker (a second one,
     booted only once you open this tab). %>
-<section class="style" data-controller="style" data-action="editor:changed@window->style#codeChanged editor:switched@window->style#sceneSwitched"
-         data-style-styles-value="<%= styles.map(&:as_json).to_json %>"
+<section class="style" data-controller="style" data-action="editor:changed@window->style#codeChanged editor:switched@window->style#sceneSwitched editor:shipped@window->style#onSceneShipped"
+         data-style-styles-value="<%= styles.map { |s| s.as_json.merge(locked: (locked_style_ids || Set.new).include?(s.id)) }.to_json %>"
          data-style-current-id-value="<%= scene&.style_id %>"
          data-style-scene-id-value="<%= scene&.id %>"
+         data-style-shipped-value="<%= scene&.shipped? ? "true" : "false" %>"
          data-style-scenes-url-value="<%= scenes_path %>"
          data-style-styles-url-value="<%= styles_path %>"
          data-style-mine-value="<%= scene&.code %>"

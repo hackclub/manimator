@@ -1,4 +1,4 @@
-# ADR-0080: Edit chained `.animate` methods inline as paired steps in the inspector
+# ADR-0083: Edit chained `.animate` methods inline as paired steps in the inspector
 
 - **Status:** accepted
 - **Date:** 2026-12-24
@@ -103,7 +103,10 @@ And we will support the full chain lifecycle using the inspector's existing prim
 ## Evidence
 
 - `app/javascript/editor/animate_chain.js`, `test/js/animate_chain_test.mjs`, `test/js/loader.mjs`
-- `app/javascript/editor/args.js` (re-exporting `kwargChange`), `app/javascript/editor/code_editor.js` (`argListOf`, `animationsAt`, `previewField`)
-- `app/javascript/controllers/editor_controller.js` (`openEditMenu` `a.kind === "animate"` branch, `buildArgChip`, `menuDrawerButton`, `closeMenuDrawer`, `previewChange`, `endPreview`, `animTests`, `lanes`, `renderTimeline`, `sizeClip`, `clipProps`, `commitEditAnim`, `menuFadeItems`, `openAnimChooser`, `collapseChooser`, `backToInspector`)
-- `app/assets/stylesheets/app.css` (`.tl__chain`, `.tl__chain-step`, `.tl__chain-sep`, `.tl__chain-add`, `.tl__chain-time`, `.tl__typesel-opt--danger`)
+- `app/javascript/editor/args_parse.js`, `app/javascript/editor/args.js` (re-exporting `kwargChange`)
+- `app/javascript/editor/code_ast.js` (`argListOf`, `animationsAt`), `app/javascript/editor/code_editor.js` (`previewField`)
+- `app/javascript/editor/axis_reveal.js` (`_run`, `cancel`), `app/javascript/editor/timeline_ops.js` (`CHANGE` `Opacity`)
+- `app/javascript/editor/picking.js` (`menuDrawerButton`, `cancelPendingMenuDrawer`, `finishMenuDrawer`, `placeMenuDrawer`, `closeMenuDrawer`, `hasClosingDrawersFor`, `openTypeSelector`, `menuFadeItems`, `openAnimChooser`, `commitEditAnim`, `collapseChooser`, `backToInspector`)
+- `app/javascript/controllers/editor_controller.js` (`openEditMenu` `a.kind === "animate"` branch, `buildArgChip`, `previewChange`, `endPreview`, `animTests`, `lanes`, `renderTimeline`, `sizeClip`, `clipProps`, `dockMenu`, `placeBand`, `pressedAway`, `undockMenu`, `keydown`)
+- `app/assets/stylesheets/app.css` (`.tl__chain`, `.tl__chain-step`, `.tl__chain-sep`, `.tl__chain-add`, `.tl__chain-time`, `.tl__typesel-head`, `.tl__typesel-opt--danger`)
 - `docs/ui/editor/inspector/README.md`, `docs/ui/editor/inspector/images/chained.png`, `docs/ui/editor/timeline/README.md`

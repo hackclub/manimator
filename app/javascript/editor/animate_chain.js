@@ -1,6 +1,9 @@
 // Pure helpers for parsing, formatting, and minimally editing chained `.animate` calls in Manim Python source.
 // Zero DOM or CodeMirror runtime dependencies so Node tests can exercise every edit plan directly (ADR-0073).
 
+import { kwargChange } from "editor/args_parse"
+export { kwargChange }
+
 export const CHAIN_METHODS = [
   { label: "Move", method: "shift", arg: "vector", defaultCode: "RIGHT" },
   { label: "Move to", method: "move_to", arg: "point_or_mobject", defaultCode: "ORIGIN" },
@@ -119,21 +122,6 @@ export function parsePlayCall(stmt, sliceDoc) {
   const play = argList(call.getChild("ArgList"))
   const anims = play.items.filter(i => !i.name).flatMap(i => flat(i.node))
   return { anims, groups, play }
-}
-
-// The change to an argument list ({ open, close, items: [{ name, nameFrom, from, to }] }, positions in the code)
-// that sets name=code, or takes it out (code null). Null if there's nothing to change.
-export function kwargChange(list, name, code) {
-  const items = list.items, i = items.findIndex(a => a.name === name)
-  const it = items[i]
-  if (it && code != null) return { from: it.from, to: it.to, insert: code }
-  if (it) {
-    if (i > 0) return { from: items[i - 1].to, to: it.to, insert: "" }
-    if (items.length > 1) return { from: it.nameFrom, to: items[1].nameFrom, insert: "" }
-    return { from: list.open, to: list.close, insert: "" }
-  }
-  if (code == null) return null
-  return items.length ? { from: items.at(-1).to, to: items.at(-1).to, insert: `, ${name}=${code}` } : { from: list.open, to: list.open, insert: `${name}=${code}` }
 }
 
 export function appendChainMethod(anim, methodName, valueCode) {

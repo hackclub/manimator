@@ -6,7 +6,7 @@
 // behind: the aura goes inside el, under what's in it (a friend's glyph), lit right across with no hole in the middle:
 // over the page, its middle is left clear for a button to show through, and round a glyph that's a dark disk.
 
-const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches
+import { still } from "editor/reduced_motion"
 
 function span(className) {
   const e = document.createElement("span")
