@@ -307,6 +307,7 @@ export class InspectorBand {
   }
 
   clearAll() {
+    this.queued = null
     if (this.now) {
       clearTimeout(this.now.waiting)
       this.now.enterAnims?.forEach(a => a.cancel?.())
@@ -314,9 +315,11 @@ export class InspectorBand {
       this.now.el.remove()
       this.now = null
       this.slot(null, 0)
+    } else if (this.leaving.size > 0) {
+      this.slot(null, 0)
     }
     for (const b of this.leaving) {
-      if (b.out) b.out.onfinish = null
+      if (b.out) { b.out.onfinish = null; b.out.cancel?.() }
       b.el.remove()
     }
     this.leaving.clear()

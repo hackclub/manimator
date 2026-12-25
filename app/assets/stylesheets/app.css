@@ -563,7 +563,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__body > .tl__inspector .tl__arg-name.tl__arg-name { touch-action: inherit; }
 /* (it's part of the code view: gone with it) */
 .tl__inspector, .tl__catsel, .tl__drawer-portal { transition: opacity .2s ease, visibility .2s; }
-.app:is([data-view="home"], [data-view="docs"], [data-view="proof"], [data-view="style"]) :is(.tl__inspector, .tl__catsel, .tl__drawer-portal) { opacity: 0; visibility: hidden; }
+.app:is([data-view="home"], [data-view="docs"], [data-view="proof"], [data-view="style"]) :is(.tl__inspector, .tl__catsel, .tl__drawer-portal) { opacity: 0; visibility: hidden; transition: none; }
 /* The room it's given: under its row, or above them all (over one, it's as tall as the row) */
 .tl__names > .tl__name.tl__row--under, .tl__lane.tl__row--under { margin-bottom: calc(var(--ins-h, 26px) + 4px); }
 .tl__frame--top { --ins-top: calc(var(--ins-h, 26px) + 2px); }

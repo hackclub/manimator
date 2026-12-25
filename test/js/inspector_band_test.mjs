@@ -493,6 +493,26 @@ test("InspectorBand respects non-zero host left for --ins-left and over slide di
   }
 })
 
+test("clearAll drops active, leaving, and queued bands without firing queued onOpen", () => {
+  withFakeDom(makeBand => {
+    const { host, slots, band, makeMenu } = makeBand()
+    const A = makeMenu("A"), B = makeMenu("B")
+    let openedB = 0
+    band.show(A, { at: "over", name: "a" })
+    band.show(B, { at: "under", name: "b" }, { onOpen: () => openedB++ })
+    const leavingAnim = host.children[0]._anims.at(-1)
+    slots.length = 0
+    band.clearAll()
+    leavingAnim.finish()
+    assert.equal(host.children.length, 0)
+    assert.equal(band.open, false)
+    assert.equal(band.leaving.size, 0)
+    assert.equal(band.queued, null)
+    assert.equal(openedB, 0)
+    assert.deepEqual(slots, [{ a: null, h: 0 }])
+  })
+})
+
 test("InspectorBand resets host --ins-left to 0px when switching to inside mode", () => {
   const prevDoc = globalThis.document, prevIW = globalThis.innerWidth
   globalThis.innerWidth = 1000

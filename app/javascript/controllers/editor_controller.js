@@ -9521,9 +9521,13 @@ export default class extends Controller {
   viewChanged({ detail: { view } }) {
     this.view = view
     // The inspector belongs to the code view's timeline: it goes with it, at once (there's nothing left to slide over)
+    this.dropPicking()
+    this.closeMenuDrawer(true)
+    this.hideBlockedWhy?.()
     this.closeAddMenu(true)
     this.closeEditMenu(true)
     this.closeMakeMenu(true)
+    if (view !== "code") this.band.clearAll()
     if (view === "code") requestAnimationFrame(() => this.placePluses()) // laid out again now the timeline shows
     if (view === "style") this.dispatch("switched", { detail: { id: this.scene.id, styleId: this.styleId, code: this.editor?.code ?? null } })
     if (view === "proof") this.endProofAura()
