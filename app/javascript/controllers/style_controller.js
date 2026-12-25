@@ -34,7 +34,7 @@ export default class extends Controller {
 
   connect() {
     this.styles = this.stylesValue.map(s => ({ ...s, palette: { ...s.palette } }))
-    this.appliedId = this.currentIdValue || null   // the style your video uses (persisted on the scene); rings its card
+    this.appliedId = this.resolveStyleId(this.currentIdValue) // the style your video uses (persisted on the scene); rings its card
     this.edit = null                               // the open edit session, or null (see openEditor)
     this.source = this.hasMineValue && this.mineValue.trim() ? "mine" : "demo"
     this.playing = false
@@ -49,10 +49,12 @@ export default class extends Controller {
     // Opening the Style tab starts the preview the first time, and always re-fits — the pane has no height until it's
     // the shown view, so a fit done while it was hidden measured a zero box.
     this.onView = e => {
-      if (e.detail?.view === "style") { this.ensureStarted(); this.refit(); this.syncPlay() }
+      if (e.detail?.view === "style") this.onEnter()
       else this.pause()   // don't loop the preview on a hidden pane; syncPlay resumes it when the tab's shown again
     }
     this.app?.addEventListener("shell:changed", this.onView)
+    this.onSceneSwitch = e => this.syncScene(e.detail)
+    this.app?.addEventListener("editor:switched", this.onSceneSwitch)
     this.onResize = () => this.fitCanvas()
     window.addEventListener("resize", this.onResize)
     // Leaving the tab (a rail tab) with a dirty draft asks first; the back button and Save as New handle the rest.
@@ -62,17 +64,72 @@ export default class extends Controller {
       this.closeEditor({ restore: true })
     }
     document.addEventListener("click", this.onNav, true)
-    if (this.app?.dataset.view === "style") this.ensureStarted()
+    if (this.app?.dataset.view === "style") this.onEnter()
   }
 
   disconnect() {
     this.flushNow()
     this.app?.removeEventListener("shell:changed", this.onView)
+    this.app?.removeEventListener("editor:switched", this.onSceneSwitch)
     window.removeEventListener("resize", this.onResize)
     document.removeEventListener("click", this.onNav, true)
     cancelAnimationFrame(this.raf)
     this.srcSwitch?.dispose()
     this.worker?.terminate()
+  }
+
+  resolveStyleId(id) {
+    return (id && this.styleOf(id)?.id) || this.styles[0]?.id || null
+  }
+
+  onEnter() {
+    const fresh = !this.started
+    this.ensureStarted()
+    if (!fresh && !this.edit) {
+      this.serveFromCache(this.source)
+      this.bake()
+      this.syncPlaceholder()
+    }
+    this.refit()
+    this.syncPlay()
+    this.revealAppliedCard()
+  }
+
+  revealAppliedCard() {
+    requestAnimationFrame(() => {
+      const card = this.cardsTarget.querySelector(".style-card--on")
+      const sel = this.selectorTarget
+      if (!card || !sel) return
+      const sr = sel.getBoundingClientRect()
+      const cr = card.getBoundingClientRect()
+      if (sr.height < 2 || cr.height < 2) return
+      if (cr.top < sr.top || cr.bottom > sr.bottom) {
+        sel.scrollTop = Math.max(0, sel.scrollTop + (cr.top - sr.top) - (sel.clientHeight - cr.height) / 2)
+      }
+    })
+  }
+
+  syncScene({ id, styleId, code } = {}) {
+    const sceneChanged = id !== undefined && (id || 0) !== this.sceneIdValue
+    if (sceneChanged && this.edit) this.closeEditor({ restore: true })
+    if (id !== undefined) this.sceneIdValue = id || 0
+    if (styleId !== undefined) {
+      const nextId = this.resolveStyleId(styleId)
+      if (nextId !== this.appliedId) { this.appliedId = nextId; this.markCards() }
+    }
+    if (code != null && code !== this.mineValue) {
+      this.mineValue = code
+      this.cache?.mine?.clear()
+      if (this.chans?.mine) Object.assign(this.chans.mine, { key: null, store: null, frame: 0, err: null })
+    }
+    if (this.started && this.app?.dataset.view === "style" && !this.edit) {
+      this.cancelSlide()
+      this.serveFromCache(this.source)
+      this.bake()
+      this.syncPlaceholder()
+      this.syncPlay()
+      this.revealAppliedCard()
+    }
   }
 
   // The source switch ("Your video" | "Feature demo"), built from the shared segswitch so it matches the editor's

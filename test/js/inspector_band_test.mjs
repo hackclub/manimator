@@ -492,3 +492,45 @@ test("InspectorBand respects non-zero host left for --ins-left and over slide di
     globalThis.innerWidth = prevIW
   }
 })
+
+test("InspectorBand resets host --ins-left to 0px when switching to inside mode", () => {
+  const prevDoc = globalThis.document, prevIW = globalThis.innerWidth
+  globalThis.innerWidth = 1000
+  const makeNode = (tag, cls = "") => ({
+    tagName: tag.toUpperCase(),
+    className: cls,
+    children: [],
+    parentElement: null,
+    inert: false,
+    offsetHeight: 26,
+    offsetWidth: 936,
+    style: { setProperty(k, v) { this[k] = v } },
+    append(child) { child.parentElement = this; this.children.push(child) },
+    remove() { this.parentElement = null },
+    contains() { return false },
+    animate() { return { onfinish: null, cancel() {} } },
+  })
+  globalThis.document = { createElement: tag => makeNode(tag), activeElement: null }
+  try {
+    const host = makeNode("div", "tl__band-clip")
+    const body = makeNode("div", "tl__body")
+    let stacked = false
+    const band = new InspectorBand({
+      host,
+      calm: () => true,
+      slot() {},
+      inside: () => stacked ? body : null,
+      rect: () => stacked
+        ? { row: { top: 742, bottom: 768 }, within: { top: 42, bottom: 68 }, view, bar, left: 0, scrolled: 0 }
+        : { row: { top: 742, bottom: 768 }, view, bar, left: 64, scrolled: 0 },
+    })
+    band.show(makeNode("div", "menu"), { at: "over", name: "title" })
+    assert.equal(host.style["--ins-left"], "64px")
+    stacked = true
+    band.place()
+    assert.equal(host.style["--ins-left"], "0px")
+  } finally {
+    globalThis.document = prevDoc
+    globalThis.innerWidth = prevIW
+  }
+})

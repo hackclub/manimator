@@ -433,7 +433,7 @@ export class InspectorBand {
       if (b.el.style.top !== top) b.el.style.top = top
       if (b.clip !== clip) b.el.style.clipPath = b.clip = clip
       if (b.left !== left) b.el.style.setProperty("--ins-left", b.left = left)
-      if (!inside && this.host && this.hostLeft !== left) this.host.style.setProperty("--ins-left", this.hostLeft = left)
+      if (this.host && this.hostLeft !== left) this.host.style.setProperty("--ins-left", this.hostLeft = left)
       if (b !== this.now) continue
       // (never further back than the timeline can be scrolled to bring: its start is always there to go back to)
       b.shift = Math.max(b.shift, Math.min(0, b.origin ?? 0) - r.scrolled)

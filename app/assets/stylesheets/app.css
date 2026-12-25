@@ -61,8 +61,8 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 .app .bubble--plain { padding: 12px 16px; font-size: 18px; line-height: 1.4; }
 .app .bubble--plain::after { display: none; }
 .app .btn-sm, .app .btn-md, .app .btn-xs {
-  display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 12px;
-  border: 1px solid var(--line-hover); background: none; font-size: 17px; cursor: pointer;
+  display: inline-flex; align-items: center; flex: none; height: 40px; padding: 0 16px; border-radius: 12px;
+  border: 1px solid var(--line-hover); background: none; font-size: 17px; white-space: nowrap; cursor: pointer;
 }
 .app .btn-md { height: 48px; padding: 0 20px; font-size: 19px; }
 .app .btn-xs { height: 32px; padding: 0 12px; border-radius: 8px; font: 13px var(--mono); }
@@ -551,7 +551,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
    drag on it scrolls that (editor_controller armRowScroll), so a finger's isn't the browser's. */
 .tl__band-clip {
   position: fixed; top: 0; bottom: 0; right: 0; left: var(--ins-left, 0px);
-  z-index: 205; pointer-events: none; overflow: clip;
+  z-index: 210; pointer-events: none; overflow: clip;
 }
 .tl__inspector {
   position: absolute; left: 0; width: 100%; z-index: 1; pointer-events: auto; box-sizing: border-box; height: 26px; overflow: clip; touch-action: none;
@@ -643,7 +643,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .app .tl__inspector .tl__drawer-btn--open:is(:hover, :focus-visible) {
   background: transparent; color: transparent; box-shadow: none;
 }
-.tl__drawer-portal { position: fixed; z-index: 210; height: 20px; }
+.tl__drawer-portal { position: absolute; z-index: 2; pointer-events: auto; height: 20px; }
 .tl__drawer-portal .tl__typesel-inner .tl__typesel-opt { font-size: 12px; }
 .app .tl__inspector :is(.tl__menu-confirm, .tl__menu-delete) svg { flex: none; display: block; }
 @media (prefers-reduced-motion: reduce) {
@@ -858,7 +858,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* z-index 210 so it sits above ALL the timeline/code chrome it can overlap: the permanent timeline scrollbars (.tl__scroll,
    z4), the full-width gradient at the bottom of the timeline (.app__timeline::after, z40), and — since the drawer floats up
    over the code pane — the code gutters (.cm-gutters, z200) and the fold peek-gap (.cm-peek-gap, z201). */
-.tl__catsel { position: fixed; z-index: 210; touch-action: none; /* (a drag on it's the editor's: armRowScroll) */ height: 26px; display: flex; align-items: center; gap: 22px; white-space: nowrap; }
+.tl__catsel { position: absolute; z-index: 2; pointer-events: auto; touch-action: none; /* (a drag on it's the editor's: armRowScroll) */ height: 26px; display: flex; align-items: center; gap: 22px; white-space: nowrap; }
 /* Two classes deep so the type reads as the drawer's does (plain .tl__catsel-cat loses the font to `.app button`,
    which is more specific). Bold, so a category sits a touch stronger than a type in the drawer. */
 .tl__catsel .tl__catsel-cat { position: relative; flex: none; padding: 0; border: 0; background: none; cursor: pointer; font: 700 13px var(--mono); line-height: 1; }
@@ -1140,6 +1140,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 }
 .home__main { min-width: 0; display: flex; flex-direction: column; gap: 20px; }
 .home__top { display: flex; align-items: flex-end; gap: 16px; }
+.home__top > .stack { min-width: 0; }
 .home__title { font-size: 40px; line-height: 1; }
 .resume { display: grid; grid-template-columns: minmax(0, 1fr) 300px; border-radius: 16px; border: 1px solid var(--line-strong); background: var(--bg-raised); overflow: hidden; }
 .resume__preview { min-width: 0; display: flex; flex-direction: column; gap: 12px; justify-content: center; padding: 18px; border-right: 1px solid var(--line); }

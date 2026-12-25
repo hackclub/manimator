@@ -2244,6 +2244,9 @@ export default class extends Controller {
       this.clearPick()
     }
     const beforeCode = this.editor.code
+    const beforeLines = this.editor.view.state.doc.lines
+    const rangeIdx = secs.reduce((a, x, i) => (x.line >= range[0] && x.line <= range[1] ? (a.push(i), a) : a), [])
+    const singlePass = rangeIdx.length > 0 && (rangeIdx.at(-1) - rangeIdx[0] + 1 === rangeIdx.length)
     const line = this.editor.insertStatement("self.play()", at.line, at.where, {
       isolate: true,
       historySel: plan => ({ before: beforeSel, after: { kind: "play", line: plan.line } }),
@@ -2255,9 +2258,101 @@ export default class extends Controller {
     // Something new made: a glassy plink, at the note of where in the video it goes
     sound("soft", s => s.plink(this.playStep(section) % 3, panAt(pip.getBoundingClientRect().left)))
     this.showPickedLine(line)
+    if (singlePass && this.store?.done && !this.store.preview && insertAt != null) {
+      const addedLines = this.editor.view.state.doc.lines - beforeLines
+      const spliced = this.spliceOptimisticPlay(line, insertAt, addedLines)
+      if (this.frame > insertAt) this.frame += spliced.len
+      if (keepTop && this.band.now?.anchor.at === "top" && this.band.now.pos != null && insertAt <= this.band.now.pos) {
+        this.band.now.pos += spliced.len
+      }
+      this.renderTimeline()
+      this.openPlayMenu(line, { again: true })
+      this.animateNewPlayColumn(spliced.start, spliced.end, spliced.idx)
+      clearTimeout(this.debounce)
+      this.requestRun(this.editor.code)
+      return
+    }
     this.editNewPlay = { line, code: this.editor.code, insertAt }
     clearTimeout(this.debounce)
     this.requestRun(this.editor.code)
+  }
+
+  // Optimistically splice a newly inserted empty self.play() (1.0s) into this.store so the timeline and inspector
+  // respond immediately while the background Python bake reconciles the real frames.
+  spliceOptimisticPlay(line, insertAt, addedLines) {
+    const store = this.store
+    const len = Math.max(1, Math.round(store.fps))
+    let idx = store.sections.findIndex(s => s.start >= insertAt)
+    if (idx < 0) idx = store.sections.length
+    const onScreen = idx > 0 ? [...(store.sections[idx - 1].on_end ?? [])] : [...(store.sections[0]?.on_start ?? [])]
+    for (const s of store.sections) {
+      if (s.line >= line) s.line += addedLines
+      for (const c of s.clips ?? []) if (c.line >= line) c.line += addedLines
+      if (s.start >= insertAt) {
+        s.start += len
+        s.end += len
+        for (const c of s.clips ?? []) { c.start += len; c.end += len }
+        for (const g of s.groups ?? []) { g.start += len; g.end += len }
+      }
+    }
+    store.sections.splice(idx, 0, {
+      start: insertAt, end: insertAt + len, line, label: "play()", kind: "play",
+      clips: [], groups: [], on_start: [...onScreen], on_end: [...onScreen],
+    })
+    for (const a of store.adds ?? []) {
+      if (a.line >= line) a.line += addedLines
+      if (a.frame > insertAt || (a.frame === insertAt && a.line >= line)) a.frame += len
+    }
+    for (const n of store.names ?? []) {
+      if (n.lane_line >= line) n.lane_line += addedLines
+    }
+    const hold = store.frames[Math.min(store.frames.length - 1, Math.max(0, insertAt - 1))] ?? new Float32Array(0)
+    store.frames.splice(Math.min(insertAt, store.frames.length), 0, ...Array(len).fill(hold))
+    for (const arr of Object.values(store.values ?? {})) {
+      if (!arr?.length) continue
+      const v = arr[Math.min(arr.length - 1, Math.max(0, insertAt - 1))]
+      arr.splice(Math.min(insertAt, arr.length), 0, ...Array(len).fill(v))
+    }
+    store.code = this.editor.code
+    this.timelineSig = `${timelineSig(store)}|${this.clipsSaid()}`
+    return { idx, start: insertAt, end: insertAt + len, len }
+  }
+
+  // Smoothly open a newly inserted play column by scaling it from its left edge while sliding everything to its right
+  // in exact lockstep so the divider and + pip ride the expanding edge.
+  animateNewPlayColumn(start, end, sectionIdx) {
+    if (still()) return
+    const w = this.px(end - start)
+    if (!(w > 0)) return
+    const opts = { duration: 320, easing: "cubic-bezier(.22, .72, .25, 1)" }
+    const scaleIn = node => {
+      if (!node) return
+      node.style.transformOrigin = "0 50%"
+      const a = node.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], opts)
+      const clear = () => { node.style.transformOrigin = "" }
+      a.onfinish = a.oncancel = clear
+    }
+    const slideRight = node => {
+      node?.animate([{ transform: `translateX(${-w}px)` }, { transform: "translateX(0px)" }], opts)
+    }
+    scaleIn(this.playEls?.[sectionIdx]?.el)
+    for (const n of this.blockedEls ?? []) {
+      if (n.section === sectionIdx) scaleIn(n.el)
+      else if (n.section > sectionIdx || n.start >= end) slideRight(n.el)
+    }
+    for (const b of this.playEls ?? []) if (b.start >= end) slideRight(b.el)
+    for (const c of this.clipEls ?? []) if (c.start >= end) slideRight(c.el)
+    for (const wEl of this.waitEls ?? []) if (wEl.start >= end) slideRight(wEl.el)
+    for (const d of this.dividerEls ?? []) if (d.start >= end) slideRight(d.el)
+    for (const g of this.groupEls ?? []) if (g.section > sectionIdx) slideRight(g.el)
+    for (const r of this.redrawEls ?? []) {
+      if (r.from >= end) slideRight(r.el)
+      else if (r.from < start && r.to >= end) {
+        const fullW = this.px(r.to - r.from)
+        r.el.animate([{ width: `${Math.max(0, fullW - w)}px` }, { width: `${fullW}px` }], opts)
+      }
+    }
+    for (const el of [this.waitsTarget.querySelector(".tl__end"), this.stripTarget.querySelector(".tl__end")]) slideRight(el)
   }
 
   // play | wait, as one pill, its thumb sliding to the one picked (←/→ too). pick(kind) when it changes.
@@ -2304,7 +2399,7 @@ export default class extends Controller {
     // (startPickingPlacement keeps it glued to the row as the timeline scrolls) so it clears the names/body scroll clips
     // and the code pane's stacking context.
     const catsel = this.buildCatsel()
-    this.element.append(catsel)
+    this.bandHost.append(catsel)
 
     this.picking = { mode: "new", at, anchor: anchorEl, nameRow, laneRow, rowEl: nameRow, catsel, cats: catsel._cats, catselW0: catsel.offsetWidth }
     this.startPickingPlacement()
@@ -2590,6 +2685,17 @@ export default class extends Controller {
     return r && r.width ? r : null
   }
 
+  // Keep .tl__band-clip aligned with .tl__frame's left edge even when no InspectorBand is open (e.g. a new-row selector).
+  syncBandHostLeft() {
+    const left = Math.round(this.tlFrameTarget.getBoundingClientRect().left)
+    const pxLeft = `${left}px`
+    if (this.bandHost && this.band.hostLeft !== pxLeft) {
+      this.bandHost.style.setProperty("--ins-left", pxLeft)
+      this.band.hostLeft = pxLeft
+    }
+    return left
+  }
+
   // Position the category selector horizontally and vertically at the object element's row. The open drawer needs no separate
   // placement — it's a child of the category button (its pill is the drawer's header), so it rides with the selector for free.
   // The base-left is from the natural category-row width (catselW0, captured before any pill widened) so opening a drawer
@@ -2600,6 +2706,7 @@ export default class extends Controller {
     if (!p) return
     const r = this.pickingRowRect()
     if (!r) return
+    const hostLeft = this.syncBandHostLeft()
     const fl = this.tlFrameTarget.getBoundingClientRect()
     const vw = fl.width
     const w0 = p.catselW0 || p.catsel.offsetWidth
@@ -2611,20 +2718,24 @@ export default class extends Controller {
     const cap = Math.round((p.cats?.[0]?.querySelector(".tl__pill")?.offsetHeight || 20) / 2)
     let base = !overflow ? fl.left + Math.round((vw - w0) / 2) : (p.typesel ? fl.left + PICK_EDGE : fl.left - cap)
     if (p.kind === "anim" && !overflow && p.centerTarget?.isConnected) {
-      const tr = p.centerTarget.getBoundingClientRect()
-      base = Math.max(fl.left + PICK_EDGE, Math.min(fl.right - PICK_EDGE - w0, Math.round(tr.left + tr.width / 2 - w0 / 2)))
+      if (p.anchorCenterX == null) {
+        const tr = p.centerTarget.getBoundingClientRect()
+        p.anchorCenterX = tr.left + tr.width / 2 - fl.left
+      }
+      base = Math.max(fl.left + PICK_EDGE, Math.min(fl.right - PICK_EDGE - w0, Math.round(fl.left + p.anchorCenterX - w0 / 2)))
     }
-    // The selector is portalled + fixed (it has to clear the timeline's overflow clips and the code pane's stacking context),
-    // so it isn't carried by the timeline on its own — we re-glue it here. It and the timeline move as ONE object: it opens at
-    // `base`, then rides (a) the timeline's HORIZONTAL scroll and (b) the timeline body's viewport-left, which shifts right when
-    // the label column widens on hover. Only the open-time scroll and body-left are frozen (anchors); `base` is recomputed live
-    // so a window resize re-aligns it while both offsets keep riding. Keeping a drawer that opens off-screen in view is done by
-    // scrolling the timeline (scrollPickingDrawerIntoView), not by shifting the selector off the timeline.
+    // The selector is portalled into .tl__band-clip (it has to clear the timeline's overflow clips and the code pane's
+    // stacking context while staying clipped past the tab column), so it isn't carried by the timeline on its own — we re-glue
+    // it here. It and the timeline move as ONE object: it opens at `base`, then rides (a) the timeline's HORIZONTAL scroll and
+    // (b) the timeline body's viewport-left, which shifts right when the label column widens on hover. Only the open-time scroll
+    // and body-left are frozen (anchors); `base` is recomputed live so a window resize re-aligns it while both offsets keep
+    // riding. Keeping a drawer that opens off-screen in view is done by scrolling the timeline (scrollPickingDrawerIntoView),
+    // not by shifting the selector off the timeline.
     const bodyLeft = this.viewLeft
     if (p.anchorScroll == null) p.anchorScroll = this.tlBodyTarget.scrollLeft
     if (p.anchorBodyLeft == null) p.anchorBodyLeft = bodyLeft
     const left = base - (this.tlBodyTarget.scrollLeft - p.anchorScroll) + (bodyLeft - p.anchorBodyLeft)
-    p.catsel.style.left = `${Math.round(left)}px`
+    p.catsel.style.left = `${Math.round(left - hostLeft)}px`
     p.catsel.style.top = `${Math.round(r.top + (r.height - p.catsel.offsetHeight) / 2)}px` // centred in the row
   }
 
@@ -2632,16 +2743,17 @@ export default class extends Controller {
   // row is wider than the viewport. Since the selector and timeline move as one object, we bring the drawer on screen by SCROLLING
   // THE TIMELINE (not by sliding the selector off it): the scroll listener re-runs placePicking each frame, carrying the whole
   // selector along. We scroll the minimum that lands the drawer's EXPANDED form inside [PICK_EDGE, vw - PICK_EDGE]; one-shot on
-  // open, so the user can still scroll the drawer back out afterwards. (catEl.offsetLeft is relative to the fixed catsel; pillW
+  // open, so the user can still scroll the drawer back out afterwards. (catEl.offsetLeft is relative to the catsel; pillW
   // is the open width. Scrolling the timeline right — scrollLeft+ — slides the selector, and so the drawer, left.)
   scrollPickingDrawerIntoView() {
     const p = this.picking
     if (!p || !p.typesel || !p.catEl || !p.pillW) return
     const vw = window.innerWidth
-    const minLeft = this.tlFrameTarget.getBoundingClientRect().left + PICK_EDGE
+    const hostLeft = Math.round(this.tlFrameTarget.getBoundingClientRect().left)
+    const minLeft = hostLeft + PICK_EDGE
     // Measure from the SETTLED position (style.left), not getBoundingClientRect — the latter includes the open-time glide
     // transform still in flight, which would make us compute the scroll from the wrong place and under-shoot the alignment.
-    const drawerLeft = (parseFloat(p.catsel.style.left) || 0) + p.catEl.offsetLeft
+    const drawerLeft = hostLeft + (parseFloat(p.catsel.style.left) || 0) + p.catEl.offsetLeft
     const drawerRight = drawerLeft + p.pillW
     let ds = 0
     if (p.pillW > vw - minLeft - PICK_EDGE) ds = drawerLeft - minLeft       // too wide to fully fit: show its left edge
@@ -3442,7 +3554,7 @@ export default class extends Controller {
     menu.unshowArgs?.()
     this.endPreview()
     const catsel = this.buildCatsel()
-    this.element.append(catsel)
+    this.bandHost.append(catsel)
     // The thing's own category pill shows its CURRENT type (icon + type label) in its usual INSERTABLE slot, so switching
     // to another category leaves the current type visible there, and switching back re-parks to it (openTypeSelector).
     // Done before catselW0 is measured so the natural width that placePicking centres on accounts for the type pill.
@@ -3472,10 +3584,10 @@ export default class extends Controller {
     const gone = name => !!shown && !shown.includes(name) && upTo.some(x => x.on_start?.includes(name) || x.on_end?.includes(name))
     const others = (this.laneData ?? []).filter(l => l.name !== n && !l.unnamed && l.line < at && this.nameUsableAt(l, at) && !this.store?.values[l.name] && !gone(l.name)).map(l => l.name)
     return [
-      ["Change", CHANGE],
-      ["Point it out", POINT_AT],
-      ...(others.length ? [["Transform into", others.map(transformInto)]] : []),
-      ["Take out", TAKE_OUT],
+      ["Change It", CHANGE],
+      ["Highlight It", POINT_AT],
+      ...(others.length ? [["Transform It", others.map(transformInto)]] : []),
+      ["Remove It", TAKE_OUT],
     ]
   }
 
@@ -3483,9 +3595,9 @@ export default class extends Controller {
     if (a?.kind === "call") {
       if (a.fn === "Transform" || /Transform/.test(a.fn)) {
         const other = a.args?.items?.filter(i => !i.name)[1]?.text
-        const group = catalog.find(([c]) => c === "Transform into")
+        const group = catalog.find(([c]) => c === "Transform It")
         const idx = group && other ? group[1].findIndex(e => e.label === other) : -1
-        if (idx >= 0) return { category: "Transform into", entry: group[1][idx], index: idx }
+        if (idx >= 0) return { category: "Transform It", entry: group[1][idx], index: idx }
       }
       for (const [category, items] of catalog) {
         const idx = items.findIndex(e => e.fn === a.fn)
@@ -3535,7 +3647,7 @@ export default class extends Controller {
     menu.unshowArgs?.()
     this.endPreview()
     const catsel = this.buildCatsel(catalog)
-    this.element.append(catsel)
+    this.bandHost.append(catsel)
     const ownIndex = catalog.findIndex(([c]) => c === match.category)
     const catEl = catsel._cats[ownIndex]
     this.markCatPillTyped(catEl, null, currentLabel)
@@ -3579,7 +3691,7 @@ export default class extends Controller {
     if (this.picking) return
     const catalog = this.animCatalog(spot, n, { allowAppear: true })
     const catsel = this.buildCatsel(catalog)
-    this.element.append(catsel)
+    this.bandHost.append(catsel)
     const centerTarget = this.lanesTarget.querySelector(".tl__ghost--picked") ?? this.waitsTarget.querySelector(".tl__band--picked")
     const p = this.picking = {
       mode: "add-anim", kind: "anim", menu, spot, target: spot.replace?.target ?? n, catalog,
@@ -5227,18 +5339,37 @@ export default class extends Controller {
       const head = el("div", "tl__menu-items tl__args")
       let unshowArg = null
       const sw = this.playWaitSwitch(kind, nextKind => {
+        const beforeCode = editor.code
+        const historySel = { before: { kind: "play", line }, after: { kind: "play", line } }
         if (nextKind === "wait") {
           const c = playCall()
           if (!c) return
-          editor.change({ from: c.from, to: c.to, insert: c.dur != null ? `self.wait(${c.dur})` : "self.wait()" }, { isolate: true })
+          editor.change({ from: c.from, to: c.to, insert: c.dur != null ? `self.wait(${c.dur})` : "self.wait()" }, { isolate: true, historySel })
         } else {
           const w = waitArg()
           if (!w) return
-          editor.change({ from: w.call.from, to: w.call.to, insert: w.text != null ? `self.play(run_time=${w.text})` : "self.play()" }, { isolate: true })
+          editor.change({ from: w.call.from, to: w.call.to, insert: w.text != null ? `self.play(run_time=${w.text})` : "self.play()" }, { isolate: true, historySel })
         }
         clearTimeout(this.debounce)
-        this.requestRun(editor.code)
-        if (!this.playing) this.requestSeek(editor.code, this.frame)
+        const wasSynced = !this.busy && this.store?.done && !this.store.preview && this.store.code === beforeCode
+        let touched = false
+        const dur = secsNow()
+        for (const s of this.store?.sections ?? []) {
+          if (s.line !== line) continue
+          s.kind = nextKind
+          s.label = nextKind === "wait" ? `wait(${dur})` : "play()"
+          touched = true
+        }
+        if (touched) {
+          if (wasSynced) this.store.code = editor.code
+          this.timelineSig = `${timelineSig(this.store)}|${this.clipsSaid()}`
+          this.renderTimeline()
+          this.dirty = true
+        }
+        if (!wasSynced || !touched) {
+          this.requestRun(editor.code)
+          if (!this.playing) this.requestSeek(editor.code, this.frame)
+        }
         menu.say(said())
         renderArgs()
       })
@@ -5364,17 +5495,23 @@ export default class extends Controller {
       inner.append(head, ...optEls)
       body.append(inner)
       portal.append(body)
-      this.element.append(portal)
+      const hostLeft = this.syncBandHostLeft()
+      this.bandHost.append(portal)
       inner.style.width = "max-content"
       const W = Math.max(w0, 148, Math.ceil(inner.offsetWidth))
       inner.style.width = ""
       const H = inner.offsetHeight
       let pr = btn.getBoundingClientRect()
-      if (this.band.now?.anchor.at === "top" && pr.left + W > innerWidth - PICK_EDGE) {
-        this.band.align((this.band.now.shift ?? 0) - (pr.left + W - (innerWidth - PICK_EDGE)))
-        pr = btn.getBoundingClientRect()
+      if (this.band.now?.anchor.at === "top") {
+        if (pr.left + W > innerWidth - PICK_EDGE) {
+          this.band.align((this.band.now.shift ?? 0) - (pr.left + W - (innerWidth - PICK_EDGE)))
+          pr = btn.getBoundingClientRect()
+        } else if (pr.left < hostLeft + PICK_EDGE) {
+          this.band.align((this.band.now.shift ?? 0) + (hostLeft + PICK_EDGE - pr.left))
+          pr = btn.getBoundingClientRect()
+        }
       }
-      portal.style.left = `${pr.left}px`
+      portal.style.left = `${pr.left - hostLeft}px`
       portal.style.top = `${pr.top}px`
       portal.style.width = `${w0}px`
       const down = pr.top < H + 12 && (window.innerHeight - pr.bottom) > pr.top
@@ -5468,7 +5605,8 @@ export default class extends Controller {
     if (!d) return
     const pr = d.btn.getBoundingClientRect()
     if (!d.btn.isConnected || pr.width === 0) return this.closeMenuDrawer(true)
-    d.portal.style.left = `${pr.left}px`
+    const hostLeft = this.syncBandHostLeft()
+    d.portal.style.left = `${pr.left - hostLeft}px`
     d.portal.style.top = `${pr.top}px`
   }
 
@@ -6136,7 +6274,8 @@ export default class extends Controller {
     }
     if (!Number.isFinite(minLeft)) return
     const tr = targetEl.getBoundingClientRect()
-    const targetCenter = tr.left + tr.width / 2 + shiftX
+    const targetW = targetEl.offsetWidth || tr.width
+    const targetCenter = tr.left + targetW / 2 + shiftX
     const contentCenter = (minLeft + maxRight) / 2
     const contentW = maxRight - minLeft
     const fl = this.tlFrameTarget.getBoundingClientRect()
@@ -6552,6 +6691,11 @@ export default class extends Controller {
       if (s && want.insertAt <= this.band.now.pos) this.band.now.pos += s.end - s.start
     }
     this.openPlayMenu(want.line, { again: true })
+    const idx = this.store.sections.findIndex(x => x.line === want.line)
+    if (idx >= 0) {
+      const s = this.store.sections[idx]
+      this.animateNewPlayColumn(s.start, s.end, idx)
+    }
   }
 
   // A previewed animation's moment, played over and over: the play it joins, or the new one
@@ -8979,7 +9123,7 @@ export default class extends Controller {
         this.incoming.append(msg.data, msg.lengths, msg.meta)
         // The new bake takes the screen once it has reached the playhead (or there's nothing else to show): until then
         // the last one stays, so the playhead isn't pulled back to the few frames baked so far
-        if (this.store !== this.incoming && (!this.store || this.incoming.length > this.frame)) {
+        if (this.store !== this.incoming && (!this.store || (this.store.code !== this.runCode && this.incoming.length > this.frame))) {
           this.store = this.incoming
           if (this.rec?.on) this.rec.note("bake-part-shown", { id: msg.id, length: this.incoming.length, plays: this.incoming.sections?.length ?? null, frame: this.frame })
           this.setFrame(this.frame)
@@ -9199,6 +9343,7 @@ export default class extends Controller {
     this.closeEditMenu(true)
     this.closeMakeMenu(true)
     if (view === "code") requestAnimationFrame(() => this.placePluses()) // laid out again now the timeline shows
+    if (view === "style") this.dispatch("switched", { detail: { id: this.scene.id, styleId: this.styleId, code: this.editor?.code ?? null } })
     if (view === "proof") this.endProofAura()
     // Home hides the video: it stops there, so going back into the scene doesn't find it playing on by itself
     if (view === "home") { if (this.playing) this.setPlaying(false); this.renderHome() }
@@ -9392,12 +9537,13 @@ export default class extends Controller {
     while (taken.has(`Scene${k}`)) k++
     if (!pressable(e)) sound("notable", s => s.arrive()) // a new scene: a little pop (a button sounds itself)
     this.shroudByUser = true
-    this.switchTo({ id: null })
+    const blank = BLANK.replace("class MyScene", `class Scene${k}`)
+    this.switchTo({ id: null, code: blank })
     // Not saved until it's changed: a "New scene" clicked and left alone isn't one more blank scene in your list for
     // good (there's no deleting one). The first edit makes it (save's POST)
     this.shroud()
     this.opening = true
-    try { this.replaceCode(BLANK.replace("class MyScene", `class Scene${k}`), { play: false }) } finally { this.opening = false }
+    try { this.replaceCode(blank, { play: false }) } finally { this.opening = false }
   }
 
   async openScene({ params: { id }, currentTarget }) {
@@ -9432,8 +9578,8 @@ export default class extends Controller {
     this.renderOthers()
     this.setSaved("saved", "green")
     this.showShip()
-    // So whatever shows this video's time (heartbeat_controller) catches up now
-    this.dispatch("switched", { detail: { id: this.scene.id } })
+    // So whatever shows this video's time (heartbeat_controller) or style (style_controller) catches up now
+    this.dispatch("switched", { detail: { id: this.scene.id, styleId: this.styleId, code: scene.code ?? null } })
   }
 
   // ---------------------------------------------------------------------------
@@ -9648,7 +9794,7 @@ export default class extends Controller {
       if (!scene.id) {
         scene.id = saved.id
         forget(OLD_KEYS)
-        if (scene === this.scene) { this.dispatch("switched", { detail: { id: scene.id } }); this.showShip() }
+        if (scene === this.scene) { this.dispatch("switched", { detail: { id: scene.id, styleId: this.styleId, code: this.editor?.code ?? null } }); this.showShip() }
       }
       this.scenes = [saved, ...this.scenes.filter(s => s.id !== saved.id)]
       if (scene === this.scene) {
