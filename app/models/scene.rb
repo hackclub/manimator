@@ -46,7 +46,6 @@ class Scene < ApplicationRecord
 
   scope :recent, -> { order(edited_at: :desc) }
   scope :making, -> { where(shipped_at: nil) }
-  scope :approved, -> { where.not(approved_at: nil) }
 
   class NotShippable < StandardError; end
 

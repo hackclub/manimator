@@ -4,6 +4,7 @@ import { FrameStore } from "editor/frames"
 import { spawnPythonWorker } from "editor/python_worker_host"
 import { FONTS, ROLES, renderPayload, ensureFontLinks, loadStyleFont } from "editor/style_fonts"
 import { segswitch } from "editor/segswitch"
+import { play as sound } from "editor/sounds"
 import { slideSwap } from "editor/reel"
 import { prefersReducedMotion } from "editor/reduced_motion"
 
@@ -168,7 +169,8 @@ export default class extends Controller {
   buildSourceSwitch() {
     this.srcSwitch = segswitch(
       [{ value: "mine", label: "Your video" }, { value: "demo", label: "Feature demo" }],
-      { value: this.source, variant: "light", ariaLabel: "What to preview", onChange: v => this.setSource(v) }
+      { value: this.source, variant: "light", ariaLabel: "What to preview",
+        sound: v => sound("whisper", s => s.tick(v === "demo" ? 2 : 0)), onChange: v => this.setSource(v) }
     )
     this.srcSwitchTarget.append(this.srcSwitch.el)
   }
@@ -284,6 +286,7 @@ export default class extends Controller {
     // one comes in from the top.
     const fromIndex = opts.fromIndex != null ? opts.fromIndex : this.styleIndex(this.appliedId)
     const toIndex = this.styles.indexOf(style)
+    if (this.appliedId !== id && this.appliedId != null) sound("whisper", s => s.tick(2), { key: "style-pick", gap: 90 })
     const changed = this.appliedId !== id || (!this.sceneShipped && this.sceneStyleId !== id)
     if (!this.sceneShipped) this.sceneStyleId = id
     this.appliedId = id
@@ -350,6 +353,7 @@ export default class extends Controller {
     this.savedTarget.textContent = ""
     this.renderRoles(this.edit.draft)
     this.leftTarget.classList.add("is-editing")
+    sound("soft", s => s.arrive())
     this.editorTarget.removeAttribute("aria-hidden"); this.editorTarget.inert = false
     this.selectorTarget.setAttribute("aria-hidden", "true"); this.selectorTarget.inert = true
     this.bake()
@@ -428,6 +432,7 @@ export default class extends Controller {
   // The back arrow: close the editor, asking first if a built-in draft has unsaved changes.
   back() {
     if (this.isDirtyDraft() && !confirm(DISCARD_MSG)) return
+    sound("whisper", s => s.press())
     this.closeEditor({ restore: true })
   }
 
@@ -483,6 +488,7 @@ export default class extends Controller {
     if (!res?.ok) { this.savedTarget.textContent = "couldn't save"; return }
     const created = { ...res.body, palette: { ...res.body.palette } }
     this.styles.push(created)
+    sound("notable", s => s.chime([2, 4, 7], .06))
     this.closeEditor({ restore: true })      // put the built-in's look back, then…
     this.renderCards()
     this.applyStyle(created.id)              // …use the new style
@@ -495,6 +501,7 @@ export default class extends Controller {
     if (!res?.ok) { this.flashNewStyleError(); return }   // never fail silently — tell the user it didn't take
     const created = { ...res.body, palette: { ...res.body.palette } }
     this.styles.push(created)
+    sound("notable", s => s.chime([2, 4, 7], .06))
     this.renderCards()
     this.applyStyle(created.id)   // a new style is yours to use…
     this.openEditor(created.id)   // …and drops you straight into editing it

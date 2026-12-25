@@ -799,7 +799,7 @@ export class TimelinePicker {
   // Every visible pill/item in an inspector menu, in left-to-right DOM order
   menuFadeItems(menu) {
     return [...menu.querySelectorAll(
-      ".tl__ins-type, .tl__ins-name, .tl__name-input, .tl__menu-chip, .tl__arg, .tl__menu-item, .tl__menu-note, .tl__menu-head, .tl__menu-words, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__seg, .segswitch"
+      ".tl__ins-type, .tl__ins-name, .tl__name-input, .tl__menu-chip, .tl__arg, .tl__menu-item, .tl__menu-head, .tl__menu-words, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__seg, .segswitch"
     )].filter(n => !n.hidden && !n.closest("[hidden]") && n.getClientRects().length)
   }
 

@@ -81,15 +81,15 @@ const theme = EditorView.theme({
 }, { dark: true })
 
 const highlight = HighlightStyle.define([
-  { tag: [t.keyword, t.controlKeyword, t.definitionKeyword, t.moduleKeyword, t.operatorKeyword], color: "var(--yellow)" },
-  { tag: [t.string, t.special(t.string)], color: "var(--green)" },
-  { tag: [t.number, t.bool, t.null], color: "var(--blue)" },
-  { tag: [t.className, t.definition(t.className)], color: "var(--teal)" },
-  { tag: [t.function(t.variableName), t.function(t.propertyName)], color: "var(--blue)" },
+  { tag: [t.keyword, t.controlKeyword, t.definitionKeyword, t.moduleKeyword, t.operatorKeyword], color: "var(--tok-kw)" },
+  { tag: [t.string, t.special(t.string)], color: "var(--tok-str)" },
+  { tag: [t.number, t.bool, t.null], color: "var(--tok-num)" },
+  { tag: [t.className, t.definition(t.className)], color: "var(--tok-class)" },
+  { tag: [t.function(t.variableName), t.function(t.propertyName)], color: "var(--tok-fn)" },
   { tag: t.definition(t.variableName), color: "var(--ink)" },
-  { tag: t.self, color: "var(--purple)", fontStyle: "italic" },
-  { tag: t.comment, color: "var(--ink-faint)", fontStyle: "italic" },
-  { tag: [t.operator, t.punctuation, t.bracket], color: "var(--ink-muted)" },
+  { tag: t.self, color: "var(--tok-self)", fontStyle: "italic" },
+  { tag: t.comment, color: "var(--tok-comment)", fontStyle: "italic" },
+  { tag: [t.operator, t.punctuation, t.bracket], color: "var(--tok-punct)" },
   { tag: t.invalid, color: "var(--red)" },
 ])
 
@@ -143,7 +143,13 @@ const marksField = StateField.define({
 // shrink to nothing ("shrink", lines: [[number, height]]), then the strip takes their place ("gap", from–to), and on
 // the way back the lines nearest grow back in ("grow"). null: nothing folded. An edit unfolds it all at once.
 const setFold = StateEffect.define()
-const FOLD_MS = 180 // app.css's cm-peek-shrink and cm-peek-grow animations take this long
+const readCssMs = (prop, fallback) => {
+  const v = typeof getComputedStyle === "function" && typeof document !== "undefined"
+    ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue(prop))
+    : NaN
+  return Number.isFinite(v) && v > 0 ? v : fallback
+}
+const FOLD_MS = readCssMs("--ed-fold-ms", 180) // app.css :root --ed-fold-ms (cm-peek-shrink/cm-peek-grow)
 // A strip, one bar across the line numbers and the code (app.css .cm-peek-gap): its count at the left, where the
 // numbers are ("Reveal" slid in before it when the pointer rests on a row's, createEditor), its ⋯ at the right.
 // Fading in only when it's just been folded, not each time scrolling draws it again (stripsBornAt)

@@ -2,13 +2,12 @@
 # and shows, and the proof it walks through, step by step in plain words. The editor's Proof tab shows it.
 # The questions are config/demo_questions.yml; their proofs are config/proofs.yml, by slug.
 class Proof
-  attr_reader :slug, :area, :question, :shows, :ask, :steps
+  attr_reader :slug, :area, :question, :ask, :steps
 
   def initialize(question, proof)
     @slug = question["slug"]
     @area = question["area"]
     @question = question["question"]
-    @shows = question["shows"]
     @ask = proof["ask"]
     @steps = Array(proof["steps"])
   end

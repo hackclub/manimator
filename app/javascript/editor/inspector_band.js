@@ -17,7 +17,13 @@ export const SLIDE_MS = 560 // across, over its row: a deliberate, unhurried swe
 export const SLIDE_EASE = "cubic-bezier(.4, 0, .2, 1)"
 export const SWAP_MS = 640 // sliding horizontally between two inspectors on the same visual row
 const FADE_SWAP_MS = 360
-const UNDER_MS = 300 // out from under a row (app.css .tl__row--under: the rows make room in the same time)
+const readCssMs = (prop, fallback) => {
+  const v = typeof getComputedStyle === "function" && typeof document !== "undefined"
+    ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue(prop))
+    : NaN
+  return Number.isFinite(v) && v > 0 ? v : fallback
+}
+const UNDER_MS = readCssMs("--ed-under-ms", 300) // out from under a row (app.css :root --ed-under-ms)
 const UNDER_EASE = "cubic-bezier(.3, .7, .2, 1)"
 const HAND_OVER_MS = 150 // closed by something else opening: it waits this long for it, rather than leaving and coming back
 const GAP = 4 // between rows (app.css .tl__lanes)
@@ -366,11 +372,11 @@ export class InspectorBand {
       if (b.el.inside) {
         const past = b.el.offsetWidth - b.el.parentElement.scrollLeft
         out = b.el.animate(plan.frames.map(f => ({ clipPath: `inset(0 ${px(Math.max(0, past - f.edge))} 0 0 round 0 ${cap}px ${cap}px 0)`, offset: f.offset })), time)
-        if (plan.catchX > 0) b.menu.leaving = b.menu.animate(plan.frames.map(f => ({ transform: `translateX(${px(f.menuWorldDx)})`, offset: f.offset })), time)
+        if (plan.catchX > 0) b.menu.animate(plan.frames.map(f => ({ transform: `translateX(${px(f.menuWorldDx)})`, offset: f.offset })), time)
       } else {
         if (plan.startRight > hostW + cap) b.el.style.width = `${Math.ceil(plan.startRight)}px`
         out = b.el.animate(plan.frames.map(f => ({ transform: `translateX(${px(f.bandDx)})`, offset: f.offset })), time)
-        if (plan.uCatch > 0) b.menu.leaving = b.menu.animate(plan.frames.map(f => ({ transform: `translateX(${px(f.menuLocalDx)})`, offset: f.offset })), time)
+        if (plan.uCatch > 0) b.menu.animate(plan.frames.map(f => ({ transform: `translateX(${px(f.menuLocalDx)})`, offset: f.offset })), time)
       }
     } else {
       const time = { ...this.timing(b.anchor), fill: "forwards" }

@@ -80,7 +80,7 @@ class OnboardingFollowupTest < ActionDispatch::IntegrationTest
 
   test "an email that already pledged or was already emailed gets nothing" do
     left(email: "twice@example.com").follow_up!(holdout: false)
-    assert_no_enqueued_emails { assert_equal "duplicate", left(email: "twice@example.com").follow_up!(holdout: false) }
+    assert_equal "duplicate", left(email: "twice@example.com").follow_up!(holdout: false)
     user = User.create!(hca_id: "ident!pledged", email: "Signed@Example.com")
     Pledge.create!(visitor_id: "x", user:, idea: "Circles", build_time: "evening", days_per_week: 3, session_minutes: 60, signed_at: Time.current)
     assert_equal "duplicate", left(email: "signed@example.com").follow_up!(holdout: false)

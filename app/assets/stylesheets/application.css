@@ -162,8 +162,7 @@ html.menu-open { overflow: hidden; }
   .lockup__x { font-size: clamp(17px, 5vw, 20px); }
   .lockup__3b1b { font-size: clamp(16px, 4.5vw, 18px); }
 }
-.hero__dates { margin: 0; font-style: italic; font-size: 18px; color: var(--ink-muted); text-shadow: 0 0 10px var(--bg); }
-.hero__dates { margin-top: -8px; }
+.hero__dates { margin: -8px 0 0; font-style: italic; font-size: 18px; color: var(--ink-muted); text-shadow: 0 0 10px var(--bg); }
 .hero__title {
   margin: 0; font-size: clamp(64px, min(18vw, 26svh), 236px); line-height: 1.1; font-style: italic;
   font-weight: 400; color: transparent; user-select: none;
@@ -209,30 +208,7 @@ html.menu-open { overflow: hidden; }
 .section__title { margin: 0; font-size: clamp(44px, 5.4vw, 76px); font-weight: 400; line-height: 1; }
 .section__lede { margin: 0; max-width: 620px; font-size: 21px; line-height: 1.45; color: var(--ink-muted); text-wrap: pretty; }
 
-/* How it works: the steps on the left, one small scene on the right that follows them */
-.how { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 56px; align-items: start; }
-.how .steps { grid-column: 1; grid-row: 1; }
-.stage { grid-column: 2; grid-row: 1; position: sticky; top: 18vh; margin: 32px 0 0; }
-.stage canvas { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; background: #000; border: 1px solid var(--line); }
-
-.steps { display: flex; flex-direction: column; border-bottom: 1px solid var(--line-strong); }
-/* The number shares a grid row with the step's title so the two stay centered on each other */
-.step {
-  display: grid; grid-template-columns: 64px minmax(0, 1fr);
-  grid-template-areas: "num title" ". text";
-  align-items: center; gap: 8px 28px; padding: 32px 0; border-top: 1px solid var(--line-strong);
-}
-
-@media (max-width: 719.98px) {
-  .how { grid-template-columns: minmax(0, 1fr); }
-  .how .steps { grid-row: 2; }
-  /* On phones the scene pins to the top while the steps scroll underneath it */
-  .stage { grid-column: 1; grid-row: 1; top: 8px; z-index: 5; margin: 0; padding-bottom: 6px; background: var(--bg); }
-  .step { grid-template-columns: 44px minmax(0, 1fr); column-gap: 16px; }
-}
-
-/* Examples */
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 24px; }
+/* Shared card frame (used by nudge_links/stop.html.erb) */
 .card {
   display: flex; flex-direction: column; gap: 14px; padding: 12px 12px 20px; border-radius: 16px;
   background: var(--bg-raised); border: 1px solid var(--line); transition: border-color .2s, transform .2s;
@@ -261,17 +237,14 @@ html.menu-open { overflow: hidden; }
 /* Footer */
 .footer { position: relative; overflow: hidden; border-top: 1px solid var(--line); background: var(--bg-footer); }
 .footer__field { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .45; pointer-events: none; }
-.footer__inner { position: relative; }
 .footer__inner {
-  max-width: 1280px; margin: 0 auto; padding: clamp(72px, 9vw, 120px) var(--gutter) 112px;
+  position: relative; max-width: 1280px; margin: 0 auto; padding: clamp(72px, 9vw, 120px) var(--gutter) 112px;
   display: flex; flex-direction: column; gap: 64px;
 }
 .footer__title { margin: 0; font-size: clamp(52px, 7vw, 104px); font-weight: 400; font-style: italic; line-height: .95;
   /* The italic Y starts .2em inside its box; pull it back so the ink lines up with the text below */
   margin-left: -.2em;
 }
-.footer .bubble { margin-bottom: 110px; max-width: 230px; }
-.footer .pi__hop { width: clamp(140px, 14vw, 210px); aspect-ratio: 1; height: auto; }
 .footer__bottom {
   display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 20px 40px;
   padding-top: 28px; border-top: 1px solid var(--line);
@@ -280,8 +253,7 @@ html.menu-open { overflow: hidden; }
 .footer__bottom nav { display: flex; flex-wrap: wrap; gap: 10px 24px; font-style: italic; font-size: 17px; }
 
 /* Scroll progress along the top edge */
-.progress { position: fixed; top: 0; left: 0; right: 0; z-index: 40; pointer-events: none; }
-.progress { height: 2px; }
+.progress { position: fixed; top: 0; left: 0; right: 0; z-index: 40; height: 2px; pointer-events: none; }
 .progress__fill { display: block; height: 100%; background: var(--blue); transform-origin: 0 50%; transform: scaleX(0); }
 
 /* Headings trace their outline left to right, then fill in, like manim's Write() */
