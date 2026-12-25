@@ -1601,11 +1601,34 @@ export default class extends Controller {
       this.waitsTarget.append(d)
       return [{ el: d, start: s.end, end: s.end, section: i, edge: true }, { el: pip(i, false, s.end), start: s.end, end: s.end, section: i, edge: true }]
     })
+    const lane = this.pickedLane
+    const cursor = this.cursorUnlit || this.picked || this.addMenu || this.picking || lane ? null : this.cursorLine
+    const fallbackLine = (!lane && !this.makeMenu?.playLine && !this.makeMenu?.groupKey && this.pickedLine) || cursor
+    const headX = this.px(this.headAt())
     this.playEls = store.sections.map((s, i) => {
       const wait = isWaitSection(s)
       const label = wait ? "wait" : s.clips.length ? s.label : "empty play"
-      const b = el("div", `tl__playblock${wait ? " tl__playblock--wait" : ""}`)
+      const on = this.frame >= s.start && this.frame < s.end
+      const past = this.frame >= s.end
+      const isCursor = s.line === (this.editing?.line ?? fallbackLine)
+      const isHover = s.line === this.hoverLine
+      const isPicked = s.line === this.makeMenu?.playLine
+      const cls = [
+        "tl__playblock",
+        wait && "tl__playblock--wait",
+        on && "tl__playblock--on",
+        past && "tl__playblock--past",
+        isCursor && "tl__playblock--cursor",
+        isHover && "tl__playblock--hover",
+        isPicked && "tl__playblock--picked",
+      ].filter(Boolean).join(" ")
+      const b = el("div", cls)
       b.style.left = px(s.start)
+      if (on) {
+        const left = this.px(s.start), width = this.px(s.end - s.start)
+        const pass = width > 2 ? (headX - 1 - (left + 1)) / (width - 2) : (this.headAt() - s.start) / Math.max(1, s.end - s.start)
+        b.style.setProperty("--pass", Math.max(0, Math.min(1, pass)).toFixed(4))
+      }
       b.title = `line ${s.line}: ${label}. Click to edit it; drag its right edge to change how long it takes.`
       b.dataset.editorLineParam = s.line // pointed at, the code peeks at its line; clicked, goes there (as a clip does)
       const dur = el("span", "tl__playblock-dur", seconds(Math.round(((s.end - s.start) / store.fps) * 10) / 10))
@@ -1622,7 +1645,7 @@ export default class extends Controller {
       handle.setAttribute("aria-valuenow", String(secs))
       handle.setAttribute("aria-valuetext", `${secs} second${secs === 1 ? "" : "s"}`)
       b.append(dur, handle)
-      return { el: b, start: s.start, end: s.end, section: i, dur, line: s.line }
+      return { el: b, start: s.start, end: s.end, section: i, dur, line: s.line, on, past }
     })
     this.playsTarget.replaceChildren(...this.playEls.map(b => b.el))
     // A length being changed from the keyboard: its handle (drawn again) keeps the focus, so the next key carries on
@@ -1886,7 +1909,8 @@ export default class extends Controller {
       const at = g.lanes.map(rowOf).filter(r => r >= 0)
       if (!at.length) return
       const pad = 0 // its dashed edge lies right on its clips' edges, over them (not a margin out)
-      const box = el("div", `tl__group tl__group--d${Math.min(g.depth, 2)}`)
+      const picked = `${s.line}:${gi}` === this.makeMenu?.groupKey
+      const box = el("div", `tl__group tl__group--d${Math.min(g.depth, 2)}${picked ? " tl__group--picked" : ""}`)
       box.style.left = `${this.px(g.start) - pad}px`
       box.style.width = `${this.px(g.end - g.start) + 2 * pad}px`
       const tab = el("button", "tl__group-tab", g.fn)
