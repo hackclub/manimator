@@ -82,11 +82,11 @@ and the shared `run_time` pill (`animate_chain.js`).
   4-category cascading chooser (`Change It`, `Highlight It`, `Transform It`, `Remove It`) to replace the entire animation.
 - **Live previews & clamping:** Hovering or focusing options in `Add change` or a link's drawer shows inline CodeMirror
   ghost text (`.scale(1.5)`) or strikethrough removal (`.set_opacity(0.3)`) and runs a canvas preview without stopping
-  the clip's loop. Drawer header labels (`Change It`, `Add change`) are bold, bright, and non-selectable
-  (`role="presentation"`), and switching from one open drawer to another animates the previous drawer shut while
-  staggering the next drawer's open by 50% (`CASCADE = 0.5`). Pressing Escape closes the open drawer first before
-  dismissing the inspector, and drawers clamp inside the timeline frame on desktop (past `.app__rail`) and within the
-  viewport on phones.
+  the clip's loop. Drawer header labels (`Change It`, `Add change`) are bold and non-selectable, using the same
+  background and muted text color as standard options so they never read as selected (`role="presentation"`), and
+  switching from one open drawer to another animates the previous drawer shut while staggering the next drawer's open by
+  50% (`CASCADE = 0.5`). Pressing Escape closes the open drawer first before dismissing the inspector, and drawers clamp
+  inside the timeline frame on desktop (past `.app__rail`) and within the viewport on phones.
 
 ### Words in a value
 

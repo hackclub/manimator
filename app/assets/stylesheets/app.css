@@ -928,14 +928,13 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08);
   user-select: none; -webkit-user-select: none;
 }
-/* The drawer's top row: a bold, bright, non-selectable header label risen to the top. The head carries BOTH .tl__typesel-opt
-   and .tl__typesel-head, so this selector is scoped through both classes to out-specify the .tl__typesel-opt rule's `font:`
+/* The drawer's top row: a bold, non-selectable header label risen to the top. It inherits the standard option row's
+   background and muted text color so it never reads as selected. The head carries BOTH .tl__typesel-opt and
+   .tl__typesel-head, so this selector is scoped through both classes to out-specify the .tl__typesel-opt rule's `font:`
    shorthand (which would otherwise reset the weight to 400). Computer Modern Typewriter only ships at 400, so a subtle
    horizontal text-shadow reinforces the synthetic bold cleanly at 12–13px. */
 .tl__typesel-inner .tl__typesel-opt.tl__typesel-head {
   font-weight: 700;
-  color: #fff;
-  background: color-mix(in srgb, var(--panel) 92%, var(--ink));
   border-bottom: 1px solid rgba(255, 255, 255, .08);
   text-shadow: 0.45px 0 0 currentColor;
   cursor: default;
