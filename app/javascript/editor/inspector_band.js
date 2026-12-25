@@ -296,6 +296,67 @@ export class InspectorBand {
     }
   }
 
+  // Drive mobile inside over-band clipPath and inner menu transform on a single rAF clock so there is zero phase drift.
+  runInsideOver(b, { plan, cap, leave = false }) {
+    const dur = Math.max(1, plan.duration)
+    const t0 = typeof performance !== "undefined" ? performance.now() : Date.now()
+    let rafId = 0, done = false, t = 0
+    b.insideOverAnim = true
+    const apply = curT => {
+      const u = easeSlide(curT)
+      const edge = leave ? plan.startRight * (1 - u) : plan.startRight * u
+      const past = b.el.offsetWidth - (b.el.parentElement?.scrollLeft ?? 0)
+      b.el.style.clipPath = `inset(0 ${px(Math.max(0, past - edge))} 0 0 round 0 ${cap}px ${cap}px 0)`
+      if (plan.catchX > 0 && b.menu) {
+        const menuWorldDx = Math.min(0, edge - plan.catchX)
+        b.menu.style.transform = `translateX(${px(menuWorldDx)})`
+      }
+    }
+    const clear = () => {
+      b.insideOverAnim = false
+      if (!leave) {
+        b.el.style.clipPath = ""
+        b.clip = ""
+        if (plan.catchX > 0 && b.menu) b.menu.style.transform = ""
+      }
+    }
+    const handle = {
+      onfinish: null,
+      get progress() { return t },
+      cancel() {
+        if (done) return
+        done = true
+        if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(rafId)
+        clear()
+      },
+      finish() {
+        if (done) return
+        t = 1
+        apply(1)
+        done = true
+        if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(rafId)
+        clear()
+        handle.onfinish?.()
+      },
+    }
+    apply(0)
+    const step = now => {
+      if (done) return
+      const curNow = typeof now === "number" ? now : (typeof performance !== "undefined" ? performance.now() : Date.now())
+      t = Math.min(1, Math.max(0, (curNow - t0) / dur))
+      apply(t)
+      if (t < 1) {
+        rafId = requestAnimationFrame(step)
+      } else {
+        done = true
+        clear()
+        handle.onfinish?.()
+      }
+    }
+    rafId = requestAnimationFrame(step)
+    return handle
+  }
+
   openNow({ menu, anchor, enter = "slide", pos = null, onOpen = null }) {
     const band = el("div", "tl__inspector")
     band.className = anchor.at === "over" ? "tl__inspector tl__inspector--over" : "tl__inspector"
@@ -313,7 +374,10 @@ export class InspectorBand {
         const eTime = { duration: plan.duration, easing: "linear" }
         const anims = []
         let bandAnim
-        if (band.inside) {
+        if (band.inside && typeof requestAnimationFrame === "function") {
+          bandAnim = this.runInsideOver(this.now, { plan, cap, leave: false })
+          anims.push(bandAnim)
+        } else if (band.inside) {
           const past = band.offsetWidth - band.parentElement.scrollLeft
           bandAnim = band.animate(plan.frames.map(f => ({ clipPath: `inset(0 ${px(Math.max(0, past - f.edge))} 0 0 round 0 ${cap}px ${cap}px 0)`, offset: f.offset })), eTime)
           anims.push(bandAnim)
@@ -403,7 +467,9 @@ export class InspectorBand {
       const hostW = Math.max(0, innerWidth - hostLeft)
       const plan = overLeaveFrames({ vw: hostW, cap, contentRight: this.contentRight(b.menu) - hostLeft })
       const time = { duration: plan.duration, easing: "linear", fill: "forwards" }
-      if (b.el.inside) {
+      if (b.el.inside && typeof requestAnimationFrame === "function") {
+        out = this.runInsideOver(b, { plan, cap, leave: true })
+      } else if (b.el.inside) {
         const past = b.el.offsetWidth - b.el.parentElement.scrollLeft
         out = b.el.animate(plan.frames.map(f => ({ clipPath: `inset(0 ${px(Math.max(0, past - f.edge))} 0 0 round 0 ${cap}px ${cap}px 0)`, offset: f.offset })), time)
         if (plan.catchX > 0) b.menu.leaving = b.menu.animate(plan.frames.map(f => ({ transform: `translateX(${px(f.menuWorldDx)})`, offset: f.offset })), time)
@@ -475,7 +541,7 @@ export class InspectorBand {
       const top = px(at.top), left = `${inside ? 0 : Math.round(r.left)}px`
       const clip = at.above || at.below ? `inset(${px(at.above)} 0 ${px(at.below)} 0)` : ""
       if (b.el.style.top !== top) b.el.style.top = top
-      if (b.clip !== clip) b.el.style.clipPath = b.clip = clip
+      if (!b.insideOverAnim && b.clip !== clip) b.el.style.clipPath = b.clip = clip
       if (b.left !== left) b.el.style.setProperty("--ins-left", b.left = left)
       if (this.host && this.hostLeft !== left) this.host.style.setProperty("--ins-left", this.hostLeft = left)
       if (b !== this.now) continue

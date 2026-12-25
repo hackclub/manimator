@@ -6654,7 +6654,7 @@ export default class extends Controller {
       now.wide = innerWidth
       if (now.resized) this.band.rewind()
     }
-    const its = now?.settling || (this.tlGlide ? !this.tlGlide.carries : this.previewing || this.retiming || this.playing && this.loop || this.bandPps !== this.pps)
+    const its = now?.settling || (this.tlGlide ? !this.tlGlide.carries : this.previewing || this.retiming || this.playing && this.loop || this.bandPps !== this.pps) || !!this.viewSpring || !!this.pageSlide || (now?.anchor.at === "over" && !!now.enterAnims?.length)
     const resized = now?.resized
     if (now && !moving && !(resized > performance.now())) now.settling = now.resized = false
     this.bandScroll = at

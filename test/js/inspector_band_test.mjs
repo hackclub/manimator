@@ -468,6 +468,82 @@ test("underSlideFrames clips against viewport edges and fades out on leave", () 
   assert.ok(leave.slice(0, 10).every(f => f.opacity === 1))
 })
 
+test("inside over-band animates clipPath and menu transform on a single rAF clock and cleans up", () => {
+  const prevDoc = globalThis.document, prevIW = globalThis.innerWidth
+  const prevRaf = globalThis.requestAnimationFrame, prevCancel = globalThis.cancelAnimationFrame
+  const prevPerf = globalThis.performance
+  globalThis.innerWidth = 390
+  let now = 1000
+  const rafs = new Map()
+  let nextId = 1
+  globalThis.performance = { now: () => now }
+  globalThis.requestAnimationFrame = cb => { const id = nextId++; rafs.set(id, cb); return id }
+  globalThis.cancelAnimationFrame = id => rafs.delete(id)
+  const makeNode = (tag, cls = "") => ({
+    tagName: tag.toUpperCase(),
+    className: cls,
+    children: [],
+    parentElement: null,
+    scrollLeft: 0,
+    inert: false,
+    offsetHeight: 26,
+    offsetWidth: 1000,
+    style: { setProperty(k, v) { this[k] = v } },
+    append(child) { child.parentElement = this; this.children.push(child) },
+    remove() { this.parentElement = null },
+    getBoundingClientRect() { return { left: 0, right: 200, width: 200, top: 0, bottom: 26 } },
+    animate() { throw new Error("should use single rAF loop, not WAAPI") },
+  })
+  const body = makeNode("div", "tl__body")
+  globalThis.document = { createElement: tag => makeNode(tag), activeElement: null }
+  try {
+    const band = new InspectorBand({
+      host: makeNode("div", "host"),
+      calm: () => false,
+      inside: () => body,
+      slot() {},
+      rect: () => ({ row: { top: 742, bottom: 768 }, within: { top: 42, bottom: 68 }, view, bar, left: 0, scrolled: body.scrollLeft }),
+    })
+    const menu = makeNode("div", "menu")
+    menu.children.push(makeNode("button", "pill"))
+    band.show(menu, { at: "over", name: "title" })
+    const el = band.el
+    // Frame 0 applied synchronously
+    assert.equal(el.style.clipPath, "inset(0 1000px 0 0 round 0 13px 13px 0)")
+    assert.equal(menu.style.transform, "translateX(-206px)")
+    // place() must not clobber active rAF clipPath
+    band.place()
+    assert.equal(el.style.clipPath, "inset(0 1000px 0 0 round 0 13px 13px 0)")
+    // Mid-flight with scrollLeft changed
+    body.scrollLeft = 100
+    now = 1000 + SLIDE_MS / 2
+    const [id, cb] = [...rafs.entries()][0]
+    rafs.delete(id)
+    cb(now)
+    assert.ok(el.style.clipPath.includes("round 0 13px 13px 0"))
+    assert.notEqual(el.style.clipPath, "inset(0 1000px 0 0 round 0 13px 13px 0)")
+    // Finish clears inline clipPath and transform on enter
+    now = 1000 + SLIDE_MS
+    const [id2, cb2] = [...rafs.entries()][0]
+    rafs.delete(id2)
+    cb2(now)
+    assert.equal(el.style.clipPath, "")
+    assert.equal(menu.style.transform, "")
+    // Cancel mid-flight on leave runs smoothly
+    band.hide(menu)
+    assert.ok(el.style.clipPath.includes("round 0 13px 13px 0"))
+    assert.equal(rafs.size, 1)
+    band.clearAll()
+    assert.equal(rafs.size, 0)
+  } finally {
+    globalThis.document = prevDoc
+    globalThis.innerWidth = prevIW
+    globalThis.requestAnimationFrame = prevRaf
+    globalThis.cancelAnimationFrame = prevCancel
+    globalThis.performance = prevPerf
+  }
+})
+
 test("InspectorBand respects non-zero host left for --ins-left and over slide distance", () => {
   const prevDoc = globalThis.document, prevIW = globalThis.innerWidth
   globalThis.innerWidth = 1000
