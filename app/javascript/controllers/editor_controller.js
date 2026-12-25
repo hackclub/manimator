@@ -1318,22 +1318,11 @@ export default class extends Controller {
   draw() {
     const { store, frame } = this
     this.dirty = false
-    // A value being scrubbed with the playhead held: the one frame baked for it (requestSeek), until a whole bake
-    // newer than it is on screen
+    // A value changed while paused: the one frame baked for it (requestSeek), until a whole bake newer than it lands
     const shot = this.seekShot
-    const seeking = shot && shot.at === frame && (this.editing?.pinned || this.previewPinned) && shot.seq > (store?.runId ?? 0)
+    const seeking = !this.playing && shot && shot.at === frame && shot.seq > (store?.runId ?? 0)
     const src = seeking ? shot : store
     let shown = seeking ? shot.frame : store?.frames[frame]
-    // A position, angle or size being scrubbed: the thing moves, turns or grows there now, the bake catching up
-    // (nudgeEdited)
-    const n = this.nudge
-    // From where it is in the frames on screen: those of whichever bake is showing (one may land mid-drag), not the last
-    const from = n && (n.baked.has(src?.code) ? n.baked.get(src.code) : n.from)
-    if (shown && from != null && n.to != null && this.editing?.pinned) {
-      const by = n.how === "move" ? { dx: n.to[0] - from[0], dy: n.to[1] - from[1] }
-        : n.how === "turn" ? { turn: n.to - from } : { scale: from ? n.to / from : 1 }
-      if (by.dx || by.dy || by.turn || (by.scale && by.scale !== 1)) shown = this.renderer.adjusted(shown, n.line, by)
-    }
     // A thing being dragged in the preview (or just let go, until its new code is baked and on screen)
     const d = this.stageDrag
     if (d && (d.code != null && src?.code === d.code && store?.frames[frame])) this.stageDrag = null
@@ -4179,7 +4168,6 @@ export default class extends Controller {
     menu.restore = () => {} // (its buttons losing focus as it goes: nothing to go back to)
     menu.choiceSizer?.disconnect()
     this.pickedLabel = null
-    this.previewPinned = false
     if (!handOn) this.endPreview() // (what it was showing goes; added, it's gone already: addAnimation)
     this.markMode(null)
     this.undockMenu(menu, instant)
@@ -4531,10 +4519,6 @@ export default class extends Controller {
       const breaks = name === "run_time" && code != null && !y.group && x.play.items.some(i => i.name === "run_time")
       const broke = breaks && this.breakPlayTime(line, change, clip.section) // (both in the one edit)
       if (!broke) editor.change(change)
-      // What the preview can show straight away: a move, a turn or a resize of the thing
-      const how = y.kind === "animate" ? { move_to: "move", shift: "move", rotate: "turn", scale: "scale" }[method(name)?.name]
-        : y.fn === "Rotate" && name === "angle" ? "turn" : null
-      if (how) this.nudgeEdited(madeLine, name, how, before ?? defaultOf(y.fn ?? null, name), code)
       // Its x: the play's taken out, each animation back to its own; or its own, back to its default
       const unset = name === "run_time" && code == null
       if (unset && playsWas) this.unstretch(clip.section)
@@ -4542,8 +4526,8 @@ export default class extends Controller {
       if (unset) { clearTimeout(this.debounce); this.requestRun(editor.code) } // (baked now, not once the typing's paused)
       if (broke && this.retiming) this.retiming.broke = true // (the others in its play: back to their own, retimeLayout)
       if (name === "run_time") this.markTimed()
-      this.pinEdited()
-      if (this.editing?.pinned) this.requestSeek(editor.code, this.frame)
+      if (!this.playing) this.requestSeek(editor.code, this.frame)
+      else if (!this.busy) { clearTimeout(this.debounce); this.requestRun(editor.code) }
       this.editing.tag = `${name} → ${summary(name, code) ?? "default"}`
       this.focusOn(menu.focusLine, this.editing.tag)
       menu.say(said())
@@ -4716,9 +4700,6 @@ export default class extends Controller {
       r.shown = Math.abs(d) < 0.002 ? r.preview : r.shown + d * k
       if (r.mix != null && r.mix < 1) r.mix = 1 - r.mix < 0.003 ? 1 : r.mix + (1 - r.mix) * (1 - Math.exp(-dt / 70))
       this.previewRetime()
-      // (held on the play's last frame while it's changed, pinEdited: the playhead on its end as it goes)
-      const e = this.editing, sec = this.tlSections?.[r.section]
-      if (e?.pinned && e.section === r.section && !this.playing && sec && r.end != null) this.setFrame(Math.max(r.drawn?.[0] ?? sec.start, Math.round(r.drawn?.[1] ?? r.end) - 1))
       if (r.shown !== r.preview || (r.mix != null && r.mix < 1)) this.retimeEase = requestAnimationFrame(step)
     }
     this.retimeEase = requestAnimationFrame(step)
@@ -4865,15 +4846,13 @@ export default class extends Controller {
   }
 
   // The edited animation's play, playing over and over (again after each bake, which may have moved it)
-  loopEdited() {
+  loopEdited({ autoplay = true } = {}) {
     const sec = this.store?.sections[this.editing?.section]
     if (!sec) return
     this.setPlayMode("timeline")
     this.loopRange = [sec.start, sec.end]
     this.dirty = true
-    // Being changed: it holds on the end, not looping. Done changing (resumeEdited), this bake is the one to loop.
-    if (this.editing.pinned && this.editing.resume) this.editing.pinned = this.editing.resume = false
-    if (this.editing.pinned) return this.pinEdited()
+    if (!autoplay) return
     // From where the clip was clicked: the playhead may still be gliding there, so it plays once it arrives
     const at = this.glide?.target ?? this.frame
     if (at < sec.start || at >= sec.end) {
@@ -4881,59 +4860,6 @@ export default class extends Controller {
       this.setFrame(sec.start)
     } else if (this.glide) return void (this.playAfterGlide = true)
     this.setPlaying(true)
-  }
-
-  // Once a value is changed, the playhead holds on the last frame of the play, so what it's animating to is in view
-  // while it changes (the play button plays it over again). Mid-stretch, the play's end is where it's being dragged.
-  pinEdited() {
-    const e = this.editing, sec = this.store?.sections[e?.section]
-    if (!sec) return
-    e.pinned = true
-    e.resume = false // changed again: it holds until this change is done with too
-    const r = this.retiming
-    const mid = r?.section === e.section && r.end != null // (mid-stretch, where previewRetime draws it: moved on too by passes before it)
-    const [from, end] = mid ? (r.drawn ?? [sec.start, r.end]) : [sec.start, sec.end]
-    if (this.playing) this.setPlaying(false)
-    this.glide = null
-    this.setFrame(Math.max(from, Math.round(end) - 1))
-  }
-
-  // Done changing a value (a drag let go, or ms after a key): the play loops again from its start, showing the change.
-  // With the change's bake still on its way, the loop waits for it (loopEdited, as it lands), so it isn't the old one.
-  // null: still changing, so nothing's resumed.
-  resumeEdited(ms) {
-    clearTimeout(this.resumeTimer)
-    if (ms == null) return
-    this.resumeTimer = setTimeout(() => {
-      const e = this.editing
-      if (!e?.pinned || this.playing || this.retiming?.dragging) return
-      e.resume = true
-      if (!this.busy && this.pendingCode == null) this.loopEdited()
-    }, ms)
-  }
-
-  // A move_to or shift's value scrubbed (or a rotate's angle, a scale's factor): what's on screen (held on the play's
-  // end) moves, turns or grows by the change straight away. from: its value in the bake before the scrub began; each
-  // code written since is remembered with its value, so a bake of any of them is offset by just what's left
-  nudgeEdited(line, name, how, before, code) {
-    const ok = v => (how === "move" ? Array.isArray(v) : typeof v === "number")
-    const to = evaluate(code)
-    if (!ok(to)) return
-    if (this.nudge?.name !== name) {
-      const from = evaluate(before)
-      this.nudge = { line, name, how, from: ok(from) ? from : null, to, baked: new Map() }
-    }
-    this.nudge.to = to
-    this.nudge.baked.set(this.editor.code, to)
-    this.dirty = true
-  }
-
-  // The same for a new animation's values in the add menu: its preview holds on its play's end
-  pinPreview() {
-    this.previewPinned = true
-    if (this.playing) this.setPlaying(false)
-    const r = this.loopRange
-    if (r) { this.glide = null; this.setFrame(Math.max(r[0], r[1] - 1)) }
   }
 
   // The animation a clip plays, to be chosen again: the add menu for its row, joining its play, whatever's chosen
@@ -5877,7 +5803,6 @@ export default class extends Controller {
     this.editMenu = null
     this.editing = null
     this.pickedLine = null
-    this.nudge = null
     if (this.loopRange) {
       this.loopRange = null
       this.setPlaying(false)
@@ -6103,8 +6028,6 @@ export default class extends Controller {
       const put = (c, live) => {
           set(name, c, live)
           if (this.rec?.on) this.rec.note("arg-set", { name, code: c, now: get(name), live, menu: menu === this.editMenu ? "edit" : "make", retiming: this.retiming ? { section: this.retiming.section, dragging: !!this.retiming.dragging } : null })
-          // Mid-drag it holds on the play's end; a step from a key or typing loops again once the keys pause
-          if (menu === this.editMenu) this.resumeEdited(live ? null : 1000)
           held = live ? name : null
           if (!live) label(name)
           show()
@@ -6112,10 +6035,9 @@ export default class extends Controller {
       chip.append(scrubValue(name, code, code ?? base(name) ?? def, {
         // A value typed (or stepped by a key) is done with: its field goes, so the light follows the pointer again
         set: put,
-        done: () => { // a drag let go (or typing given up): the play loops again, showing what the change did
+        done: () => { // a drag let go (or typing given up)
           if (this.rec?.on) this.rec.note("arg-done", { name, dragging: !!this.retiming?.dragging })
           settle(name); label(name); held = null; show()
-          if (menu === this.editMenu) this.resumeEdited(300)
         },
       }))
       if (clearable(name) && code != null) {
@@ -6164,7 +6086,7 @@ export default class extends Controller {
   // and once the room's there)
   keepLaneInView(name) {
     if (this.picking) return // the provisional row throws off the row/laneData indexing this uses
-    if (this.retiming || this.editing?.pinned || this.previewPinned) {
+    if (this.retiming || document.documentElement.classList.contains("scrubbing-value")) {
       clearTimeout(this.laneFollowTimer)
       this.laneTween = null
       return
@@ -6597,7 +6519,6 @@ export default class extends Controller {
     this.previewKey = key
     this.previewPlan = plan
     this.editor.showPreview(plan)
-    if (this.previewPinned && this.loopRange) this.requestSeek(this.editor.codeWith(plan), this.frame) // a value scrubbed
     clearTimeout(this.previewTimer)
     this.previewTimer = setTimeout(() => {
       this.previewing = { moment }
@@ -6644,7 +6565,6 @@ export default class extends Controller {
     if (same) return
     this.setPlayMode("timeline")
     this.loopRange = [s.start, s.end]
-    if (this.previewPinned) return this.pinPreview()
     const at = this.picked?.at // from the moment clicked, when that's in the play
     this.glide = null
     this.setFrame(at != null && at >= s.start && at < s.end ? at : s.start)
@@ -7289,7 +7209,7 @@ export default class extends Controller {
   // have folded and opened for it; not while you're scrolling.
   followLanes() {
     if (this.picking) return // the provisional row throws off the row/laneData indexing this uses
-    if (this.retiming || this.editing?.pinned || this.previewPinned) {
+    if (this.retiming || document.documentElement.classList.contains("scrubbing-value")) {
       clearTimeout(this.laneFollowTimer)
       this.laneTween = null
       return
@@ -8500,7 +8420,7 @@ export default class extends Controller {
     // (a changed play: from where it now starts, as long as it's now; its clips by as much as it moved)
     const own0 = j => off(this.tlSections[j].start)
     const range = j => [this.tlSections[j].start + own0(j), ends.get(j) + own0(j)]
-    r.drawn = range(r.section) // (where it's drawn, for the playhead held on its end: pinEdited)
+    r.drawn = range(r.section) // (where it's drawn)
     const span = (item, se) => {
       const [start, stop] = se ?? (ends.has(item.section) ? range(item.section) : [shift(item.start), shift(item.end)])
       item.el.style.left = `${this.px(start)}px`
@@ -8952,7 +8872,7 @@ export default class extends Controller {
     this.runCode = this.pendingCode
     this.runIsPreview = !!this.pendingPreview
     this.incoming.preview = this.runIsPreview
-    this.incoming.code = this.runCode // what it's a bake of (nudgeEdited: where the thing is in it)
+    this.incoming.code = this.runCode // what it's a bake of
     if (this.rec?.on) this.rec.note("bake-begun", { id, preview: this.runIsPreview, isNow: this.runCode === this.editor?.code })
     this.worker.postMessage({ type: "run", id, code: this.pendingCode, fps: Number(this.fpsTarget.value), scene: this.sceneToPlay(), style: this.currentStyleJson() })
     this.watchStuck(id)
@@ -8972,7 +8892,7 @@ export default class extends Controller {
     // An open bar's values that are read off the bake (where a thing starts) show it now, unless a value in it
     // is being typed or dragged: the bar opened by a stage drag came up before its bake and said "(0, 0)"
     for (const m of [this.makeMenu, this.editMenu]) {
-      if (m?.isConnected && !m.inert && !m.querySelector(".tl__arg-input") && !this.editing?.pinned) {
+      if (m?.isConnected && !m.inert && !m.querySelector(".tl__arg-input") && !document.documentElement.classList.contains("scrubbing-value")) {
         if (this.rec?.on && m.refreshArgs) this.rec.note("args-refreshed", { menu: m === this.editMenu ? "edit" : "make", held: document.documentElement.classList.contains("scrubbing-value"), retiming: this.retiming ? { bar: !!this.retiming.bar, dragging: !!this.retiming.dragging } : null })
         m.refreshArgs?.()
         this.refreshLead(m)
@@ -9020,7 +8940,7 @@ export default class extends Controller {
     if (!this.runIsPreview) this.dispatch("rendered", { detail: { code: this.runCode, frames: msg.frames } })
     if (!this.runIsPreview) this.keepThumb()
     if (!this.runIsPreview && this.showAdded) this.showAddedPart()
-    else if (!this.runIsPreview && this.editMenu) this.loopEdited()
+    else if (!this.runIsPreview && this.editMenu) this.loopEdited({ autoplay: this.playing || this.playAfterGlide })
     else if (this.previewing) this.loopPreview()
   }
 
@@ -9864,9 +9784,6 @@ export default class extends Controller {
     const atPress = this.loopAtPress && e?.detail > 0
     this.loopAtPress = false
     if (atPress || this.loopShown) return this.userToggle(true)
-    // A held edit plays over again from the play button
-    if (!this.playing && this.editing?.pinned) { this.editing.pinned = false; this.setFrame(this.loopRange?.[0] ?? this.frame) }
-    if (!this.playing && this.previewPinned) { this.previewPinned = false; this.setFrame(this.loopRange?.[0] ?? this.frame) }
     this.userToggle()
   }
 
