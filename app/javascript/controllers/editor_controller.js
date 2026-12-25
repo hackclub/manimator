@@ -4120,7 +4120,12 @@ export default class extends Controller {
       } else this.hideBlockedWhy()
       return this.clearPick()
     }
-    if (!row || target.closest(".clip")) return none()
+    if (target?.closest?.(".clip")) {
+      this.hideBlockedWhy()
+      this.clearPick(true)
+      return false
+    }
+    if (!row) return none()
     const raw = this.spotFrom(target, row, clientX)
     const spot = this.spotAllowed(raw) ? raw : null
     if (!spot) return none()
@@ -4234,10 +4239,10 @@ export default class extends Controller {
     if (!this.cursorUnlit) { this.cursorUnlit = true; this.dirty = true }
   }
 
-  clearPick() {
+  clearPick(instant = false) {
     if (!this.picked) return
     this.picked = null
-    this.closeAddMenu()
+    this.closeAddMenu(instant)
     this.drawGhost()
   }
 
