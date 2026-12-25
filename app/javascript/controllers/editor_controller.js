@@ -2071,7 +2071,7 @@ export default class extends Controller {
       },
     })
     this.dirty = true
-    this.dock.show("make", ev => this.pressedAway(ev, ".tl__strip, .tl__group-tab", () => this.closeMakeMenu()))
+    this.dock.show("make", ev => this.pressedAway(ev, ".tl__strip, .tl__group-tab, .cm-content, .cm-gutters", () => this.closeMakeMenu()))
     this.cascadeGroup(line, index)
   }
 
@@ -5035,7 +5035,7 @@ export default class extends Controller {
         if (this.editMenu === menu) this.loopEdited()
       },
     })
-    this.dock.show("edit", ev => this.pressedAway(ev, ".tl__lanes, .tl__strip", () => this.closeEditMenu()))
+    this.dock.show("edit", ev => this.pressedAway(ev, ".tl__lanes, .tl__strip, .cm-content, .cm-gutters", () => this.closeEditMenu()))
     return menu
   }
 
@@ -5480,7 +5480,7 @@ export default class extends Controller {
       } : null,
     })
     // A press anywhere else closes it, but not one on the labels (another row's opens it there), the lanes or the ruler
-    this.dock.show("make", ev => this.pressedAway(ev, ".tl__names, .tl__lanes, .tl__strip", () => this.closeMakeMenu()))
+    this.dock.show("make", ev => this.pressedAway(ev, ".tl__names, .tl__lanes, .tl__strip, .cm-content, .cm-gutters", () => this.closeMakeMenu()))
     return menu
   }
 
@@ -5707,7 +5707,7 @@ export default class extends Controller {
     })
     this.dirty = true
     // Keep lanes and names open through pointerdown so clicking an empty cell in this play picks it on pointerup
-    this.dock.show("make", ev => this.pressedAway(ev, ".tl__names, .tl__lanes, .tl__strip", () => this.closeMakeMenu()))
+    this.dock.show("make", ev => this.pressedAway(ev, ".tl__names, .tl__lanes, .tl__strip, .cm-content, .cm-gutters", () => this.closeMakeMenu()))
   }
 
   closeMakeMenu(instant = false) {
@@ -8148,7 +8148,7 @@ export default class extends Controller {
       const k = anims.findIndex(a => a.kind !== "other" && pos >= a.from && pos <= a.to)
       if (k >= 0) clip = clips.find(c => this.matchAnimation(anims, c) === k) ?? null
     }
-    if (!clip && !this.pipPick(first)) return
+    if (!clip && !this.pipPick(first)) { this.deselect(); return }
     const sel = view.state.selection
     if (clip) {
       if (this.editMenu && this.editing?.line === clip.line && this.editing.index === this.matchAnimation(editor.animationsAt(first)?.anims ?? [], clip)) return
