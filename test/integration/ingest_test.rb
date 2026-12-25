@@ -5,32 +5,35 @@ class IngestTest < ActionDispatch::IntegrationTest
     with_posthog_host("https://us.i.posthog.com") do
       assert_equal "https://us.i.posthog.com/e/?ip=1", IngestController.upstream("e/", "ip=1").to_s
       assert_equal "https://us-assets.i.posthog.com/static/array.js", IngestController.upstream("static/array.js").to_s
+      assert_equal "https://us.i.posthog.com/i/v0/e/", IngestController.upstream("i/v0/e/").to_s
+      assert_equal "https://us.i.posthog.com/array/phc_abc123/config.js", IngestController.upstream("array/phc_abc123/config.js").to_s
+      assert_equal "https://us.i.posthog.com/decide/?v=3&ip=1", IngestController.upstream("decide/", "v=3&ip=1").to_s
     end
   end
 
-  test "a path that reads as a URL still goes to PostHog, never to the host it names" do
+  test "a path that reads as a URL or traverses directories is rejected" do
     with_posthog_host("https://us.i.posthog.com") do
-      [ "//evil.example/x", "http://evil.example/x", "http://169.254.169.254/latest", "/\\evil.example", "@evil.example/", "static///evil.example/x", "static/../../x" ].each do |path|
-        upstream = IngestController.upstream(path)
-        next assert_equal("/\\evil.example", path) unless upstream # (not a path at all: nowhere to go)
-        assert_includes %w[us.i.posthog.com us-assets.i.posthog.com], URI.parse(upstream.to_s).host, path
-        assert_equal "https", upstream.scheme
+      [ "//evil.example/x", "http://evil.example/x", "http://169.254.169.254/latest", "/\\evil.example", "@evil.example/", "static///evil.example/x", "static/../../x", "a\nb", "a\0b", ".hidden" ].each do |path|
+        assert_nil IngestController.upstream(path), path
       end
     end
   end
 
-  test "an encoded URL in the path reaches the router decoded, and is forwarded to PostHog only" do
+  test "an encoded URL in the path returns 404 without forwarding, while valid paths forward only to PostHog" do
     asked = []
     run = Http.method(:run)
-    Http.define_singleton_method(:run) { |uri, *, **| asked << uri; raise SocketError }
+    Http.define_singleton_method(:run) { |uri, req, **| asked << [ uri, req.path ]; raise SocketError }
     with_posthog_host("https://us.i.posthog.com") do
-      [ "/ingest/%2F%2Fevil.example%2Fx.html", "/ingest/http:%2F%2F169.254.169.254%2Flatest", "/ingest/e/" ].each do |path|
+      [ "/ingest/%2F%2Fevil.example%2Fx.html", "/ingest/http:%2F%2F169.254.169.254%2Flatest" ].each do |path|
         get path
-        assert_response :bad_gateway
+        assert_response :not_found
       end
+      get "/ingest/decide/?v=3&ip=1"
+      assert_response :bad_gateway
+      get "/ingest/e/"
+      assert_response :bad_gateway
     end
-    assert_equal [ "us.i.posthog.com" ], asked.map(&:host).uniq
-    assert_equal 3, asked.size
+    assert_equal [ [ "us.i.posthog.com", "/decide?v=3&ip=1" ], [ "us.i.posthog.com", "/e" ] ], asked.map { |u, p| [ u.host, p ] }
   ensure
     Http.define_singleton_method(:run, run)
   end

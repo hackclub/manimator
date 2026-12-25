@@ -219,7 +219,7 @@
     {
       "surface": "timeline",
       "img": "editor/timeline/images/clip-inspector.png",
-      "caption": "A clip clicked open: its inspector comes out from under its row, each value a number you can scrub. Clicking the clip is a reconstructed click from scrub().",
+      "caption": "A clip clicked open: its floating inspector pill hovers under its row without pushing rows down, with a top pip pointing to the clip center and scrubbed values.",
       "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
       "setup": "In a scene of your own holding docs/ui/inspector-demo.py, once it has baked: click (press and release without dragging) the Rotate clip in the square row. Capture the .app__timeline section.",
       "viewport": "desktop",
@@ -300,7 +300,7 @@
     {
       "surface": "inspector",
       "img": "editor/inspector/images/edit.png",
-      "caption": "A clip pressed: its inspector under its row, the rows below moved down",
+      "caption": "A clip pressed: its floating inspector pill under its row, hovering over the rows below without pushing them down",
       "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
       "setup": "In a scene of your own holding docs/ui/inspector-demo.py, once it has baked: click the Create clip in the ball row. Capture the .app__timeline section.",
       "viewport": "desktop",
@@ -309,7 +309,7 @@
     {
       "surface": "inspector",
       "img": "editor/inspector/images/chained.png",
-      "caption": "A chained .animate clip pressed: each method chip sits beside its own value, joined by +, with a + pill to chain another change",
+      "caption": "A chained .animate clip pressed: a floating pill where each method chip sits beside its own value, joined by +, with a + pill to chain another change",
       "url": "/editor?view=code&scene=<a scene holding db/scenes/feature_demo.py>",
       "setup": "In a scene of your own holding db/scenes/feature_demo.py, once it has baked: click the shift + set_color clip on the circle row (line 38). Capture the .app__timeline section.",
       "viewport": "desktop",
@@ -327,7 +327,7 @@
     {
       "surface": "inspector",
       "img": "editor/inspector/images/animate.png",
-      "caption": "An empty spot pressed: what can go there, in the inspector under the row",
+      "caption": "An empty spot pressed: a floating pill with compact category pills under the row",
       "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
       "setup": "In a scene of your own holding docs/ui/inspector-demo.py, once it has baked: click the empty part of the square row under the last play (FadeOut, Indicate). Capture the .app__timeline section.",
       "viewport": "desktop",

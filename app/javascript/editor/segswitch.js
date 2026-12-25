@@ -159,8 +159,18 @@ export function segswitch(options, {
   // and fades the thumb in, so the very first placement doesn't animate from the top-left corner.
   reflect()
   const ro = new ResizeObserver(() => {
+    if (!ready) {
+      thumb.style.transition = "none"
+      moveThumb()
+      if (thumb.style.width && thumb.style.width !== "0px") {
+        void thumb.offsetWidth
+        ready = true
+        root.classList.add("is-ready")
+      }
+      thumb.style.transition = ""
+      return
+    }
     moveThumb()
-    if (!ready && thumb.style.width && thumb.style.width !== "0px") { ready = true; root.classList.add("is-ready") }
   })
   ro.observe(root)
 

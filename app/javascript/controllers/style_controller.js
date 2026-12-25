@@ -892,8 +892,13 @@ export default class extends Controller {
   fitInto(w, h) {
     let cw = w, ch = cw * 9 / 16
     if (ch > h) { ch = h; cw = ch * 16 / 9 }
+    const rw = Math.round(cw), rh = Math.round(ch)
+    if (this.hasScreenTarget) {
+      this.screenTarget.style.setProperty("--ph-w", `${rw}px`)
+      this.screenTarget.style.setProperty("--ph-h", `${rh}px`)
+    }
     for (const src of ["mine", "demo"]) {
-      this.rends[src].resize(Math.round(cw), Math.round(ch))
+      this.rends[src].resize(rw, rh)
       const chan = this.chans[src]
       if (chan.store && chan.key === this.keyFor(src)) this.drawChan(src)
     }
