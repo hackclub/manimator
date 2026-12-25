@@ -366,8 +366,8 @@ try {
   await page.waitForTimeout(1800)
   await page.waitForSelector(CAM_SEL, { state: "attached", timeout: 15000 })
 
-  // 3e. Parallax shadow direction, bottom-row visibility, and clicking another clip beside the open pill
-  console.log("3e. Parallax shadow left/right, bottom-row visibility, and sibling clip click")
+  // 3e. Parallax shadow direction, 1:1 scroll lockstep, bottom-row visibility, and clicking another clip beside the open pill
+  console.log("3e. Parallax shadow left/right, 1:1 timeline scroll travel, bottom-row visibility, and sibling clip click")
   await page.evaluate(() => {
     const body = document.querySelector(".tl__body")
     if (body) { body.scrollTop = 0; body.scrollLeft = 0 }
@@ -377,6 +377,24 @@ try {
   await page.waitForSelector(".tl__inspector--pill", { timeout: 5000 })
   await page.waitForTimeout(450)
   const sxLeft = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".tl__inspector--pill")).getPropertyValue("--pill-shadow-x")))
+  // Scroll the timeline right and assert the floating pill travels left 1:1 with it (not pinned to the frame)
+  const scrollTrackBefore = await page.evaluate(() => {
+    const body = document.querySelector(".tl__body")
+    const ins = document.querySelector(".tl__inspector--pill")
+    return { sl: body.scrollLeft, left: ins.getBoundingClientRect().left }
+  })
+  await page.evaluate(() => { document.querySelector(".tl__body").scrollLeft += 120 })
+  await page.waitForTimeout(200)
+  const scrollTrackAfter = await page.evaluate(() => {
+    const body = document.querySelector(".tl__body")
+    const ins = document.querySelector(".tl__inspector--pill")
+    return { sl: body.scrollLeft, left: ins.getBoundingClientRect().left }
+  })
+  const dScroll = scrollTrackAfter.sl - scrollTrackBefore.sl
+  const dPill = scrollTrackBefore.left - scrollTrackAfter.left
+  assert.ok(dScroll > 50 && Math.abs(dPill - dScroll) <= 2, `Expected pill to travel 1:1 with scroll (dScroll=${dScroll}, dPill=${dPill})`)
+  await page.evaluate(() => { document.querySelector(".tl__body").scrollLeft = 0 })
+  await page.waitForTimeout(200)
   // Scroll far left so the clip moves right toward the right side of the viewport (or click a rightmost visible clip)
   const rightClipBox = await page.evaluate(() => {
     const body = document.querySelector(".tl__body")
@@ -525,18 +543,30 @@ try {
   await page.waitForTimeout(350)
 
   // 6. Mobile (390x844) & reduced motion checks
-  console.log("6. Mobile (390×844) floating pill bounds & prefers-reduced-motion")
+  console.log("6. Mobile (390×844) uncapped pill travels 1:1 with scroll to reveal Done/Delete & prefers-reduced-motion")
   await page.setViewportSize({ width: 390, height: 844 })
   await page.waitForTimeout(300)
   await scrollClipIntoView(page, CHAIN_SEL)
   await realClick(page, page.locator(CHAIN_SEL).first())
   await page.waitForSelector(".tl__inspector--pill", { timeout: 5000 })
   await page.waitForTimeout(450)
-  const mobCheck = await page.evaluate(() => {
+  const mobBefore = await page.evaluate(() => {
+    const body = document.querySelector(".tl__body")
     const ir = document.querySelector(".tl__inspector--pill")?.getBoundingClientRect()
-    return { left: ir?.left ?? -1, right: ir?.right ?? 9999, vw: window.innerWidth }
+    return { sl: body.scrollLeft, left: ir?.left ?? -1, right: ir?.right ?? -1, width: ir?.width ?? 0, vw: window.innerWidth }
   })
-  assert.ok(mobCheck.left >= 0 && mobCheck.right <= mobCheck.vw, `Mobile pill stays inside viewport (${JSON.stringify(mobCheck)})`)
+  assert.ok(mobBefore.width > mobBefore.vw, `Wide chained pill keeps full uncapped width on mobile (${mobBefore.width} vs ${mobBefore.vw})`)
+  assert.ok(mobBefore.left >= 0 && mobBefore.left < mobBefore.vw, `Mobile pill starts visible at left (${JSON.stringify(mobBefore)})`)
+  const scrollBy = Math.ceil(mobBefore.right - mobBefore.vw + 16)
+  await page.evaluate(dx => { document.querySelector(".tl__body").scrollLeft += dx }, scrollBy)
+  await page.waitForTimeout(250)
+  const mobAfter = await page.evaluate(() => {
+    const body = document.querySelector(".tl__body")
+    const ir = document.querySelector(".tl__inspector--pill")?.getBoundingClientRect()
+    const del = document.querySelector(".tl__inspector--pill .tl__menu-delete")?.getBoundingClientRect()
+    return { sl: body.scrollLeft, right: ir?.right ?? 9999, delRight: del?.right ?? 9999, vw: window.innerWidth }
+  })
+  assert.ok(mobAfter.delRight <= mobAfter.vw, `Scrolling timeline brings Delete into view on mobile (${JSON.stringify(mobAfter)})`)
   await page.keyboard.press("Escape")
   await page.waitForSelector(".tl__inspector", { state: "detached", timeout: 2500 })
 

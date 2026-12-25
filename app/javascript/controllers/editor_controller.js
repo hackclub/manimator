@@ -4747,8 +4747,9 @@ export default class extends Controller {
     // as on the category selector.)
     this.armRowScroll(menu, () => !menu.inert, {
       rows: true,
-      wheelRows: () => (isPillAnchor(anchor) ? this.band.pillOverflow() === 0 : menu.offsetWidth <= innerWidth),
-      panX: isPillAnchor(anchor) ? dx => this.band.panPill(dx) : null,
+      wheelRows: () => (isPillAnchor(anchor)
+        ? menu.offsetWidth <= this.tlFrameTarget.getBoundingClientRect().width - 2 * PICK_EDGE
+        : menu.offsetWidth <= innerWidth),
     })
     // The keyboard gone to something in it that's out of view: brought in
     menu.addEventListener("focusin", e => { if (e.target !== menu && e.target.matches(":focus-visible")) this.showInBand(e.target) })
@@ -4812,7 +4813,22 @@ export default class extends Controller {
     if (!node || this.picking || !this.band.el?.contains(node)) return
     if (this.band.now && isPillAnchor(this.band.now.anchor)) {
       this.seeBand()
-      this.band.revealInPill(node)
+      const menu = this.band.now.menu
+      const mr = menu.getBoundingClientRect(), nr = node.getBoundingClientRect()
+      const baseLeft = this.band.settledMenuLeft() ?? mr.left
+      const nodeLeft = baseLeft + (nr.left - mr.left)
+      const nodeRight = nodeLeft + nr.width
+      const fl = this.tlFrameTarget.getBoundingClientRect()
+      const minLeft = fl.left + PICK_EDGE, maxRight = fl.right - PICK_EDGE
+      const by = nr.width > maxRight - minLeft || nodeLeft < minLeft
+        ? nodeLeft - minLeft
+        : Math.max(0, nodeRight - maxRight)
+      if (Math.abs(by) < 1) return
+      const body = this.tlBodyTarget
+      this.sizeTrack()
+      if (this.playing && this.loop) { this.loopViewHeld = true; this.loopViewFor = this.loop.join() }
+      else if (!this.playing) this.headHeld = this.frame
+      this.glideTimeline(Math.max(0, body.scrollLeft + by), body.scrollTop, null, { carries: true })
       return
     }
     // (in among the rows, the browser may have scrolled them to it already as it was focused: counted first, as yours)

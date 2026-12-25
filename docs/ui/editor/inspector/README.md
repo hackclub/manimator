@@ -27,14 +27,15 @@ something.
 | a `+` in the ruler | inserts an empty `self.play()` immediately and selects it once baked | `newPlayClick()` → `openPlayMenu()` |
 
 Over a row, the band stands in for the row. For clips, spots, groups, and plays, the floating pill hovers directly over
-whatever lies beneath it without pushing any rows down, keeping the timeline completely still. Selecting any timeline
-element scrolls it toward the horizontal center of the visible tracks (within scroll bounds) and tracks its midpoint live
-every frame; when the pill clamps against the left or right edge of the frame, the top pip slides along its flat top span
-(clamped clear of the rounded pill caps) so it still points accurately at the target, hiding gently if the target scrolls
-out of view. A subtle `filter: drop-shadow` on `.tl__pill-shell` wraps both the pill and pip seamlessly and shifts with
-screen position (`--pill-shadow-x`, `--pill-shadow-y`) relative to a soft overhead light near top-center. On desktop,
-fixed inspectors are clipped past the left tab rail (`.tl__band-clip`) so they never appear over the tabs. `.tl__body`
-keeps `58px` of bottom padding so bottom-row pills scroll cleanly into view above the horizontal scrollbar (`seeBand`).
+whatever lies beneath it without pushing any rows down, keeping the timeline completely still. It always hugs its full
+natural content width (never capped to the viewport) and moves physically 1:1 with its timeline element as you scroll
+sideways — clamping only against the timeline's `0s` start wall, sliding the top pip along its flat top span when
+clamped or scrubbing, and extending freely past either edge (clipped cleanly clear of `.app__rail` by `.tl__band-clip`).
+A pill wider than the viewport opens aligned near the left edge so its leftmost controls are reachable first; scrolling
+the timeline sideways (or dragging/wheeling on the pill itself) carries the rest into view. A subtle
+`filter: drop-shadow` on `.tl__pill-shell` wraps both the pill and pip seamlessly and shifts with screen position
+(`--pill-shadow-x`, `--pill-shadow-y`) relative to a soft overhead light near top-center. `.tl__body` keeps `58px` of
+bottom padding so bottom-row pills scroll cleanly into view above the horizontal scrollbar (`seeBand`).
 
 It's always one line tall at every width and on a phone, and it's [part of the timeline](#moving-with-the-timeline).
 
@@ -156,11 +157,9 @@ Going to another view closes it at once, and so does its row going from the code
   target midpoint, plus updates `--pill-shadow-x` / `--pill-shadow-y` and `--pip-x`.
 - Narrow, a **row** band (`at: "over"`) is in the scroller among the rows (`inside`), as long as they are, so the browser
   scrolls them all together. Floating pills stay in `.tl__band-clip` even on mobile (and sync directly in
-  `timelineScrolled()`), capping their width inside the viewport and panning horizontally inside `.tl__pill-body` when
-  content overflows.
+  `timelineScrolled()`), keeping their full natural width and riding 1:1 with the timeline as you scroll sideways.
 - Animation choosers inside floating pills (`openAnimChooser`, `openAnimAdder`) add `.tl__catsel--pill` and sync width
-  via `band.setContentSource(...)`; overflowing category rows clip horizontally only so upward `AxisReveal` drawers stay
-  unclipped.
+  via `band.setContentSource(...)`; scrolling the timeline reveals any overflowing pills or open `AxisReveal` drawers.
 - While scrubbing a numeric argument (`r.frozen`), the pill box holds steady so controls never slide under the pointer
   while only `--pip-x` tracks the clip; releasing glides it back to center.
 - With reduced motion, or while the app loads, it's simply there and simply gone.

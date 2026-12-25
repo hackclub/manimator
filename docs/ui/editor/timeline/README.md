@@ -43,8 +43,10 @@ Press something in the timeline and [the inspector](../inspector/README.md) open
 row when its label is pressed ([ADR-0070](/kb/decisions/0070-inspector-in-the-row)), or a **floating, content-sized
 pill** with a top pip and subtle 3D parallax shadow hovering directly beneath a clip, spot, group, or play/wait
 ([ADR-0085](/kb/decisions/0085-floating-pill-inspector)). Element and play pills never push rows below down — the timeline
-layout stays still, and `.tl__body` keeps `58px` of bottom padding so bottom-row pills scroll cleanly above the
-horizontal scrollbar. `InspectorBand` mounts it outside the markup and tracks its row and target midpoint every frame.
+layout stays still, pills keep their full natural width and move physically 1:1 with the timeline as you scroll sideways
+(clamped only at `0s` and clipped clear of `.app__rail`), and `.tl__body` keeps `58px` of bottom padding so bottom-row
+pills scroll cleanly above the horizontal scrollbar. `InspectorBand` mounts it outside the markup and tracks its row and
+target midpoint every frame.
 
 ## Custom scrollbars, always there
 

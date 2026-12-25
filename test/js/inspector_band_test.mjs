@@ -61,41 +61,51 @@ test("a row scrolled past an edge takes the band with it, cut off there as the r
   assert.deepEqual(bandPlace({ at: "under", name: "circle" }, { row: { top: 830, bottom: 856 }, view, bar, height: PILL_HEIGHT, bodyBottom: 900 }), { top: 863, above: 0, below: 0 })
 })
 
-test("pillLayout hugs content, clamps to frame edges, slides pip along flat top, and hides off-screen pip", () => {
-  // Centered with plenty of room
-  const c = pillLayout({ contentWidth: 220, targetCenter: 500, frameLeft: 64, frameWidth: 1200 })
+test("pillLayout hugs full natural width, rides 1:1 with scrolled, and clamps only at the timeline start wall", () => {
+  // Centered with plenty of room (scrollLeft = 0)
+  const c = pillLayout({ contentWidth: 220, targetCenter: 500, scrolled: 0, frameLeft: 64, frameWidth: 1200 })
   assert.equal(c.width, 220)
-  assert.equal(c.overflow, 0)
   assert.equal(c.left, 390)
   assert.equal(c.relLeft, 326)
   assert.equal(c.pipX, 110)
   assert.equal(c.pipHidden, false)
 
-  // Clamped to left edge: pip slides left, clamped to PILL_PIP_INSET (19px)
-  const l = pillLayout({ contentWidth: 220, targetCenter: 70, frameLeft: 64, frameWidth: 1200 })
-  assert.equal(l.left, 80) // 64 + 16
-  assert.equal(l.relLeft, 16)
-  assert.equal(l.pipX, PILL_PIP_INSET)
-  assert.equal(l.pipHidden, false)
+  // Near 0s start wall (scrolled = 0): clamps against left edge of timeline, pip slides to PILL_PIP_INSET (19px)
+  const l0 = pillLayout({ contentWidth: 220, targetCenter: 70, scrolled: 0, frameLeft: 64, frameWidth: 1200 })
+  assert.equal(l0.left, 80) // 64 + 16
+  assert.equal(l0.relLeft, 16)
+  assert.equal(l0.pipX, PILL_PIP_INSET)
+  assert.equal(l0.pipHidden, false)
 
-  // Clamped to right edge: pip slides right, clamped to width - PILL_PIP_INSET
-  const r = pillLayout({ contentWidth: 220, targetCenter: 1260, frameLeft: 64, frameWidth: 1200 })
-  assert.equal(r.left, 64 + 1200 - 16 - 220)
-  assert.equal(r.pipX, 220 - PILL_PIP_INSET)
+  // Scrolling right by 200px moves targetCenter left by 200px -> pill moves 1:1 past frameLeft (no viewport clamp!)
+  const sc1 = pillLayout({ contentWidth: 220, targetCenter: 300, scrolled: 200, frameLeft: 64, frameWidth: 1200 })
+  assert.equal(sc1.left, 190) // 390 - 200
+  assert.equal(sc1.pipX, 110)
+  const sc2 = pillLayout({ contentWidth: 220, targetCenter: 10, scrolled: 490, frameLeft: 64, frameWidth: 1200 })
+  assert.equal(sc2.left, -100) // 390 - 490 (travels cleanly off left edge, clipped by .tl__band-clip)
+  assert.equal(sc2.pipX, 110)
+
+  // Scrolling left moves pill freely past right edge of frame (no viewport clamp!)
+  const r = pillLayout({ contentWidth: 220, targetCenter: 1260, scrolled: 0, frameLeft: 64, frameWidth: 1200 })
+  assert.equal(r.left, 1150) // 1260 - 110 (extends past frameRight = 1264)
+  assert.equal(r.pipX, 110)
   assert.equal(r.pipHidden, false)
 
-  // Narrow mobile viewport caps width and reports overflow
-  const m = pillLayout({ contentWidth: 500, targetCenter: 195, frameLeft: 0, frameWidth: 390 })
-  assert.equal(m.width, 370) // 390 - 2*10
-  assert.equal(m.overflow, 130)
+  // Narrow mobile viewport keeps FULL natural width (never capped to 370) and opens left-aligned near the start
+  const m = pillLayout({ contentWidth: 500, targetCenter: 195, scrolled: 0, frameLeft: 0, frameWidth: 390 })
+  assert.equal(m.width, 500)
   assert.equal(m.left, 10)
   assert.equal(m.pipX, 185)
+  // Scrolling right 130px brings the pill's rightmost controls into view 1:1 with the timeline
+  const mScrolled = pillLayout({ contentWidth: 500, targetCenter: 65, scrolled: 130, frameLeft: 0, frameWidth: 390 })
+  assert.equal(mScrolled.left, -120) // 10 - 130 -> right edge = 380 <= 390
+  assert.equal(mScrolled.pipX, 185)
 
-  // Off-screen target hides pip; partially on-screen wide clip keeps pip visible
-  const off = pillLayout({ contentWidth: 200, targetCenter: 10, targetSpan: { left: -40, right: 20 }, frameLeft: 64, frameWidth: 1200 })
-  assert.equal(off.pipHidden, true)
-  const partial = pillLayout({ contentWidth: 200, targetCenter: 40, targetSpan: { left: 10, right: 120 }, frameLeft: 64, frameWidth: 1200 })
-  assert.equal(partial.pipHidden, false)
+  // Missing target hides pip; any present target keeps pip visible (even off-screen)
+  const noTarget = pillLayout({ contentWidth: 200, targetCenter: NaN, frameLeft: 64, frameWidth: 1200 })
+  assert.equal(noTarget.pipHidden, true)
+  const off = pillLayout({ contentWidth: 200, targetCenter: 10, targetSpan: { left: -40, right: 20 }, scrolled: 400, frameLeft: 64, frameWidth: 1200 })
+  assert.equal(off.pipHidden, false)
 })
 
 test("pillShadow produces symmetric subtle 3D parallax offsets relative to viewport center", () => {
@@ -636,32 +646,37 @@ test("floating pill morphs width smoothly on discrete content changes and snaps 
   })
 })
 
-test("floating pill panPill clamps innerShift and returns consumed/remaining; revealInPill brings hidden node in", () => {
+test("floating pill keeps full natural width, tracks timeline scroll 1:1 with pip locked, and shifts parallax shadow", () => {
   withFakeDom(makeBand => {
+    let scrolled = 0
+    const targetTrackCenter = 400
     const { host, band, makeMenu } = makeBand({
       calm: true,
-      rect: () => ({ row: { top: 742, bottom: 768 }, view, bar, left: 0, frameWidth: 390, vw: 390, vh: 844, scrolled: 0, target: { left: 150, right: 240, center: 195 } }),
+      rect: () => ({
+        row: { top: 742, bottom: 768 }, view, bar,
+        left: 0, frameWidth: 390, vw: 390, vh: 844, scrolled,
+        target: { left: targetTrackCenter - 45 - scrolled, right: targetTrackCenter + 45 - scrolled, center: targetTrackCenter - scrolled },
+      }),
     })
     const menu = makeMenu("wide", 500)
     band.show(menu, { at: "under", name: "ball" })
     const bandEl = host.children[0]
-    assert.equal(bandEl.style.width, "370px")
-    assert.equal(band.pillOverflow(), 130)
+    assert.equal(bandEl.style.width, "500px")
+    assert.equal(menu.style.left, "")
+    const left0 = parseFloat(bandEl.style.left)
+    const pip0 = parseFloat(bandEl.style["--pip-x"])
+    const sx0 = parseFloat(bandEl.style["--pill-shadow-x"])
 
-    const p1 = band.panPill(-80)
-    assert.deepEqual(p1, { consumed: -80, remaining: 0 })
-    assert.equal(menu.style.left, "-80px")
-    const p2 = band.panPill(-80)
-    assert.deepEqual(p2, { consumed: -50, remaining: -30 })
-    assert.equal(menu.style.left, "-130px")
-    assert.equal(pillBodyOf(bandEl).classList.contains("tl__pill-body--fade-l"), true)
-    assert.equal(pillBodyOf(bandEl).classList.contains("tl__pill-body--fade-r"), false)
+    scrolled = 180
+    band.place()
+    assert.equal(parseFloat(bandEl.style.left), left0 - 180)
+    assert.equal(parseFloat(bandEl.style["--pip-x"]), pip0)
+    assert.ok(parseFloat(bandEl.style["--pill-shadow-x"]) < sx0)
 
-    // revealInPill shifts back so node near start [20..80] is visible
-    menu.getBoundingClientRect = () => ({ left: -130, width: 500, top: 0, height: 28, right: 370, bottom: 28 })
-    const targetNode = { getBoundingClientRect: () => ({ left: -110, width: 60, top: 0, height: 20, right: -50, bottom: 20 }) }
-    band.revealInPill(targetNode)
-    assert.equal(menu.style.left, "-16px")
+    scrolled = 350
+    band.place()
+    assert.equal(parseFloat(bandEl.style.left), left0 - 350)
+    assert.equal(parseFloat(bandEl.style["--pip-x"]), pip0)
   })
 })
 
@@ -808,7 +823,7 @@ test("a leaving inside band does not overwrite host --ins-left when a top band i
     const nowEl = makeNode("div", "tl__inspector tl__inspector--pill")
     nowEl.inside = false
     nowEl.parentElement = host
-    band.now = { el: nowEl, shell: makeNode("div", "tl__pill-shell"), pip: makeNode("div", "tl__pill-pip"), body: makeNode("div", "tl__pill-body"), menu: m2, anchor: { at: "top" }, origin: 0, shift: 0, innerShift: 0, displayW: 200 }
+    band.now = { el: nowEl, shell: makeNode("div", "tl__pill-shell"), pip: makeNode("div", "tl__pill-pip"), body: makeNode("div", "tl__pill-body"), menu: m2, anchor: { at: "top" }, origin: 0, shift: 0, displayW: 200 }
     band.place()
     assert.equal(host.style["--ins-left"], "64px")
     assert.equal(leavingEl.parentElement, body)

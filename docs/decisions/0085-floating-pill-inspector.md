@@ -38,18 +38,21 @@ Key details:
 2. **Single light capsule with concentric geometry and top pip (`pillLayout`):**
    - Outer height is `28px` (`PILL_HEIGHT`), forming a concentric `4px` rim (`border-radius: 999px`) around `20px` inner
      chips (`padding: 0 4px`).
-   - Width hugs contents tightly, capped at `frameWidth - 2 * edge` (`16px` desktop, `10px` narrow `<520px`). Overflowing
-     pills pan internally (`innerShift`, `panPill`, `revealInPill`, `panPillToShow`) with subtle edge fade masks
-     (`.tl__pill-body--fade-l` / `--fade-r`) rather than scrolling the timeline away.
+   - Width always hugs its full natural content width (never capped to the viewport). Pills travel 1:1 horizontally with
+     their inspected timeline element as the user scrolls — extending freely past both edges of the frame and clipped
+     cleanly clear of `.app__rail` by `.tl__band-clip`. The only horizontal clamp is against the physical timeline start
+     wall (`scrollLeft = 0`, `edge` = `16px` desktop / `10px` narrow `<520px`). When a pill is wider than the frame,
+     `anchorDx` opens it aligned near the left edge while the top pip still points directly at `targetCenter`; scrolling
+     the timeline sideways (or dragging/wheeling on the pill itself) carries the rest of the pill cleanly into view.
    - A `10×6` inline SVG pip (`.tl__pill-pip`) overlaps the pill body by `1px` (`top: -5px`) in the same `--tl-surface`
      fill so there is no hairline seam.
-   - On every frame (`placePill`), the pill centers on its live target's horizontal midpoint (`target()`) clamped inside
-     the timeline frame bounds (always clearing `.app__rail` via `.tl__band-clip`). When clamped against an edge, `--pip-x`
+   - On every frame (`placePill`), the pill stays physically attached to its live target's horizontal midpoint
+     (`target()`) in track space. When clamped against the `0s` start wall (or while scrubbing `r.frozen`), `--pip-x`
      slides along the flat top span clamped to `[19px, width - 19px]` (`PILL_PIP_INSET`) to stay clear of the semicircular
-     caps; when the target scrolls completely out of frame, `.tl__pill-pip--hidden` softly hides the pip.
-   - While scrubbing a numeric argument or retiming (`r.frozen`), the pill box holds its horizontal `left` steady so the
-     control never slides out from under the pointer while only `--pip-x` tracks the stretching clip; on release it
-     glides smoothly back to center.
+     caps; `.tl__pill-pip--hidden` applies only when no target geometry is available.
+   - While scrubbing a numeric argument or retiming (`r.frozen`), the pill box holds its horizontal `left` steady
+     without viewport clamping so the control never slides out from under the pointer while only `--pip-x` tracks the
+     stretching clip; on release it glides smoothly back to center.
 3. **2D reveal and dynamic width morphing:**
    - Open (`PILL_OPEN_MS = 320ms`) and reverse close (`PILL_CLOSE_MS = 240ms`) animate `clip-path: inset(... round 14px)`
      on `.tl__pill-body` emanating from `pipX` (vertical slightly leading horizontal), paired with a subtle `5px` shell
@@ -71,10 +74,12 @@ Key details:
      (`-48px` / `-24px`) so the shadow never clips harshly.
 5. **Inline animation choosers & drawers (`picking.js`):**
    - `openAnimChooser` and `openAnimAdder` mount compact `.tl__catsel--pill` rows synchronized to the pill via
-     `band.setContentSource(catsel, { pad: PILL_CATSEL_PAD, dur })`. Overflowing mobile category rows clip horizontally
-     only (`inset(-999px rightClip -999px leftClip)`) so upward `AxisReveal` drawers remain unclipped.
-   - `menuDrawerButton` (`Group`, `Change It`, `Add change`) pans the pill internally (`panPillToShow`) when overflowing
-     instead of calling `band.align`, while `placeMenuDrawer()` keeps portals locked to their trigger every frame.
+     `band.setContentSource(catsel, { pad: PILL_CATSEL_PAD, dur })`. Because pills keep their full natural width and ride
+     with the timeline, dragging/wheeling moves the timeline directly and `scrollPickingDrawerIntoView()` scrolls the
+     timeline smoothly (after `sizeTrack()`) to reveal any open drawer.
+   - `menuDrawerButton` (`Group`, `Change It`, `Add change`) likewise scrolls `.tl__body` horizontally (after
+     `sizeTrack()`) when an opened drawer extends past either edge, while `placeMenuDrawer()` keeps portals locked to
+     their trigger every frame.
    - Element/play pills stay in `.tl__band-clip` even on mobile (`inside` returns `null` for pill anchors) and sync
      directly inside `timelineScrolled()` so native touch scrolling never lags.
 

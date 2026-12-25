@@ -97,26 +97,24 @@ export function easeOutPill(x) {
   return pillEaseY(s)
 }
 
-// Pure geometry for the floating pill inspector: hugs contentWidth up to the frame width minus edge margins,
-// centers on targetCenter (clamped to the frame), and slides pipX along the flat top span to track the target.
-export function pillLayout({ contentWidth, targetCenter, targetSpan = null, frameLeft = 0, frameWidth = 1000, edge = pillEdge(frameWidth) }) {
-  const maxWidth = Math.max(40, Math.floor(frameWidth - 2 * edge))
-  const natural = Math.max(PILL_HEIGHT, Math.ceil(contentWidth || PILL_HEIGHT))
-  const width = Math.min(natural, maxWidth)
-  const overflow = Math.max(0, natural - width)
+// Pure geometry for the floating pill inspector: hugs its full natural contentWidth (never capped to the viewport)
+// and rides 1:1 with the timeline as it scrolls horizontally. Clamps only against the physical timeline start wall
+// (scrollLeft = 0) so pills near 0s remain reachable while scrolled pills travel freely past the left/right edges.
+export function pillLayout({ contentWidth, targetCenter, targetSpan = null, scrolled = 0, frameLeft = 0, frameWidth = 1000, edge = pillEdge(frameWidth) }) {
+  const width = Math.max(PILL_HEIGHT, Math.ceil(contentWidth || PILL_HEIGHT))
   const cx = Number.isFinite(targetCenter)
     ? targetCenter
     : (targetSpan ? (targetSpan.left + targetSpan.right) / 2 : frameLeft + frameWidth / 2)
-  const minLeft = frameLeft + edge
-  const maxLeft = Math.max(minLeft, frameLeft + frameWidth - edge - width)
-  const left = Math.max(minLeft, Math.min(maxLeft, cx - width / 2))
-  const relLeft = left - frameLeft
   const inset = Math.min(PILL_PIP_INSET, width / 2)
+  const targetTrackX = (cx - frameLeft) + scrolled
+  const maxAnchorDx = Math.max(inset, frameWidth / 2 - edge)
+  const anchorDx = Math.min(width / 2, maxAnchorDx)
+  const pillTrackLeft = Math.max(edge, targetTrackX - anchorDx)
+  const relLeft = pillTrackLeft - scrolled
+  const left = frameLeft + relLeft
   const pipX = Math.max(inset, Math.min(width - inset, cx - left))
-  const pipHidden = targetSpan
-    ? (targetSpan.right < frameLeft - 4 || targetSpan.left > frameLeft + frameWidth + 4)
-    : (!Number.isFinite(targetCenter) || targetCenter < frameLeft - 12 || targetCenter > frameLeft + frameWidth + 12)
-  return { width, maxWidth, overflow, left, relLeft, pipX, pipHidden, cx }
+  const pipHidden = !Number.isFinite(targetCenter) && !targetSpan
+  return { width, left, relLeft, pipX, pipHidden, cx }
 }
 
 // Subtle 3D parallax shadow offset relative to a soft overhead light at (viewportWidth / 2, viewportHeight * 0.25).
@@ -278,7 +276,6 @@ export class InspectorBand {
         this.now.el.inert = false
         if (old !== menu) {
           old.remove()
-          this.now.innerShift = 0
           this.now.contentEl = null
           this.now.contentPad = 0
         }
@@ -370,7 +367,6 @@ export class InspectorBand {
     b.waiting = null
     b.shift = 0
     b.origin = 0
-    b.innerShift = 0
     b.contentEl = null
     b.contentPad = 0
     b.frozenLeft = null
@@ -392,7 +388,7 @@ export class InspectorBand {
       const frameWidth = r?.frameWidth ?? Math.max(0, (r?.vw ?? globalThis.innerWidth ?? 1000) - frameLeft)
       const src = b.contentEl?.isConnected ? b.contentEl : menu
       const pad = b.contentEl?.isConnected ? b.contentPad : 0
-      const newLayout = pillLayout({ contentWidth: measureNaturalWidth(src) + pad, targetCenter: newTargetX, targetSpan: newTarget, frameLeft, frameWidth })
+      const newLayout = pillLayout({ contentWidth: measureNaturalWidth(src) + pad, targetCenter: newTargetX, targetSpan: newTarget, scrolled: r?.scrolled ?? 0, frameLeft, frameWidth })
       b.displayW = oldW
       if (Math.abs(newLayout.width - oldW) >= 1) b.widthTween = { from: oldW, to: newLayout.width, t0: now, dur: PILL_SWAP_MS }
       else b.displayW = newLayout.width
@@ -463,10 +459,10 @@ export class InspectorBand {
       this.put(band, anchor)
       this.now = {
         el: band, shell, pip, body, menu, anchor, target, waiting: null,
-        shift: 0, origin: 0, innerShift: 0, pos, exiting: new Set(), enterAnims: null,
+        shift: 0, origin: 0, pos, exiting: new Set(), enterAnims: null,
         displayW: null, widthTween: null, swapTween: null,
         contentEl: null, contentPad: 0, lastTarget: null, frozenLeft: null,
-        settledLayout: null, pipX: null, effectiveTargetX: null, lastPillLeft: null, overflow: 0,
+        settledLayout: null, pipX: null, effectiveTargetX: null, lastPillLeft: null,
       }
       onOpen?.()
       this.place()
@@ -726,11 +722,12 @@ export class InspectorBand {
     const vw = r.vw ?? globalThis.innerWidth ?? 1000
     const vh = r.vh ?? globalThis.innerHeight ?? 800
     const frameWidth = r.frameWidth ?? Math.max(0, vw - frameLeft)
+    const scrolled = r.scrolled ?? 0
     const edge = pillEdge(frameWidth)
     const src = b.contentEl?.isConnected ? b.contentEl : b.menu
     const pad = b.contentEl?.isConnected ? b.contentPad : 0
     const naturalW = measureNaturalWidth(src) + pad
-    const settled = pillLayout({ contentWidth: naturalW, targetCenter: liveTarget?.center, targetSpan: liveTarget, frameLeft, frameWidth, edge })
+    const settled = pillLayout({ contentWidth: naturalW, targetCenter: liveTarget?.center, targetSpan: liveTarget, scrolled, frameLeft, frameWidth, edge })
     b.settledLayout = settled
 
     if (isNow) {
@@ -769,16 +766,13 @@ export class InspectorBand {
     }
     b.effectiveTargetX = effectiveTargetX
 
-    let layout = pillLayout({ contentWidth: displayW, targetCenter: effectiveTargetX, targetSpan: liveTarget, frameLeft, frameWidth, edge })
-    const overflow = Math.max(0, Math.ceil(naturalW) - Math.ceil(displayW))
+    const layout = pillLayout({ contentWidth: displayW, targetCenter: effectiveTargetX, targetSpan: liveTarget, scrolled, frameLeft, frameWidth, edge })
     let pillLeft = layout.left
     let pipX = layout.pipX
 
     if (isNow && r.frozen) {
       if (b.frozenLeft == null) b.frozenLeft = b.lastPillLeft ?? settled.left
-      const minLeft = frameLeft + edge
-      const maxLeft = Math.max(minLeft, frameLeft + frameWidth - edge - displayW)
-      pillLeft = Math.max(minLeft, Math.min(maxLeft, b.frozenLeft))
+      pillLeft = b.frozenLeft
       const inset = Math.min(PILL_PIP_INSET, displayW / 2)
       pipX = Math.max(inset, Math.min(displayW - inset, liveCenter - pillLeft))
     } else if (isNow && b.frozenLeft != null) {
@@ -794,7 +788,6 @@ export class InspectorBand {
     const relLeft = pillLeft - frameLeft
     b.lastPillLeft = pillLeft
     b.pipX = pipX
-    b.overflow = overflow
 
     const at = bandPlace(b.anchor, { ...r, height })
     const topStr = px(at.top)
@@ -826,11 +819,7 @@ export class InspectorBand {
     if (b.sy !== sy) b.el.style.setProperty("--pill-shadow-y", b.sy = sy)
 
     if (!isNow) return
-    b.innerShift = Math.max(-overflow, Math.min(0, b.innerShift ?? 0))
-    const menuLeft = Math.abs(b.innerShift) < 0.01 ? "" : px(b.innerShift)
-    if (b.menu.style.left !== menuLeft) b.menu.style.left = menuLeft
-    b.body?.classList?.toggle("tl__pill-body--fade-l", b.innerShift < -1)
-    b.body?.classList?.toggle("tl__pill-body--fade-r", overflow > 0 && b.innerShift > -overflow + 1)
+    if (b.menu.style.left !== "") b.menu.style.left = ""
   }
 
   setContentSource(el, { pad = PILL_CATSEL_PAD, dur = PILL_MORPH_MS } = {}) {
@@ -839,7 +828,6 @@ export class InspectorBand {
     const prevW = b.displayW
     b.contentEl = el
     b.contentPad = el ? pad : 0
-    b.innerShift = 0
     const t = this.clock()
     if (dur > 0 && !this.calm() && prevW != null) {
       const r = this.rect(b.anchor, b.target)
@@ -848,82 +836,17 @@ export class InspectorBand {
         const frameWidth = r.frameWidth ?? Math.max(0, (r.vw ?? globalThis.innerWidth ?? 1000) - frameLeft)
         const src = el?.isConnected ? el : b.menu
         const p = el?.isConnected ? b.contentPad : 0
-        const settled = pillLayout({ contentWidth: measureNaturalWidth(src) + p, targetCenter: (r.target ?? b.lastTarget)?.center, targetSpan: r.target ?? b.lastTarget, frameLeft, frameWidth })
+        const settled = pillLayout({ contentWidth: measureNaturalWidth(src) + p, targetCenter: (r.target ?? b.lastTarget)?.center, targetSpan: r.target ?? b.lastTarget, scrolled: r.scrolled ?? 0, frameLeft, frameWidth })
         if (Math.abs(settled.width - prevW) >= 1) b.widthTween = { from: prevW, to: settled.width, t0: t, dur }
       }
     }
     this.place(t)
   }
 
-  pillOverflow() {
-    const b = this.now
-    return b && isPillAnchor(b.anchor) ? (b.overflow ?? 0) : 0
-  }
-
-  // Adjust innerShift by dx (negative shifts content left to show right edge; positive shifts right).
-  // Returns { consumed, remaining } so armRowScroll knows whether to pass leftovers to the timeline.
-  panPill(dx) {
-    const b = this.now
-    if (!b || !isPillAnchor(b.anchor) || !dx) return { consumed: 0, remaining: dx }
-    const overflow = b.overflow ?? 0
-    if (overflow <= 0) return { consumed: 0, remaining: dx }
-    const prev = b.innerShift ?? 0
-    const next = Math.max(-overflow, Math.min(0, prev + dx))
-    const consumed = next - prev
-    const remaining = dx - consumed
-    if (consumed) {
-      b.innerShift = next
-      this.place()
-    }
-    return { consumed, remaining }
-  }
-
-  revealInPill(node) {
-    const b = this.now
-    if (!b || !isPillAnchor(b.anchor) || !node) return
-    const overflow = b.overflow ?? 0
-    if (overflow <= 0) return
-    const mr = b.menu.getBoundingClientRect?.()
-    const nr = node.getBoundingClientRect?.()
-    if (!mr || !nr) return
-    const left = nr.left - mr.left
-    const right = left + nr.width
-    const w = b.displayW ?? b.settledLayout?.width ?? 0
-    const cur = b.innerShift ?? 0
-    let next = cur
-    if (left + cur < 4) next = 4 - left
-    else if (right + cur > w - 4) next = (w - 4) - right
-    next = Math.max(-overflow, Math.min(0, next))
-    if (Math.abs(next - cur) >= 0.5) {
-      b.innerShift = next
-      this.place()
-    }
-  }
-
-  panPillToShow(offsetLeft, width, pad = null) {
-    const b = this.now
-    if (!b || !isPillAnchor(b.anchor)) return
-    const overflow = b.overflow ?? 0
-    if (overflow <= 0) return
-    const p = pad ?? (b.contentEl?.isConnected ? b.contentPad / 2 : 0)
-    const w = b.displayW ?? b.settledLayout?.width ?? 0
-    const left = offsetLeft + p
-    const right = left + width
-    const cur = b.innerShift ?? 0
-    let next = cur
-    if (width > w - 8 || left + cur < 4) next = 4 - left
-    else if (right + cur > w - 4) next = (w - 4) - right
-    next = Math.max(-overflow, Math.min(0, next))
-    if (Math.abs(next - cur) >= 0.5) {
-      b.innerShift = next
-      this.place()
-    }
-  }
-
   settledMenuLeft() {
     const b = this.now
     if (!b || !isPillAnchor(b.anchor)) return null
-    if (b.settledLayout) return b.settledLayout.left + (b.innerShift ?? 0)
+    if (b.settledLayout) return b.settledLayout.left
     return b.menu.getBoundingClientRect?.().left ?? null
   }
 

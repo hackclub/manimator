@@ -123,10 +123,7 @@ export class TimelinePicker {
       return cat
     })
     catsel._cats = cats
-    this.armRowScroll(catsel, () => this.picking && !this.picking.committing, pill ? {
-      wheelRows: () => this.ctl.band.pillOverflow() === 0,
-      panX: dx => this.ctl.band.panPill(dx),
-    } : undefined)
+    this.armRowScroll(catsel, () => this.picking && !this.picking.committing)
     return catsel
   }
 
@@ -146,25 +143,15 @@ export class TimelinePicker {
   // part of the timeline: a wheel or a drag ON one (the categories or the open drawer, the inspector's pills, which bubble here)
   // scrolls the timeline, which carries them along (placePicking, carryBand). A wheel goes sideways, unless `wheelRows()`: then
   // it's as anywhere on the rows. `rows`: a drag moves the rows up and down too. ready(): it's not on its way out.
-  armRowScroll(node, ready, { rows = false, wheelRows = () => false, panX = null } = {}) {
+  armRowScroll(node, ready, { rows = false, wheelRows = () => false } = {}) {
     node.addEventListener("wheel", e => {
       if (!ready() || e.ctrlKey || e.metaKey) return
       e.stopPropagation() // (in among the rows, theirs would scroll it again: bodyWheel)
-      const k = e.deltaMode === 1 ? 16 : 1
-      if (panX && !wheelRows()) {
-        const d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * k
-        if (!d) return
-        const res = panX(-d)
-        const rem = typeof res === "number" ? res : res.remaining
-        if (Math.abs(rem) < Math.abs(d)) { e.preventDefault(); return }
-        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) return this.ctl.bodyWheel(e)
-        return
-      }
       if (wheelRows()) return this.ctl.bodyWheel(e)
       const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
       if (!d) return
       e.preventDefault()
-      this.ctl.scrollTimelineBy(d * k, 0)
+      this.ctl.scrollTimelineBy(d * (e.deltaMode === 1 ? 16 : 1), 0)
     }, { passive: false })
     node.addEventListener("pointerdown", e => {
       // (a value being scrubbed, or a field typed in, has the press to itself)
@@ -179,10 +166,6 @@ export class TimelinePicker {
         const dx = lastX - ev.clientX, dy = rows ? lastY - ev.clientY : 0
         lastX = ev.clientX
         lastY = ev.clientY
-        if (panX && this.ctl.band.pillOverflow() > 0 && Math.abs(dx) >= Math.abs(dy)) {
-          panX(-dx)
-          return
-        }
         if (pan) return pan.by(dx, dy, ev.timeStamp)
         if (dy) this.ctl.userScrolledRows()
         if (dx || dy) this.ctl.scrollTimelineBy(dx, dy)
@@ -417,19 +400,9 @@ export class TimelinePicker {
     if (p.catsel.classList.contains("tl__catsel--pill") && this.ctl.band.now && isPillAnchor(this.ctl.band.now.anchor)) {
       const b = this.ctl.band.now
       const pillLeft = b.lastPillLeft ?? ((parseFloat(b.el.style.left) || 0) + hostLeft)
-      const innerShift = b.innerShift ?? 0
-      const left = pillLeft + innerShift + PILL_CATSEL_PAD / 2
-      p.catsel.style.left = `${Math.round(left - hostLeft)}px`
+      p.catsel.style.left = `${Math.round(pillLeft + PILL_CATSEL_PAD / 2 - hostLeft)}px`
       p.catsel.style.top = `${Math.round(r.top + (r.height - p.catsel.offsetHeight) / 2)}px`
-      const overflow = b.overflow ?? 0
-      if (overflow > 0) {
-        const visW = b.displayW ?? b.settledLayout?.width ?? p.catsel.offsetWidth
-        const leftClip = Math.max(0, -innerShift)
-        const rightClip = Math.max(0, p.catsel.offsetWidth - (visW - PILL_CATSEL_PAD + leftClip))
-        p.catsel.style.clipPath = `inset(-999px ${Math.ceil(rightClip)}px -999px ${Math.ceil(leftClip)}px)`
-      } else if (p.catsel.style.clipPath) {
-        p.catsel.style.clipPath = ""
-      }
+      if (p.catsel.style.clipPath) p.catsel.style.clipPath = ""
       return
     }
     const fl = this.ctl.tlFrameTarget.getBoundingClientRect()
@@ -473,12 +446,6 @@ export class TimelinePicker {
   scrollPickingDrawerIntoView() {
     const p = this.picking
     if (!p || !p.typesel || !p.catEl || !p.pillW) return
-    if (p.catsel.classList.contains("tl__catsel--pill") && this.ctl.band.now && isPillAnchor(this.ctl.band.now.anchor)) {
-      if (this.ctl.band.pillOverflow() > 0) {
-        this.ctl.band.panPillToShow(p.catEl.offsetLeft, p.pillW, PILL_CATSEL_PAD / 2)
-      }
-      return
-    }
     const vw = window.innerWidth
     const hostLeft = Math.round(this.ctl.tlFrameTarget.getBoundingClientRect().left)
     const minLeft = hostLeft + this.deps.PICK_EDGE
@@ -491,6 +458,7 @@ export class TimelinePicker {
     else if (drawerRight > vw - this.deps.PICK_EDGE) ds = drawerRight - (vw - this.deps.PICK_EDGE) // off the right: scroll right, drawer slides left
     else if (drawerLeft < minLeft) ds = drawerLeft - minLeft        // off the left: scroll left, drawer slides right
     if (!ds) return
+    this.ctl.sizeTrack()
     const bodyEl = this.ctl.tlBodyTarget
     const max = bodyEl.scrollWidth - bodyEl.clientWidth
     const target = Math.max(0, Math.min(max, bodyEl.scrollLeft + ds))
@@ -1542,12 +1510,19 @@ export class TimelinePicker {
       let pr = btn.getBoundingClientRect()
       if (this.ctl.band.now) {
         if (isPillAnchor(this.ctl.band.now.anchor)) {
-          const mr = menu.getBoundingClientRect()
-          const btnOffset = pr.left - mr.left
-          if (this.ctl.band.pillOverflow() > 0 || pr.left + W > innerWidth - this.deps.PICK_EDGE || pr.left < hostLeft + this.deps.PICK_EDGE) {
-            this.ctl.band.panPillToShow(btnOffset, W, 0)
-            pr = btn.getBoundingClientRect()
-            this.placeMenuDrawer()
+          const minLeft = hostLeft + this.deps.PICK_EDGE
+          let ds = 0
+          if (W > innerWidth - minLeft - this.deps.PICK_EDGE) ds = pr.left - minLeft
+          else if (pr.left + W > innerWidth - this.deps.PICK_EDGE) ds = pr.left + W - (innerWidth - this.deps.PICK_EDGE)
+          else if (pr.left < minLeft) ds = pr.left - minLeft
+          if (ds) {
+            this.ctl.sizeTrack()
+            const bodyEl = this.ctl.tlBodyTarget
+            const max = Math.max(0, bodyEl.scrollWidth - bodyEl.clientWidth)
+            const target = Math.max(0, Math.min(max, bodyEl.scrollLeft + ds))
+            if (Math.round(target) !== Math.round(bodyEl.scrollLeft)) {
+              bodyEl.scrollTo({ left: target, behavior: this.deps.still() ? "auto" : "smooth" })
+            }
           }
         } else if (pr.left + W > innerWidth - this.deps.PICK_EDGE) {
           this.ctl.band.align((this.ctl.band.now.shift ?? 0) - (pr.left + W - (innerWidth - this.deps.PICK_EDGE)))

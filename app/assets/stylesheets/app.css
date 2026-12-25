@@ -590,11 +590,6 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   border-radius: 999px; overflow: clip; background: var(--tl-surface);
   pointer-events: auto; touch-action: none;
 }
-.tl__pill-body--fade-l::before, .tl__pill-body--fade-r::after {
-  content: ""; position: absolute; top: 0; bottom: 0; width: 18px; pointer-events: none; z-index: 3;
-}
-.tl__pill-body--fade-l::before { left: 0; background: linear-gradient(to right, var(--tl-surface), transparent); }
-.tl__pill-body--fade-r::after { right: 0; background: linear-gradient(to left, var(--tl-surface), transparent); }
 .tl__inspector--pill .tl__menu { height: 28px; min-width: 0; padding: 0 4px; gap: 7px; }
 .tl__inspector--pill .tl__menu-body { gap: 7px; }
 .tl__inspector--pill .tl__menu-body:has(> :not(:empty)) + .tl__menu-title { margin-left: 6px; }
