@@ -73,3 +73,9 @@ The `/kb` viewer is commentable (dev only): selecting text leaves a note in
   `record --phase=before|after`, `gallery --open`, and the `<= 6` shard cap
   (`--shard=k/6`).
 - Pure JS unit tests: `node --import ./test/js/register.mjs --test 'test/js/**/*_test.mjs'`.
+- **Virtual-user end-to-end QA (on demand):** `bin/virtual-user-qa` and
+  `.agents/skills/virtual-user-qa/SKILL.md` orchestrate 6 isolated virtual users
+  (`dev!vuser-1@example.test` .. `dev!vuser-6@example.test`) across desktop and
+  mobile viewports from onboarding through puzzle creation, 3h ship-gate checks,
+  real WebCodecs MP4 export, shipping, before/after H.264 clip evidence, and
+  open-question logging. See `docs/decisions/0086-virtual-user-qa-skill.md`.
