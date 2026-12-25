@@ -204,7 +204,7 @@ export function inspectUser({ hcaId }) {
 export function cleanupVirtualUsers({ specificHcaId = null } = {}) {
   if (specificHcaId) assertSafeVirtualUserIdentity(specificHcaId)
   return runRailsJson(`
-    specific = ${JSON.stringify(specificHcaId)}
+    specific = ${specificHcaId ? JSON.stringify(specificHcaId) : "nil"}
     users = if specific
       User.where(hca_id: specific)
     else
