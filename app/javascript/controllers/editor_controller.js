@@ -10849,16 +10849,37 @@ export default class extends Controller {
       if (moving) {
         held.el.classList.remove("clip--moving")
         for (const b of this.playEls ?? []) b.el.classList.remove("tl__playblock--drop", "tl__playblock--dropafter")
-        // Into another play: it arrives with a pop. Nowhere it can go: ease smoothly back home with a low footfall
+        // Into another play: glide it to its destination and hold till bake rebuilds. Nowhere it can go: ease smoothly back home with a low footfall
         const movedOk = ev.type === "pointerup" && dropAt && this.moveAnimation(held, dropAt)
+        const el = held.el
         if (movedOk) {
-          held.el.style.transform = ""
+          const destSec = this.store?.sections?.[dropAt.section]
+          const destFrame = dropAt.after ? destSec?.end : destSec?.start
+          const targetDx = destFrame != null ? this.px(destFrame) - parseFloat(el.style.left || "0") : lastDx
+          if (still() || !el.isConnected) {
+            el.style.transform = `translateX(${targetDx}px)`
+          } else {
+            el.style.zIndex = "5"
+            el.style.transform = `translateX(${targetDx}px)`
+            el.animate(
+              [{ transform: `translateX(${lastDx}px)`, opacity: 0.85 }, { transform: `translateX(${targetDx}px)`, opacity: 1 }],
+              { duration: 160, easing: "cubic-bezier(.22, .68, .28, 1)", fill: "forwards" }
+            )
+          }
           sound("notable", s => s.arrive())
         } else {
-          const el = held.el
           el.style.transform = ""
           if (!still() && Math.abs(lastDx) >= 1 && el.isConnected) {
-            el.animate([{ transform: `translateX(${lastDx}px)` }, { transform: "translateX(0px)" }], { duration: 200, easing: "cubic-bezier(.22, .68, .28, 1)" })
+            el.style.zIndex = "5"
+            const back = el.animate(
+              [{ transform: `translateX(${lastDx}px)`, opacity: 0.85 }, { transform: "translateX(0px)", opacity: 1 }],
+              { duration: 200, easing: "cubic-bezier(.22, .68, .28, 1)" }
+            )
+            const dropZ = () => { el.style.zIndex = "" }
+            back.onfinish = dropZ
+            back.oncancel = dropZ
+          } else {
+            el.style.zIndex = ""
           }
           if (ev.type === "pointerup") sound("whisper", s => s.footstep(false, panAt(ev.clientX)))
         }
