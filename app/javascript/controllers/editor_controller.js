@@ -3263,7 +3263,7 @@ export default class extends Controller {
   // Staggered opacity transition for inspector values when trading with or expanding into the category selector:
   // out=true fades right-to-left (far right first, ending on the far left); out=false mirrors it left-to-right.
   // skipType leaves .tl__ins-type out of the fade (the in-place expansion hides and replaces it with the category pill).
-  fadeMenu(menu, out, { fromZero = false, skipType = false, skip = null } = {}) {
+  fadeMenu(menu, out, { fromZero = false, skipType = false, skip = null, duration = 180, maxSpan = 45, delayOffset = 0 } = {}) {
     const items = this.menuFadeItems(menu).filter(n => skip ? n !== skip : (!skipType || !n.classList.contains("tl__ins-type")))
     if (!items.length) return 0
     const mRect = menu.getBoundingClientRect()
@@ -3276,8 +3276,7 @@ export default class extends Controller {
     // Compute stagger rank over items actually in the viewport so off-screen pills to the right don't delay visible ones
     const inView = resting.filter(x => x.left < innerWidth && x.right > 0)
     const ordered = (inView.length ? inView : resting)
-    const span = ordered.length > 1 ? Math.min(45, Math.floor(200 / (ordered.length - 1))) : 0
-    const FADE_MS = 180
+    const span = ordered.length > 1 ? Math.min(maxSpan, Math.floor(200 / (ordered.length - 1))) : 0
     let maxDelay = 0
     resting.forEach(({ el, left, right }) => {
       const prev = el.getAnimations().filter(a => a.id === "trade-fade")
@@ -3292,11 +3291,12 @@ export default class extends Controller {
         // Left-to-right mirror on return
         delay = idx >= 0 ? idx * span : right <= 0 ? 0 : Math.max(0, ordered.length - 1) * span
       }
+      delay += delayOffset
       maxDelay = Math.max(maxDelay, delay)
-      const a = el.animate([{ opacity: cur }, { opacity: out ? 0 : 1 }], { id: "trade-fade", duration: FADE_MS, delay, easing: "ease", fill: "both" })
+      const a = el.animate([{ opacity: cur }, { opacity: out ? 0 : 1 }], { id: "trade-fade", duration, delay, easing: "ease", fill: "both" })
       if (!out) a.onfinish = () => a.cancel()
     })
-    return FADE_MS + maxDelay
+    return duration + maxDelay
   }
 
   // In-place type expansion: sibling category pills slide out from underneath the clicked type pill (left and right)
@@ -3319,13 +3319,15 @@ export default class extends Controller {
     )
     selfAnim.onfinish = () => selfAnim.cancel()
 
+    const sibDelay = 55
     for (const [c, cRect] of siblingRects) {
       const startDx = originCenter - (cRect.left + cRect.width / 2)
       const a = c.animate([
         { transform: `translateX(${startDx}px) scale(.86)`, opacity: 0 },
-        { opacity: 1, offset: 0.25 },
+        { opacity: 0.15, offset: 0.18 },
+        { opacity: 1, offset: 0.48 },
         { transform: "translateX(0) scale(1)", opacity: 1 },
-      ], { id: "fan", duration: REVEAL_OPEN_MS, easing: DRAWER_EASE_OPEN, fill: "both" })
+      ], { id: "fan", duration: REVEAL_OPEN_MS - sibDelay, delay: sibDelay, easing: DRAWER_EASE_OPEN, fill: "both" })
       a.onfinish = () => a.cancel()
     }
 
@@ -3339,7 +3341,7 @@ export default class extends Controller {
       p.calmTimer = setTimeout(() => { if (this.picking === p) p.openSettled = true }, REVEAL_OPEN_MS)
     }, Math.round(REVEAL_OPEN_MS * CASCADE))
 
-    const fadeEnd = this.fadeMenu(menu, true, { skip: trigger })
+    const fadeEnd = this.fadeMenu(menu, true, { skip: trigger, duration: 95, maxSpan: 12 })
     setTimeout(() => { if (this.picking === p) menu.style.visibility = "hidden" }, Math.max(fadeEnd, REVEAL_OPEN_MS))
   }
 
@@ -3420,12 +3422,14 @@ export default class extends Controller {
       const curOp = startOpacity.get(c) ?? 1
       c.animate([
         { transform: `translateX(${cStartDx}px) scale(1)`, opacity: curOp },
-        { opacity: curOp, offset: 0.75 },
+        { opacity: curOp, offset: 0.18 },
+        { opacity: 0, offset: 0.56 },
         { transform: `translateX(${cEndDx}px) scale(.86)`, opacity: 0 },
       ], { id: "fan", duration: REVEAL_CLOSE_MS, easing: DRAWER_EASE_CLOSE, fill: "both" })
     })
 
-    this.fadeMenu(menu, false, { fromZero: fresh, skip: trigger })
+    menu.style.visibility = ""
+    this.fadeMenu(menu, false, { fromZero: fresh, skip: trigger, delayOffset: 175, duration: 150, maxSpan: 22 })
   }
 
   clearMenuFade(menu) {
