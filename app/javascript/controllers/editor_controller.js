@@ -1301,6 +1301,7 @@ export default class extends Controller {
     this.closeRowless()
     this.placeBand() // (with its row, wherever this frame's put it)
     if (this.roomMoving || this.band.leaving.size > 0 || this.foldEasing) this.positionPluses()
+    if (this.roomMoving || this.band.leaving.size > 0) this.placeGroups()
     if (this.undoNote) this.liftUndo()
     this.raf = requestAnimationFrame(this.tick)
     if (this.rec.on) { try { this.rec.frame() } catch (err) { this.rec.failed(err) } }
@@ -1927,11 +1928,18 @@ export default class extends Controller {
   // Each bracket from its first row's top to its last row's bottom, as they are now
   placeGroups() {
     const rows = [...this.lanesTarget.children].filter(r => !r.classList.contains("tl__lane--newrow")) // (a row being added: not one of theirs)
+    const origin = this.timelineTarget.getBoundingClientRect().top
     for (const g of this.groupEls ?? []) {
       const first = rows[g.rows[0]], last = rows[g.rows[1]]
       if (!first || !last) continue
-      g.el.style.top = `${first.offsetTop - g.pad}px`
-      g.el.style.height = `${last.offsetTop + last.offsetHeight - first.offsetTop + 2 * g.pad}px`
+      const fr = first.getBoundingClientRect(), lr = last.getBoundingClientRect()
+      if (origin === 0 && fr.height === 0) {
+        g.el.style.top = `${first.offsetTop - g.pad}px`
+        g.el.style.height = `${last.offsetTop + last.offsetHeight - first.offsetTop + 2 * g.pad}px`
+      } else {
+        g.el.style.top = `${fr.top - origin - g.pad}px`
+        g.el.style.height = `${lr.bottom - fr.top + 2 * g.pad}px`
+      }
     }
   }
 
