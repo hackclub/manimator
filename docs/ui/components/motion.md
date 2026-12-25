@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/code_editor.js, app/javascript/editor/playback.js, app/javascript/editor/scrub.js, docs/decisions/0051-frame-clock-easing-and-recorder.md, docs/decisions/0039-pointer-capture-scrubbing.md -->
+<!-- sources: app/javascript/editor/reduced_motion.js, app/javascript/editor/axis_reveal.js, app/javascript/controllers/editor_controller.js, app/javascript/editor/code_editor.js, app/javascript/editor/playback.js, app/javascript/editor/scrub.js, docs/decisions/0051-frame-clock-easing-and-recorder.md, docs/decisions/0039-pointer-capture-scrubbing.md -->
 # Motion helpers (`motion` — extract-pending)
 
 ## What it is

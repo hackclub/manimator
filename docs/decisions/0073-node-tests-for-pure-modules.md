@@ -36,5 +36,6 @@ gestures still have to be checked with a real pointer. `bin/ci` needs a Node rec
 ## Evidence
 
 - `config/ci.rb`; `test/js/` (`register.mjs`, `loader.mjs`, `README.md`)
-- `app/javascript/editor/{frames,playback,scrub,menu_dock,python_worker_host}.js`; `app/javascript/onboarding/question_order.js`
-- Commits `e16bb5d` (PR #26), `494c793`, `ab89851`, `3fa4702`, `aaf7650`, `8f1ef1c`
+- `app/javascript/editor/{frames,playback,scrub,menu_dock,python_worker_host,python_string,args_parse,code_ast,timeline_ops,axis_reveal,segswitch,bake_session,reduced_motion,inspector_band,pan,style_fonts}.js`; `app/javascript/onboarding/question_order.js`
+- `test/js/loader.mjs` resolves both `config/importmap.rb` app pins and vendored `@codemirror/*` / `@lezer/*` packages under `vendor/javascript/`
+- Commits `e16bb5d` (PR #26), `494c793`, `ab89851`, `3fa4702`, `aaf7650`, `8f1ef1c`, and Phase 3–4 extractions (`t3/despaghettify-phase-3`)

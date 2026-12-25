@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/pan.js, app/javascript/controllers/scrub_controller.js -->
+<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/pan.js, app/javascript/editor/scrub.js -->
 # Scrubbing, the glide, and clicks inside the track
 
 The timeline's core gesture is **press-and-drag to move the playhead**. One handler,

@@ -36,5 +36,7 @@ report.)
 
 ## Evidence
 
-- `app/javascript/editor/segswitch.js` (shared by Style source switch + editor play|wait; "Dependency-free on purpose")
-- `app/javascript/editor/reel.js` (filmstrip `slideSwap`); `app/assets/stylesheets/app.css` (`.style__reel`, the source switch's strip); commit `3aebb88`
+- `app/javascript/editor/segswitch.js` (shared by Style source switch, editor `play | wait`, and `openAddMenu()`'s preview/commit Bring-in switch; "Dependency-free on purpose")
+- `app/javascript/editor/reel.js` (filmstrip `slideSwap`); `app/assets/stylesheets/app.css` (`.style__reel`, the source switch's strip)
+- Additional extracted primitives & modules under `app/javascript/editor/`: `el.js`, `reduced_motion.js`, `axis_reveal.js`, `args_parse.js`, `code_ast.js`, `timeline_ops.js`, `picking.js`, `bake_session.js`, `frames.js`, `playback.js`, `scrub.js`, `menu_dock.js`, `inspector_band.js`, `pan.js`, `python_string.js`, `python_worker_host.js`, `style_fonts.js`
+- Commit `3aebb88` and the Phase 3–4 extractions (`t3/despaghettify-phase-3`)

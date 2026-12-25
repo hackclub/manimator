@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/controllers/shell_controller.js, app/javascript/controllers/bottombar_controller.js, app/javascript/controllers/editor_controller.js, app/assets/stylesheets/app.css -->
+<!-- sources: app/javascript/controllers/shell_controller.js, app/javascript/controllers/bottombar_controller.js, app/javascript/controllers/editor_controller.js, app/javascript/editor/bake_session.js, app/javascript/editor/reduced_motion.js, app/assets/stylesheets/app.css -->
 # The shell: filmstrip, relocation, bottom bar
 
 The editor frame is a single shell shared by all five views. This page covers how it is built: the sliding "3a" filmstrip, how individual nodes move to new homes as the layout changes, and the bottom control bar that collects them on narrow screens. For what each view *is*, see [the editor overview](README.md).

@@ -7,8 +7,8 @@
 ## Context
 
 The zoom slider and the fold toggle had a corner of their own above the row labels, outside anything that scrolls. The labels
-are pinned but the clips pass over them ([ADR-0070](0070-inspector-in-the-row.md)), so sideways everything moved but that
-corner, and the ruler was cut off at its edge while the clips under it weren't. The maintainer asked for the two to move with
+are pinned **above** the scrolling clips ([ADR-0070](0070-inspector-in-the-row.md)), so sideways everything moved but that
+corner, and the ruler was cut off at its edge while the clips passed under it. The maintainer asked for the two to move with
 the timeline, as part of the same structure as the ruler and the plays bar.
 
 ## Decision
@@ -39,7 +39,7 @@ the slider once it's scrolled away still zoom about the playhead.
 
 - Further along than the labels' width, the zoom and the fold are out of sight; scroll back to the start for them. A pinch
   or Ctrl-wheel zoom would answer that; there isn't one yet.
-- The ruler shows over the labels' width too, as the clips do, and at 0s the playhead's knob is whole.
+- The ruler shows over the labels' width too (the clips scroll **under** the pinned `.tl__names` pills, `z-index: 4`, per [ADR-0070](0070-inspector-in-the-row.md)), and at 0s the playhead's knob is whole.
 - A press on the ruler is a press in `.tl__strip`, not in `.tl__rulerbox`: the corner is in that as well, and a press there isn't a scrub.
 - Focus can scroll the ruler's row by itself (the browser does it, in Safari a little after), so whatever scrolls that row but
   `levelRuler` takes the lanes with it (`rulerScrolled`).
