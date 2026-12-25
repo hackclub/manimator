@@ -380,7 +380,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 /* The cursor's line in the code is this play's: lit as its clips are */
 .tl__playblock--cursor { border-color: var(--ink-muted); --ring: 0 0 0 1px color-mix(in srgb, var(--ink) 25%, transparent); box-shadow: var(--ring); }
 .tl__playblock--cursor .tl__playblock-dur { color: var(--ink); }
-.tl__playblock { transition: transform .25s cubic-bezier(.2, .7, .3, 1), background-color .15s, border-color .15s; }
+.tl__playblock { outline: 2px solid transparent; outline-offset: -1px; transition: transform .25s cubic-bezier(.2, .7, .3, 1), background-color .15s, border-color .15s, box-shadow .14s ease, outline-color .14s ease; }
 .tl__playblock--wait { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .05) 0 4px, transparent 4px 8px); border-style: dashed; }
 .tl__playblock-dur { font-size: 10px; line-height: 10px; color: var(--ink-muted); white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
 .tl__playblock-dur[hidden] { display: none; }
@@ -693,7 +693,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .clip.clip--moving { z-index: 5; opacity: .85; cursor: grabbing; box-shadow: 0 4px 14px rgb(0 0 0 / .45); transition: none; }
 /* …or, dropped on a wait or past the end, a new play just after it: a bright bar at its right edge */
 .tl__playblock.tl__playblock--dropafter { box-shadow: inset -3px 0 0 var(--blue), 3px 0 0 var(--blue); z-index: 2; }
-.tl__playblock.tl__playblock--drop { outline: 2px solid var(--blue); outline-offset: -1px; background: color-mix(in srgb, var(--blue) 22%, transparent); }
+.tl__playblock.tl__playblock--drop { outline-color: var(--blue); background: color-mix(in srgb, var(--blue) 22%, transparent); }
 .tl__name.tl__name--unseen { text-decoration: underline dashed var(--line-hover); text-underline-offset: 3px; opacity: .85; } /* never on screen */
 .tl__name.tl__name--unnamed { font-style: italic !important; } /* made in an animation, no variable of its own */
 /* Prose sentences live in tooltips only; show the line text only for refusal warnings (e.g. a delete that would break a line) */

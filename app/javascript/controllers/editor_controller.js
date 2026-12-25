@@ -10618,27 +10618,31 @@ export default class extends Controller {
     }
     this.setPlaying(false)
     this.scrubbing = true
-    this.scrubX = e.clientX // (a scroll while it's held: the playhead stays under it, timelineScrolled)
     let lastX = e.clientX
     try { track.setPointerCapture(e.pointerId) } catch { /* not a live pointer */ }
-    this.scrubTo(e.clientX, true)
+    // A clip dragged sideways goes to another play: it follows the pointer, the play it would join lit up above
+    const held = e.target.closest(".clip") ? this.clipEls?.find(c => c.el === e.target.closest(".clip") && !c.add) : null
+    this.scrubX = held ? null : e.clientX // (a scroll while held: the playhead stays under it, timelineScrolled)
+    if (!held) this.scrubTo(e.clientX, true)
     // The ruler pressed: a tiny pluck where the playhead went (a lane, a clip or a play says so by what it opens)
     if (e.target.closest(".tl__strip") && !e.target.closest(".tl__playblock, .tl__pip")) sound("whisper", s => s.tick(this.timeStep(this.frame), panAt(e.clientX)), { key: "ruler", gap: 80 })
     let dragged = false
-    // A clip dragged sideways goes to another play: it follows the pointer, the play it would join lit up above
-    const held = e.target.closest(".clip") ? this.clipEls?.find(c => c.el === e.target.closest(".clip") && !c.add) : null
-    let moving = false, dropAt = null
+    let moving = false, dropAt = null, dragStartX = x0, lastDx = 0
     const move = ev => {
       if (ev.pointerId !== e.pointerId) return
       if (!dragged && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return // a click's jitter: the glide goes on
       dragged = true
       if (held && (moving || Math.abs(ev.clientX - x0) > 8)) {
-        if (!moving) sound("whisper", s => s.press()) // (lifted)
+        if (!moving) {
+          sound("whisper", s => s.press()) // (lifted)
+          dragStartX = ev.clientX
+        }
         moving = true
         this.scrubX = null // (a clip carried, not the playhead)
         this.glide = null
+        lastDx = ev.clientX - dragStartX
         held.el.classList.add("clip--moving")
-        held.el.style.transform = `translateX(${ev.clientX - x0}px)`
+        held.el.style.transform = `translateX(${lastDx}px)`
         const was = dropAt
         dropAt = this.moveTarget(held, ev.clientX)
         // Over a new place it could go: a soft footfall
@@ -10652,11 +10656,12 @@ export default class extends Controller {
         }
         return
       }
+      if (held) return // (a clip pressed only lifts past 8px: never nudges the playhead)
       // The playhead dragged: it pushes the view the way it's going (dragPush), and stays under the pointer
       const dx = ev.clientX - lastX
       lastX = ev.clientX
       this.scrubX = ev.clientX
-      if (dx && !held) this.dragPush(ev.clientX, dx) // (a clip pressed only lifts, past 8px: never a playhead drag)
+      if (dx) this.dragPush(ev.clientX, dx)
       this.scrubTo(ev.clientX)
     }
     const up = ev => {
@@ -10669,11 +10674,20 @@ export default class extends Controller {
       this.dragScroll = null
       if (moving) {
         held.el.classList.remove("clip--moving")
-        held.el.style.transform = ""
         for (const b of this.playEls ?? []) b.el.classList.remove("tl__playblock--drop", "tl__playblock--dropafter")
-        // Into another play: it arrives with a pop. Nowhere it can go: a low footfall as it settles back
-        if (ev.type === "pointerup" && dropAt && this.moveAnimation(held, dropAt)) sound("notable", s => s.arrive())
-        else if (ev.type === "pointerup") sound("whisper", s => s.footstep(false, panAt(ev.clientX)))
+        // Into another play: it arrives with a pop. Nowhere it can go: ease smoothly back home with a low footfall
+        const movedOk = ev.type === "pointerup" && dropAt && this.moveAnimation(held, dropAt)
+        if (movedOk) {
+          held.el.style.transform = ""
+          sound("notable", s => s.arrive())
+        } else {
+          const el = held.el
+          el.style.transform = ""
+          if (!still() && Math.abs(lastDx) >= 1 && el.isConnected) {
+            el.animate([{ transform: `translateX(${lastDx}px)` }, { transform: "translateX(0px)" }], { duration: 200, easing: "cubic-bezier(.22, .68, .28, 1)" })
+          }
+          if (ev.type === "pointerup") sound("whisper", s => s.footstep(false, panAt(ev.clientX)))
+        }
         return
       }
       // A play's (or wait's) block in the plays bar, clicked: its bar
@@ -10685,6 +10699,7 @@ export default class extends Controller {
       }
       // On the ruler, only the playhead moves: whatever's picked or open stays as it is
       const click = ev.type === "pointerup" && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5 && !e.target.closest(".tl__strip")
+      if (click && held) this.scrubTo(ev.clientX, true)
       // a lane's empty space picks a spot to add to; a clip lets it go (the one being added, clicked again, adds it)
       if (click && this.pickSpot(e.target, ev.clientX)) return
       if (click && line) this.pickLine({ params: { line } })
