@@ -15,8 +15,8 @@ import { el } from "editor/el"
 
 export const SLIDE_MS = 560 // across, over its row: a deliberate, unhurried sweep
 export const SLIDE_EASE = "cubic-bezier(.4, 0, .2, 1)"
-export const SWAP_MS = 320 // sliding horizontally between two inspectors on the same visual row
-const FADE_SWAP_MS = 180
+export const SWAP_MS = 640 // sliding horizontally between two inspectors on the same visual row
+const FADE_SWAP_MS = 360
 const UNDER_MS = 300 // out from under a row (app.css .tl__row--under: the rows make room in the same time)
 const UNDER_EASE = "cubic-bezier(.3, .7, .2, 1)"
 const HAND_OVER_MS = 150 // closed by something else opening: it waits this long for it, rather than leaving and coming back
