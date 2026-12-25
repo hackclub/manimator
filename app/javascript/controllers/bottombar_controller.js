@@ -87,7 +87,7 @@ export default class extends Controller {
         else m.anchor.after(m.node) // back to its home spot, right after its anchor
       }
     }
-    const strip = this.element.querySelector(".app__strip")
+    const strip = this.element.querySelector(".app__screen--home") ?? this.element.querySelector(".app__screen")
     if (prev !== null && prevNarrow && narrow && prevHome !== home && strip && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       const finish = () => { this.clearDefer(); apply() }
       this.onDeferEnd = e => { if (e.target === strip && e.propertyName === "transform") finish() }
