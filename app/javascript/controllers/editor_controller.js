@@ -1820,7 +1820,52 @@ export default class extends Controller {
     this.drawGroups()
     if (this.pipLine != null) this.lightPip(this.pipLine) // (a pip pointed at all the while: its things lit again)
     for (const m of [this.makeMenu, this.editMenu, this.addMenu]) if (m) this.refreshLead(m) // (read off the rows)
+    this.syncTimelineState()
     this.dirty = true
+  }
+
+  // Synchronously stamp playback progress (--on, --past, --pass) and selection classes onto freshly rebuilt timeline
+  // elements so rebuilds triggered outside tick() never paint a single unlit/unfilled frame (without firing --done pop).
+  syncTimelineState() {
+    const { store, frame } = this
+    if (!store) return
+    const at = this.headAt()
+    const x = this.px(at)
+    const lane = this.pickedLane
+    const cursor = this.cursorUnlit || this.picked || this.addMenu || this.picking || lane ? null : this.cursorLine
+    const fallbackLine = (!lane && !this.makeMenu?.playLine && !this.makeMenu?.groupKey && this.pickedLine) || cursor
+    const e = this.editing
+    const setFill = item => {
+      if (frame < item.start || frame >= item.end) return
+      const left = parseFloat(item.el.style.left), width = parseFloat(item.el.style.width)
+      const pass = Number.isFinite(left) && width > 2 ? (x - 1 - (left + 1)) / (width - 2) : (at - item.start) / Math.max(1, item.end - item.start)
+      item.el.style.setProperty("--pass", Math.max(0, Math.min(1, pass)).toFixed(4))
+    }
+    for (const c of this.clipEls ?? []) {
+      c.on = frame >= c.start && frame < c.end
+      c.past = frame >= c.end
+      c.el.classList.toggle("clip--on", c.on)
+      c.el.classList.toggle("clip--past", c.past)
+      c.el.classList.toggle("clip--cursor", e ? c.lane === e.lane && c.line === e.line : c.line === fallbackLine)
+      setFill(c)
+    }
+    const busy = this.picked?.name ?? this.editing?.lane ?? lane
+    for (const n of this.nameEls ?? []) {
+      n.el.classList.toggle("tl__name--cursor", n.line === cursor)
+      n.el.classList.toggle("tl__name--active", !!busy && n.el.dataset.editorNameParam === busy)
+    }
+    for (const b of this.playEls ?? []) {
+      b.on = frame >= b.start && frame < b.end
+      b.past = frame >= b.end
+      b.el.classList.toggle("tl__playblock--on", b.on)
+      b.el.classList.toggle("tl__playblock--past", b.past)
+      b.el.classList.toggle("tl__playblock--cursor", b.line === (this.editing?.line ?? fallbackLine))
+      b.el.classList.toggle("tl__playblock--hover", b.line === this.hoverLine)
+      b.el.classList.toggle("tl__playblock--picked", b.line === this.makeMenu?.playLine)
+      setFill(b)
+    }
+    for (const g of this.groupEls ?? []) g.el.classList.toggle("tl__group--picked", `${g.line}:${g.index}` === this.makeMenu?.groupKey)
+    this.drawColumnPick()
   }
 
   // Each group in a play (LaggedStart, Succession, AnimationGroup, LaggedStartMap): a dashed bracket round its clips,
