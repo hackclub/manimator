@@ -4,7 +4,7 @@ class Nudge::Context
   # In the editor this recently means they're working right now, and π doesn't interrupt.
   WORKING_NOW = 5.minutes
 
-  attr_reader :user, :pledge, :now, :local_now, :built_on
+  attr_reader :user, :pledge, :now, :local_now, :built_on, :timezone
 
   def initialize(user, now = Time.current, built_on: nil)
     @user = user

@@ -111,6 +111,25 @@ class OnboardingFollowupTest < ActionDispatch::IntegrationTest
     assert_empty OnboardingVisit.loops_unsynced
   end
 
+  test "when neither visit is in the sent arm, LoopsSync keeps the most recently updated one" do
+    older = left(email: "tie@example.com", last_step: "hello")
+    older.update_column(:updated_at, 2.hours.ago)
+    newer = left(email: "tie@example.com", last_step: "prize")
+    newer.update_column(:updated_at, 5.minutes.ago)
+    table = FakeTable.new
+    sync = OnboardingVisit::LoopsSync.new
+    sync.instance_variable_set(:@table, table)
+    with_loops_sync { sync.run }
+    assert_equal 1, table.rows.size
+    assert_equal "prize", table.rows.first["Loops - manimatorOnboardingStep"]
+  end
+
+  test "email_pledged? is false when email is blank" do
+    unpledged_no_email = left(email: nil)
+    left(email: nil, pledged_at: 1.day.ago)
+    assert_not unpledged_no_email.email_pledged?
+  end
+
   private
     class FakeTable
       attr_reader :rows, :key

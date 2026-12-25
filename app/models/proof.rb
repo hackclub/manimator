@@ -30,6 +30,22 @@ class Proof
   def self.questions = load("demo_questions.yml") || []
   def self.proofs = load("proofs.yml") || {}
 
+  # All demo YAML files in config/demos/, sorted by filename. Memoized in production (ADR-0009), fresh in dev/test.
+  def self.demos
+    return load_demos unless Rails.env.production?
+    @demos ||= load_demos
+  end
+
+  def self.demo(slug)
+    demos.find { _1["slug"] == slug }
+  end
+
+  # Proof questions with their problem scenes, for the onboarding story's idea step. Memoized in production.
+  def self.proof_questions
+    return load_proof_questions unless Rails.env.production?
+    @proof_questions ||= load_proof_questions
+  end
+
   # (read again each time in development, so an edit to a proof shows on a reload)
   def self.load(name)
     path = Rails.root.join("config", name)
@@ -39,6 +55,21 @@ class Proof
     @loaded[name] ||= YAML.load_file(path)
   end
   private_class_method :load
+
+  def self.load_demos
+    Dir[Rails.root.join("config/demos/*.yml")].sort.map { |file| YAML.load_file(file).merge("_file" => File.basename(file, ".yml")) }
+  end
+  private_class_method :load_demos
+
+  def self.load_proof_questions
+    questions.filter_map do |q|
+      demo_data = demo(q["slug"])
+      next unless demo_data
+      problem = demo_data["problem"]
+      { slug: q["slug"], area: q["area"], title: q["slug"].tr("-", " ").capitalize, question: q["question"], code: problem["code"], name: "#{problem["id"].underscore.camelize}Scene" }
+    end
+  end
+  private_class_method :load_proof_questions
 
   def title = slug.tr("-", " ").capitalize
 end

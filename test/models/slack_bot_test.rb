@@ -37,10 +37,18 @@ class SlackBotTest < ActiveSupport::TestCase
 
   test "Slack being out of reach is raised the same way, so a job can try again" do
     run = Http.method(:run)
-    [ Net::OpenTimeout, Net::ReadTimeout, SocketError, Errno::ECONNREFUSED, OpenSSL::SSL::SSLError ].each do |error|
+    [ Net::OpenTimeout, Net::ReadTimeout, EOFError, Net::HTTPBadResponse, SocketError, Errno::ECONNREFUSED, OpenSSL::SSL::SSLError ].each do |error|
       Http.define_singleton_method(:run) { |*, **| raise error }
       assert_equal error.name, assert_raises(SlackBot::Failed) { @post.call({}) }.message
     end
+  ensure
+    Http.define_singleton_method(:run, run)
+  end
+
+  test "an empty nil response body is reported as an HTTP error rather than TypeError" do
+    run = Http.method(:run)
+    Http.define_singleton_method(:run) { |*, **| Struct.new(:code, :body).new("502", nil) }
+    assert_equal({ "ok" => false, "error" => "http_502" }, @post.call({}))
   ensure
     Http.define_singleton_method(:run, run)
   end
