@@ -1292,12 +1292,12 @@ export default class extends Controller {
     this.showTimelineFocus()
     if (this.revealPending && !this.timelineDirty) { this.revealPending = false; requestAnimationFrame(() => requestAnimationFrame(() => this.liftShroud())) }
     this.keepHead(now)
-    this.placeBars()
     this.foldPlaying()
     this.perkPips()
     this.followLanes()
     this.showLoop()
     if (this.folding || this.foldEasing) this.foldLanes() // (each frame: what's in view, and what's picked, change with no redraw; and while one eases)
+    this.placeBars()
     this.closeRowless()
     this.placeBand() // (with its row, wherever this frame's put it)
     if (this.roomMoving || this.band.leaving.size > 0 || this.foldEasing) this.positionPluses()
@@ -7407,6 +7407,8 @@ export default class extends Controller {
     if (dy) body.scrollTop += dy
     this.timelineScrolled()
     this.placeHead()
+    this.placeBars()
+    this.placeBand()
   }
 
   // While a selector is open, limit a vertical scroll of `dy` px so the picking row (and the category selector glued to it)
@@ -8299,15 +8301,16 @@ export default class extends Controller {
     // and the playhead's pushed along by how far the view went (pushBy). Not while you drag it (it stays under your
     // pointer), and not while it goes round a loop (the view's yours till the loop ends: keepHead, releaseLoopView).
     const prev = this.headLeft
-    if (Math.abs(body.scrollLeft - (this.ownScrollLeft ?? NaN)) < 1) { this.headLeft = body.scrollLeft; return }
+    if (Math.abs(body.scrollLeft - (this.ownScrollLeft ?? NaN)) < 1) { this.headLeft = body.scrollLeft; this.placeBand(); return }
     // (up or down only: nothing to push or stop. Less than a pixel sideways is kept against `prev` till it adds up)
-    if (prev != null && Math.abs(body.scrollLeft - prev) < 1) return
+    if (prev != null && Math.abs(body.scrollLeft - prev) < 1) { this.placeBand(); return }
     // Brought along by focus going to something in the timeline (Tab, the arrow keys): the app's, not yours. The view
     // stays where it brought it, paused, till the playhead moves.
     if (performance.now() - (this.focusedAt ?? -Infinity) < 80) {
       if (this.rec?.on) this.rec.note("scroll-taken", { as: "focus", left: body.scrollLeft, prev, own: this.ownScrollLeft ?? null })
       this.ownScrolled()
       if (!this.playing) this.headHeld = this.frame
+      this.placeBand()
       return
     }
     if (this.rec?.on) this.rec.note("scroll-taken", { as: this.scrubbing ? "scrub" : "yours", left: body.scrollLeft, prev, own: this.ownScrollLeft ?? null, frame: this.frame, playing: !!this.playing, slide: !!this.pageSlide, spring: !!this.viewSpring, retiming: this.retiming ? { bar: !!this.retiming.bar, dragging: !!this.retiming.dragging } : null })
@@ -8318,10 +8321,11 @@ export default class extends Controller {
     this.pageSlide = null
     this.viewSpring = null
     this.scrolledAt = performance.now()
-    if (this.scrubbing) { if (this.scrubX != null) this.scrubTo(this.scrubX); return }
-    if (this.playing && this.loop) { this.loopViewHeld = true; this.loopViewFor = this.loop.join(); return }
+    if (this.scrubbing) { if (this.scrubX != null) this.scrubTo(this.scrubX); this.placeBand(); return }
+    if (this.playing && this.loop) { this.loopViewHeld = true; this.loopViewFor = this.loop.join(); this.placeBand(); return }
     if (prev == null) this.holdHead()
     else this.pushBy(prev, body.scrollLeft)
+    this.placeBand()
   }
 
   // Focus going into the timeline: the browser may scroll it to bring what's focused into view (timelineScrolled)

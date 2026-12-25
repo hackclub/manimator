@@ -48,6 +48,36 @@ function timeForEase(u) {
   return slideX(s)
 }
 
+const cubic = (p1, p2) => s => 3 * (1 - s) * (1 - s) * s * p1 + 3 * (1 - s) * s * s * p2 + s * s * s
+const underXs = cubic(0.3, 0.2), underYs = cubic(0.7, 1)
+export function easeUnder(x) {
+  if (x <= 0) return 0
+  if (x >= 1) return 1
+  let lo = 0, hi = 1, s = x
+  for (let i = 0; i < 18; i++) {
+    s = (lo + hi) / 2
+    if (underXs(s) < x) lo = s; else hi = s
+  }
+  return underYs(s)
+}
+
+// Keyframes for under/top band slide respecting viewport scroll-edge clipping (above/below) at every frame.
+// On leave, fades opacity cleanly over the final 28% so no lingering 1px hairline sits under the row.
+export function underSlideFrames({ height = 26, above = 0, below = 0, leave = false, steps = 16 }) {
+  const frames = []
+  for (let k = 0; k <= steps; k++) {
+    const offset = k / steps
+    const raw = easeUnder(offset)
+    const u = leave ? 1 - raw : raw
+    const dy = -(1 - u) * height
+    const topCut = Math.min(height, (1 - u) * height + above)
+    const botCut = Math.max(0, Math.min(height - topCut, below - (1 - u) * height))
+    const opacity = leave && offset > 0.72 ? Math.max(0, +(1 - (offset - 0.72) / 0.28).toFixed(3)) : 1
+    frames.push({ transform: `translateY(${px(dy)})`, clipPath: `inset(${px(topCut)} 0 ${px(botCut)} 0)`, opacity, offset })
+  }
+  return frames
+}
+
 export function overLeaveFrames({ vw, cap, contentRight, pad = PUSH_PAD, steps = SLIDE_SAMPLES }) {
   const catchX = Number.isFinite(contentRight) ? Math.max(0, contentRight + pad) : 0
   const restRight = vw + cap
@@ -300,7 +330,14 @@ export class InspectorBand {
           if (this.now?.el === band) this.now.enterAnims = null
         }
       } else {
-        band.animate(this.slides(band, anchor).reverse(), time)
+        const r = this.rect(anchor)
+        const h = band.offsetHeight || 26
+        const p = !band.inside && r ? bandPlace(anchor, { ...r, height: h }) : null
+        const anim = p && (p.above > 0 || p.below > 0)
+          ? band.animate(underSlideFrames({ height: h, above: p.above, below: p.below, leave: false }), { duration: UNDER_MS, easing: "linear" })
+          : band.animate(this.slides(band, anchor).reverse(), time)
+        this.now.enterAnims = [anim]
+        anim.onfinish = () => { if (this.now?.el === band) this.now.enterAnims = null }
       }
     }
     onOpen?.()
@@ -381,11 +418,15 @@ export class InspectorBand {
         b.leavingUnder = true
         this.place()
         out = b.el.animate([
-          { transform: "translateY(100%)", clipPath: "inset(0)" },
-          { transform: "translateY(0%)", clipPath: "inset(100% 0 0 0)" },
+          { transform: "translateY(100%)", clipPath: "inset(0)", opacity: 1 },
+          { opacity: 1, offset: 0.72 },
+          { transform: "translateY(0%)", clipPath: "inset(100% 0 0 0)", opacity: 0 },
         ], time)
       } else {
-        out = b.el.animate(this.slides(b.el, b.anchor), time)
+        const r = this.rect(b.anchor)
+        const h = b.el.offsetHeight || 26
+        const p = !b.el.inside && r ? bandPlace(b.anchor, { ...r, height: h }) : null
+        out = b.el.animate(underSlideFrames({ height: h, above: p?.above ?? 0, below: p?.below ?? 0, leave: true }), { duration: UNDER_MS, easing: "linear", fill: "forwards" })
       }
     }
     b.out = out

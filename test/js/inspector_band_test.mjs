@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { InspectorBand, SLIDE_MS, SWAP_MS, bandPlace, easeSlide, overEnterFrames, overLeaveFrames, sameAnchor } from "editor/inspector_band"
+import { InspectorBand, SLIDE_MS, SWAP_MS, bandPlace, easeSlide, overEnterFrames, overLeaveFrames, sameAnchor, underSlideFrames } from "editor/inspector_band"
 
 const view = { top: 700, bottom: 890 }, bar = 695, height = 26
 const at = (anchor, row) => bandPlace(anchor, { row, view, bar, height })
@@ -443,13 +443,29 @@ test("inside under-row band shifts up by height on leave so removing it doesn't 
     band.hide(menu)
     assert.equal(el.style.top, "46px") // 72 - 26
     assert.equal(el._anims.at(-1).kf[0].transform, "translateY(100%)")
-    assert.equal(el._anims.at(-1).kf[1].transform, "translateY(0%)")
+    assert.equal(el._anims.at(-1).kf.at(-1).transform, "translateY(0%)")
+    assert.equal(el._anims.at(-1).kf.at(-1).opacity, 0)
     el._anims.at(-1).finish()
     assert.equal(band.open, false)
   } finally {
     globalThis.document = prevDoc
     globalThis.innerWidth = prevIW
   }
+})
+
+test("underSlideFrames clips against viewport edges and fades out on leave", () => {
+  const enter = underSlideFrames({ height: 26, above: 0, below: 10, leave: false })
+  assert.equal(enter[0].transform, "translateY(-26px)")
+  assert.equal(enter.at(-1).transform, "translateY(0px)")
+  assert.equal(enter.at(-1).clipPath, "inset(0px 0 10px 0)")
+  assert.ok(enter.every(f => f.opacity === 1))
+
+  const leave = underSlideFrames({ height: 26, above: 8, below: 6, leave: true })
+  assert.equal(leave[0].transform, "translateY(0px)")
+  assert.equal(leave[0].clipPath, "inset(8px 0 6px 0)")
+  assert.equal(leave.at(-1).transform, "translateY(-26px)")
+  assert.equal(leave.at(-1).opacity, 0)
+  assert.ok(leave.slice(0, 10).every(f => f.opacity === 1))
 })
 
 test("InspectorBand respects non-zero host left for --ins-left and over slide distance", () => {
