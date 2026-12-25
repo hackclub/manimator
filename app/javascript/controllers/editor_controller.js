@@ -2714,7 +2714,7 @@ export default class extends Controller {
       if (this.picking?.committing && !(this.picking.dismissing && e.key === "Escape")) return // the commit choreography is playing — ignore keys (except a second Escape during dismissal)
       if (e.key === "Escape") {
         e.preventDefault(); e.stopPropagation(); sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
-        return this.picking?.typesel ? this.closeTypeSelector() : this.closeCategorySelector()
+        return this.picking?.typesel && !this.picking.parked ? this.closeTypeSelector() : this.closeCategorySelector()
       }
       const cat = cats.find(c => c === document.activeElement)
       if ((e.key === "Enter" || e.key === " ") && cat) { // the category is a div (role=button): activate it ourselves
@@ -2846,7 +2846,7 @@ export default class extends Controller {
     if (p.dismissing) return this.backToInspector(p, { instant: true })
     if (p.committing) return
     if (p.mode === "add-anim") return this.closeCategorySelector()
-    if (p.mode !== "edit" && p.mode !== "edit-anim") return p.typesel ? this.closeTypeSelector() : this.closeCategorySelector()
+    if (p.mode !== "edit" && p.mode !== "edit-anim") return p.typesel && !p.parked ? this.closeTypeSelector() : this.closeCategorySelector()
     if (!p.typesel || p.parked || still()) return this.backToInspector(p)
     p.dismissing = true
     this.beginCommit(p)
@@ -3669,7 +3669,7 @@ export default class extends Controller {
     // committing or switching again) would overwrite the slots and orphan the first timer, which later fires on a
     // since-reopened pill — cancelling its open animation and clearing its width, collapsing a visibly-open drawer.
     this.flushTypeselClose()
-    const body = p.typesel, catPill = p.catPill, catEl = p.head, w0 = p.pillW0, reveal = p.reveal
+    const body = p.typesel, catPill = p.catPill, catEl = p.head, w0 = p.pillW0, reveal = p.reveal, parked = !!p.parked
     const hadFocus = body.contains(document.activeElement) // the focused type row is about to be removed
     this.restoreCategories()
     p.cats.forEach(c => c.classList.remove("tl__catsel-cat--open"))
@@ -3696,7 +3696,8 @@ export default class extends Controller {
     // Run the drawer's AxisReveal in reverse — collapse back to the current selection (the element's current type in the edit
     // flow, else the category label) — and narrow the pill back to its resting width alongside. The reveal holds the collapsed
     // state on finish; the deferred restore then removes the body and clears the pill width.
-    reveal?.close()
+    if (parked) reveal?.cancel()
+    else reveal?.close()
     if (catPill) {
       const curW = catPill.offsetWidth
       catPill.getAnimations().forEach(a => a.cancel())
@@ -10577,7 +10578,7 @@ export default class extends Controller {
     }
     if (e.key === "Escape" && this.picking && (!this.picking.committing || this.picking.dismissing)) { // a commit in flight can't be interrupted (except a second Escape during dismissal)
       sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
-      return this.picking.typesel ? this.closeTypeSelector() : this.closeCategorySelector()
+      return this.picking.typesel && !this.picking.parked ? this.closeTypeSelector() : this.closeCategorySelector()
     }
     if (e.key === "Escape" && this.band.queued) {
       sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
