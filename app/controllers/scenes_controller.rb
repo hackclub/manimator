@@ -3,6 +3,10 @@
 class ScenesController < ApplicationController
   before_action :require_sign_in
 
+  rescue_from ActionController::ParameterMissing do |e|
+    render json: { error: e.message }, status: :bad_request
+  end
+
   def show
     render json: current_user.scenes.find(params[:id])
   end
