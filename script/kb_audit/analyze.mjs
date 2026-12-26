@@ -38,7 +38,7 @@ export function checkGuideSources({ rootDir, guidePaths = null, changedFiles = n
   const docsUiDir = path.join(rootDir, "docs/ui")
   const guides = guidePaths
     ? guidePaths.map(p => (path.isAbsolute(p) ? p : path.join(rootDir, p)))
-    : walkFiles(docsUiDir, ".md").filter(p => path.basename(p) !== "MAINTAINING.md")
+    : walkFiles(docsUiDir, ".md").filter(p => !["MAINTAINING.md", "template.md"].includes(path.basename(p)))
 
   for (const abs of guides.sort()) {
     if (!fs.existsSync(abs)) continue
@@ -221,7 +221,7 @@ export function checkRelativeMarkdownLinks({ rootDir, docPaths = null }) {
   const findings = []
   const docs = docPaths
     ? docPaths.map(p => (path.isAbsolute(p) ? p : path.join(rootDir, p)))
-    : walkFiles(path.join(rootDir, "docs"), ".md").filter(p => !p.endsWith(`${path.sep}decisions${path.sep}template.md`))
+    : walkFiles(path.join(rootDir, "docs"), ".md").filter(p => path.basename(p) !== "template.md")
 
   for (const abs of docs.sort()) {
     if (!fs.existsSync(abs)) continue

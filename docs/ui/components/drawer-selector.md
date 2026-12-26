@@ -21,3 +21,21 @@ It serves all three selector shapes from the same visual grammar and `AxisReveal
 - **Reduced motion:** `still()` skips WAAPI animations and swaps cleanly.
 
 Spec references: [ADR-0041](/kb/decisions/0041-in-place-object-selector), [ADR-0070](/kb/decisions/0070-inspector-in-the-row), [ADR-0083](/kb/decisions/0083-chained-animate-inspector), [ADR-0087](/kb/decisions/0087-axis-reveal-emerge-then-lift). Interface context: [timeline guide](/kb/ui/editor/timeline/README), [inspector guide](/kb/ui/editor/inspector/README), [objects guide](/kb/ui/editor/objects/README).
+
+## Purpose
+
+Unifies all vertical/cascading timeline pickers — new object insertion, type swapping, animation adding/replacing, play grouping, and chained `.animate` link editing — around `AxisReveal` and `TimelinePicker` so every drawer shares identical motion, calm-hover safety, clamping, and keyboard behavior.
+
+## Expected User Interactions
+
+- **Open & calm state:** expands upward from the clicked pill (downward only if cramped above) with `.tl__typesel-body--calm` blocking hover highlights/previews until open settles and the pointer moves or keyboard focus arrives.
+- **Browse & commit:** hover/focus previews live; click or `Enter` commits (locking `d.committing` during close); bold non-selectable `.tl__typesel-head` labels never highlight as selected.
+- **Keyboard & dismissal:** `↑`/`↓` walk options, `Home`/`End` jump to ends, `Escape` / `Tab` close the drawer before the inspector, and global `Backspace`/`Delete` are suppressed while open. Switching drawers staggers close/open by `50%`.
+- **Clamping & reduced motion:** clamps horizontally past `.app__rail` (and viewport on phones); tears down non-`top` drawers scrolled out of `.tl__body`; skips WAAPI under `still()`.
+- **Scope boundaries:** non-timeline card pickers (like onboarding's question picker) remain separate.
+
+## Decision Log
+
+- **2026-12-26:** Extract `AxisReveal` (`axis_reveal.js`) and `TimelinePicker` (`picking.js`) to share one emerge-then-lift motion across object, animation, group, and chain drawers ([ADR-0041](/kb/decisions/0041-in-place-object-selector), [ADR-0083](/kb/decisions/0083-chained-animate-inspector), [ADR-0087](/kb/decisions/0087-axis-reveal-emerge-then-lift)).
+- **2026-12-26:** Style drawer headers bold and muted with `role="presentation"` so they cannot be mistaken for a selected option.
+- **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.

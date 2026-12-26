@@ -197,3 +197,22 @@ It's the same row, inside the scrolling rows so that it can't trail behind a swi
 - [ADR-0041 — The in-place object selector](/kb/decisions/0041-in-place-object-selector)
 - [ADR-0040 — Direct manipulation rewrites the source](/kb/decisions/0040-direct-manipulation-rewrites-source)
 - [The objects guide](../objects/README.md) and [the timeline guide](../timeline/README.md)
+
+## Purpose
+
+The single contextual editor for anything clicked on the timeline — a full-width light band over a row when editing an object's label/type/properties, or a floating content-sized pill with a top pip and parallax shadow beneath clips, spots, groups, and plays/waits so rows underneath never jump.
+
+## Expected User Interactions
+
+- **Open & switch:** click a row label (`at: "over"`), clip, `add`, empty spot, group tab, play/wait, or ruler `+`. Switching across rows staggers at `50%` close (`SWITCH_CASCADE`); switching on the same row slides/morphs the pill smoothly in place.
+- **Edit controls:** swap animation types via vertical drawers; click the collapsible Bring-in `segswitch` chip to expand/collapse (`Create`–`SpinIn`); toggle `play | wait` on empty plays; group 2+ animations; chain/swap/remove `.animate` links with inline ghost-code previews; scrub, type, or arrow-key arguments (`Enter` saves rename/values, `×` removes optional written args like `run_time`).
+- **Dismiss & history:** `Done`, `Escape` (closes open drawer or collapses `segswitch` first), or clicking outside closes smoothly; Delete arms to `"Delete?"` on first click and removes on second click; undo/redo restore selection and inspector state.
+- **Scrolling & touch:** pills keep natural content width, ride 1:1 with horizontal timeline scroll, hold steady while scrubbing an argument, and scroll cleanly via wheel/drag/touch.
+- **Scope boundaries:** never overlays the preview canvas or left tab rail; descriptive help stays in tooltips rather than inspector prose.
+
+## Decision Log
+
+- **2026-12-26:** Replace the fixed bottom docked bar with an in-row band ([ADR-0070](/kb/decisions/0070-inspector-in-the-row)), then amend element and play inspectors to float as content-sized pills with a top pip and parallax shadow ([ADR-0086](/kb/decisions/0086-floating-pill-inspector)).
+- **2026-12-26:** Edit chained `.animate` calls inline as paired method + argument steps with a `+` drawer ([ADR-0083](/kb/decisions/0083-chained-animate-inspector)) and sync timeline selection into CodeMirror undo/redo ([ADR-0081](/kb/decisions/0081-codemirror-undo-timeline-selection)).
+- **2026-12-26:** Start `openEditMenu`'s Bring-in switch collapsed into a clickable chip using `segswitch`'s collapsible mode ([ADR-0047](/kb/decisions/0047-shared-ui-primitives)).
+- **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.

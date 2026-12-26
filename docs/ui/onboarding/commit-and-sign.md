@@ -47,3 +47,22 @@ Back and signed, `finish()` runs: everyone cheers, confetti bursts, the top bar 
 `handOff()` is the dissolve. The dialogue closes, the timeline opens to its full `data-final` height, the music fades, and every friend **hops home** into their rail slot (`goHome()` animates each actor to its slot's rect and drops it in with a blip). Then `savePoster()` snapshots the framed stage to `sessionStorage`, and `location.assign` navigates to `/editor` — a full page load, because Python needs a fresh page.
 
 The hand-over is meant to change nothing on screen ([ADR-0042](/kb/decisions/0042-sliding-filmstrip-shell)). The bar, rail, code pane and timeline are the same sizes on both sides, through the `--ed-*` tokens, but for now the stage shifts and grows a little, and the rail goes from 8 slots to 5 ([refactoring notes](/kb/refactoring-notes), I2). The editor shows your poster frame until Pyodide bakes the first real one, and you're already in the editor with your scene open, your pledge signed, and your friends in the rail.
+
+## Purpose
+
+The closing beats (`buddy`, `prize`, `sign`, `signed`, `proof`, `editor`) convert an idea into an explicit commitment — pace, prize goal, and Hack Club Auth sign-in — before handing off seamlessly into `/editor` with zero sense of starting over.
+
+## Expected User Interactions
+
+- **`buddy` pace chain:** step through slot (`when`), `days` (skipped for *weekends*), and `minutes` via choice buttons; `◂ back` walks cleanly backward through prior answers.
+- **`prize` shelf:** hover to fill the logarithmic hours curve up to each prize; click a featured card or expand `MORE` to scroll the full shelf (focus defaults to the first prize past `Pledge::MIN_HOURS_TO_SHIP`).
+- **`sign` hold gesture:** press and hold `.story__hold` for `HOLD_MS` to bow and break the cast's cage; signed-in visitors POST the pledge directly, while signed-out visitors see the Hack Club Auth preview and dive through the portal (preserving answers in `sessionStorage`).
+- **`signed`, `proof`, `editor`:** celebratory reveal introduces Δ (lighting the Proof tab aura when a dealt question was chosen), snapshots the last canvas frame as a poster, and performs a full page navigation to `/editor`.
+- **Scope boundaries:** actual shipping, video export, and the 3-hour heartbeat gate enforcement happen inside `/editor`.
+
+## Decision Log
+
+- **2026-12-26:** Use a physical hold-to-sign gesture rather than a single click so committing to the pledge feels deliberate and memorable ([ADR-0042](/kb/decisions/0042-sliding-filmstrip-shell)).
+- **2026-12-26:** Authenticate through Hack Club Auth with an inline sign-in preview and `whoami` check (bypassed only by `dev_auth` in development) so newcomers trust the redirect ([ADR-0011](/kb/decisions/0011-hack-club-auth-oidc), [ADR-0015](/kb/decisions/0015-dev-only-sign-in)).
+- **2026-12-26:** Bind the pledge to a real 3-hour ship gate with no production bypass ([ADR-0052](/kb/decisions/0052-ship-gate-and-seal)).
+- **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.

@@ -35,6 +35,7 @@ test("checkGuideSources catches missing header, missing file, and stale diff", (
   try {
     repo.put("app/views/foo.html.erb", "<div/>")
     repo.put("docs/ui/no-header.md", "# No sources")
+    repo.put("docs/ui/template.md", "<!-- sources: path/to/file -->\n# Template")
     repo.put("docs/ui/missing.md", "<!-- sources: app/missing.rb -->\n# Missing")
     repo.put("docs/ui/stale.md", "<!-- sources: app/views/foo.html.erb -->\n# Stale")
 
@@ -43,6 +44,7 @@ test("checkGuideSources catches missing header, missing file, and stale diff", (
       changedFiles: ["app/views/foo.html.erb"],
     })
     assert.ok(findings.some(f => f.kind === "MISSING_SOURCES_COMMENT" && f.file === "docs/ui/no-header.md"))
+    assert.ok(!findings.some(f => f.file === "docs/ui/template.md"))
     assert.ok(findings.some(f => f.kind === "MISSING_SOURCE" && f.target === "app/missing.rb"))
     assert.ok(findings.some(f => f.kind === "STALE_GUIDE_FOR_DIFF" && f.file === "docs/ui/stale.md"))
   } finally {

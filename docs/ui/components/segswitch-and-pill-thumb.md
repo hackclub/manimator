@@ -50,3 +50,21 @@ so `openAddMenu()`'s Bring-in switch runs through the exact same `segswitch` mod
 `play | wait` and the Style source switch.
 
 See the segmented switch in context in the [style guide](/kb/ui/editor/style/README) (source switch) and the [timeline guide](/kb/ui/editor/timeline/README) (play\|wait).
+
+## Purpose
+
+The reference shared UI primitive (`editor/segswitch.js`) for selecting among 2+ mutually exclusive modes with a sliding/resizing pill thumb — supporting standard, live-preview/commit, and collapsible chip modes across the editor and Style tab with zero external dependencies.
+
+## Expected User Interactions
+
+- **Selection & keyboard:** renders a `radiogroup` with `aria-checked`, arrow/`Home`/`End` navigation, injected `sound` feedback on user changes only, and a `ResizeObserver` that snaps initial placement (`is-ready`) before animating subsequent changes.
+- **Preview/commit mode (`preview: true`):** hovering/focusing previews an option (`onPreview`) without committing until clicked (`onChange`, `allowReselect: true`); leaving reverts (`onLeave`).
+- **Collapsible mode (`collapsible: true`):** starts as a compact chip (`aria-expanded="false"`, no thumb); clicking expands horizontally into the full `radiogroup`; picking another option updates and stays open; clicking the active option or pressing `Escape` collapses cleanly.
+- **Variants:** `--tl` (timeline/inspector dark-blue) and `--light` (Style tab footer switch).
+- **Scope boundaries:** binary on/off toggles (`sound__all`, `toggleShip`) do not use `segswitch`; the old `choiceTo()` twin is deleted.
+
+## Decision Log
+
+- **2026-12-26:** Standardize all multi-option segmented pills on `editor/segswitch.js` with injected hooks and `--variant` styling ([ADR-0047](/kb/decisions/0047-shared-ui-primitives)).
+- **2026-12-26:** Delete `choiceTo()` after adding native `preview` / `allowReselect` mode, and add `collapsible: true` so `openEditMenu`'s Bring-in switch starts compact.
+- **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.

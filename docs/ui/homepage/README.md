@@ -80,3 +80,22 @@ The page leans hard on motion and sound. Sound never starts without a gesture an
 Responsive behaviour hinges on one 720px breakpoint: `wide-only`/`narrow-only` swap the inline nav for the `menu` pill, the beats stack vertically (`.beat` goes `flex-direction: column`), the decorative walk line and walking π are `wide-only` and drop out entirely, and the lockup clamps down to stay on one line. Gutters and type sizes are fluid `clamp()`s throughout, so the layout breathes between phone and wide desktop without extra breakpoints.
 
 ![The hero on a phone: the lockup stays on one line, the inline nav collapses to a single 'menu' pill, and the CTAs stack.](images/hero-mobile.png)
+
+## Purpose
+
+The public entry page at `/` exists to convert curious 13–18-year-olds into starting `/start` by letting them *feel* the product — code-driven 3Blue1Brown-style math animation, playful sound, and free Hack Club prizes — before asking for a sign-up. Its visual design pairs calm dark Manim typography with tactile interactive toys (particle wordmark, walking π, live radius/color scrub, prize wall) so craft communicates the promise without explanatory walls of prose.
+
+## Expected User Interactions
+
+- **Hero & wordmark:** hover stirs/stretches strokes; click unlocks Web Audio and scatters strokes (becoming a musical harp on hover); press-and-hold charges and detonates with a flash/shockwave; poke π for hops and cycling lines.
+- **Navigation & sound:** inline anchor links (`how it works`, `prizes`, `faq`), `sign in`, and `sound on` pill on wide viewports; collapses to a `menu` dialog overlay below `720px`. Sound stays gesture-gated and remembers preference.
+- **Interactive beats:** click `.deck` cards to cycle questions; drag/arrow-key the mini `scene.py` radius and tap its color word; scrub the `.hours` curve to preview prize milestones; click `.prize` tiles, `.print` photos, `<details>` FAQ rows, and the footer π choir.
+- **Accessibility & states:** honors `prefers-reduced-motion: reduce` (static particles, no shake/idle loops, instant reveals) and avoids horizontal overflow on narrow phones.
+- **Scope boundaries:** no authoring, account state, or scene saving occurs on `/`; every primary CTA routes into `/start`.
+
+## Decision Log
+
+- **2026-12-26:** Hand-write scoped CSS via Propshaft (`application.css` + `landing.css`) with no CSS build step ([ADR-0027](/kb/decisions/0027-handwritten-css-propshaft)).
+- **2026-12-26:** Gesture-gate the persistent ambient soundtrack and UI chimes so audio feels playful without violating browser autoplay policies ([ADR-0048](/kb/decisions/0048-layered-editor-sound), [ADR-0049](/kb/decisions/0049-soundtrack-pipeline)).
+- **2026-12-26:** Drive question count and prize tiers from repo-authored YAML/helpers rather than database tables ([ADR-0009](/kb/decisions/0009-authored-content-in-files)).
+- **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.

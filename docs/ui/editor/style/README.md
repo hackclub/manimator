@@ -65,3 +65,22 @@ Editing behaves differently for the two kinds of style:
 ## Where the state lives
 
 Styles are per-user rows, scoped like scenes (`StylesController` is all JSON, behind `require_sign_in`). Everyone is seeded their own copy of `Style::BUILT_INS` once (`seed_for!`); deleting a style you made nulls it out on any scene that wore it (`dependent: :nullify`), which falls the scene back to Manim's plain default. The scene you have open switches to one of the remaining styles instead. The scene's current choice is the single source of truth — `scene.style_id` — and the tab is just a live editor over it.
+
+## Purpose
+
+The Style tab (`/editor?view=style`) lets makers choose or customize a video's visual identity — font plus named color palette — with zero friction: clicking a style immediately previews and applies it across the preview, main stage, and exported MP4 without a modal commit step. Its side-by-side two-pane layout keeps the catalogue and live 16:9 result visible together.
+
+## Expected User Interactions
+
+- **Pick a style:** click any `.style-card__pick` swatch to apply immediately (on shipped scenes, previews only inside Style tab without mutating `scene.style_id`); a vertical filmstrip slides the preview in the catalogue direction.
+- **Preview controls:** switch between **your scene** and **feature demo** via the `segswitch`; play/pause or scrub `.style__timeline` while keeping the playhead clamped to the same moment across style switches.
+- **Edit or fork:** click the pencil (`.style-card__edit`) to slide in `.style__editor` with name, Google Font `<select>`, and per-role color picker + `HEX6` input. Unlocked user styles auto-save (`500ms` debounce, flushed on exit); built-in and ship-locked styles stage a draft renamed `"(Variant N)"` with **Save as New Style** (confirming discard if leaving dirty).
+- **Responsive & error states:** stacks selector over preview below `960px`; failed Pyodide workers display an error and respawn on the next bake.
+- **Scope boundaries:** scene Python code and timeline timing stay in the `code` tab; Style owns only font and palette mappings.
+
+## Decision Log
+
+- **2026-12-26:** Use a two-pane auto-apply layout with built-in/ship-locked styles protected as read-only templates ([ADR-0045](/kb/decisions/0045-style-tab-two-pane-auto-apply), [ADR-0052](/kb/decisions/0052-ship-gate-and-seal)).
+- **2026-12-26:** Mutate engine globals inside a dedicated lazy Pyodide worker with a bounded 12-entry per-source LRU cache and Google Fonts loaded JS-side ([ADR-0036](/kb/decisions/0036-style-via-engine-globals), [ADR-0046](/kb/decisions/0046-style-preview-lru-cache), [ADR-0076](/kb/decisions/0076-style-fonts-from-google)).
+- **2026-12-26:** Keep `scene.style_id` patches outside the code optimistic-concurrency guard until the editor is the sole writer ([ADR-0074](/kb/decisions/0074-scene-style-outside-the-concurrency-guard)).
+- **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.

@@ -65,3 +65,22 @@ The last beat, `handOff()`, opens the timeline to full height, hops every friend
 ![On a phone the code pane drops away and the dialogue spans the width](images/mobile-dialogue.png)
 
 On narrow screens (760px and below) `story.css` drops the code pane entirely and the dialogue spans the width, so the story still reads on a phone — where it is now also tested over Tailscale.
+
+## Purpose
+
+The narrative onboarding flow at `/start` turns a brand-new visitor into a signed-in maker with a chosen math question, pace, prize target, and first scene before loading `/editor`. Visually it reveals the real editor chrome piece by piece over a full-screen animated canvas so the experience feels like meeting characters inside a live world rather than filling out a signup form.
+
+## Expected User Interactions
+
+- **Linear beats (`STEP_ORDER`):** click anywhere or press `Space`/`Enter` to advance dialogue; click during a big moment to `rush()` the animation without skipping the beat; `skip ▸▸` fast-forwards talk to the next decision.
+- **Decisions & forms:** answer choice buttons, email inputs (A/B-tested `hello` vs `idea` placement), `k` slider, question-card picker, pace/prize selectors, and hold-to-sign button that launches Hack Club Auth (or dev sign-in in development).
+- **Resume & handoff:** returning visitors with an `OnboardingVisit` can resume or start over; completing sign-in snapshots a poster frame and navigates cleanly to `/editor`.
+- **Responsive & dev-only controls:** drops the code pane at `≤760px`; development builds expose `⇧←`/`⇧→`/`⇧S`, the bottom chapter bar, and the top-right `⋯` stepper popover (never shipped in production).
+- **Scope boundaries:** full scene authoring, timeline editing, and MP4 export happen after handoff in `/editor`.
+
+## Decision Log
+
+- **2026-12-26:** Reveal real editor chrome variables (`--bar`, `--rail`, `--code`, `--tl`) so `/start` shares the editor's filmstrip shell rather than drawing a disposable mockup ([ADR-0042](/kb/decisions/0042-sliding-filmstrip-shell)).
+- **2026-12-26:** Authenticate via Hack Club Auth OIDC (preserving pre-sign-in answers with `visitor_id` adoption) and gate the `⋯` stepper strictly to development ([ADR-0011](/kb/decisions/0011-hack-club-auth-oidc), [ADR-0012](/kb/decisions/0012-visitor-id-adopt-on-sign-in), [ADR-0068](/kb/decisions/0068-dev-onboarding-step-control)).
+- **2026-12-26:** Enforce the 3-hour ship gate server-side with no production skip shortcut ([ADR-0052](/kb/decisions/0052-ship-gate-and-seal)).
+- **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.

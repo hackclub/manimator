@@ -45,3 +45,22 @@ The code the editor runs is pure-Python Manim-compatible source: the baking engi
 
 - [The Docs pane](docs.md) — the recipe reference this pane pulls from.
 - [The timeline](../timeline/README.md) — the view the gutter pips and section grouping feed into.
+
+## Purpose
+
+The `code` tab (`/editor?view=code`) is the primary authoring surface pairing a Manim-themed CodeMirror 6 Python editor with the live preview and timeline. Its visual palette mirrors the landing page and Docs recipes so code feels familiar everywhere, while `# ──` section folds and semantic gutter pips keep beginner scenes readable and linked directly to the timeline.
+
+## Expected User Interactions
+
+- **Editing & syntax:** write Python with 3Blue1Brown syntax colors, hanging wrapped lines (`wrapIndented`), undo/redo (`⌘/Ctrl+Z`, `⌘/Ctrl+⇧+Z`), and `⌘/Ctrl+Enter` to run/play.
+- **Gutter pips:** colored dots next to line numbers match semantic timeline clip colors (green appear, blue animate, red depart, grey wait/empty, white object creation); clicking a pip selects the corresponding item on the timeline.
+- **Part folding:** toggle `# ── <title>` comment sections from the gutter (`N lines` placeholder) to collapse/expand logical parts; automatic scroll-driven row folding remains off.
+- **Recipe insertion:** clicking **Add to my scene** in Docs inserts under a fresh `# ──` heading (renaming conflicting variables), focuses the editor, re-bakes, and jumps/plays the new part (blocked on shipped scenes).
+- **Scope boundaries:** timeline scrubbing, visual argument editing, and recipe browsing live in [timeline](../timeline/README.md), [inspector](../inspector/README.md), and [Docs](docs.md).
+
+## Decision Log
+
+- **2026-12-26:** Use CodeMirror 6 with scoped editor preloads and Manim-compatible Python running in Pyodide ([ADR-0026](/kb/decisions/0026-editor-preload-scoping), [ADR-0030](/kb/decisions/0030-manim-compatible-engine), [ADR-0031](/kb/decisions/0031-vector-frame-baking)).
+- **2026-12-26:** Drive manual section folds from plain `# ──` Python comments and keep automatic code-row folding disabled (`CODE_FOLDS = false`) ([ADR-0050](/kb/decisions/0050-section-comment-folding), [ADR-0082](/kb/decisions/0082-code-row-folding-disabled)).
+- **2026-12-26:** Match gutter pip hues to semantic timeline lifecycle colors ([ADR-0084](/kb/decisions/0084-semantic-timeline-colors)).
+- **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.

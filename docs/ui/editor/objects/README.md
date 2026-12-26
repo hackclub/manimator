@@ -175,3 +175,22 @@ tearing it down instantly; and a press anywhere outside the catsel or drawer (`d
 to the row's normal inspector without closing it (while in new-row mode it still dismisses in two steps). A finger scrolling
 the rows isn't such a press; a tap on them is (`unlessScrolling`). The ADR flags this choreography as **evolving** —
 [ADR-0041](/kb/decisions/0041-in-place-object-selector).
+
+## Purpose
+
+The left-hand object column lists every baked mobject in source order, lets makers open a row's inspector, insert new objects between rows with `+` gaps, and pick or swap types through one unified in-place category/type selector whose drawer physically grows out of its category pill.
+
+## Expected User Interactions
+
+- **Row labels (`.tl__name`):** click to select the row and open the full-width row inspector (unnamed rows open their first animation); Tab lights the row and `→` jumps to its first clip.
+- **`+` gaps (`.tl__gap`):** hover brightens adjacent gaps; click replaces the gap with the 5-category in-place strip (`Shapes`, `Lines`, `Text & math`, `Graphs`, `Groups & values`).
+- **Category drawers (`AxisReveal`):** click a category pill to reveal types upward (flipping downward only if cramped above). Opens calm until pointer moves after settle or keyboard focus arrives; hover/focus previews live in scene and code.
+- **Keyboard & commit:** `↑`/`↓` navigate rows, `Enter` commits (inserting `name = Type(...)` for new rows or swapping the constructor in place while keeping shared args for edits), `Escape` closes drawer then selector, `←`/`→` are swallowed. Touch scrolling never accidentally dismisses.
+- **Scope boundaries:** property values, renaming, chained `.animate` edits, and delete live in [the inspector](../inspector/README.md).
+
+## Decision Log
+
+- **2026-12-26:** Grow the type drawer directly out of the clicked category pill and unify new-object and edit-type flows into one component ([ADR-0041](/kb/decisions/0041-in-place-object-selector)).
+- **2026-12-26:** Use `AxisReveal` emerge-then-lift geometry (and exact reverse on close) with zero opacity pops ([ADR-0087](/kb/decisions/0087-axis-reveal-emerge-then-lift)).
+- **2026-12-26:** Rewrite constructor calls directly in Python source as one undoable edit ([ADR-0040](/kb/decisions/0040-direct-manipulation-rewrites-source)).
+- **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.

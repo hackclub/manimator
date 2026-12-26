@@ -36,3 +36,21 @@ That is a Fourier epicycle drawing. `PI_PATH` is a rough outline of the glyph π
 This beat is the payoff of the hook: before you have typed anything, you have seen the symbols on the rail *do* the math they stand for. It is the concrete face of ∫'s role, the examples gallery (which the editor's rail hides for now).
 
 ![∫ traces the π glyph with Fourier epicycles while the editor frame appears](images/examples.png)
+
+## Purpose
+
+The opening beats (`drop`, `hello`, `examples`) hook visitors within seconds by proving the canvas is alive and playful before asking for any personal details. The visual framing keeps chrome minimal — just π, the interactive vector field, a single choice prompt, and ∫'s Fourier epicycle drawing — so curiosity leads naturally into coding.
+
+## Expected User Interactions
+
+- **`drop` & `hello`:** watch π fall with squash-and-stretch ripple; move pointer to stir the live vector field; answer *Hi π!* / *Where am I?* via click, `Space`, or `Enter` (no passive continue-only first click).
+- **Email ask (`hello` A/B arm):** validated `type="email"` input when assigned to the `hello` arm and no email is already known.
+- **Resume path:** returning visits replace `drop`/`hello` with a resume prompt offering continue or start over.
+- **`examples`:** watch ∫ trace π via Fourier epicycles while the editor frame appears; clicking rushes the trace to completion and triggers π's cheer without skipping the beat.
+- **Scope boundaries:** code editing, question picking, and pledge signing occur in later beats (`your-idea.md`, `commit-and-sign.md`).
+
+## Decision Log
+
+- **2026-12-26:** Make the first user click a dialogue choice rather than a "Next" button so onboarding immediately feels interactive ([ADR-0042](/kb/decisions/0042-sliding-filmstrip-shell)).
+- **2026-12-26:** Run the `hello` vs `idea` email-ask placement as a deterministic hash-bucketed experiment (`Experiment`) ([ADR-0071](/kb/decisions/0071-experiment-one-bucketing-helper)).
+- **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.

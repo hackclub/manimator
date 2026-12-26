@@ -26,3 +26,20 @@ dialog({ title, body, variant, sound }) → { el, open(), close(), dispose() }
 - Shares the dismiss/outside-click logic conceptually with `menu.js`; where practical they draw on the same small outside-dismiss helper rather than two copies.
 
 Interface context: the [export & ship guide](/kb/ui/editor/export-and-ship/README).
+
+## Purpose
+
+Defines the shared native `<dialog class="ship …">` modal pattern used by Export, Ship, and Sound in `/editor`, providing a dimmed centered panel with focus trapping, Escape dismissal, and trigger focus return without duplicating bespoke modal plumbing.
+
+## Expected User Interactions
+
+- **Open & focus:** clicking Export, Ship, or Sound opens the modal via `showModal()`, dims the page, and traps keyboard focus inside.
+- **Dismiss:** `Escape` or the cancel/Done button closes and restores focus to the trigger. Sound additionally allows closing when both pointerdown and click land outside the dialog box (so dragging a slider past the edge never dismisses).
+- **Motion:** uses CSS `@starting-style` fade-and-scale transitions, skipping directly to open/closed under `prefers-reduced-motion: reduce`.
+- **Scope boundaries:** anchored contextual controls live in [docked-menu.md](docked-menu.md); marketing nav overlay (`menu_controller.js`) uses a separate non-modal-host pattern.
+
+## Decision Log
+
+- **2026-12-26:** Use native `<dialog>` + `showModal()` for browser-provided backdrop, focus trap, and Escape handling ([ADR-0047](/kb/decisions/0047-shared-ui-primitives)).
+- **2026-12-26:** Queue `dialog.js` extraction in the first low-risk batch while keeping Export/Ship/Sound visually unified under `.ship`.
+- **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.

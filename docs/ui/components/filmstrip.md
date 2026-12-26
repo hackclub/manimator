@@ -29,3 +29,20 @@ Two other filmstrips look the same but are plain CSS, not `reel.js`:
 Already shared (`reel.js`), with one caller. No extraction pending — this page is reference, not a to-do.
 
 See it in motion in the [style guide](/kb/ui/editor/style/README).
+
+## Purpose
+
+Provides a tiny, dependency-free one-shot directional slide swap (`slideSwap`) so replacing one visual frame with another conveys spatial continuity (old leaves exactly as new arrives) without keeping permanent off-screen tracks when only a transition is needed.
+
+## Expected User Interactions
+
+- **Triggered transitions:** callers invoke `slideSwap(frame, outgoing, incoming, { from, ms, gap })`, which slides a temporary two-cell strip (`.style__slidereel`), cleans up on completion, and resolves a Promise.
+- **Directional cues:** `from` (`"top"`, `"bottom"`, `"left"`, `"right"`) lets callers match catalogue order or switch direction.
+- **Reduced motion:** callers check `reduced_motion.js` before calling and perform an instant swap when reduced motion is requested.
+- **Scope boundaries:** persistent multi-screen navigation belongs to the CSS filmstrip in [editor/shell.md](../editor/shell.md) (`--idx`/`--active`).
+
+## Decision Log
+
+- **2026-12-26:** Keep `reel.js` as a clean plain-DOM factory with zero app/audio imports following the shared primitive house rule ([ADR-0047](/kb/decisions/0047-shared-ui-primitives)).
+- **2026-12-26:** Keep the persistent `/editor` shell filmstrip in CSS rather than merging it into `reel.js` ([ADR-0042](/kb/decisions/0042-sliding-filmstrip-shell)).
+- **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.

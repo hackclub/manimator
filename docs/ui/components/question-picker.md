@@ -35,3 +35,21 @@ So this is recorded as a **latent** candidate, not a planned extraction:
 > **Not the mascot.** `pi_controller.js` → the Mascot (the animated guide character) is a separate concern, unrelated to the picker or to FLIP.
 
 Interface context: the [onboarding guide](/kb/ui/onboarding/README) (picking your question).
+
+## Purpose
+
+Documents the onboarding `/start` question picker (`questionCards` inside `story_controller.js`) and its inline FLIP reflow motion — letting visitors preview real baked problem scenes, expand one into focus, and deal additional prompts — while recording explicitly that no separate "magnify selector" exists yet.
+
+## Expected User Interactions
+
+- **Preview:** hovering/focusing a card (or centering a row on touch) plays that card's baked Manim scene; other cards hold still to avoid visual noise.
+- **Select & reflow:** clicking a card runs a `480ms` FLIP animation growing it to the center with *Make this my video* while remaining cards shrink into a row below.
+- **Deal more:** *Show me 3 more* equalizes card sizes, appends three new least-taken questions spread across math areas with a golden halo, and scrolls them into view without removing earlier cards.
+- **Reduced motion:** uses `prefersReducedMotion()` from `editor/reduced_motion.js` to skip FLIP animation.
+- **Scope boundaries:** stays inline as a latent single-caller helper rather than extracting `flip.js` prematurely; unrelated to `pi_controller.js` or homepage `deck_controller.js`.
+
+## Decision Log
+
+- **2026-12-26:** Keep the FLIP helper inline in `story_controller.js` until a second FLIP caller justifies extracting `editor/flip.js` ([ADR-0047](/kb/decisions/0047-shared-ui-primitives)).
+- **2026-12-26:** Order dealt cards from file-authored YAML by fewest claims and area spread ([ADR-0009](/kb/decisions/0009-authored-content-in-files), [ADR-0077](/kb/decisions/0077-questions-from-files-not-idea-cards)).
+- **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.

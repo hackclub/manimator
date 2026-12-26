@@ -111,3 +111,20 @@ with a pop (`arrive`) or settles back with a low footfall if it has nowhere to g
 - [ADR-0039 — pointer-capture scrubbing, and scrub() yielding to children](/kb/decisions/0039-pointer-capture-scrubbing)
 - [ADR-0051 — frame-clock easing and the recorder](/kb/decisions/0051-frame-clock-easing-and-recorder)
 - [ADR-0037 — baked frames are the source of truth](/kb/decisions/0037-baked-frames-source-of-truth)
+
+## Purpose
+
+Defines the timeline's primary pointer gesture — pressing and dragging on the ruler or lanes to scrub the playhead smoothly — while preserving reliable clicks and taps on nested clips, play blocks, `+` pips, and fold strips under pointer capture.
+
+## Expected User Interactions
+
+- **Mouse press vs drag:** a short press (`< 5px`) glides the playhead smoothly via a critically damped spring and activates any underlying control (`.tl__pip`, fold strip, play block, empty cell, or clip); dragging past `4px` tracks the pointer 1:1 and pushes view scroll at edges.
+- **Touch behavior:** dragging over the ruler scrubs directly; dragging over lanes scrolls (using `editor/pan` coasting while a category selector is open), while a stationary tap moves the playhead and opens the target.
+- **Keyboard:** new-play pips remain keyboard-activatable (`newPlayClick`), and Space plays/pauses from the selected frame.
+- **Scope boundaries:** lane layout, zoom/fold, and inspector contents are documented in [timeline/README.md](README.md) and [inspector/README.md](../inspector/README.md).
+
+## Decision Log
+
+- **2026-12-26:** Keep pointer-capture scrubbing on the track and reconstruct child clicks below the `5px` drag threshold in `scrub()` so controls never go dead under real pointers ([ADR-0039](/kb/decisions/0039-pointer-capture-scrubbing)).
+- **2026-12-26:** Drive glide springs from the single `requestAnimationFrame` clock rather than mixing `performance.now()` timestamps ([ADR-0051](/kb/decisions/0051-frame-clock-easing-and-recorder)).
+- **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.

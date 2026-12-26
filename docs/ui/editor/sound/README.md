@@ -59,3 +59,22 @@ The engine fires an `onEnd` hook `XFADE` seconds before a streamed track ends; t
 ## Self-sounding objects
 
 A small, separate controller, `chime_controller.js`, lets individual elements make their own sound on press — a prize plushie squeaks, a footer π rings a bell, a details element plays a note — and the element hops (`.pop`) as it plays. It reuses `sfx.js` directly rather than the editor's leveled buses, since these are decorative one-shots rather than interaction feedback.
+
+## Purpose
+
+Manages Manimator's persistent, gesture-gated Web Audio engine, quiet four-level editor sound cues, compressed ambient soundtrack playback, and the Sound settings `<dialog>` so audio enriches hours-long sessions without startling users, clipping, or breaking browser autoplay rules.
+
+## Expected User Interactions
+
+- **Speaker button (`.app__sound`):** crossfades between wave and `✕` icons when sound is globally off or all channels are muted/zero; opens the native Sound modal.
+- **Sound dialog:** toggle **All sound** (`role="switch"`), drag **Interface / Music / Your video** sliders (squared gain curve) or click **Mute** for immediate smooth gain ramps, choose a soundtrack track (`<select>` shown when `config/soundtrack.yml` is non-empty) to crossfade live, and close via **Done**, `Escape`, or backdrop click-and-release outside.
+- **Persistence & cross-tab sync:** on/off and per-channel levels save in `localStorage` and mirror across open tabs via `storage` events.
+- **Unlock & playback:** builds no `AudioContext` until the first pointer/key gesture; streamed tracks randomly pick a starting track and crossfade seamlessly to the next.
+- **Scope boundaries:** decorative landing-page hops/chimes use `chime_controller` directly; `editor/` UI primitives accept injected `sound` hooks rather than importing `audio.js`.
+
+## Decision Log
+
+- **2026-12-26:** Share one gesture-gated singleton `AudioContext` with `master` → `ui`/`music`/`video` channels and four leveled pentatonic feedback tiers ([ADR-0048](/kb/decisions/0048-layered-editor-sound)).
+- **2026-12-26:** Compress soundtrack masters at build time into streamed MP3s indexed by `config/soundtrack.yml` instead of decoding raw masters in memory ([ADR-0049](/kb/decisions/0049-soundtrack-pipeline)).
+- **2026-12-26:** Keep shared UI primitives free of direct `audio`/`sounds` imports by passing optional `sound` callbacks ([ADR-0047](/kb/decisions/0047-shared-ui-primitives)).
+- **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.

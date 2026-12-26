@@ -171,3 +171,22 @@ watches; it changes nothing.
 - [ADR-0083 — chained `.animate` methods inline in the inspector](/kb/decisions/0083-chained-animate-inspector)
 - [ADR-0084 — semantic colors on the timeline](/kb/decisions/0084-semantic-timeline-colors)
 - [ADR-0051 — frame-clock easing and the recorder](/kb/decisions/0051-frame-clock-easing-and-recorder)
+
+## Purpose
+
+The timeline visualizes the baked scene across time — one lane per named mobject, one clip per animation, a pinned ruler with play/wait blocks, and a sub-frame playhead — so makers can read structure, scrub directly, and trigger timing or animation edits that rewrite the Python source honestly.
+
+## Expected User Interactions
+
+- **Play blocks & clips:** click a play/wait block or clip to select and open its floating inspector pill without stealing focus from Space playback; drag a play block's right grip handle to edit `run_time`; drag a clip sideways onto another play to move it.
+- **Empty & blocked cells:** valid empty cells highlight and open the adder pill; blocked cells (waits, pre-creation, unnamed, occupied) stay dark with explanatory tooltips on click.
+- **Zoom, fold, and scrollbars:** adjust `.tl__zoom` (anchored at `0s` while visible, playhead/center when scrolled past), toggle `.tl__fold` (`Collapsed` / `Expanded`) without dropping selection, and drag custom always-visible `.tl__scroll--y` / `.tl__scroll--x` thumbs.
+- **Semantic colors:** read green (`clip--appear`), blue (`clip--animate`), red (`clip--depart`), and neutral waits/groups/redraws directly from engine metadata.
+- **Scope boundaries:** pointer-capture scrubbing mechanics live in [scrubbing.md](scrubbing.md); object column and inspector details live in [objects](../objects/README.md) and [inspector](../inspector/README.md).
+
+## Decision Log
+
+- **2026-12-26:** Derive lanes, clips, and curves solely from baked `FrameStore` output and rewrite Python on edit ([ADR-0037](/kb/decisions/0037-baked-frames-source-of-truth), [ADR-0040](/kb/decisions/0040-direct-manipulation-rewrites-source)).
+- **2026-12-26:** Place zoom and fold in the ruler corner before `0s` so they scroll with the timeline, and color clips by lifecycle role ([ADR-0079](/kb/decisions/0079-zoom-and-fold-on-the-timeline), [ADR-0084](/kb/decisions/0084-semantic-timeline-colors)).
+- **2026-12-26:** Float element/play inspectors as pills over rows without shifting lane heights ([ADR-0086](/kb/decisions/0086-floating-pill-inspector)) and advance playhead/springs from one frame clock ([ADR-0051](/kb/decisions/0051-frame-clock-easing-and-recorder)).
+- **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.

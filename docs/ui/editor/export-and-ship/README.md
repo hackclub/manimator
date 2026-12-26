@@ -84,3 +84,22 @@ The design intent is that these are *beats to hit, not a script*: the list is ex
 
 - [The timeline](../timeline/README.md) — where a scene's `play()` blocks and total runtime come from, which is what the encoder walks when it exports.
 - [ADR-0035](/kb/decisions/0035-webcodecs-mp4-export) · [ADR-0052](/kb/decisions/0052-ship-gate-and-seal) · [ADR-0053](/kb/decisions/0053-stubbed-video-approval)
+
+## Purpose
+
+Covers the three finishing surfaces in `/editor`: the **Proof** tab (`/editor?view=proof`) explaining what the video needs to prove, the **Export** modal for unlimited local MP4 downloads, and the **Ship** modal + 3-hour server gate for submitting a video for review and sealing it immutably. Visually it separates calm, reversible exporting (small grey button) from irreversible shipping (loud green bar button with clear gate readout).
+
+## Expected User Interactions
+
+- **Export dialog:** choose Size (`720p`–`4K`) and Frame rate (`15`/`30`/`60 fps`, persisted in `localStorage` and mirrored in the preview), then click **Export MP4**. Non-blocking dismissal keeps encoding in the background with live progress echoed on `.tl__export`.
+- **Ship gate & dialog:** button remains hidden until saved, disabled with live countdown (`Ship · 1h 12m to go`) under 3 server-counted hours, enabled at 3 h, and disabled again once `in_review` or `approved`. Submitting requires a 1-line note (≤500 chars), saves code first, reuses `this.exported` only if code/style/scene match, validates MIME (`video/mp4`, <500 MB) and version server-side, and locks the entire editor UI (`app--locked`) on success.
+- **Dev-only approval:** `approve (dev)` button appears solely in development when `in_review` (`POST /dev/approve/:id`).
+- **Proof tab:** displays Δ's greeting, thesis question, optional show-prompt, and numbered proof beats (`config/proofs.yml`), or links to `/demos` when no dealt question is pledged.
+- **Scope boundaries:** human review queue UI is not built yet; production scenes remain `in_review` after shipping.
+
+## Decision Log
+
+- **2026-12-26:** Encode MP4s client-side in WebCodecs + `mp4-muxer` with a full re-bake of every `Scene` class ([ADR-0035](/kb/decisions/0035-webcodecs-mp4-export)).
+- **2026-12-26:** Enforce the 3-hour ship gate from server-side heartbeats, validate MP4 bytes + `made_from` version under lock, and seal shipped scenes immutably ([ADR-0007](/kb/decisions/0007-server-side-heartbeat-time), [ADR-0052](/kb/decisions/0052-ship-gate-and-seal)).
+- **2026-12-26:** Keep video approval stubbed to a dev-only route until the review queue is built ([ADR-0053](/kb/decisions/0053-stubbed-video-approval)).
+- **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.

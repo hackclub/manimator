@@ -47,3 +47,21 @@ Narrow, there is no top bar at all (`.app__bar { display: none }`) and no "Manim
 ## The inspector docks inside the timeline, never over the preview
 
 One more relocation lives in `editor_controller.js` + `editor/inspector_band.js`: the timeline inspector never overlays the preview ([ADR-0070](/kb/decisions/0070-inspector-in-the-row), amended by [ADR-0086](/kb/decisions/0086-floating-pill-inspector)). Wide, `InspectorBand` mounts inside `.tl__band-clip` (starting at the timeline frame's left edge so it never covers `.app__rail`) — full-width over a row for row properties, or as a floating content-sized pill under a clip/row or the plays bar without pushing rows below down. Stacked on a phone, a row-anchored band sits `inside` the `.tl__body` scroller so it scrolls with the rows rather than trailing behind them; the preview never shrinks for it. The shell's structural primitives — the segmented switch, the dialogs, the drawers — are shared across these surfaces rather than reinvented per feature, per [ADR-0047](/kb/decisions/0047-shared-ui-primitives).
+
+## Purpose
+
+The editor shell provides one stable structural frame across all five `/editor` tabs — sliding filmstrip transitions, resizable panes, single-node responsive relocation, and the mobile bottom bar — so switching tabs or resizing down to a phone never resets editor state or duplicates interactive controls.
+
+## Expected User Interactions
+
+- **Filmstrip transitions:** switching `data-view` glides screens horizontally (`.4s` ease, instant under `prefers-reduced-motion`) and marks off-screen screens `inert` so keyboard focus and screen readers skip them.
+- **Pane resizing (`code` view):** drag or use arrow keys on `.app__split--left` / `.app__split--tl` (`role="separator"`) to resize code width and timeline height within clamped fractions; double-click or press `Enter` to reset.
+- **Mobile bottom bar (`≤960px`):** relocates sound, goal dial, and Ship into `.app__controls` while dropping Export; tapping the goal dial slides Ship in from the right, and pressing outside dismisses it. Undo/Redo sit in the grey side gutters of the narrow 16:9 canvas.
+- **Scope boundaries:** per-tab authoring controls belong in each tab's guide; the shell owns layout, relocation, and view switching only.
+
+## Decision Log
+
+- **2026-12-26:** Use a persistent sliding filmstrip (`--idx` / `--active`) instead of mounting/unmounting views ([ADR-0042](/kb/decisions/0042-sliding-filmstrip-shell)).
+- **2026-12-26:** Physically relocate single DOM nodes with comment anchors instead of duplicating responsive controls ([ADR-0044](/kb/decisions/0044-node-relocation-across-layouts)).
+- **2026-12-26:** Dock timeline inspectors inside the timeline band clip (or scroller on mobile for row bands) so they never cover the preview or left rail ([ADR-0070](/kb/decisions/0070-inspector-in-the-row), [ADR-0086](/kb/decisions/0086-floating-pill-inspector)).
+- **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.

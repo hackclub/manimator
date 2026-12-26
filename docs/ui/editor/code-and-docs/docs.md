@@ -35,3 +35,20 @@ The engine is an evolving, curated subset of Manim ([ADR-0030](/kb/decisions/003
 ## See also
 
 - [The code view](README.md) — where "Add to my scene" lands your recipe (`editor#addRecipe`).
+
+## Purpose
+
+The interactive Docs reference (`config/docs.yml`) serves both the `/editor?view=docs` recipe pane and the public `/docs` page from one source so learners only see Manim calls that actually run in the browser engine. Each recipe combines short, tweakable code with a live Pyodide canvas so exploring teaches by manipulation.
+
+## Expected User Interactions
+
+- **Search & forgiveness:** type in the filter box (`docs-filter`) for CamelCase-aware word-prefix matching with everyday synonyms (`bigger` → `scale`, `spin` → `rotate`). Zero matches trigger one-click *Did you mean …?* suggestions via Damerau-Levenshtein distance.
+- **Live recipes (`docs-live`):** expanding a row lazy-bakes it on screen (auto-playing while visible, pausing off-screen). Drag yellow numeric knobs or click yellow word knobs (keyboard arrow keys supported) to re-bake immediately; hover code lines to highlight matching shapes; click variant chips to swap related classes; click **replay** to restart.
+- **Surface action:** inside `/editor`, **Add to my scene** inserts into the open editable scene (disabled with tooltip on shipped scenes). On public `/docs`, **Open in the editor** starts a new scene from the recipe.
+- **Scope boundaries:** full problem-question demos live at `/demos`; long-form developer docs live at `/kb` and `/spec/`.
+
+## Decision Log
+
+- **2026-12-26:** Author recipes in `config/docs.yml` and bake them live on the shared Pyodide worker rather than maintaining static API docs ([ADR-0009](/kb/decisions/0009-authored-content-in-files), [ADR-0029](/kb/decisions/0029-pyodide-in-browser-python), [ADR-0030](/kb/decisions/0030-manim-compatible-engine)).
+- **2026-12-26:** Share `docs/_list` across both `/editor?view=docs` and public `/docs`, varying only layout and the insert vs open-new CTA.
+- **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.

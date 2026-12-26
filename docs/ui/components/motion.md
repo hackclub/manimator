@@ -31,3 +31,20 @@ motion.js — criticalSpring, glideStep, dragScrub, reducedMotion(), still(), re
 - `dragScrub` carries the pointer-capture fix (ADR-0039) — the one noted in memory where buttons inside `.tl__track` lose their click unless scrub bails; centralising it means that fix lives in one place.
 
 Grounding ADRs: [0051 frame-clock easing](/kb/decisions/0051-frame-clock-easing-and-recorder), [0039 pointer-capture scrubbing](/kb/decisions/0039-pointer-capture-scrubbing).
+
+## Purpose
+
+Catalogues Manimator's low-level motion and reduced-motion primitives — single-clock critically damped springs, pointer-capture scrubbing, `AxisReveal`, and `prefersReducedMotion()` / `still()` — so every animation stays smooth under real pointers and cleanly honors accessibility preferences.
+
+## Expected User Interactions
+
+- **Reduced motion:** `still()` / `prefersReducedMotion()` in `editor/reduced_motion.js` suppresses springs, WAAPI reveals, ambient loops, and shake across editor, style, onboarding, homepage particles, π, and docs.
+- **Springs & playback:** playhead glide (`stepGlide`), view spring (`stepViewSpring`), and code follow (`glideStep`) step from the single frame loop clock so retargeting mid-flight never jumps backwards or overshoots.
+- **Pointer-capture scrubbing:** direct drags track 1:1 while taps `< 5px` still activate nested controls.
+- **Scope boundaries:** high-level component choreography belongs in [drawer-selector.md](drawer-selector.md), [filmstrip.md](filmstrip.md), and [segswitch-and-pill-thumb.md](segswitch-and-pill-thumb.md).
+
+## Decision Log
+
+- **2026-12-26:** Consolidate all reduced-motion checks onto `editor/reduced_motion.js` (`still()` / `prefersReducedMotion()`) and extract `AxisReveal`, `playback.js`, and `scrub.js` as pure Node-tested modules ([ADR-0073](/kb/decisions/0073-node-tests-for-pure-modules)).
+- **2026-12-26:** Drive all springs from the frame-loop timestamp and reconstruct nested clicks in `scrub()` ([ADR-0051](/kb/decisions/0051-frame-clock-easing-and-recorder), [ADR-0039](/kb/decisions/0039-pointer-capture-scrubbing)).
+- **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.
