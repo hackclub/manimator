@@ -491,7 +491,7 @@ html:has(.story), body:has(.story) { overflow: hidden; overscroll-behavior: none
 @media (prefers-reduced-motion: reduce) {
   .story__slot--met .story__glyph, .story__slot--home .story__glyph, .sl--new, .story[data-final] .story__tl-bar,
   .story__clip, .story__toast { animation: none; }
-  .story__piece, .story__slot, .story__glyph .friend, .story__tool, .sl, .story__clips, .story__head, .story__toast,
+  .story__slot, .story__glyph .friend, .story__tool, .sl, .story__clips, .story__head, .story__toast,
   .world__print, .world__sticker, .world__steps :is(.step, .step-arrow, .step-cell, .step-digit) { transition-duration: .01s; }
 }
 /* Phones: a touch bigger to tap, still tucked in the corner. */
