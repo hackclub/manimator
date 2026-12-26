@@ -4941,7 +4941,9 @@ export default class extends Controller {
       }
       const put = (c, live) => {
         if (this.sceneShipped) return
+        if (live) this.editor?.beginScrubGroup()
         set(c, live)
+        if (!live) this.editor?.endScrubGroup()
         if (!chip.isConnected) return
         if (this.rec?.on) this.rec.note("arg-set", { name, code: c, now: get(), live, menu: menu === this.editMenu ? "edit" : "make", retiming: this.retiming ? { section: this.retiming.section, dragging: !!this.retiming.dragging } : null })
         state.held = live ? key : null
@@ -4961,6 +4963,7 @@ export default class extends Controller {
         readOnly: this.sceneShipped,
         set: put,
         done: () => {
+          this.editor?.endScrubGroup()
           if (this.rec?.on) this.rec.note("arg-done", { name, dragging: !!this.retiming?.dragging })
           this.flipMenuArgs(menu, () => { releaseWidth(); settle(); if (chip.isConnected) label() })
           state.held = null; state.show()
@@ -7569,7 +7572,10 @@ export default class extends Controller {
       const box = body.getBoundingClientRect()
       const x = Math.min(Math.max(ev.clientX, box.left), box.left + body.clientWidth - 1) // (over the labels too, where it can be grabbed)
       if (!moved && Math.abs(ev.clientX - x0) < 4) return // not a drag yet: let go here, it's a click
-      if (!moved) sound("whisper", s => s.grab()) // (picked up: one sound, and one on letting go; none on the way)
+      if (!moved) {
+        sound("whisper", s => s.grab()) // (picked up: one sound, and one on letting go; none on the way)
+        this.editor?.beginScrubGroup()
+      }
       moved = true
       const exact = Math.max(0.1, d0 + (frameAt(x) - f0) / fps)
       rec?.note("retime-move", { cx: ev.clientX, x, exact, last, gone: !this.retiming, trackLeft: track.getBoundingClientRect().left, pps: this.pps })
@@ -7596,6 +7602,7 @@ export default class extends Controller {
       this.retiming.preview = last // land on the run_time actually written: eased onto it from where it was let go
       this.easeRetime()
       this.retiming.dragging = false
+      this.editor?.endScrubGroup()
       this.markTimed()
       this.endRetime()
       this.editor.releaseWidth()

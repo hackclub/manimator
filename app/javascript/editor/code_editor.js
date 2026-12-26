@@ -3,9 +3,10 @@ import { localCompletionSource, pythonLanguage } from "@codemirror/lang-python"
 import { completeFromList } from "@codemirror/autocomplete"
 import { codeFolding, ensureSyntaxTree, LanguageSupport, syntaxTree, foldEffect, foldService, HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language"
 import { tags as t } from "@lezer/highlight"
-import { EditorState, Prec, RangeSet, StateEffect, StateField } from "@codemirror/state"
+import { Annotation, EditorState, Prec, RangeSet, StateEffect, StateField, Transaction } from "@codemirror/state"
 import { BlockType, Decoration, GutterMarker, gutterLineClass, gutterWidgetClass, keymap, ViewPlugin, WidgetType } from "@codemirror/view"
 import { PART, partsOf } from "editor/parts"
+import { minimalTextChange } from "editor/args_parse"
 import { partRanges, animationsAt as stateAnimationsAt, madeAt as stateMadeAt, computeRunTimeEdit, historySelEffect, historySelectionExtension } from "editor/code_ast"
 import { detent, historyStep, play as sound } from "editor/sounds"
 import { prefersReducedMotion } from "editor/reduced_motion"
@@ -968,11 +969,17 @@ const pythonForManim = new LanguageSupport(pythonLanguage, [
 const GLIDE_MS = 200
 
 // Carries the timeline selection before/after an edit across CodeMirror's undo/redo history.
+const scrubCollapse = Annotation.define()
+
 export function createEditor(parent, doc, hooks) {
+  let scrubGroup = null
   const historyOpts = (opts = {}) => {
     const out = {}
     if (opts.historySel) out.effects = historySelEffect.of({ target: opts.historySel.before, opposite: opts.historySel.after })
-    if (opts.isolate) out.annotations = isolateHistory.of("full")
+    const anns = []
+    if (opts.isolate) anns.push(isolateHistory.of("full"))
+    if (scrubGroup) anns.push(Transaction.addToHistory.of(false))
+    if (anns.length) out.annotations = anns
     return out
   }
   // A shipped video's code stays as it shipped: no typing, no scrubbing a number, no dragging a clip
@@ -1028,7 +1035,8 @@ export function createEditor(parent, doc, hooks) {
               if (marks.erase) marks = { ...marks, erase: { pos: erasing.pos, text: erasing.text } }
             }
           }
-          if (u.docChanged) {
+          const collapsed = u.transactions.length > 0 && u.transactions.every(tr => tr.annotation(scrubCollapse))
+          if (u.docChanged && !collapsed) {
             const isHistory = u.transactions.some(tr => tr.isUserEvent("undo") || tr.isUserEvent("redo"))
             const histEffs = isHistory ? u.transactions.flatMap(tr => tr.effects.filter(e => e.is(historySelEffect))) : []
             const restoredSelection = isHistory ? (histEffs.length ? histEffs.at(-1).value.target : null) : undefined
@@ -2103,6 +2111,33 @@ export function createEditor(parent, doc, hooks) {
     // Undo and redo from outside the code (the timeline's edits are edits to it): true if there was one to do
     undo() { return undo(view) },
     redo() { return redo(view) },
+    // Coalesce a continuous drag gesture (pointerdown -> N live moves -> pointerup) into a single isolated undo entry:
+    // live updates bypass history so previews stay live, then endScrubGroup commits one minimal diff from base -> final.
+    beginScrubGroup() {
+      if (scrubGroup) return
+      scrubGroup = { doc: view.state.doc.toString(), sel: hooks.getSelection?.() ?? null }
+    },
+    endScrubGroup() {
+      if (!scrubGroup) return
+      const { doc: baseDoc, sel: baseSel } = scrubGroup
+      scrubGroup = null
+      const finalDoc = view.state.doc.toString()
+      const diff = minimalTextChange(baseDoc, finalDoc)
+      if (!diff) return
+      const curSel = view.state.selection
+      const afterSel = hooks.getSelection?.() ?? null
+      view.dispatch({
+        changes: { from: 0, to: finalDoc.length, insert: baseDoc },
+        annotations: [Transaction.addToHistory.of(false), scrubCollapse.of(true)],
+      })
+      view.dispatch({
+        changes: diff,
+        selection: curSel,
+        userEvent: "input",
+        annotations: [isolateHistory.of("full"), scrubCollapse.of(true)],
+        effects: baseSel || afterSel ? historySelEffect.of({ target: baseSel, opposite: afterSel }) : undefined,
+      })
+    },
     // Makes changes ({ from, to, insert }, one or several) as one edit, which one undo takes back
     change(changes, opts = {}) {
       view.dispatch({ changes, userEvent: "input", ...historyOpts(opts) })
@@ -2297,7 +2332,7 @@ export function createEditor(parent, doc, hooks) {
       if (!edit) return false
       if (edit.noop) return true
       holdWidth(view)
-      view.dispatch({ changes: edit })
+      view.dispatch({ changes: edit, ...historyOpts() })
       return true
     },
     // Adds lines to the end of construct() (the last one in the file, which is the scene that renders), indented to

@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { evaluate, angleCode, vectorCode, summary, turnWords, kwargChange, callItem, defaultOf, makeDefaultOf } from "editor/args_parse"
+import { evaluate, angleCode, vectorCode, summary, turnWords, kwargChange, callItem, defaultOf, makeDefaultOf, minimalTextChange } from "editor/args_parse"
 
 test("evaluate reads numbers, constants, vectors, and np.array", () => {
   assert.equal(evaluate("2"), 2)
@@ -57,4 +57,20 @@ test("callItem resolves named and positional args and defaults", () => {
   assert.equal(defaultOf("FadeIn", "run_time"), "1")
   assert.equal(makeDefaultOf("Circle", "color"), "RED")
   assert.equal(makeDefaultOf("Square", "color"), "WHITE")
+})
+
+test("minimalTextChange computes minimal single-range diff for coalesced scrub undo", () => {
+  assert.equal(minimalTextChange("self.play(Create(sq))", "self.play(Create(sq))"), null)
+  assert.deepEqual(
+    minimalTextChange("self.play(Create(sq), run_time=1)", "self.play(Create(sq), run_time=2.2)"),
+    { from: 31, to: 32, insert: "2.2" }
+  )
+  assert.deepEqual(
+    minimalTextChange("self.play(Create(sq))", "self.play(Create(sq), run_time=2.2)"),
+    { from: 20, to: 20, insert: ", run_time=2.2" }
+  )
+  assert.deepEqual(
+    minimalTextChange("self.play(Create(sq), run_time=2.2)", "self.play(Create(sq))"),
+    { from: 20, to: 34, insert: "" }
+  )
 })

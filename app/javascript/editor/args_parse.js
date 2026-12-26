@@ -218,3 +218,18 @@ export function kwargChange(list, name, code) {
   if (code == null) return null
   return items.length ? { from: items.at(-1).to, to: items.at(-1).to, insert: `, ${name}=${code}` } : { from: list.open, to: list.open, insert: `${name}=${code}` }
 }
+
+// Minimal single-range replacement { from, to, insert } turning `before` into `after` (null when unchanged).
+// Used to collapse a continuous scrub drag into a single CodeMirror undo step.
+export function minimalTextChange(before, after) {
+  if (before === after) return null
+  let start = 0
+  const minLen = Math.min(before.length, after.length)
+  while (start < minLen && before.charCodeAt(start) === after.charCodeAt(start)) start++
+  let endB = before.length, endA = after.length
+  while (endB > start && endA > start && before.charCodeAt(endB - 1) === after.charCodeAt(endA - 1)) {
+    endB--
+    endA--
+  }
+  return { from: start, to: endB, insert: after.slice(start, endA) }
+}
