@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+for shim_dir in "$HOME/.local/share/mise/shims" "$HOME/.asdf/shims" "$HOME/.rbenv/shims"; do
+  if [ -d "$shim_dir" ]; then
+    export PATH="$shim_dir:$PATH"
+  fi
+done
+
+exec node "$(dirname "$0")/../script/kb_audit/cli.mjs" "$@"

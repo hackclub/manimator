@@ -16,15 +16,13 @@ Rails.application.routes.draw do
   # The questions the story's idea step deals, each with its problem scene (config/demo_questions.yml, config/demos).
   get "start/questions" => "onboarding#questions", as: :onboarding_questions
   get "start/auth_build" => "onboarding#auth_build", as: :onboarding_auth_build
-  # Generations of a new idea step, not linked from anywhere: /start/ideas is the newest, /start/ideas/2 the second.
-  get "start/ideas(/:gen)" => "onboarding#ideas", as: :onboarding_ideas
   resource :pledge, only: %i[create update]
   # Where you are in onboarding, kept as you go (OnboardingVisit).
   resource :visit, only: :update
   resource :editor, only: :show
   # The docs as a public page; in the editor they're the √ pane (DocsController).
   get "docs" => "docs#show", as: :docs
-  # Question cards made into a problem and the tools to answer it (DemosController).
+  # Questions made into a problem and the tools to answer it (DemosController).
   resources :demos, only: %i[index show], param: :slug
   resources :scenes, only: %i[show create update] do
     # Shipping a video: its MP4 and a line about it (ShipsController)
@@ -33,7 +31,7 @@ Rails.application.routes.draw do
     post :reset, on: :member
   end
   # The looks a video can be rendered in (StylesController): the editor's Style tab makes and edits them.
-  resources :styles, only: %i[index create update destroy]
+  resources :styles, only: %i[create update destroy]
   # A scene's latest frame as a JPEG, by signed id, for Slack to fetch (FramesController)
   get "frames/:id" => "frames#show", as: :frame
   resource :heartbeat, only: %i[show create]

@@ -3,11 +3,14 @@ import { localCompletionSource, pythonLanguage } from "@codemirror/lang-python"
 import { completeFromList } from "@codemirror/autocomplete"
 import { codeFolding, ensureSyntaxTree, LanguageSupport, syntaxTree, foldEffect, foldService, HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language"
 import { tags as t } from "@lezer/highlight"
-import { EditorState, Prec, RangeSet, StateEffect, StateField } from "@codemirror/state"
+import { Annotation, EditorState, Prec, RangeSet, StateEffect, StateField, Transaction } from "@codemirror/state"
 import { BlockType, Decoration, GutterMarker, gutterLineClass, gutterWidgetClass, keymap, ViewPlugin, WidgetType } from "@codemirror/view"
 import { PART, partsOf } from "editor/parts"
+import { minimalTextChange } from "editor/args_parse"
+import { partRanges, animationsAt as stateAnimationsAt, madeAt as stateMadeAt, computeRunTimeEdit, historySelEffect, historySelectionExtension } from "editor/code_ast"
 import { detent, historyStep, play as sound } from "editor/sounds"
-import { indentWithTab, redo, undo } from "@codemirror/commands"
+import { prefersReducedMotion } from "editor/reduced_motion"
+import { indentWithTab, isolateHistory, redo, redoDepth, undo, undoDepth } from "@codemirror/commands"
 
 // The landing page's look: raised panel, Computer Modern Typewriter, 3Blue1Brown colors.
 const theme = EditorView.theme({
@@ -30,26 +33,27 @@ const theme = EditorView.theme({
   ".cm-lineNumbers .cm-gutterElement": { position: "relative", paddingRight: "13px" },
   ".cm-lineNumbers .cm-gutterElement.cm-tl-line::after": {
     content: '""', position: "absolute", right: "4px", top: "calc(0.775em - 2.5px)", width: "5px", height: "5px",
-    borderRadius: "50%", backgroundColor: "color-mix(in srgb, var(--blue) 55%, transparent)", transition: "background-color .15s",
+    borderRadius: "50%", backgroundColor: "color-mix(in srgb, var(--blue) 55%, transparent)", transition: "background-color .15s, transform .15s, box-shadow .15s",
   },
   ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line::after": { backgroundColor: "var(--blue)" },
-  // Coloured as what it's for in the timeline is (its clip's colour; a wait's grey; where a row's thing is made, white).
+  // Coloured as what it's for in the timeline is (appear: green, animate: blue, depart: red; wait: grey; where a row's thing is made: white).
   // Pointed at: bigger, full colour, a ring, a pointer (it picks that thing in the timeline: hooks.onPipClick).
-  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--blue::after": { backgroundColor: "color-mix(in srgb, var(--blue) 60%, transparent)" },
-  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--teal::after": { backgroundColor: "color-mix(in srgb, var(--teal) 60%, transparent)" },
-  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--purple::after": { backgroundColor: "color-mix(in srgb, var(--purple) 60%, transparent)" },
-  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--yellow::after": { backgroundColor: "color-mix(in srgb, var(--yellow) 60%, transparent)" },
+  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--appear::after": { backgroundColor: "color-mix(in srgb, var(--green) 60%, transparent)" },
+  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--animate::after": { backgroundColor: "color-mix(in srgb, var(--blue) 60%, transparent)" },
+  ".cm-lineNumbers .cm-gutterElement.cm-tl-line--depart::after": { backgroundColor: "color-mix(in srgb, var(--red) 60%, transparent)" },
   ".cm-lineNumbers .cm-gutterElement.cm-tl-line--muted::after": { backgroundColor: "color-mix(in srgb, var(--ink-muted) 60%, transparent)" },
   ".cm-lineNumbers .cm-gutterElement.cm-tl-line--ink::after": { backgroundColor: "color-mix(in srgb, var(--ink) 55%, transparent)" },
-  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--blue::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--blue.cm-tl-line--hot::after": { backgroundColor: "var(--blue)" },
-  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--teal::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--teal.cm-tl-line--hot::after": { backgroundColor: "var(--teal)" },
-  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--purple::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--purple.cm-tl-line--hot::after": { backgroundColor: "var(--purple)" },
-  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--yellow::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--yellow.cm-tl-line--hot::after": { backgroundColor: "var(--yellow)" },
+  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--appear::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--appear.cm-tl-line--hot::after": { backgroundColor: "var(--green)" },
+  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--animate::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--animate.cm-tl-line--hot::after": { backgroundColor: "var(--blue)" },
+  ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--depart::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--depart.cm-tl-line--hot::after": { backgroundColor: "var(--red)" },
   ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--muted::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--muted.cm-tl-line--hot::after": { backgroundColor: "var(--ink-muted)" },
   ".cm-lineNumbers .cm-activeLineGutter.cm-tl-line--ink::after, .cm-lineNumbers .cm-gutterElement.cm-tl-line--ink.cm-tl-line--hot::after": { backgroundColor: "var(--ink)" },
-  ".cm-lineNumbers .cm-gutterElement.cm-tl-line::after ": { transition: "background-color .15s, transform .15s, box-shadow .15s" },
   ".cm-lineNumbers .cm-gutterElement.cm-tl-line--hot": { cursor: "pointer" },
   ".cm-lineNumbers .cm-gutterElement.cm-tl-line--hot::after": { transform: "scale(1.6)", boxShadow: "0 0 0 2px rgba(255, 255, 255, .12)" },
+  "@media (prefers-reduced-motion: reduce)": {
+    ".cm-lineNumbers .cm-gutterElement.cm-tl-line::after": { transition: "none" },
+    ".cm-lineNumbers .cm-gutterElement.cm-tl-line--hot::after": { transform: "none" },
+  },
   ".cm-matchingBracket, &.cm-focused .cm-matchingBracket": { backgroundColor: "rgba(244, 211, 69, .16)", outline: "none" },
   ".cm-foldPlaceholder": { backgroundColor: "var(--line)", border: "none", color: "var(--ink-muted)" },
   // A part's heading (editor/parts.js) as the story's code pane draws it: a row you open, its size beside it.
@@ -79,15 +83,15 @@ const theme = EditorView.theme({
 }, { dark: true })
 
 const highlight = HighlightStyle.define([
-  { tag: [t.keyword, t.controlKeyword, t.definitionKeyword, t.moduleKeyword, t.operatorKeyword], color: "var(--yellow)" },
-  { tag: [t.string, t.special(t.string)], color: "var(--green)" },
-  { tag: [t.number, t.bool, t.null], color: "var(--blue)" },
-  { tag: [t.className, t.definition(t.className)], color: "var(--teal)" },
-  { tag: [t.function(t.variableName), t.function(t.propertyName)], color: "var(--blue)" },
+  { tag: [t.keyword, t.controlKeyword, t.definitionKeyword, t.moduleKeyword, t.operatorKeyword], color: "var(--tok-kw)" },
+  { tag: [t.string, t.special(t.string)], color: "var(--tok-str)" },
+  { tag: [t.number, t.bool, t.null], color: "var(--tok-num)" },
+  { tag: [t.className, t.definition(t.className)], color: "var(--tok-class)" },
+  { tag: [t.function(t.variableName), t.function(t.propertyName)], color: "var(--tok-fn)" },
   { tag: t.definition(t.variableName), color: "var(--ink)" },
-  { tag: t.self, color: "var(--purple)", fontStyle: "italic" },
-  { tag: t.comment, color: "var(--ink-faint)", fontStyle: "italic" },
-  { tag: [t.operator, t.punctuation, t.bracket], color: "var(--ink-muted)" },
+  { tag: t.self, color: "var(--tok-self)", fontStyle: "italic" },
+  { tag: t.comment, color: "var(--tok-comment)", fontStyle: "italic" },
+  { tag: [t.operator, t.punctuation, t.bracket], color: "var(--tok-punct)" },
   { tag: t.invalid, color: "var(--red)" },
 ])
 
@@ -122,6 +126,7 @@ const marksField = StateField.define({
       }
       add(e.value.error, "cm-line-error")
       add(e.value.playing, "cm-line-playing")
+      add(e.value.picked, "cm-line-picked")
       add(e.value.hover, "cm-line-hover")
       const v = e.value.value // a number being changed from outside the code (a clip's duration handle)
       if (v && v.to <= tr.state.doc.length && v.from < v.to) ranges.push(Decoration.mark({ class: "cm-value-scrub" }).range(v.from, v.to))
@@ -140,7 +145,13 @@ const marksField = StateField.define({
 // shrink to nothing ("shrink", lines: [[number, height]]), then the strip takes their place ("gap", from–to), and on
 // the way back the lines nearest grow back in ("grow"). null: nothing folded. An edit unfolds it all at once.
 const setFold = StateEffect.define()
-const FOLD_MS = 180 // app.css's cm-peek-shrink and cm-peek-grow animations take this long
+const readCssMs = (prop, fallback) => {
+  const v = typeof getComputedStyle === "function" && typeof document !== "undefined"
+    ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue(prop))
+    : NaN
+  return Number.isFinite(v) && v > 0 ? v : fallback
+}
+const FOLD_MS = readCssMs("--ed-fold-ms", 180) // app.css :root --ed-fold-ms (cm-peek-shrink/cm-peek-grow)
 // A strip, one bar across the line numbers and the code (app.css .cm-peek-gap): its count at the left, where the
 // numbers are ("Reveal" slid in before it when the pointer rests on a row's, createEditor), its ⋯ at the right.
 // Fading in only when it's just been folded, not each time scrolling draws it again (stripsBornAt)
@@ -354,8 +365,6 @@ function statementLines(state, n) {
   if (!node.parent) return [n, n]
   return [state.doc.lineAt(node.from).number, state.doc.lineAt(Math.max(node.from, node.to - 1)).number]
 }
-// keep: the other way about (the preview playing): every line folds but the statements given. The runs of lines
-// folded, [first, last], in order.
 // A run at the very top or bottom of the code, nothing but blank lines past it, isn't folded: a strip there would
 // part nothing from nothing, so its lines just stay
 function notAtEnds(doc, spans) {
@@ -370,6 +379,8 @@ function notAtEnds(doc, spans) {
   out.own = spans.own
   return out
 }
+// keep: the other way about (the preview playing): every line folds but the statements given. The runs of lines
+// folded, [first, last], in order.
 function rowFoldSpans(state, starts, keep = false) {
   const doc = state.doc
   if (!starts.length && !keep) return []
@@ -548,9 +559,11 @@ const previewField = StateField.define({
       const before = p.insert.startsWith("\n"), after = p.insert.endsWith("\n")
       const block = before || after
       const text = block ? p.insert.replace(/^\n|\n$/g, "") : p.insert
-      const ghost = Decoration.widget({ widget: new PreviewWidget(text, block), block, side: before ? 1 : -1 }).range(p.from)
+      const items = []
+      if (text) items.push(Decoration.widget({ widget: new PreviewWidget(text, block), block, side: before ? 1 : -1 }).range(p.from))
       // A plan that replaces (p.to): what it replaces struck through, the new text before it
-      deco = Decoration.set(p.to > p.from ? [ghost, Decoration.mark({ class: "cm-replaced" }).range(p.from, p.to)] : [ghost])
+      if (p.to > p.from) items.push(Decoration.mark({ class: "cm-replaced" }).range(p.from, p.to))
+      deco = items.length ? Decoration.set(items, true) : Decoration.none
     }
     return deco
   },
@@ -569,7 +582,7 @@ function glideLeft(view, to, done) {
   const s = view.scrollDOM, g = sidewaysOf(view)
   cancelAnimationFrame(g.raf)
   g.to = null
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches || Math.abs(to - s.scrollLeft) < 1) {
+  if (prefersReducedMotion() || Math.abs(to - s.scrollLeft) < 1) {
     s.scrollLeft = to
     done?.()
     return
@@ -844,34 +857,6 @@ function numberScrubber(onScrub, isLocked) {
   })
 }
 
-// A scene's named parts (editor/parts.js) fold from the end of their heading down to their last line.
-// A call's arguments and where they are: { open, close, items: [{ name (null: positional), nameFrom, from, to, text }] }
-function argListOf(state, node) {
-  const text = n => state.sliceDoc(n.from, n.to)
-  const close = node.lastChild?.name === ")" ? node.lastChild.from : node.to
-  const items = []
-  for (let c = node.firstChild; c; c = c.nextSibling) {
-    if (["(", ")", ","].includes(c.name)) continue
-    if (c.name === "VariableName" && c.nextSibling?.name === "AssignOp") {
-      const value = c.nextSibling.nextSibling
-      if (!value) break
-      items.push({ name: text(c), nameFrom: c.from, from: value.from, to: value.to, text: text(value) })
-      c = value
-      continue
-    }
-    items.push({ name: null, nameFrom: c.from, from: c.from, to: c.to, text: text(c), node: c })
-  }
-  return { open: node.from + 1, close, items }
-}
-
-function partRanges(state) {
-  const texts = []
-  for (let i = 1; i <= state.doc.lines; i++) texts.push(state.doc.line(i).text)
-  return partsOf(texts).filter(p => p.lines > 0).map(p => ({
-    name: p.name, lines: p.lines, from: state.doc.line(p.heading + 1).to, to: state.doc.line(p.end + 1).to,
-  }))
-}
-
 const partFolding = [
   foldService.of((state, from) => {
     const line = state.doc.lineAt(from)
@@ -983,8 +968,20 @@ const pythonForManim = new LanguageSupport(pythonLanguage, [
 // How long scrollTo takes to glide the code to a line and back
 const GLIDE_MS = 200
 
+// Carries the timeline selection before/after an edit across CodeMirror's undo/redo history.
+const scrubCollapse = Annotation.define()
 
 export function createEditor(parent, doc, hooks) {
+  let scrubGroup = null
+  const historyOpts = (opts = {}) => {
+    const out = {}
+    if (opts.historySel) out.effects = historySelEffect.of({ target: opts.historySel.before, opposite: opts.historySel.after })
+    const anns = []
+    if (opts.isolate) anns.push(isolateHistory.of("full"))
+    if (scrubGroup) anns.push(Transaction.addToHistory.of(false))
+    if (anns.length) out.annotations = anns
+    return out
+  }
   // A shipped video's code stays as it shipped: no typing, no scrubbing a number, no dragging a clip
   let locked = false
   let timelineLines = { key: null, doc: null } // the pips last set, and on which text
@@ -1013,6 +1010,7 @@ export function createEditor(parent, doc, hooks) {
         partFolding,
         wrapIndented,
         EditorState.transactionFilter.of(tr => (locked && tr.docChanged ? [] : tr)), // a new file (setDoc) is a new state, not a change
+        historySelectionExtension(hooks.getSelection),
         numberScrubber(hooks.onScrub, () => locked),
         EditorView.updateListener.of((u) => {
           // A line coming out of the strip above it: the bottom of it shown, its top still in the strip. Its own box,
@@ -1037,7 +1035,13 @@ export function createEditor(parent, doc, hooks) {
               if (marks.erase) marks = { ...marks, erase: { pos: erasing.pos, text: erasing.text } }
             }
           }
-          if (u.docChanged) hooks.onChange(u.state.doc.toString(), u) // (u: where each line went, for the timeline)
+          const collapsed = u.transactions.length > 0 && u.transactions.every(tr => tr.annotation(scrubCollapse))
+          if (u.docChanged && !collapsed) {
+            const isHistory = u.transactions.some(tr => tr.isUserEvent("undo") || tr.isUserEvent("redo"))
+            const histEffs = isHistory ? u.transactions.flatMap(tr => tr.effects.filter(e => e.is(historySelEffect))) : []
+            const restoredSelection = isHistory ? (histEffs.length ? histEffs.at(-1).value.target : null) : undefined
+            hooks.onChange(u.state.doc.toString(), u, restoredSelection) // (u: where each line went, for the timeline)
+          }
           // Undo and redo (⌘Z, ⌘⇧Z, the timeline's keys): a plucked note, lower going back and higher going forward. The
           // Undo button on a "Took out…" note has its own three bells, and the same key keeps this one quiet then.
           const step = u.transactions.find(tr => tr.isUserEvent("undo") || tr.isUserEvent("redo"))
@@ -1047,6 +1051,9 @@ export function createEditor(parent, doc, hooks) {
             const at = historyStep(back)
             sound("whisper", s => s.note(at, back ? -.2 : .2), { key: "history", gap: 70 })
           }
+          if (u.docChanged || step) {
+            hooks.onHistory?.({ canUndo: undoDepth(u.state) > 0, canRedo: redoDepth(u.state) > 0 })
+          }
           if (u.selectionSet || u.docChanged) {
             hooks.onCursorLine(u.state.doc.lineAt(u.state.selection.main.head).number)
           }
@@ -1054,11 +1061,6 @@ export function createEditor(parent, doc, hooks) {
   ]
   const view = new EditorView({ parent, state: EditorState.create({ doc, extensions }) })
 
-  // The wheel over the code's open lines, with strips about: instead of scrolling past a strip, it brings the lines
-  // folded in it out, one after another, as far as it's turned, the strip holding still and counting down, till it's
-  // empty and the code either side of it meets. Down: the strip below the lines under the pointer; up: the one above.
-  // Over a strip, or over the line numbers, it scrolls as ever. A big turn (a mouse wheel's notch) eases out over a
-  // few frames; a trackpad's is followed as it goes.
   // Following what plays (bringNear) is one motion that keeps going while it plays, never stopping dead and starting
   // again. Between plays the code drifts slowly the way the next play's line is (ride.ahead), paced to get there as
   // that play starts, the line playing never going out of view. A line brought up near the top (followTo) springs
@@ -1124,12 +1126,14 @@ export function createEditor(parent, doc, hooks) {
     rowAnim.follow = ride // (folds settling leave the code to it meanwhile: hold)
     glideOn()
   }
-  new ResizeObserver(() => view.dom.style.setProperty("--view-h", `${view.scrollDOM.clientHeight}px`)).observe(view.scrollDOM)
+  const viewRO = new ResizeObserver(() => view.dom.style.setProperty("--view-h", `${view.scrollDOM.clientHeight}px`))
+  viewRO.observe(view.scrollDOM)
   // (--gutter-w: how far a strip reaches left over the line numbers, to the code's edge: app.css .cm-peek-gap)
   const gutters = view.dom.querySelector(".cm-gutters")
-  if (gutters) new ResizeObserver(() => {
+  const gutterRO = gutters ? new ResizeObserver(() => {
     view.dom.style.setProperty("--gutter-w", `${Math.max(0, view.contentDOM.getBoundingClientRect().left - gutters.getBoundingClientRect().left)}px`)
-  }).observe(gutters)
+  }) : null
+  gutterRO?.observe(gutters)
   const stopFollow = glideStop
   view.scrollDOM.addEventListener("wheel", stopFollow, { passive: true })
   view.scrollDOM.addEventListener("pointerdown", stopFollow)
@@ -1162,7 +1166,8 @@ export function createEditor(parent, doc, hooks) {
     pipHot.g = g
     g.classList.add("cm-tl-line--hot")
   }
-  new MutationObserver(relight).observe(view.dom.querySelector(".cm-gutters") ?? view.dom, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] })
+  const gutterMO = new MutationObserver(relight)
+  gutterMO.observe(view.dom.querySelector(".cm-gutters") ?? view.dom, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] })
   view.dom.addEventListener("mousemove", e => {
     const p = pipAt(e)
     if (p && pipHot && p.line === pipHot.line) { if (p.g !== pipHot.g || !p.g.classList.contains("cm-tl-line--hot")) { pipHot.g = p.g; p.g.classList.add("cm-tl-line--hot") } return }
@@ -1240,6 +1245,11 @@ export function createEditor(parent, doc, hooks) {
     g.classList.add("cm-row-gap--hot") // (a press before it came to rest: the words go from "Reveal …" all the same)
     openStrip(g)
   }, true)
+  // The wheel over the code's open lines, with strips about: instead of scrolling past a strip, it brings the lines
+  // folded in it out, one after another, as far as it's turned, the strip holding still and counting down, till it's
+  // empty and the code either side of it meets. Down: the strip below the lines under the pointer; up: the one above.
+  // Over a strip, or over the line numbers, it scrolls as ever. A big turn (a mouse wheel's notch) eases out over a
+  // few frames; a trackpad's is followed as it goes.
   const wheel = { pending: 0, raf: 0, x: 0, y: 0 }
   // The lines scrolling has brought out of strips, in order, each with the way it came ({ line, dir }): scrolling back
   // the other way in the same block of code puts them back in, the last out first
@@ -1418,7 +1428,7 @@ export function createEditor(parent, doc, hooks) {
   // its animation ({ raf }) while one runs
   let fold = null, foldAnim = null
   const nowDoc = () => view.state.doc
-  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches || !!view.dom.closest(".app--loading") // (under the loading shroud: nothing seen moving)
+  const reduced = () => prefersReducedMotion() || !!view.dom.closest(".app--loading") // (under the loading shroud: nothing seen moving)
   // A line's top on screen: where it's drawn, or where CodeMirror's heights put it if it isn't (yet)
   const lineTop = n => {
     const from = nowDoc().line(n).from
@@ -1561,7 +1571,7 @@ export function createEditor(parent, doc, hooks) {
   return {
     view,
     // Line numbers (1-based) with something in the timeline: a pip by each
-    // (each a number, or [line, kind]: the colour its pip is, blue teal purple yellow muted or ink)
+    // (each a number, or [line, kind]: the colour its pip is, appear animate depart muted or ink)
     setTimelineLines(lines) {
       const doc = view.state.doc
       const kinds = new Map()
@@ -1663,11 +1673,6 @@ export function createEditor(parent, doc, hooks) {
         else settle()
       }, FOLD_MS + 20) // (on a timer: a tab not drawing still gets there)
     },
-    // Lines (1-based) of what's playing. The one followed: the highest of them from the top of the view down (else,
-    // all of them above it, the highest of all). Left where it is while it's in view and well above the bottom; once
-    // it's off, or its bottom edge is getting near the bottom (a head start, three lines out), the code scrolls it up
-    // near the top, so what plays after it comes up below it with no scrolling. Checked once the folds now changing
-    // have settled.
     // Stops following (bringNear): one waiting to check, and one gliding there. (The code's in use: the controller's
     // codeIn.)
     stopFollowing() {
@@ -1677,6 +1682,11 @@ export function createEditor(parent, doc, hooks) {
     // Not playing: the drift eases to a stop
     // (a line being brought up too: no longer aimed at, it eases out as it's going, folds changing now held still)
     coast() { ride.coast = true; ride.ahead = null; if (ride.seek) { ride.seek = false; rowAnim.follow = null } },
+    // Lines (1-based) of what's playing. The one followed: the highest of them from the top of the view down (else,
+    // all of them above it, the highest of all). Left where it is while it's in view and well above the bottom; once
+    // it's off, or its bottom edge is getting near the bottom (a head start, three lines out), the code scrolls it up
+    // near the top, so what plays after it comes up below it with no scrolling. Checked once the folds now changing
+    // have settled.
     // ahead: the next play's line and how long till it starts, drifted towards meanwhile, and this play's own line
     // ({ line, ms, from })
     bringNear(lines, ahead = null) {
@@ -1879,7 +1889,7 @@ export function createEditor(parent, doc, hooks) {
       const to = Math.max(0, Math.min(top, s.scrollHeight - s.clientHeight))
       if (glide) cancelAnimationFrame(glide.raf)
       glide = null
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches || Math.abs(to - s.scrollTop) < 1) {
+      if (prefersReducedMotion() || Math.abs(to - s.scrollTop) < 1) {
         s.scrollTop = to
         return
       }
@@ -1898,6 +1908,19 @@ export function createEditor(parent, doc, hooks) {
       }
       glide = { to, last: from, raf: requestAnimationFrame(step) }
     },
+    // Scrolls a line into view without moving the text cursor or stealing focus (timeline selection highlights it via marks.picked).
+    showLine(line, { still = false } = {}) {
+      if (line < 1 || line > view.state.doc.lines) return
+      if (!(still && inView(line, 24))) this.peekLine(line)
+      const s = view.scrollDOM
+      const l = view.state.doc.line(line)
+      const block = view.lineBlockAt(l.from)
+      const y = view.documentTop + s.scrollTop + block.top - this.scrollTop
+      if (y < 0 || y + block.height > innerHeight) {
+        const calm = prefersReducedMotion()
+        window.scrollTo({ top: scrollY + y - innerHeight / 3, behavior: calm ? "auto" : "smooth" })
+      }
+    },
     // The cursor at the start of a line's code (after its indent), with focus, and the line glided to the middle of
     // the code. Not CodeMirror's scrollIntoView, which also jumps the page itself in one go when the page scrolls (the
     // stacked layout): the page glides too, if the line would be off screen.
@@ -1913,7 +1936,7 @@ export function createEditor(parent, doc, hooks) {
       const block = view.lineBlockAt(l.from)
       const y = view.documentTop + s.scrollTop + block.top - this.scrollTop // the line's top on screen, once glided
       if (y < 0 || y + block.height > innerHeight) {
-        const still = matchMedia("(prefers-reduced-motion: reduce)").matches
+        const still = prefersReducedMotion()
         window.scrollTo({ top: scrollY + y - innerHeight / 3, behavior: still ? "auto" : "smooth" })
       }
     },
@@ -1971,7 +1994,7 @@ export function createEditor(parent, doc, hooks) {
     // Renames a variable wherever the code uses it: where it's made and every reference, but not a keyword argument
     // that happens to share its name (circle=...) or an attribute (self.circle). One edit, so one undo puts it back.
     // Returns how many places changed.
-    renameVariable(from, to) {
+    renameVariable(from, to, opts = {}) {
       const state = view.state
       const tree = ensureSyntaxTree(state, state.doc.length, 500)
       if (!tree) return 0
@@ -1984,7 +2007,7 @@ export function createEditor(parent, doc, hooks) {
           changes.push({ from: node.from, to: node.to, insert: to })
         },
       })
-      if (changes.length) view.dispatch({ changes, userEvent: "rename" })
+      if (changes.length) view.dispatch({ changes, userEvent: "rename", ...historyOpts(opts) })
       return changes.length
     },
     // The self.play(...) a line belongs to, if another animation can join it: a play in construct(), straight in it or
@@ -2015,16 +2038,16 @@ export function createEditor(parent, doc, hooks) {
       if (!callee || state.sliceDoc(callee.from, callee.to).replace(/\s/g, "") !== "self.play") return { why: "that line isn't a self.play(...)" }
       const args = call.getChild("ArgList")
       // After the last animation (positional arguments come before run_time= and the like)
-      let after = args.from + 1, any = false
+      let after = args.from + 1, any = false, hasKw = false
       for (let c = args.firstChild; c; c = c.nextSibling) {
         if (["(", ")", ","].includes(c.name)) continue
-        if (c.name === "VariableName" && c.nextSibling?.name === "AssignOp") break // the first keyword argument
+        if (c.name === "VariableName" && c.nextSibling?.name === "AssignOp") { hasKw = true; break } // the first keyword argument
         if (c.name === "AssignOp") continue
         after = c.to
         any = true
       }
       const where = fnInfo(state, fn)
-      return { from: stmt.from, line: doc.lineAt(stmt.from).number, insertAt: after, any, inLoop, helper: where.name === "construct" ? null : where }
+      return { from: stmt.from, line: doc.lineAt(stmt.from).number, insertAt: after, any, hasKw, inLoop, helper: where.name === "construct" ? null : where }
     },
     // The function (a method: construct() or a helper) a line is in: { name, from, to } (its first and last lines), or null
     functionAt(line) {
@@ -2081,116 +2104,55 @@ export function createEditor(parent, doc, hooks) {
     // groups: every group call in the play, a group before what's in it, as the scene's run reports them. A
     // LaggedStartMap(FadeIn, dots) is a group whose animations aren't written out: it's "other" in anims)
     // where args is { open, close, items: [{ name (null for a positional one), nameFrom, from, to, text }] }.
-    animationsAt(line) {
-      const state = view.state, doc = state.doc
-      if (!(line >= 1 && line <= doc.lines)) return null
-      const tree = ensureSyntaxTree(state, doc.length, 500)
-      if (!tree) return null
-      const l = doc.line(line)
-      const at = l.from + l.text.length - l.text.trimStart().length
-      let stmt = null
-      for (let n = tree.resolveInner(at, 1); n; n = n.parent) if (n.name === "ExpressionStatement") { stmt = n; break }
-      const call = stmt?.firstChild
-      const callee = call?.name === "CallExpression" ? call.firstChild : null
-      if (!callee || state.sliceDoc(callee.from, callee.to).replace(/\s/g, "") !== "self.play") return null
-      const text = n => state.sliceDoc(n.from, n.to)
-      const argList = node => argListOf(state, node)
-      const member = n => (n?.name === "MemberExpression" ? { object: n.firstChild, prop: n.lastChild?.name === "PropertyName" ? text(n.lastChild) : null } : null)
-      const parse = node => {
-        const base = { from: node.from, to: node.to, text: text(node) }
-        if (node.name !== "CallExpression") return { ...base, kind: "other" }
-        const head = node.firstChild, args = node.getChild("ArgList")
-        if (!args) return { ...base, kind: "other" }
-        if (head.name === "VariableName") {
-          const list = argList(args)
-          return { ...base, kind: "call", fn: text(head), target: list.items.find(i => !i.name)?.text ?? null, args: list }
-        }
-        // x.animate....method(...): the methods, from the last back to .animate
-        const methods = []
-        for (let cur = node; ;) {
-          const m = member(cur.firstChild)
-          if (!m || !m.prop) return { ...base, kind: "other" }
-          methods.unshift({ name: m.prop, args: argList(cur.getChild("ArgList")) })
-          const obj = m.object
-          const om = member(obj)
-          if (om?.prop === "animate") return { ...base, kind: "animate", target: text(om.object), methods, animateEnd: obj.to }
-          if (obj?.name === "CallExpression") {
-            const im = member(obj.firstChild)
-            if (im?.prop === "animate" && obj.getChild("ArgList")) return { ...base, kind: "animate", target: text(im.object), methods, animateArgs: argList(obj.getChild("ArgList")) }
-            cur = obj
-            continue
-          }
-          return { ...base, kind: "other" }
-        }
-      }
-      // A group (LaggedStart(Create(a), Create(b), lag_ratio=0.3)) stands for the animations in it, each its own,
-      // with group: the group's call ({ from, to, fn, args }) it sits in
-      const GROUPS = ["LaggedStart", "AnimationGroup", "Succession"]
-      const groups = []
-      const flat = (node, group = null) => {
-        const head = node.name === "CallExpression" ? node.firstChild : null, args = node.getChild?.("ArgList")
-        if (head?.name === "VariableName" && GROUPS.includes(text(head)) && args) {
-          const g = { from: node.from, to: node.to, fn: text(head), args: argList(args), group, index: groups.length }
-          groups.push(g)
-          return g.args.items.filter(i => !i.name).flatMap(i => flat(i.node, g))
-        }
-        if (head?.name === "VariableName" && text(head) === "LaggedStartMap" && args) {
-          const g = { from: node.from, to: node.to, fn: "LaggedStartMap", args: argList(args), group, index: groups.length, map: true }
-          groups.push(g)
-          return [{ from: node.from, to: node.to, text: text(node), kind: "other", group: g }]
-        }
-        const a = parse(node)
-        return [group ? { ...a, group } : a]
-      }
-      const play = argList(call.getChild("ArgList"))
-      const anims = play.items.filter(i => !i.name).flatMap(i => flat(i.node))
-      return { anims, groups, play, line: doc.lineAt(stmt.from).number }
-    },
+    animationsAt(line) { return stateAnimationsAt(view.state, line) },
     // How a thing is made, on the line it's made on (name = Text("Hi", font_size=56).to_edge(UP)): the call that makes
     // it, { fn, args } (args as animationsAt's), past any methods chained after it. Null if it isn't made by a call.
-    madeAt(line, name) {
-      const state = view.state, doc = state.doc
-      if (!(line >= 1 && line <= doc.lines)) return null
-      const tree = ensureSyntaxTree(state, doc.length, 500)
-      if (!tree) return null
-      const l = doc.line(line)
-      const at = l.from + l.text.length - l.text.trimStart().length
-      let stmt = null
-      for (let n = tree.resolveInner(at, 1); n; n = n.parent) if (n.name === "AssignStatement") { stmt = n; break }
-      const target = stmt?.firstChild
-      if (!target || state.sliceDoc(target.from, target.to) !== name) return null
-      let value = stmt.getChild("AssignOp")?.nextSibling
-      // The methods chained after it (.move_to(UP), in order), each from its dot to its end; end: the whole value's
-      const end = value?.to, methods = []
-      while (value?.name === "CallExpression") {
-        const head = value.firstChild, args = value.getChild("ArgList")
-        if (head?.name === "VariableName" && args) return { fn: state.sliceDoc(head.from, head.to), args: argListOf(state, args), methods: methods.reverse(), end }
-        if (head?.name === "MemberExpression" && args) {
-          const prop = head.getChild("PropertyName")
-          methods.push({ name: prop ? state.sliceDoc(prop.from, prop.to) : "", args: argListOf(state, args), from: head.firstChild.to, to: value.to })
-        }
-        value = head?.name === "MemberExpression" ? head.firstChild : null // .to_edge(UP) and the like: the call before it
-      }
-      return null
-    },
+    madeAt(line, name) { return stateMadeAt(view.state, line, name) },
     // Undo and redo from outside the code (the timeline's edits are edits to it): true if there was one to do
     undo() { return undo(view) },
     redo() { return redo(view) },
+    // Coalesce a continuous drag gesture (pointerdown -> N live moves -> pointerup) into a single isolated undo entry:
+    // live updates bypass history so previews stay live, then endScrubGroup commits one minimal diff from base -> final.
+    beginScrubGroup() {
+      if (scrubGroup) return
+      scrubGroup = { doc: view.state.doc.toString(), sel: hooks.getSelection?.() ?? null }
+    },
+    endScrubGroup() {
+      if (!scrubGroup) return
+      const { doc: baseDoc, sel: baseSel } = scrubGroup
+      scrubGroup = null
+      const finalDoc = view.state.doc.toString()
+      const diff = minimalTextChange(baseDoc, finalDoc)
+      if (!diff) return
+      const curSel = view.state.selection
+      const afterSel = hooks.getSelection?.() ?? null
+      view.dispatch({
+        changes: { from: 0, to: finalDoc.length, insert: baseDoc },
+        annotations: [Transaction.addToHistory.of(false), scrubCollapse.of(true)],
+      })
+      view.dispatch({
+        changes: diff,
+        selection: curSel,
+        userEvent: "input",
+        annotations: [isolateHistory.of("full"), scrubCollapse.of(true)],
+        effects: baseSel || afterSel ? historySelEffect.of({ target: baseSel, opposite: afterSel }) : undefined,
+      })
+    },
     // Makes changes ({ from, to, insert }, one or several) as one edit, which one undo takes back
-    change(changes) {
-      view.dispatch({ changes, userEvent: "input" })
+    change(changes, opts = {}) {
+      view.dispatch({ changes, userEvent: "input", ...historyOpts(opts) })
     },
     // Takes a stretch of code ({ from, to }) out, seen going a character at a time from its end: an argument seen
     // leaving, not just gone. It's out of the code at once, in one edit with any other changes given (one undo
     // brings it all back, and the code runs meanwhile); what goes a character at a time is only what's shown of it,
     // struck through where it was (EraseWidget). With motion off, it's just gone. False if nothing changed (a
     // locked scene).
-    erase(range, { also = [], ms = 30 } = {}) {
+    erase(range, { also = [], ms = 30, historySel = null, isolate = false } = {}) {
       this.stopErase()
       const len = view.state.doc.length
       if (!range || range.from < 0 || range.to > len || range.from >= range.to) return false
       const text = view.state.doc.sliceString(range.from, range.to)
-      const tr = view.state.update({ changes: [...also, { from: range.from, to: range.to }], userEvent: "input" })
+      const tr = view.state.update({ changes: [...also, { from: range.from, to: range.to }], userEvent: "input", ...historyOpts({ historySel, isolate }) })
       const pos = tr.changes.mapPos(range.from, -1)
       const was = view.state.doc
       view.dispatch(tr)
@@ -2221,12 +2183,12 @@ export function createEditor(parent, doc, hooks) {
       erasing = null
       if (marks.erase) { marks = { ...marks, erase: null }; view.dispatch({ effects: setMarks.of(marks) }) }
     },
-    // The first and last lines of the construct() statement a line is part of (a loop's whole block, say), or null for
-    // a line outside construct() (in a helper it calls). helpers: a helper's statements count too, the helper's own.
     // The statement a line is in, the innermost (a play in a for loop: the play, not the loop): first and last lines
     innerStatementLines(line) {
       return line >= 1 && line <= view.state.doc.lines ? statementLines(view.state, line) : null
     },
+    // The first and last lines of the construct() statement a line is part of (a loop's whole block, say), or null for
+    // a line outside construct() (in a helper it calls). helpers: a helper's statements count too, the helper's own.
     statementLines(line, { helpers = false } = {}) {
       const state = view.state, doc = state.doc
       if (!(line >= 1 && line <= doc.lines)) return null
@@ -2253,18 +2215,20 @@ export function createEditor(parent, doc, hooks) {
       return null
     },
     // Adds an animation to a self.play(...) (playAt says if it can). Returns where its text went.
-    joinPlay(line, anim) {
+    joinPlay(line, anim, opts = {}) {
       const plan = this.planJoin(line, anim)
       if (!plan) return null
-      view.dispatch({ changes: { from: plan.from, insert: plan.insert }, userEvent: "input" })
-      const from = plan.from + plan.insert.length - anim.length
+      view.dispatch({ changes: { from: plan.from, insert: plan.insert }, userEvent: "input", ...historyOpts(opts) })
+      const from = plan.from + plan.animOffset
       return { from, to: from + anim.length, line: view.state.doc.lineAt(from).number }
     },
-    // The change joinPlay would make, without making it: { from, insert, line }
+    // The change joinPlay would make, without making it: { from, insert, animOffset, line }
     planJoin(line, anim) {
       const play = this.playAt(line)
       if (play.insertAt == null) return null
-      return { from: play.insertAt, insert: play.any ? `, ${anim}` : anim, line: view.state.doc.lineAt(play.insertAt).number }
+      const insert = play.any ? `, ${anim}` : play.hasKw ? `${anim}, ` : anim
+      const animOffset = play.any ? 2 : 0
+      return { from: play.insertAt, insert, animOffset, line: view.state.doc.lineAt(play.insertAt).number }
     },
     // Shows a planned change as ghost text (null takes it away), and brings it into view. A plan with a `to` replaces
     // from..to instead of inserting
@@ -2278,7 +2242,7 @@ export function createEditor(parent, doc, hooks) {
       const code = view.state.doc.toString()
       return code.slice(0, plan.from) + plan.insert + code.slice(plan.to ?? plan.from)
     },
-    // The text of a line, from the editor's own copy, and its start in the document
+    // A line's start in the document
     lineStart(line) {
       return view.state.doc.line(line).from
     },
@@ -2291,10 +2255,11 @@ export function createEditor(parent, doc, hooks) {
     // Puts a new statement in construct(), just after (or before) the statement that holds a line: the whole
     // statement, so one written over several lines isn't split. With no such line, at the end of construct(). Returns
     // the new line's number, or null if there's no construct() to put it in.
-    insertStatement(text, line, where = "after") {
+    insertStatement(text, line, where = "after", opts = {}) {
       const plan = this.planStatement(text, line, where)
       if (!plan) return null
-      view.dispatch({ changes: { from: plan.from, insert: plan.insert }, userEvent: "input" })
+      const historySel = typeof opts.historySel === "function" ? opts.historySel(plan) : opts.historySel
+      view.dispatch({ changes: { from: plan.from, insert: plan.insert }, userEvent: "input", ...historyOpts({ ...opts, historySel }) })
       return plan.line
     },
     // The change insertStatement would make, without making it: { from, insert, line (the new line's number) }
@@ -2363,29 +2328,18 @@ export function createEditor(parent, doc, hooks) {
     },
     // Rewrites the duration of the play()/wait() call on a line. Returns false if it can't.
     setRunTime(line, seconds) {
-      if (line < 1 || line > view.state.doc.lines) return false
-      const l = view.state.doc.line(line)
-      const value = Number.isInteger(seconds) ? String(seconds) : seconds.toFixed(1)
-      let text = l.text
-      if (/run_time\s*=\s*[\d.]+/.test(text)) text = text.replace(/(run_time\s*=\s*)[\d.]+/, `$1${value}`)
-      else if (/\.wait\(\s*\)/.test(text)) text = text.replace(/\.wait\(\s*\)/, `.wait(${value})`)
-      else if (/\.wait\(\s*[\d.]+/.test(text)) text = text.replace(/(\.wait\(\s*)[\d.]+/, `$1${value}`)
-      else if (/\.play\(.*\)\s*$/.test(text)) text = text.replace(/\)\s*$/, `, run_time=${value})`)
-      else return false
-      if (text === l.text) return true
+      const edit = computeRunTimeEdit(view.state.doc, line, seconds)
+      if (!edit) return false
+      if (edit.noop) return true
       holdWidth(view)
-      // Only the characters that differ, so a cursor on the line keeps its place
-      let head = 0, tail = 0
-      while (head < text.length && head < l.text.length && text[head] === l.text[head]) head++
-      while (tail < text.length - head && tail < l.text.length - head && text.at(-1 - tail) === l.text.at(-1 - tail)) tail++
-      view.dispatch({ changes: { from: l.from + head, to: l.to - tail, insert: text.slice(head, text.length - tail) } })
+      view.dispatch({ changes: edit, ...historyOpts() })
       return true
     },
     // Adds lines to the end of construct() (the last one in the file, which is the scene that renders), indented to
     // match, and selects them. They go before a closing self.wait(), so the scene still ends on its pause. Returns the
     // first new line's number, or null if there's no construct() to add to.
     // To `scene`'s construct (the class the video is of, when a file has more than one), else the file's last one
-    addToConstruct(lines, scene = null) {
+    addToConstruct(lines, scene = null, opts = {}) {
       const doc = view.state.doc
       const indentOf = text => text.match(/^[ \t]*/)[0].length
       let def = 0, inScene = false, found = 0
@@ -2416,6 +2370,7 @@ export function createEditor(parent, doc, hooks) {
         selection: { anchor: start + indent, head: start + text.length },
         effects: EditorView.scrollIntoView(start, { y: "center" }),
         userEvent: "input",
+        ...historyOpts(opts),
       })
       return before ? last : last + 1 + gap.length
     },
@@ -2427,13 +2382,16 @@ export function createEditor(parent, doc, hooks) {
     },
     // Another file (a scene opened, a new one): a fresh state, so its undo history starts here. As one edit, a Cmd+Z
     // right after opening a scene put the last scene's code back in this one, and saved it over this one
+    canUndo() { return undoDepth(view.state) > 0 },
+    canRedo() { return redoDepth(view.state) > 0 },
     setDoc(text) {
       stopFoldAnim()
       fold = null // went with the old state
       view.setState(EditorState.create({ doc: text, extensions }))
-      marks = { playing: null, hover: null, error: null, value: null, erase: null } // the marks went with the old state
+      marks = { playing: null, picked: null, hover: null, error: null, value: null, erase: null } // the marks went with the old state
       if (erasing) { clearTimeout(erasing.timer); erasing = null } // (and what was going from it: it's another file's now)
       hooks.onChange(text)
+      hooks.onHistory?.({ canUndo: false, canRedo: false })
       hooks.onCursorLine(1)
     },
     setLocked(on) {
@@ -2441,6 +2399,20 @@ export function createEditor(parent, doc, hooks) {
       view.contentDOM.setAttribute("aria-readonly", String(on))
     },
     destroy() {
+      stopFoldAnim()
+      glideStop()
+      clearTimeout(bar.timer)
+      clearTimeout(bar.calm)
+      cancelAnimationFrame(wheel.raf); wheel.raf = 0
+      cancelAnimationFrame(opening?.raf); opening = null
+      cancelAnimationFrame(rowAnim.raf); clearTimeout(rowAnim.timer); clearTimeout(rowAnim.near)
+      if (erasing) { clearTimeout(erasing.timer); erasing = null }
+      if (glide) { cancelAnimationFrame(glide.raf); glide = null }
+      const sw = sideways.get(view)
+      if (sw) cancelAnimationFrame(sw.raf)
+      viewRO.disconnect()
+      gutterRO?.disconnect()
+      gutterMO.disconnect()
       view.destroy()
     },
   }

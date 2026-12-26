@@ -29,22 +29,37 @@ export function renderPayload(style) {
 }
 
 // One Google Fonts <link> for every family the styles use (idempotent; also gives the cards' samples their real font).
+// Resolves once its stylesheet is in, or failed: until then the page has no such fonts to load.
+let linked = null
 export function ensureFontLinks() {
-  if (typeof document === "undefined" || document.getElementById("style-fonts")) return
+  if (typeof document === "undefined") return Promise.resolve()
+  if (linked && document.getElementById("style-fonts")) return linked
   const families = [...new Set(Object.values(FONTS).map(f => f.google).filter(Boolean))]
-  if (!families.length) return
   const link = document.createElement("link")
   link.id = "style-fonts"
   link.rel = "stylesheet"
   link.href = `https://fonts.googleapis.com/css2?${families.map(f => `family=${f}`).join("&")}&display=swap`
+  linked = new Promise(resolve => { link.onload = link.onerror = () => resolve() })
   document.head.appendChild(link)
+  return linked
 }
 
 // Make sure a style's font is actually loaded before a canvas draws with it (else it falls back and mismeasures).
-export async function loadStyleFont(style) {
-  ensureFontLinks()
+// Google Fonts can hang (on a school's network, say), and a video mustn't wait on it: after `limit` ms this resolves
+// anyway, to draw with the fallback, and `onLate` is called if the font does come in after all.
+const FONT_WAIT = 3000
+const gaveUp = new Set() // families already waited out once: not waited for again on every bake
+export async function loadStyleFont(style, { limit, onLate } = {}) {
   const fam = FONTS[style?.font]?.load
-  if (fam && typeof document !== "undefined" && document.fonts) {
-    try { await document.fonts.load(`16px "${fam}"`) } catch { /* draw with the fallback */ }
+  if (!fam || typeof document === "undefined" || !document.fonts) return // (one of our own fonts asks Google nothing)
+  const links = ensureFontLinks()
+  // (asked for before the links are in, document.fonts.load finds no such family and resolves at once, with nothing)
+  const loaded = links.then(() => document.fonts.load(`16px "${fam}"`)).catch(() => {}).then(() => { gaveUp.delete(fam) })
+  let timer
+  const tooLong = new Promise(resolve => { timer = setTimeout(() => resolve(true), limit ?? (gaveUp.has(fam) ? 0 : FONT_WAIT)) })
+  if (await Promise.race([loaded, tooLong])) {
+    gaveUp.add(fam)
+    if (onLate) loaded.then(onLate)
   }
+  clearTimeout(timer)
 }

@@ -28,6 +28,11 @@ import numpy as np
 # Constants
 # ---------------------------------------------------------------------------
 
+# Float32 header fields emitted per drawable item (the layout at the top of this file). This is one contract with the
+# browser: frames.js HEADER and its field map F must match, or every frame mis-strides silently. Scene._capture asserts
+# the header it builds is this long, so adding a field here without updating the count (and frames.js) fails at bake.
+HEADER = 15
+
 ORIGIN = np.array([0.0, 0.0, 0.0])
 UP = np.array([0.0, 1.0, 0.0])
 DOWN = np.array([0.0, -1.0, 0.0])
@@ -67,6 +72,12 @@ BLACK = "#000000"
 GRAY = GREY = "#888888"
 LIGHT_GRAY = LIGHT_GREY = "#BBBBBB"
 DARK_GRAY = DARK_GREY = "#444444"
+GREY_A = GRAY_A = "#DDDDDD"
+GREY_B = GRAY_B = "#BBBBBB"
+GREY_C = GRAY_C = "#888888"
+GREY_D = GRAY_D = "#444444"
+GREY_E = GRAY_E = "#222222"
+GREY_BROWN = GRAY_BROWN = "#736357"
 BLUE_A, BLUE_B, BLUE_C, BLUE_D, BLUE_E = "#C7E9F1", "#9CDCEB", "#58C4DD", "#29ABCA", "#236B8E"
 TEAL_A, TEAL_B, TEAL_C, TEAL_D, TEAL_E = "#ACEAD7", "#76DDC0", "#5CD0B3", "#55C1A7", "#49A88F"
 GREEN_A, GREEN_B, GREEN_C, GREEN_D, GREEN_E = "#C9E2AE", "#A6CF8C", "#83C167", "#77B05D", "#699C52"
@@ -2500,6 +2511,10 @@ class Animation:
         self.rate_func = rate_func
         self.lag_ratio = lag_ratio
         self.suspend_updating = kwargs.get("suspend_mobject_updating", True)
+        if "introducer" in kwargs:
+            self.introducer = bool(kwargs["introducer"])
+        if "remover" in kwargs:
+            self.remover = bool(kwargs["remover"])
 
     def begin(self):
         self.starting_mobject = self.mobject.copy()
@@ -2534,6 +2549,13 @@ class Animation:
 
     def label(self):
         return type(self).__name__
+
+    def clip_kind(self):
+        if self.introducer and not self.remover:
+            return "appear"
+        if self.remover and not self.introducer:
+            return "depart"
+        return "animate"
 
 
 class Wait(Animation):
@@ -2852,6 +2874,7 @@ class Wiggle(Animation):
 
 class Circumscribe(Animation):
     introducer = True
+    remover = True
 
     def __init__(self, mobject, color=YELLOW, buff=SMALL_BUFF, run_time=1, **kwargs):
         rect = SurroundingRectangle(mobject, color=color, buff=buff)
@@ -2859,7 +2882,6 @@ class Circumscribe(Animation):
         rect._lane_from = (mobject, "box around")
         super().__init__(rect, run_time=run_time, rate_func=linear, **kwargs)
         self.lane_target = mobject  # on the timeline, a clip on what it circles, not on its box
-        self.remover = True
 
     def interpolate_mobject(self, alpha):
         a, b = max(0, 2 * alpha - 1), min(1, 2 * alpha)
@@ -2869,6 +2891,7 @@ class Circumscribe(Animation):
 class Flash(Animation):
     """Short lines that shoot out from a point (or from a mobject's centre) and vanish."""
     introducer = True
+    remover = True
 
     def __init__(self, point, line_length=0.2, num_lines=12, flash_radius=0.1, line_stroke_width=3, color=YELLOW,
                  time_width=1, run_time=1.0, **kwargs):
@@ -2883,7 +2906,6 @@ class Flash(Animation):
             line._src = lines._src
         self.time_width = time_width
         super().__init__(lines, run_time=run_time, **kwargs)
-        self.remover = True
         if isinstance(point, Mobject):
             self.lane_target = point  # flashing a thing: the clip is on its lane
 
@@ -2946,8 +2968,14 @@ class ApplyPointwiseFunction(Transform):
 
 
 class ShrinkToCenter(Transform):
+    remover = True
+
     def create_target(self):
         return self.mobject.copy().scale(0)
+
+    def clean_up(self, scene):
+        self.interpolate_mobject(0)
+        super().clean_up(scene)
 
 
 class CyclicReplace(Transform):
@@ -2973,11 +3001,11 @@ class Swap(CyclicReplace):
 class ShowPassingFlash(Animation):
     """A short stretch of the outline that runs along it once, start to end: the shape itself isn't left behind."""
     introducer = True
+    remover = True
 
     def __init__(self, mobject, time_width=0.1, **kwargs):
         self.time_width = time_width
         super().__init__(mobject, **kwargs)
-        self.remover = True
 
     def interpolate_submobject(self, m, s, alpha):
         if len(s.points) == 0:
@@ -2991,6 +3019,7 @@ class ShowPassingFlash(Animation):
 class FocusOn(Animation):
     """A spotlight that closes in on a point (or a mobject's centre), from wider than the frame."""
     introducer = True
+    remover = True
 
     def __init__(self, focus_point, opacity=0.2, color=GREY, run_time=2, **kwargs):
         center = focus_point.get_center() if isinstance(focus_point, Mobject) else _vec(focus_point)
@@ -2998,7 +3027,6 @@ class FocusOn(Animation):
         dot._src = focus_point._src if isinstance(focus_point, Mobject) else _user_line()
         self.opacity = opacity
         super().__init__(dot, run_time=run_time, **kwargs)
-        self.remover = True
         if isinstance(focus_point, Mobject):
             self.lane_target = focus_point
 
@@ -3048,6 +3076,9 @@ class Broadcast(Animation):
         self.remover = remover
         if isinstance(focal_point, Mobject):
             self.lane_target = focal_point
+
+    def clip_kind(self):
+        return "animate"
 
     def interpolate_submobject(self, m, s, alpha):
         if len(s.points) == 0:
@@ -3284,7 +3315,7 @@ class Scene:
             # Name the lane from construct()'s own variables, not a helper's locals (see play())
             name_frame = _construct_frame() or frame
             for m in mobs:
-                self._adds.append({**self._lane_info(m, name_frame), "frame": self._frame_count, "line": frame.f_lineno})
+                self._adds.append({**self._lane_info(m, name_frame), "kind": "appear", "frame": self._frame_count, "line": frame.f_lineno})
         for m in mobs:
             if m in self.mobjects:
                 self.mobjects.remove(m)
@@ -3365,8 +3396,18 @@ class Scene:
             if near:
                 raise TypeError(f"play() got an unexpected keyword argument '{key}'. Did you mean '{near[0]}'?")
         anims = [_to_animation(a) for a in args]
-        if not anims:  # as manim does: a play with nothing in it is a slip, not a step that silently isn't there
-            raise ValueError("self.play() has nothing to play: put an animation in it, like self.play(Create(circle))")
+        if not anims:
+            total = 1.0 if run_time is None else run_time
+            if isinstance(total, (int, float)) and total <= 0:
+                raise ValueError(f"self.play(run_time={total:g}) is {'no time at all' if total == 0 else 'less than no time'}: a play needs a run_time more than 0")
+            self._note_names()
+            frame = _user_frame()
+            line = frame.f_lineno if frame is not None else 0
+            start = self._frame_count
+            on_start = self._on_screen()
+            self._run([], total)
+            self._section(start, line, "play()", (), on_start, (), kind="play")
+            return
         for a in anims:
             if run_time is not None:
                 a.run_time = run_time
@@ -3395,7 +3436,7 @@ class Scene:
                     if (info["lane"], id(a)) in seen:
                         continue
                     seen.add((info["lane"], id(a)))
-                    clips.append({**info, "label": a.label(), "start": first, "end": last, "group": g})
+                    clips.append({**info, "label": a.label(), "kind": a.clip_kind(), "start": first, "end": last, "group": g})
         # Each group in the play, in frames, with the rows of what's in it (the timeline draws a bracket round them)
         for i, g in enumerate(groups):
             g["start"] = start + int(round(g.pop("t0") * self.fps))
@@ -3410,7 +3451,7 @@ class Scene:
                     groups[i]["lanes"].append(c["lane"])
         on_start = self._on_screen()
         self._run(anims, total)
-        self._section(start, line, ", ".join(a.label() for a in anims), clips, on_start, groups)
+        self._section(start, line, ", ".join(a.label() for a in anims), clips, on_start, groups, kind="play")
 
     def wait(self, duration=1.0, stop_condition=None, frozen_frame=None):
         if isinstance(duration, (int, float)) and duration <= 0:  # manim too: no wait of no time, or less
@@ -3420,7 +3461,7 @@ class Scene:
         start = self._frame_count
         on_start = self._on_screen()
         self._run([], duration)
-        self._section(start, line, f"wait({duration:g})", (), on_start)
+        self._section(start, line, f"wait({duration:g})", (), on_start, kind="wait")
 
     pause = wait
 
@@ -3433,7 +3474,7 @@ class Scene:
             self._update(dt, set())
             self._capture()
             t += dt
-        self._section(start, line, "wait_until")
+        self._section(start, line, "wait_until", kind="wait")
 
     def _run(self, anims, total):
         anim_ids = set()
@@ -3540,6 +3581,7 @@ class Scene:
             pts = (m.points[:, :2] - center) * zoom if moved else m.points[:, :2]
             hdr = np.array([kind, m._src, len(pts), *m.stroke_rgba, m.stroke_width * (zoom if moved else 1), *m.fill_rgba,
                             sidx, m.reveal, m.font], dtype=np.float32)
+            assert len(hdr) == HEADER, f"header is {len(hdr)} floats, not {HEADER} — update frames.js HEADER/F too"
             parts.append(hdr)
             parts.append(pts.astype(np.float32).ravel())
         self._frames.append(np.concatenate(parts) if parts else np.zeros(0, dtype=np.float32))
@@ -3551,11 +3593,11 @@ class Scene:
             self._flush()
             raise _SeekDone()
 
-    def _section(self, start, line, label, clips=(), on_start=None, groups=()):
+    def _section(self, start, line, label, clips=(), on_start=None, groups=(), kind="play"):
         # Which of construct()'s variables are on screen as it starts and as it ends: the timeline offers an animation
         # that brings one in, or one for something already there, to suit
-        self._sections.append({"start": start, "end": self._frame_count, "line": line, "label": label, "clips": list(clips),
-                               "groups": list(groups),
+        self._sections.append({"start": start, "end": self._frame_count, "line": line, "label": label, "kind": kind,
+                               "clips": list(clips), "groups": list(groups),
                                "on_start": on_start if on_start is not None else self._on_screen(), "on_end": self._on_screen()})
         self._flush()
 

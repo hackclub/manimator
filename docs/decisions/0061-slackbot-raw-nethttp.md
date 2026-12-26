@@ -28,13 +28,18 @@ image so the words still land. User text is escaped for Slack's three special ch
 
 ## Consequences
 
+**Which error it was matters.** Only the few that are about the person (`SlackBot::UNREACHABLE`) come back as nil, which
+stops π's messages to them (`slack_dm_failed_at`) until their Slack account changes. Everything else, an outage or a bad
+token included, raises `SlackBot::Failed` (`RateLimited` is one), so it's reported and says nothing about the person.
+Before 2026-12-23 any error but a rate limit stopped them for good.
+
 Minimal dependency surface and trivial dev/test (no token = silent no-op). Rate-limit handling is
 delegated to the job retry layer, not in-band backoff. The hand-rolled client must track Slack API
-response shapes manually. (One of several hand-rolled HTTP clients — see the refactoring report on
-a possible shared HTTP concern; [ADR-0065](0065-port-from-sibling-repos.md) explains the port
+response shapes manually. (The connection itself, SSL and timeouts, is opened by `Http.run`,
+shared with the PostHog proxy and `HackClubAuthBuild`; [ADR-0065](0065-port-from-sibling-repos.md) explains the port
 origin.)
 
 ## Evidence
 
-- `app/models/slack_bot.rb` (`Net::HTTP`; "over Net::HTTP rather than a Slack gem"; `RateLimited` "Raised rather than swallowed"; no-op when unconfigured; invalid_blocks retry; escape `&<>`)
-- `config/initializers/slack.rb` (token from credentials/ENV, `slack_configured`); `app/jobs/nudge_cheer_job.rb` (`retry_on SlackBot::RateLimited`)
+- `app/models/slack_bot.rb` (`Net::HTTP`; "over Net::HTTP rather than a Slack gem"; `RateLimited` "Raised rather than swallowed"; no-op when unconfigured; invalid_blocks retry; escape `&<>`); `app/models/http.rb` (`Http.run`)
+- `config/initializers/slack.rb` (token from credentials/ENV, `slack_configured`); `app/jobs/nudge_cheer_job.rb` (`retry_on SlackBot::RateLimited` and `SlackBot::Failed`)

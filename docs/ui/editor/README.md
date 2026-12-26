@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/controllers/shell_controller.js, config/proofs.yml -->
+<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/controllers/shell_controller.js, app/javascript/editor/examples.js, app/javascript/editor/renderer.js, app/helpers/friends_helper.rb, app/views/editors/show.html.erb, app/views/editors/_shroud.html.erb, config/proofs.yml -->
 # The editor
 
 The editor is the whole making surface: a code pane, a live preview, a timeline, and the full-screen panels around them. You reach it at `/editor`; the narrative [onboarding story](/start) hands off into it, and the [public homepage](/) links in. A scene opens with `/editor?view=VIEW&scene=ID` — `view` picks which panel shows first, so the first paint is already the right screen.
@@ -9,15 +9,15 @@ Everything that matters runs in the browser. The Rails server stores the scene J
 
 ## The five views
 
-One rail on the left (`.app__rail`) switches between five full-screen views. Each view is one of π's friends from the story, drawn as a glyph (`friend_glyph`, `FriendsHelper`):
+One rail on the left (`.app__rail`) switches between five full-screen views. Each view is π or one of its friends, drawn as a glyph (`friend_glyph`, `FriendsHelper`). You meet them in the story, all but Φ (style):
 
-- **home** — pick up where you left off: a resume card with a self-playing preview and your other scenes.
+- **home** — pick up where you left off: a resume card with a self-playing preview and your other scenes (recent scenes, with example scenes like `FeatureDemo` always kept available).
 - **code** — the editor proper: resizable code / preview / timeline.
 - **docs** — the recipe and reference pane. See [code & docs](code-and-docs/README.md).
 - **proof** — what your video is about, step by step (`config/proofs.yml`).
 - **style** — pick a font and colours, with a scrubbable preview. See [style](style/README.md).
 
-`shell_controller.js` owns the switch: `show()` is wired to each rail button, `set(view)` writes `data-view` on `.app`, flips `aria-current`, marks the off-screen views `inert` (so the keyboard and screen readers skip them), remembers the view in `localStorage`, and rewrites `?view=` with `history.replaceState` so a reload or a shared link reopens there. `buddy`, `board`, and `examples` panes still exist in the markup but are hidden for now; a `?view=` pointing at one falls back to `home`.
+`shell_controller.js` owns the switch: `show()` is wired to each rail button, `set(view)` writes `data-view` on `.app`, flips `aria-current`, marks the off-screen views `inert` (so the keyboard and screen readers skip them), remembers the view in `localStorage`, and rewrites `?view=` with `history.replaceState` so a reload or a shared link reopens there. `buddy`, `board`, and `examples` panes still exist in the markup but are hidden for now; a `?view=` pointing at one falls back to the view you last had open, or `home`.
 
 The views are laid out side by side and slide horizontally between them — the "filmstrip" shell, documented in [the shell](shell.md) — rather than swapping content in place. [ADR-0042](/kb/decisions/0042-sliding-filmstrip-shell) explains why.
 
@@ -48,7 +48,7 @@ Below 960px the whole frame restacks: the rail becomes a row of browser-style ta
 - [The shell](shell.md) — the sliding filmstrip, node relocation across layouts, the bottom bar.
 - [The timeline](timeline/README.md)
 - [Objects](objects/README.md)
-- [The inspector bar](inspector/README.md)
+- [The inspector](inspector/README.md)
 - [Style](style/README.md)
 - [Code & docs](code-and-docs/README.md)
 - [Export & ship](export-and-ship/README.md)

@@ -1,7 +1,7 @@
-<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/code_editor.js, app/javascript/editor/highlight.js, app/javascript/editor/parts.js -->
+<!-- sources: app/assets/python/manim.py, app/javascript/controllers/editor_controller.js, app/javascript/editor/clip_kind.js, app/javascript/editor/animate_chain.js, app/javascript/editor/code_editor.js, app/javascript/editor/code_ast.js, app/javascript/editor/parts.js -->
 # The code view
 
-The **code** view is the editor proper: a Python code pane on the left, the playing video in the middle, the timeline below. This page is about the code pane itself and the section-comment convention that gives a scene its shape. Its companion, [the Docs pane](docs.md), is the reference you pull recipes from; together they are how you get Python into a scene.
+The **code** view is the editor proper: a Python code pane on the left, the playing video on the right, the timeline below. This page is about the code pane itself and the section-comment convention that gives a scene its shape. Its companion, [the Docs pane](docs.md), is the reference you pull recipes from; together they are how you get Python into a scene.
 
 The code pane is a CodeMirror 6 editor mounted into `.app__code` (`data-editor-target="code"`) and built by `createEditor` in `editor/code_editor.js`. Because there is no bundler, CodeMirror's ~500 KB tree is preloaded only on the editor page — see [ADR-0026](/kb/decisions/0026-editor-preload-scoping). The editor itself runs on Stimulus ([ADR-0028](/kb/decisions/0028-editor-on-stimulus)); the `editor` controller owns the view and wires it to the baking worker and the timeline.
 
@@ -15,7 +15,7 @@ Long lines **wrap** rather than scroll off a hidden right edge: `wrapIndented` t
 
 ## The gutter pips tie code to the timeline
 
-Every line number keeps room for a small pip to its right (`.cm-tl-line`, driven by the `timelineLinesField` state field). A line that makes or animates something shown in the timeline gets a coloured dot — the clip's own colour, grey for a `wait`, white where a row's object is first created. Pointing at a pip enlarges it and, on click, selects that thing in the timeline. The room is always reserved so the numbers never shift as pips come and go. This is the quiet link between the two halves of the editor: the code is the source of truth, and the timeline is a view onto it.
+Every line number keeps room for a small pip to its right (`.cm-tl-line`, driven by the `timelineLinesField` state field). A line that makes or animates something shown in the timeline gets a coloured dot matching the timeline's semantic clip colors (`editor/clip_kind.js`, [ADR-0084](/kb/decisions/0084-semantic-timeline-colors)): green for appearances, blue for animations, red for departures, grey for a `wait` or empty `play()`, and white where a row's object is created. A multi-clip `self.play(...)` takes the kind of its first animation in source order. Pointing at a pip enlarges it and, on click, selects that thing in the timeline. The room is always reserved so the numbers never shift as pips come and go. This is the quiet link between the two halves of the editor: the code is the source of truth, and the timeline is a view onto it.
 
 ## Section comments give a scene its shape
 
@@ -33,7 +33,7 @@ The code editor folds on these headings. `partFolding` registers a `foldService`
 
 ## Two kinds of fold, one pane
 
-Don't confuse part folding with the timeline's **row folding**. The part folds above are yours, made from the gutter. Separately, when the timeline's fold toggle is on (`.tl__fold`, "Fold rows with nothing in view", on by default), the code lines that are *only* about rows scrolled out of the timeline collapse on their own into `⋯ N lines` strips (`setRowFolds` in `code_editor.js`), whole statements at a time, so the code you see tracks what the timeline is showing. The cursor's own statement never folds. Both mechanisms produce the same kind of grey strip; the difference is who folded it and why.
+Don't confuse part folding with the timeline's **row folding**. The part folds above are yours, made from the gutter. Automatic code-row folding (`setRowFolds` in `code_editor.js`) is currently disabled via `CODE_FOLDS = false` ([ADR-0082](/kb/decisions/0082-code-row-folding-disabled)) so scrolling the timeline never jumps lines in the Python buffer; only manual `# ──` heading folds and the timeline's own row-fold toggle (`.tl__fold`) are active.
 
 ## How recipes arrive here
 

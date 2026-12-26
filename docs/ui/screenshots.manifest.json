@@ -113,7 +113,7 @@
       "img": "onboarding/images/sign-hold.png",
       "caption": "The cast is caged; holding the button opens the portal to Hack Club",
       "url": "/start",
-      "setup": "Load /start in development. Click the 'sign' button on the bottom dev chapter bar to reach the sign beat. The golden bar cage (drawn on .story__front) falls around the whole cast and the hold button appears in .story__choices ('Hold to free them' if already signed in, or the red 'Hold to open the portal' .story__hold--hc otherwise). Begin holding so the fill (.story__hold-fill) is partway across and the bars bow apart, then capture the caged cast and the half-filled hold button.",
+      "setup": "Load /start in development. Click the 'sign' button on the bottom dev chapter bar to reach the sign beat. A cage of bars (drawn on .story__front) falls over each friend and the hold button appears in .story__choices ('Hold to free them' if already signed in, or the red 'Hold to open the portal' .story__hold--hc otherwise). Begin holding so the fill (.story__hold-fill) is partway across and the bars bow apart, then capture the caged cast and the half-filled hold button.",
       "viewport": "desktop",
       "captured": true
     },
@@ -165,11 +165,11 @@
     {
       "surface": "editor-shell",
       "img": "editor/images/mobile-bottombar.png",
-      "caption": "Narrow editor: the bottom control bar carries the scene name, centred play/time, and the sound button plus goal dial moved down from the vanished top bar.",
+      "caption": "Narrow editor: the bottom control bar carries the sound button, centred play/time, and the goal dial, moved down from the vanished top bar.",
       "url": "/editor?view=code&scene=27",
-      "setup": "Load at mobile width (390), wait for the shroud to lift. Crop to the bottom control bar (CSS selector .app__controls) at the foot of the preview: scene name at the left, play button and time centred, sound button and the small goal dial at the right. The Ship button should be hidden (off the right edge).",
+      "setup": "Load at mobile width (390), wait for the shroud to lift. Crop to the bottom control bar (CSS selector .app__controls) at the foot of the preview: sound button at the left, play button and time centred, the small goal dial at the right. The Ship button should be hidden (off the right edge).",
       "viewport": "mobile",
-      "captured": false
+      "captured": true
     },
     {
       "surface": "editor-shell",
@@ -178,14 +178,23 @@
       "url": "/editor?view=code&scene=27",
       "setup": "Load at mobile width (390), wait for the shroud to lift. Tap the small goal dial (CSS selector .goal__dial) at the right of the bottom control bar. The Ship button slides in to the left of the dial (.app__controls--ship added). Crop to the bottom control bar showing the now-visible Ship button.",
       "viewport": "mobile",
-      "captured": false
+      "captured": true
     },
     {
       "surface": "timeline",
       "img": "editor/timeline/images/full-timeline.png",
-      "caption": "The full timeline under the preview: the fixed inspector bar on top, then the seconds ruler with its play blocks, the lane-name column at the left, and the lanes with clips. The yellow playhead stands at the moment on screen.",
-      "url": "/editor?view=code&scene=27",
-      "setup": "Load the editor and wait for the scene to finish baking (clips and play blocks appear in the timeline). Do not scrub. Capture the whole bottom timeline region — the .app__timeline section — showing the inspector bar, the ruler/.tl__plays row, the .tl__names column and the .tl__lanes with the yellow .tl__head playhead near the start.",
+      "caption": "The full timeline under the preview: the seconds ruler with its play blocks on top, the row labels at the left, and the lanes with clips. The yellow playhead stands at the moment on screen.",
+      "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
+      "setup": "In a scene of your own holding docs/ui/inspector-demo.py, once it has baked: press nothing. Capture the .app__timeline section.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "timeline",
+      "img": "editor/timeline/images/scrolled.png",
+      "caption": "Scrolled a little along: the zoom slider and the fold toggle have gone off to the left with the ruler, while the row label pills and + buttons stay on top of the scrolled clips.",
+      "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
+      "setup": "As full-timeline, then scroll the rows 30px to the right. Capture the .app__timeline section.",
       "viewport": "desktop",
       "captured": true
     },
@@ -196,23 +205,23 @@
       "url": "/editor?view=code&scene=27",
       "setup": "After the scene bakes, hover the pointer over one .tl__playblock in the ruler's .tl__plays row so its right-edge grip handle (.tl__playblock-handle) becomes visible. Capture a cropped region around that play block and the clips directly below it on the lane, including a dashed .tl__playblock--wait block if one is in view.",
       "viewport": "desktop",
-      "captured": false
+      "captured": true
     },
     {
       "surface": "timeline",
       "img": "editor/timeline/images/mid-scrub.png",
       "caption": "The playhead mid-scrub: pressed on the ruler and dragged, the yellow line with its knob tracks the pointer while the preview above shows that exact frame.",
       "url": "/editor?view=code&scene=27",
-      "setup": "After the scene bakes, press and hold on the .tl__rulerbox roughly a third of the way across and drag a little to the right without releasing. Capture while the button is still held so the yellow playhead (.tl__head with its knob on .tl__head--ruler) sits under the pointer mid-track and the preview above shows that frame.",
+      "setup": "After the scene bakes, press and hold on the .tl__strip roughly a third of the way across and drag a little to the right without releasing. Capture while the button is still held so the yellow playhead (.tl__head with its knob on .tl__head--ruler) sits under the pointer mid-track and the preview above shows that frame.",
       "viewport": "desktop",
       "captured": false
     },
     {
       "surface": "timeline",
       "img": "editor/timeline/images/clip-inspector.png",
-      "caption": "A clip clicked open: its values dock into the inspector bar, each one a number you can scrub, with a reset-timing control. Clicking the clip is a reconstructed click from scrub().",
-      "url": "/editor?view=code&scene=27",
-      "setup": "After the scene bakes, click (press and release without dragging) on a .clip in the lanes so editClipAt docks its controls into the inspector bar (.tl__inspector). Capture the inspector bar showing the clip's scrubable values and the reset-timing control.",
+      "caption": "A clip clicked open: its floating inspector pill hovers under its row without pushing rows down, with a top pip pointing to the clip center and scrubbed values.",
+      "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
+      "setup": "In a scene of your own holding docs/ui/inspector-demo.py, once it has baked: click (press and release without dragging) the Rotate clip in the square row. Capture the .app__timeline section.",
       "viewport": "desktop",
       "captured": true
     },
@@ -220,46 +229,46 @@
       "surface": "objects",
       "img": "editor/objects/images/column.png",
       "caption": "The object column: one row per mobject, each a type-icon plus a name, down the left edge of the timeline.",
-      "url": "/editor?view=code&scene=27",
-      "setup": "Open the editor and let the scene bake (the preview and timeline fill in). The object column is the far-left label column of the timeline band at the bottom of the screen (CSS selector .tl__names). Crop to that column, showing the stacked rows, each with a small line-drawn type-icon to the left of its variable name. Do not hover any row (leave all labels at their muted resting color).",
+      "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
+      "setup": "In a scene of your own holding docs/ui/inspector-demo.py, once it has baked: point at nothing. Crop to the label column (.tl__names).",
       "viewport": "desktop",
-      "captured": false
+      "captured": true
     },
     {
       "surface": "objects",
       "img": "editor/objects/images/gap.png",
-      "caption": "Pointing at a row fades in a \"+\" in the gaps above and below it, centred in the column as an overlay.",
-      "url": "/editor?view=code&scene=27",
-      "setup": "In the timeline's left object column (.tl__names), hover the mouse steadily over one of the middle row labels (a .tl__name) without clicking. Two faint \"+\" buttons (.tl__gap) fade in, one in the gap just above the row and one just below. Crop to the column around that row so both pluses are visible.",
+      "caption": "The \"+\" gap buttons sit subtly visible between rows and brighten around the pointed-at row, centred in the column above the scrolling clips.",
+      "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
+      "setup": "In a scene of your own holding docs/ui/inspector-demo.py, once it has baked: rest the pointer on the square row's label without clicking. Crop to the label column.",
       "viewport": "desktop",
-      "captured": false
+      "captured": true
     },
     {
       "surface": "objects",
       "img": "editor/objects/images/catsel.png",
       "caption": "The in-place selector: the object element has become a row of category pills — Shapes, Lines, Text & math, Graphs, Groups & values — anchored where the label was.",
-      "url": "/editor?view=code&scene=27",
-      "setup": "Hover a row in the object column to reveal the \"+\" gaps, then click the \"+\" in a gap between two labels. The row expands in place into a horizontal strip of five category pills (.tl__catsel-cat): Shapes, Lines, Text & math, Graphs, Groups & values, laid across from the column's left edge. Do NOT yet click a category. Capture the full timeline band so the category strip and its anchor are both visible.",
+      "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
+      "setup": "In a scene of your own holding docs/ui/inspector-demo.py, once it has baked: point at the square row's label, then click the \"+\" above it. Do not click a category. Capture the .app__timeline section.",
       "viewport": "desktop",
-      "captured": false
+      "captured": true
     },
     {
       "surface": "objects",
       "img": "editor/objects/images/drawer.png",
-      "caption": "A type drawer open from a category pill: the category label sits at the top, each type listed below with its icon; the pointed-at type lights blue, and its options dock into the inspector.",
-      "url": "/editor?view=code&scene=27",
-      "setup": "From the open category selector (after clicking a \"+\"), click the \"Shapes\" category pill. Its drawer (.tl__typesel-body) opens upward: the word \"Shapes\" sits at the top, with Circle, Square, Rectangle, Triangle, etc. listed below, each with a line-drawn icon. Then move the pointer onto one type row (e.g. \"Square\") so it highlights blue. The inspector bar above the timeline shows that type's options. Capture the drawer, the highlighted row, and the inspector together.",
+      "caption": "A type drawer open from a category pill: the category label sits at the top, each type listed below with its icon, and the pointed-at type lights blue.",
+      "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
+      "setup": "In a scene of your own holding docs/ui/inspector-demo.py, once it has baked: open the category selector from a \"+\" as in catsel.png, click Shapes, then rest the pointer on Square in the drawer. Capture from a little above the drawer down to the bottom of the timeline.",
       "viewport": "desktop",
-      "captured": false
+      "captured": true
     },
     {
       "surface": "objects",
       "img": "editor/objects/images/edit.png",
-      "caption": "Editing an existing object: clicking its type-icon slides a band over the row and re-opens the selector on that element's own category, its current type shown selected.",
-      "url": "/editor?view=code&scene=27",
-      "setup": "In the object column, click directly on the small type-icon to the LEFT of an existing row's name (not the name itself). A band sweeps in over the row and the category selector re-opens with that element's own category first; its drawer opens parked on the element's current type, shown selected (its pill carries the type icon + label rather than the bare category name). Capture mid/after the open so the selected current type is visible.",
+      "caption": "Changing what an object is: the selector in place of the inspector's contents, the object's own category in its usual slot showing its current type.",
+      "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
+      "setup": "In a scene of your own holding docs/ui/inspector-demo.py, once it has baked: click the star row's label, then the type at the inspector's left, and press Escape once so only the drawer closes. Capture the .app__timeline section.",
       "viewport": "desktop",
-      "captured": false
+      "captured": true
     },
     {
       "surface": "style",
@@ -290,30 +299,57 @@
     },
     {
       "surface": "inspector",
-      "img": "editor/inspector/images/empty.png",
-      "caption": "The inspector collapsed to a hairline when nothing is selected",
-      "url": "/editor?view=code&scene=27",
-      "setup": "Load the editor and wait for the scene to bake. Do not select anything in the timeline. The inspector bar sits at the top edge of the bottom timeline panel, collapsed to a thin divider line (the `.tl__inspector.tl__inspector--empty` element above `.tl__frame`). Capture the full timeline panel so the collapsed, empty bar region is visible just under the preview/code split.",
+      "img": "editor/inspector/images/edit.png",
+      "caption": "A clip pressed: its floating inspector pill under its row, hovering over the rows below without pushing them down",
+      "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
+      "setup": "In a scene of your own holding docs/ui/inspector-demo.py, once it has baked: click the Create clip in the ball row. Capture the .app__timeline section.",
       "viewport": "desktop",
       "captured": true
     },
     {
       "surface": "inspector",
-      "img": "editor/inspector/images/edit.png",
-      "caption": "The inspector populated with a clip's edit bar — its values on the left, Delete and Done on the right",
-      "url": "/editor?view=code&scene=27",
-      "setup": "After the scene bakes, single-click one of the colored animation clips inside a lane row in the timeline (a `.clip` element in `.tl__lanes`). This opens its edit menu (`openEditMenu`) docked into the inspector. The bar expands to show the trail/values of the clip on the left and the red-on-hover Delete plus the blue Done button on the right. Crop to the inspector bar (`.tl__inspector`).",
+      "img": "editor/inspector/images/chained.png",
+      "caption": "A chained .animate clip pressed: a floating pill where each method chip sits beside its own value, joined by +, with a + pill to chain another change",
+      "url": "/editor?view=code&scene=<a scene holding db/scenes/feature_demo.py>",
+      "setup": "In a scene of your own holding db/scenes/feature_demo.py, once it has baked: click the shift + set_color clip on the circle row (line 38). Capture the .app__timeline section.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "inspector",
+      "img": "editor/inspector/images/row.png",
+      "caption": "A row's label pressed: the inspector over the row, with its type, its name, its properties, Done and Delete",
+      "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
+      "setup": "In a scene of your own holding docs/ui/inspector-demo.py, once it has baked: click the ball row's label. Capture the .app__timeline section.",
       "viewport": "desktop",
       "captured": true
     },
     {
       "surface": "inspector",
       "img": "editor/inspector/images/animate.png",
-      "caption": "The Animate add menu open for a picked spot, offering the animations that can go there",
-      "url": "/editor?view=code&scene=27",
-      "setup": "After the scene bakes, click an empty cell in a lane row (an open spot on an object's track, not an existing clip) to pick a spot and open the add menu (`openAddMenu`). The inspector heading reads 'Animate ‹object name›' and the stage shows the animation choices (e.g. the fade/write/grow options). Crop to the inspector bar so the heading `.tl__menu-words` and the choice buttons `.tl__menu-item` are both legible.",
+      "caption": "An empty spot pressed: a floating pill with compact category pills under the row",
+      "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
+      "setup": "In a scene of your own holding docs/ui/inspector-demo.py, once it has baked: click the empty part of the square row under the last play (FadeOut, Indicate). Capture the .app__timeline section.",
       "viewport": "desktop",
-      "captured": false
+      "captured": true
+    },
+    {
+      "surface": "inspector",
+      "img": "editor/inspector/images/type.png",
+      "caption": "The type pressed: the category selector on the band, its drawer open on the current type",
+      "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
+      "setup": "In a scene of your own holding docs/ui/inspector-demo.py, once it has baked: click the ball row's label, then the type (the circle icon) at the inspector's left. Wait for the drawer to finish opening. Capture from a little above the drawer down to the bottom of the timeline.",
+      "viewport": "desktop",
+      "captured": true
+    },
+    {
+      "surface": "inspector",
+      "img": "editor/inspector/images/mobile.png",
+      "caption": "The inspector on a phone: one row, the rest of it off to the right",
+      "url": "/editor?view=code&scene=<a scene holding docs/ui/inspector-demo.py>",
+      "setup": "In a scene of your own holding docs/ui/inspector-demo.py, once it has baked: at 390px wide, tap the ball row's label. Capture the whole window.",
+      "viewport": "mobile",
+      "captured": true
     },
     {
       "surface": "code-and-docs",
@@ -338,7 +374,7 @@
       "img": "editor/code-and-docs/images/docs-pane.png",
       "caption": "The Docs pane: recipe groups (Shapes, Text and numbers, …), each recipe a collapsible row with the API it uses.",
       "url": "/editor?view=docs&scene=27",
-      "setup": "Load the docs view. Capture the full left-column Docs pane (`.docs--pane`): the \"Docs\" title and filter box at the top, then the group headings (Shapes, Text and numbers, …) with closed recipe rows, each showing its title and the grey API list beneath it.",
+      "setup": "Load the docs view. Capture the full-screen Docs view (`.docs--pane`): the \"Docs\" title and filter box at the top, then the group headings (Shapes, Text and numbers, …) with closed recipe rows, each showing its title and the grey API list beneath it.",
       "viewport": "desktop",
       "captured": true
     },
@@ -415,6 +451,6 @@
       "captured": false
     }
   ],
-  "captured_count": 29,
-  "total_count": 46
+  "captured_count": 42,
+  "total_count": 50
 }

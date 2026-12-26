@@ -6,7 +6,7 @@
 
 ## Context
 
-Onboarding is a long, linear, gesture- and input-heavy story (`story_controller.js`, ~2600 lines,
+Onboarding is a long, linear, gesture- and input-heavy story (`story_controller.js`, ~2700 lines,
 see [0042](0042-sliding-filmstrip-shell.md)) that ends by signing in and handing off to the editor.
 Testing a change near the end means replaying the whole thing — answering every question and holding
 to sign. Dev affordances already exist (Shift+←/→/S keys, the bottom chapter bar, `drawDevBar`), but
@@ -18,7 +18,7 @@ now also tested ([0069](0069-kb-viewer-file-inbox.md) serves over Tailscale too)
 Add a muted **⋯** control in the top-right corner of the story that opens a small icon popover —
 **◂** back a step, **▸** forward a step, **⏭** skip the whole onboarding. It reuses the existing
 navigation primitives rather than inventing new ones: **▸** = `fill()` when a question is on screen
-(it answers the name and holds the sign gesture) else `jump(1)`; **◂** = `jump(-1)` (reload+replay);
+(it fills the dev email / picks choices and holds the sign gesture — there is no name prompt) else `jump(1)`; **◂** = `jump(-1)` (reload+replay);
 **⏭** auto-pilots to the editor on a timer, auto-answering everything and persisting across the
 sign-in page reload via `sessionStorage`. Dev-only (gated on `jumpValue` = `Rails.env.development?`),
 and it lives inside `.story`, so it disappears the moment the story hands off to the editor

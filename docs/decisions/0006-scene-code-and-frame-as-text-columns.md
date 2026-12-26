@@ -28,9 +28,12 @@ column.
 ## Consequences
 
 Code and frame come back in one row read. Hard caps prevent DB bloat. Large MP4s live
-in object storage, keeping rows small.
+in object storage, keeping rows small. `FramesController` (`ActionController::Base`) serves
+`Scene#frame` publicly via non-expiring `find_signed(params[:id], purpose: :frame)` URLs with a
+5-minute `public: true` cache header so Slack can fetch preview images without cookies or sign-in.
 
 ## Evidence
 
 - `app/models/scene.rb` (`MAX_CODE`, `FRAME_PREFIX data:image/jpeg;base64`, `MAX_FRAME`, `frame_is_a_small_jpeg`, `has_one_attached :video`, `MAX_VIDEO`)
+- `app/controllers/frames_controller.rb` (`find_signed(..., purpose: :frame)` public frame endpoint)
 - `db/schema.rb` scenes table (`code` text, `frame` text, no video column)

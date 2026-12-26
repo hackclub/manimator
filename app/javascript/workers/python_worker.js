@@ -1,6 +1,7 @@
 // Python worker: boots Pyodide once, then bakes scenes into frame buffers and
 // streams them to the main thread after every self.play() / self.wait().
 // Runs as a module worker outside the importmap, so it imports nothing by bare name.
+// Served with a COEP header of its own, which Safari needs to run it (ADR-0078).
 const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/"
 
 let interrupt = null
@@ -90,6 +91,8 @@ function cleanTraceback(text) {
 }
 
 self.onmessage = async (e) => {
+  // Dedicated workers receive e.origin === "" from their creator; guard against any mismatched origin anyway.
+  if (e.origin && e.origin !== self.location.origin) return
   const msg = e.data
   if (msg.type === "init") {
     interrupt = msg.interrupt ? new Int32Array(msg.interrupt) : null

@@ -1,4 +1,4 @@
-<!-- sources: app/controllers/onboarding_controller.rb, app/javascript/controllers/story_controller.js -->
+<!-- sources: app/controllers/onboarding_controller.rb, app/javascript/controllers/story_controller.js, app/javascript/controllers/disc_controller.js, app/views/onboarding/story.html.erb, app/views/onboarding/_player.html.erb, app/assets/stylesheets/story.css, app/models/hack_club_auth_build.rb -->
 # The onboarding story
 
 `/start` is a narrative that runs *before* the editor. π, a math symbol, falls into a vector field; as the story goes on you meet friends — each a math symbol who shows you something and brings an editor tool along — and **the editor assembles itself around you** as they arrive. You leave having picked an idea, chosen a pace, signed a pledge (which signs you in with Hack Club), and landed in `/editor` with your first scene open.
@@ -25,9 +25,9 @@ Those group into the three phases documented here:
 
 ## The sliding-filmstrip shell
 
-The editor's pieces are not drawn by the story — they are the **real editor chrome**, revealed one at a time. Each piece is a CSS length variable the others lay out around: `--bar`, `--rail`, `--code`, `--tl`. `reveal(part)` flips a flag and calls `layout()`, which writes those variables and toggles `data-bar`, `data-rail`, `data-code`, `data-timeline`, `data-frame`, `data-final` on `.story`. The CSS slides each panel in from its own edge (`.story__bar`, `.story__rail`, `.story__code`, `.story__timeline` translate to `none` when their attribute is present).
+The editor's pieces are not drawn by the story — they are the **real editor chrome**, revealed one at a time. Each piece is a CSS length variable the others lay out around: `--bar`, `--rail`, `--code`, `--tl`. `reveal(part)` flips a flag and calls `layout()`, which toggles `data-bar`, `data-rail`, `data-code`, `data-timeline`, `data-dialog`, `data-frame`, `data-final` on `.story`. `story.css` sizes the variables from those attributes, off the `--ed-*` tokens in `app.css` that the editor's own layout uses, and slides each panel in from its own edge (`.story__bar`, `.story__rail`, `.story__code`, `.story__timeline` translate to `none` when their attribute is present).
 
-The stage itself is the canvas. `targetRect()` computes where the "live area" sits inside whatever chrome is currently showing, and `frame()` draws a rounded border around it. The target is deliberately the editor's own canvas geometry, so when the story finally hands over to `/editor` **nothing jumps on screen** — the stage already ends where the editor's canvas begins. This is the filmstrip/one-shell design of [ADR-0042](/kb/decisions/0042-sliding-filmstrip-shell).
+The stage itself is the canvas. `targetRect()` computes where the "live area" sits inside whatever chrome is currently showing, and `frame()` draws a rounded border around it. The target is meant to be the editor's own canvas geometry, so that when the story finally hands over to `/editor` **nothing jumps on screen**. The editor has since changed how it fits its stage, so for now it shifts a little ([refactoring notes](/kb/refactoring-notes), I2). This is the filmstrip/one-shell design of [ADR-0042](/kb/decisions/0042-sliding-filmstrip-shell).
 
 ## How beats advance
 
@@ -42,7 +42,7 @@ The `skip ▸▸` button (`.story__skip`) fast-forwards talk and entrances to th
 
 ## The cast and the rail
 
-The friends are defined in `FRIENDS` and ordered in `RAIL`: π (home), { } (code), ∞ (buddy), Σ (board), ∫ (examples), √ (docs), Δ (proof). They begin as silhouettes in `.story__rail`; `meet(id)` un-dims the slot (`.story__slot--met`), plays a note (`sfx.meet`), and flings an achievement-style `.story__toast` out of the slot ("∫ joined · 3 of 7 friends"). Actors walk on and off a `.story__cast` layer; `moveActors()` gives them a bobbing walk, and whoever isn't speaking steps back (`.story__actor--back`) so a sketch can be seen.
+The friends are defined in `FRIENDS` and ordered in `RAIL`: π (home), { } (code), ∞ (buddy), Σ (board), ∫ (examples), √ (docs), Δ (proof), plus an unmet Φ placeholder slot (8 rail slots total; 7 met friends). They begin as silhouettes in `.story__rail`; `meet(id)` un-dims the slot (`.story__slot--met`), plays a note (`sfx.meet`), and flings an achievement-style `.story__toast` out of the slot ("∫ joined · 2 of 7 friends"). Actors walk on and off a `.story__cast` layer; `moveActors()` gives them a bobbing walk, and whoever isn't speaking steps back (`.story__actor--back`) so a sketch can be seen. A corner music player (`app/views/onboarding/_player.html.erb`, `disc_controller.js`) morphs its CD rim through Lissajous figures while playing.
 
 ## The dev stepper (development only)
 
@@ -54,14 +54,14 @@ Because the story is long, gesture-heavy, and ends by signing in, replaying it t
 
 ![The ⋯ dev control open, showing back / forward / skip-all](images/dev-control.png)
 
-Forward one step back-and-replays or auto-answers (`autoAnswer` prefers your previous answer, else the first choice / the slider as-is / a dev email); skip-all (`driveAutopilot`) autopilots all the way to the editor on a timer and **persists across the sign-in page reload** via `sessionStorage`. All of it lives inside `.story`, so `[data-final]` hides it the instant the handoff begins. See [ADR-0068](/kb/decisions/0068-dev-onboarding-step-control). None of this ships to real users: a stand-in-answers skip in production would create junk `Pledge`s and wreck the funnel ([ADR-0052](/kb/decisions/0052-ship-gate-and-seal)).
+Back reloads and replays to the step before; forward auto-answers (`autoAnswer` prefers your previous answer, else the first choice / the slider as-is / a dev email); skip-all (`driveAutopilot`) autopilots all the way to the editor on a timer and **persists across the sign-in page reload** via `sessionStorage`. All of it lives inside `.story`, and `[data-final]` hides the ⋯ control the instant the handoff begins. See [ADR-0068](/kb/decisions/0068-dev-onboarding-step-control). None of this ships to real users: a stand-in-answers skip in production would create junk `Pledge`s and wreck the funnel ([ADR-0052](/kb/decisions/0052-ship-gate-and-seal)).
 
 ## Persistence, resume, and handoff
 
-`save()` PATCHes your current beat and answers to an `OnboardingVisit` (keepalive, so it survives tab close). Come back without having signed and `OnboardingController#show` hands back `@progress`; `resumeVisit()` rebuilds the scene as far as it got and offers "pick up where I left off" or "start over." Signing navigates to Hack Club Auth and back; your answers wait in the tab (`SIGNING_KEY`) and `resume()` signs the pledge on return.
+`save()` PATCHes your current beat and answers to an `OnboardingVisit` (keepalive, so it survives tab close; cross-device `?v=` links resume that visit). Come back without having signed and `OnboardingController#show` hands back `@progress`; `resumeVisit()` rebuilds the scene as far as it got and offers "pick up where I left off" or "start over." Signing navigates to Hack Club Auth and back (with `data-story-whoami-url-value` omitted when `Rails.configuration.x.dev_auth` is enabled); your answers wait in the tab (`SIGNING_KEY`) and `resume()` signs the pledge on return. In `story_controller.js`, `prefersReducedMotion()` currently gates `questionCards` scrolling (full canvas loop gating is tracked as an open audit question).
 
 The last beat, `handOff()`, opens the timeline to full height, hops every friend home into their rail slot (`goHome()`), snapshots the last frame to `sessionStorage` as a poster, and does a **full page load** of `/editor` — Python needs a fresh page. The editor shows the poster on its stage until Pyodide draws the first real frame.
 
 ![On a phone the code pane drops away and the dialogue spans the width](images/mobile-dialogue.png)
 
-On narrow screens (`innerWidth < 760`) `layout()` drops the code pane entirely and the dialogue spans the width, so the story still reads on a phone — where it is now also tested over Tailscale.
+On narrow screens (760px and below) `story.css` drops the code pane entirely and the dialogue spans the width, so the story still reads on a phone — where it is now also tested over Tailscale.

@@ -1,9 +1,9 @@
-<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/controllers/scrub_controller.js -->
+<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/pan.js, app/javascript/editor/scrub.js -->
 # Scrubbing, the glide, and clicks inside the track
 
 The timeline's core gesture is **press-and-drag to move the playhead**. One handler,
-`editor#scrub`, is wired to both the ruler box (`.tl__rulerbox`) and the lane track
-(`.tl__track`) by `pointerdown`. This page is about how that one gesture coexists with the
+`editor#scrub`, is wired to both the ruler's strip (`.tl__strip`: the seconds and the plays, not the zoom and the
+fold beside them) and the lane track (`.tl__track`) by `pointerdown`. This page is about how that one gesture coexists with the
 buttons, clips and play blocks that live *inside* the same track — a tension resolved in
 [ADR-0039](/kb/decisions/0039-pointer-capture-scrubbing) — and about the spring that makes the playhead glide
 to where you press.
@@ -28,9 +28,11 @@ bug [ADR-0039](/kb/decisions/0039-pointer-capture-scrubbing) exists to prevent.
 The track keeps pointer-capture scrubbing as its one gesture, but interactive children get
 their click back in one of two ways:
 
-1. **The child stops the pointerdown from reaching `scrub`.** A new-play pip calls
-   `stopPropagation()` + `preventDefault()` in its own `newPlayDown`, so `scrub()` never runs
-   for it.
+1. **The child bubbles into `scrub()` and lets `scrub()` hand off drag vs tap.** A new-play
+   `.tl__pip` button calls `newPlayDown()` without `stopPropagation()` so dragging across a pip
+   still scrubs the playhead smoothly on mouse and touch; if the pointer moves `< 5px` (a tap),
+   `scrub()` reconstructs `openNewPlayPip(pip)` on pointerup (and `newPlayClick` handles keyboard
+   activation).
 2. **`scrub()` detects what was pressed and reconstructs that control's action on
    pointerup**, but only when the gesture was a **click, not a drag** (the pointer moved less
    than ~5px, `Math.hypot(...) < 5`). On that condition `scrub()` itself calls:
@@ -51,6 +53,12 @@ On a stacked (narrow) layout a finger dragging across the lanes needs to **scrol
 scrub. So on touch, over the lanes, `scrub()` treats only a **tap** (a press that doesn't
 travel) as moving the playhead and picking what's under it; a travelling finger scrolls.
 Over the **ruler**, a finger scrubs exactly as the mouse does.
+
+What's open over the rows (the inspector, the category selector) goes by the same rule: a tap outside
+it closes it, a finger scrolling the rows doesn't (`unlessScrolling`).
+
+The browser does this scrolling, except with the category selector open: then the editor does (`editor/pan`), coasting on when
+the finger lets go, so the selector stays exactly on its row. A touch that stops the coast does nothing else (`stopCoast`).
 
 ## Press glides, drag tracks
 
@@ -88,7 +96,7 @@ Every conversion goes through `this.pps` (pixels per second, set by the zoom sli
 So scrubbing is purely a mapping from pointer-x to a frame index into the baked `FrameStore`;
 the preview and the playhead both read that one frame.
 
-![A clip clicked open: its values dock into the inspector bar, each one a number you can scrub, with a reset-timing control. Clicking the clip is a reconstructed click from scrub().](images/clip-inspector.png)
+![A clip clicked open: its floating inspector pill hovers under its row without pushing rows down, with a top pip pointing to the clip center and scrubbed values.](images/clip-inspector.png)
 
 ## Sound
 

@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { sfx } from "sfx"
+import { prefersReducedMotion } from "editor/reduced_motion"
 
 // The footer's vector field: the same one π lands in at the start of onboarding (story_controller#draw), F = (sin y,
 // sin x), arrows coloured by how strong it is, with teal dust drifting along it. It wakes with a ripple when it scrolls
@@ -11,15 +12,19 @@ export default class extends Controller {
     this.dust = Array.from({ length: 420 }, () => ({ x: 0, y: 0, age: 0, life: 1 }))
     this.pointer = null
     this.clock = 0
+    this.reduced = prefersReducedMotion()
+    if (this.reduced) this.awake = true
     this.resizeObserver = new ResizeObserver(() => this.size())
     this.resizeObserver.observe(this.canvasTarget)
-    this.observer = new IntersectionObserver(entries => {
-      this.visible = entries[0].isIntersecting
-      if (this.visible && this.landAt === undefined) setTimeout(() => { this.ripple(0, -1.6, true); sfx.wake() }, 350)
-    }, { threshold: .25 })
-    this.observer.observe(this.canvasTarget)
-    const loop = now => { this.tick(now); this.raf = requestAnimationFrame(loop) }
-    this.raf = requestAnimationFrame(loop)
+    if (!this.reduced) {
+      this.observer = new IntersectionObserver(entries => {
+        this.visible = entries[0].isIntersecting
+        if (this.visible && this.landAt === undefined) setTimeout(() => { this.ripple(0, -1.6, true); sfx.wake() }, 350)
+      }, { threshold: .25 })
+      this.observer.observe(this.canvasTarget)
+      const loop = now => { this.tick(now); this.raf = requestAnimationFrame(loop) }
+      this.raf = requestAnimationFrame(loop)
+    }
   }
 
   disconnect() {
@@ -37,6 +42,7 @@ export default class extends Controller {
     const first = !this.W
     this.W = W; this.H = H; this.s = Math.min(W / 14.2, H / 8); this.ux = W / 2 / this.s; this.uy = H / 2 / this.s
     if (first) this.dust.forEach(p => this.spawn(p))
+    if (this.reduced) this.draw()
   }
 
   spawn(p) {
@@ -50,7 +56,7 @@ export default class extends Controller {
   }
 
   stir(event) {
-    if (!this.s) return
+    if (!this.s || this.reduced) return
     const [x, y] = this.world(event), now = performance.now(), p = this.pointer
     if (!p) { this.pointer = { x, y, vx: 0, vy: 0, at: now }; return }
     const dt = Math.max(8, now - p.at) / 1000
@@ -61,7 +67,7 @@ export default class extends Controller {
   leave() { this.pointer = null }
 
   poke(event) {
-    if (!this.s || event.target.closest("a, button, input, label")) return
+    if (!this.s || this.reduced || event.target.closest("a, button, input, label")) return
     const [x, y] = this.world(event)
     this.ripple(x, y)
   }

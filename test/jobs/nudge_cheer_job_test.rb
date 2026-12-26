@@ -71,6 +71,17 @@ class NudgeCheerJobTest < ActiveSupport::TestCase
     assert_empty @posts
   end
 
+  test "Slack having trouble, it tries again later, and they get the one cheer" do
+    work(10, first_day_minutes)
+    @slack_answer = { "ok" => false, "error" => "service_unavailable" }
+    assert_enqueued_with(job: NudgeCheerJob, args: [ @user.id, TODAY, at(10, hour: 20) ]) { cheer(at(10, hour: 20)) }
+    assert_empty @user.nudges.cheers
+    assert_nil @user.reload.slack_dm_failed_at
+
+    @slack_answer = { "ok" => true, "channel" => "D0ADA", "ts" => "1.0" }
+    assert cheer.delivered
+  end
+
   test "late at night it waits for the morning, and says yesterday" do
     work(10, first_day_minutes)
 

@@ -3,27 +3,29 @@ import { capture, setPerson } from "analytics"
 import { audio } from "audio"
 import { sfx } from "sfx"
 import { auraOn } from "aura"
-import { Pen } from "onboarding/sketches"
+import { Pen } from "onboarding/pen"
+import { spread } from "onboarding/question_order"
 import { Renderer } from "editor/renderer"
 import { bake } from "docs/engine"
 import { parse, source } from "docs/code"
 import { partsOf } from "editor/parts"
+import { prefersReducedMotion } from "editor/reduced_motion"
 
 // Onboarding (/start, onboarding/story.html.erb), as a story. π drops into a vector field, and as the story goes on you
 // meet friends, each a math symbol, who show you something and bring a tool along: ∫ the examples, { } the code, ∞ your
-// buddy, Σ the board, √ the docs. The editor assembles itself around you as they arrive: the stage gets a frame, the code pane slides
+// buddy, Σ the board, √ the docs, Δ the proof. The editor assembles itself around you as they arrive: the stage gets a frame, the code pane slides
 // in, then the timeline, the rail of friends and the top bar. The questions are theirs to ask, as dialogue choices; at
-// the end you sign, which signs you in with Hack Club and keeps a Pledge, and the friends hop into their rail slots as the
-// editor finishes assembling. Every piece is at the editor's own size and the stage ends where the editor's canvas is,
-// so the hand-over to /editor (a full page load: Python needs it) changes nothing on screen; a snapshot of the last
-// frame stands in on the editor's stage until Python has drawn the first one.
+// the end you sign, which signs you in with Hack Club and keeps a Pledge, and the friends hop into their rail slots (with
+// Φ's slot still empty) as the editor finishes assembling. Every piece is at the editor's own size and the stage ends
+// where the editor's canvas is, so the hand-over to /editor (a full page load: Python needs it) changes nothing on
+// screen; a snapshot of the last frame stands in on the editor's stage until Python has drawn the first one.
 //
 // Click, Space or Enter moves the dialogue on; skip fast-forwards to the next question, the way a game skips a
 // cutscene (you still answer everything, so the pledge still gets made). The script is run(): a plain list of beats.
 const W_UNITS = 14.2, H_UNITS = 8
 const CODE_KEY = "manimator:code"
 const VIEW_KEY = "manimator:view"
-const POSTER_KEY = "manimator:poster"
+const POSTER_KEY = "manimator:poster" // the story's last frame, shown on the editor's stage until Python draws
 // The parts of your scene you opened in the story, so the editor opens with the same ones open (editor/parts.js).
 const OPEN_PARTS_KEY = "manimator:open-parts"
 // Set as Δ shows you the Proof tab: the editor's Proof tab wears the same aura till you first open it (editor_controller)
@@ -51,7 +53,7 @@ const chapterOf = name => CHAPTERS.findIndex(([, steps]) => steps.includes(name)
 // a guess past where you've been, since the email can come in two places and signing in takes others
 const STEP_ORDER = ["drop", "hello", "examples", "code", "docs", "idea", "buddy", "prize", "sign", "signed", "proof", "editor"]
 const K_SWEEP = 7.5 // seconds { } takes to sweep k before you get the slider
-const BACK = Symbol("back") // what a question answers when ◂ back is pressed // the story's last frame, shown on the editor's stage until Python draws
+const BACK = Symbol("back") // what a question answers when ◂ back is pressed
 const HOLD_MS = 1300
 const CHOICE_ARM_MS = 450
 const PI_FEET = .79
@@ -100,18 +102,6 @@ const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`
 // manim, baked once in the page's Python worker (docs/engine) and drawn by the editor's renderer onto a canvas of its
 // own, which the clip copies to wherever it's playing. `fast` plays it that many times faster (the cards), and it
 // holds on its last frame, the question, before it loops.
-// Questions in a random order where any four in a row come from different areas when they can.
-function spread(questions) {
-  const piles = new Map(), order = []
-  for (const q of [...questions].sort(() => Math.random() - .5)) piles.set(q.area, [...(piles.get(q.area) ?? []), q])
-  while (piles.size) {
-    for (const area of [...piles.keys()].sort((a, b) => piles.get(b).length - piles.get(a).length).slice(0, 4)) {
-      order.push(piles.get(area).pop())
-      if (!piles.get(area).length) piles.delete(area)
-    }
-  }
-  return order
-}
 const CARD_SPEED = 3, LEAD_SPEED = 1.5, HELD = 2.5 // the small cards, and the big one in the picker
 function proofClip(q, fast = 1) {
   if (!q.baked || q.baked.failed) { // a scene that failed (Python didn't load) is tried again when it's dealt again
@@ -126,7 +116,7 @@ function proofClip(q, fast = 1) {
       const b = q.baked, store = b.store
       if (!store?.length) return pen.text(b.failed ? "Python didn't load. Check your connection and reload." : "Drawing…", [0, 0], { size: .4, color: "#80868e" })
       const frame = Math.min(store.length - 1, Math.floor(t * fast * store.fps))
-      if (frame !== b.frame) { b.frame = frame; b.renderer.draw(store.frames[frame], store.strings, store.background, { hoverLine: null, cursorLine: null }) }
+      if (frame !== b.frame) { b.frame = frame; b.renderer.draw(store.frames[frame], store.strings, store.background, { hoverLine: null }) }
       pen.c.drawImage(b.canvas, pen.X(-7.1), pen.Y(4), 14.2 * pen.s, 8 * pen.s)
     },
   }
@@ -328,7 +318,15 @@ export default class extends Controller {
     this.abandoned()
     cancelAnimationFrame(this.holdRaf)
     if (this.autoTimer) clearTimeout(this.autoTimer)
+    this._timers?.forEach(id => clearTimeout(id))
+    this._timers?.clear()
     if (this.onJumpOutside) removeEventListener("pointerdown", this.onJumpOutside, true)
+  }
+
+  later(fn, ms) {
+    const id = setTimeout(() => { this._timers?.delete(id); if (!this.gone) fn() }, ms)
+    ;(this._timers ||= new Set()).add(id)
+    return id
   }
 
   // ── The editor, piece by piece ───────────────────────────────────────────────────────────────────────────────
@@ -340,11 +338,9 @@ export default class extends Controller {
 
   // Each piece of the editor is a CSS variable the others lay out around; the stage's frame follows in frame().
   layout() {
-    const narrow = innerWidth < 760, s = this.show, st = this.element.style
-    st.setProperty("--bar", s.bar ? "60px" : "0px")
-    st.setProperty("--rail", s.rail ? "64px" : "0px")
-    st.setProperty("--code", s.code && !narrow ? (innerWidth <= 1240 ? "420px" : "520px") : "0px")
-    st.setProperty("--tl", this.final ? "250px" : s.timeline ? "64px" : "0px")
+    const s = this.show
+    // The chrome sizes (--bar/--rail/--code/--tl) are driven from these data-attributes in story.css, off the shared
+    // --ed-* tokens, so the story's pieces match the editor's exactly. We only toggle the attributes here.
     for (const part of ["bar", "rail", "code", "timeline", "dialog"]) this.element.toggleAttribute(`data-${part}`, s[part])
     this.element.toggleAttribute("data-frame", s.frame)
     this.element.toggleAttribute("data-final", !!this.final)
@@ -383,7 +379,7 @@ export default class extends Controller {
     this.toast(id, slot)
   }
 
-  // An achievement-style badge out of the friend's rail slot: who joined, and how many of the five you've met.
+  // An achievement-style badge out of the friend's rail slot: who joined, and how many of them all you've met.
   toast(id, slot) {
     const f = FRIENDS[id], el = document.createElement("div")
     el.className = "story__toast"
@@ -391,9 +387,9 @@ export default class extends Controller {
     this.element.append(el)
     const place = () => { const r = slot.getBoundingClientRect(); el.style.top = `${r.top + r.height / 2}px` }
     requestAnimationFrame(place)
-    setTimeout(place, 850) // the rail may still be sliding in
-    setTimeout(() => el.classList.add("story__toast--out"), 2600)
-    setTimeout(() => el.remove(), 3200)
+    this.later(place, 850) // the rail may still be sliding in
+    this.later(() => el.classList.add("story__toast--out"), 2600)
+    this.later(() => el.remove(), 3200)
   }
 
   // The code pane: what you're looking at, as manim code. Lines light up as someone talks about them. Once it's your
@@ -629,7 +625,7 @@ export default class extends Controller {
       this.skipTyping = () => { i = text.length }
       const step = now => {
         if (this.gone) return
-        acc += (now - last) / 1000 * 40; last = now
+        acc += Math.max(0, now - last) / 1000 * 40; last = now
         while (acc >= 1 && i < text.length) {
           acc -= 1; i++
           const c = text[i - 1]
@@ -688,7 +684,7 @@ export default class extends Controller {
       const b = this.choicesTarget.querySelector("button"), fill = b.querySelector(".story__hold-fill")
       let held = false, k = 0, last = 0
       const tick = now => {
-        const dt = now - last; last = now
+        const dt = Math.max(0, now - last); last = now
         k = clamp(k + (held ? dt / HOLD_MS : -dt / 350), 0, 1)
         this.holdK = k
         fill.style.transform = `scaleX(${k})`
@@ -951,7 +947,7 @@ export default class extends Controller {
   }
 
   // Shift+S (development): what's being asked is answered for you, with jump's answer where it has one, else a
-  // stand-in: a dev email, "Dev" for a name, and the hold held. Then the talk races on to the next question.
+  // stand-in: a dev email, a fallback string, and the hold held. Then the talk races on to the next question.
   fill() {
     if (this.gone || this.restarting) return
     this.filling = true // (the bar says so till the next question's up, say)
@@ -968,7 +964,7 @@ export default class extends Controller {
     const a = this.autoAnswer(made)
     if (a !== undefined) return a
     if (made.hold) return true
-    return "Dev" // (a name)
+    return "Dev" // (fallback stand-in)
   }
 
   // The development bar along the top (jumpValue): the chapters, the one you're in lit and the ones behind you filled,
@@ -1100,16 +1096,16 @@ export default class extends Controller {
     this.jumpBox.querySelector(".story__jump-toggle").setAttribute("aria-expanded", "false")
   }
 
-  // Forward one step that always makes progress: a question on screen (a name, a choice, the slider, the sign hold)
-  // is answered and left behind with fill (which, unlike jump, fills the name and holds the hold); otherwise the
+  // Forward one step that always makes progress: a question on screen (a choice, the slider, the email, the sign hold)
+  // is answered and left behind with fill (which, unlike jump, fills the answer and holds the hold); otherwise the
   // talk steps on with jump.
   stepForward() {
     if (this.asking || this.fillNow || this.fillPending) return this.fill()
     this.jump(1)
   }
 
-  // ⏭ Skip the whole onboarding, answering everything on the way (fill's stand-ins: first choice, "Dev" for a name,
-  // the dev email, the slider where it is, and the hold held). It auto-advances on a timer — essentially holding ⇧S —
+  // ⏭ Skip the whole onboarding, answering everything on the way (fill's stand-ins: first choice, the dev email,
+  // the slider where it is, and the hold held). It auto-advances on a timer — essentially holding ⇧S —
   // and carries itself across the sign-in reload via sessionStorage, until the editor. Clicking it again stops it.
   skipAll() {
     if (this.autopilot) return this.stopAutopilot()
@@ -1171,7 +1167,7 @@ export default class extends Controller {
     this.epiStart = this.clock
     this.lineUp()
     const cheer = () => { clearTimeout(cheering); this.setPose("hooray"); if (this.actors.pi) this.actors.pi.cheerAt = this.clock }
-    const cheering = setTimeout(cheer, EPI_LOOP * 1000)
+    const cheering = this.later(cheer, EPI_LOOP * 1000)
     // Click and π is drawn at once: the circles jump to the end of their turn.
     await this.say("int", "I'm ∫! I collect scenes. Watch: circles riding on circles can draw anything. Even π.",
       { until: this.clock + EPI_LOOP + .6, rush: () => { this.epiStart = Math.min(this.epiStart, this.clock - EPI_LOOP); cheer() } })
@@ -1361,12 +1357,12 @@ export default class extends Controller {
   // it. Nothing dealt ever goes away: "Show me 3 more" puts the cards back to one size and adds three, which grow in
   // one after another, scroll into view, and get a golden halo each, with a plink.
   questionCards(el, done) {
-    el.className = "pick__choices pick__picker"
+    el.className = "pick__picker"
     el.innerHTML = `<div class="pick__own-slot"></div><div class="pick__grid"></div>
       <div class="pick__more-row"><button type="button" class="story__choice" data-more>Show me 3 more</button>
         <button type="button" class="story__choice" data-own>I have my own idea</button></div>`
     const grid = el.querySelector(".pick__grid"), more = el.querySelector("[data-more]"), slot = el.querySelector(".pick__own-slot")
-    const scroller = this.dialogTarget, calm = matchMedia("(prefers-reduced-motion: reduce)").matches
+    const scroller = this.dialogTarget, calm = prefersReducedMotion()
     const cards = new Map() // card element → its question
     let selected = null, busy = false
 
@@ -1573,7 +1569,7 @@ export default class extends Controller {
 
   // Σ and the board: the one prize you're working toward. ∫ draws the area under your curve on the stage, along an
   // axis of hours, with each prize standing at the hours it takes. Hovering a prize fills the area up to it; picking
-  // one replays it an hour at a time, then pours it into the prize and empties, since those hours are spent on it
+  // one replays it an hour at a time, then pours it into the prize, since those hours are spent on it
   // (minutes past a prize carry over to the next). The postcard is the one thing on top: it's made at 1 hour and
   // mailed with whatever you pick, so a small card stands at that hour and every fill passes it. ∫ says so before
   // you pick, never after.
@@ -1866,7 +1862,7 @@ export default class extends Controller {
     if (this.signedInValue) {
       this.step("signed_in")
       await this.portalBack()
-      if (await this.signHere() === BACK) await this.questions(4)
+      await this.signHere()
     } else {
       this.step("sign_in_failed")
       await this.say("pi", this.alertValue ? `${this.alertValue} Want to try again?` : "Welcome back! Your pledge is right where you left it.", { pose: "erm" })
@@ -2123,7 +2119,7 @@ export default class extends Controller {
   }
 
   frame(now) {
-    const dt = Math.min(.05, (now - this.last) / 1000)
+    const dt = Math.min(.05, Math.max(0, (now - this.last) / 1000))
     this.last = now
     this.clock += dt
 
@@ -2240,7 +2236,6 @@ export default class extends Controller {
     if (this.scene.epi > .01) this.drawEpicycles(this.scene.epi)
     if (this.scene.kShow > .01) this.drawK(this.scene.kShow)
     if (this.scene.curve > .01 && this.curve) this.drawCurve(this.scene.curve)
-    if (this.tagName && this.scene.sketch > .01) this.drawTag(this.tagName, this.scene.sketch)
     this.drawSparks()
     ctx.restore()
 
@@ -2491,21 +2486,9 @@ export default class extends Controller {
     }
     ctx.translate(r.x, r.y)
     clip.draw(new Pen(ctx, r.w, r.h), t)
-    const fade = clip.seamless ? 0 : Math.max(1 - smooth(clamp(t / .35, 0, 1)), smooth(clamp((t - clip.dur + .35) / .35, 0, 1)))
+    const fade = Math.max(1 - smooth(clamp(t / .35, 0, 1)), smooth(clamp((t - clip.dur + .35) / .35, 0, 1)))
     ctx.globalAlpha = 1 - (1 - fade) * alpha; ctx.fillStyle = STAGE_BG; ctx.fillRect(0, 0, r.w, r.h)
     ctx.restore()
-  }
-
-  // What the video is called, pinned to the stage's top corner.
-  drawTag(name, alpha) {
-    const ctx = this.ctx, r = this.rect, size = clamp(r.w / 60, 11, 15)
-    ctx.font = `${size}px ${this.serif}`
-    const w = ctx.measureText(name).width + size * 1.6, h = size * 2, x = r.x + r.w - w - 12, y = r.y + 10
-    ctx.globalAlpha = alpha
-    ctx.fillStyle = "rgba(8,9,10,.8)"; ctx.strokeStyle = "#F4D345"; ctx.lineWidth = 1
-    ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill(); ctx.stroke()
-    ctx.fillStyle = "#F4D345"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(name, x + w / 2, y + h / 2 + 1)
-    ctx.globalAlpha = 1
   }
 
   // How open the portal to Hack Club Auth is, 0 to 1 (throughPortal, portalBack).

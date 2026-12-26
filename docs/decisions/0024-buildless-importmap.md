@@ -34,6 +34,9 @@ npm packages can't be installed transparently — each is vendored ([ADR-0025](0
 With no bundler to stitch many small modules, editor code concentrated into one very large
 Stimulus controller ([ADR-0028](0028-editor-on-stimulus.md)).
 
+Node never builds, serves or deploys the app. Developers do need it for a few things: the tests of the pure modules,
+with nothing to install ([ADR-0073](0073-node-tests-for-pure-modules.md)), and `script/tex`, where rebuilding the vendored MathJax also takes npm and esbuild. `pin_all_from` preloads what it pins unless told `preload: false`.
+
 ## Evidence
 
 - Commits `0bf88dd` ("The Vite prototype becomes an editor Stimulus controller plus plain modules"), `d4fb43c`

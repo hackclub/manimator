@@ -3,8 +3,8 @@
 # shapes, the body font, and a remap of manim's colour names (BLUE, RED…) onto the palette. Math keeps its classic TeX
 # letterforms — only its colour follows the style.
 #
-# Everyone gets their own copy of the BUILT_INS, seeded once and editable thereafter (seed_for!); they can also make
-# their own. Scenes point at a style (Scene#style); nil means manim's plain defaults.
+# Everyone gets their own copy of the BUILT_INS, seeded once (seed_for!) and read-only: a template to make their own
+# from (StylesController refuses to change or delete one). Scenes point at a style (Scene#style); nil means manim's plain defaults.
 class Style < ApplicationRecord
   belongs_to :user
   has_many :scenes, dependent: :nullify
@@ -15,7 +15,7 @@ class Style < ApplicationRecord
   REQUIRED_ROLES = %w[background text accent1 accent2 accent3].freeze
   HEX = /\A#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})\z/
 
-  # Font keys the editor knows how to load and name (app/javascript/controllers/style_controller.js FONTS). Uploading a
+  # Font keys the editor knows how to load and name (FONTS in app/javascript/editor/style_fonts.js). Uploading a
   # custom font is a future seam: the picker shows it disabled.
   FONTS = %w[serif-cmu garamond inter nunito archivo-narrow caveat shantell jetbrains-mono orbitron].freeze
 
@@ -49,11 +49,14 @@ class Style < ApplicationRecord
   validates :name, presence: true, length: { maximum: MAX_NAME }, uniqueness: { scope: :user_id, case_sensitive: false }
   validates :font, inclusion: { in: FONTS }
   validate :palette_is_well_formed
+  validate :stays_as_shipped, on: :update
+
+  before_destroy :prevent_destroy_if_shipped, prepend: true
 
   scope :ordered, -> { order(:built_in_rank, :created_at) }
 
-  # Give a user their built-in styles if they don't have them yet. Idempotent and never overwrites an edit: a style
-  # that's already there (by slug) is left exactly as the user left it. A seeded name that collides with a style the
+  # Give a user their built-in styles if they don't have them yet. Idempotent: a style that's already there
+  # (by slug) is left as it is. A seeded name that collides with a style the
   # user already named the same is skipped, not fatal.
   def self.seed_for!(user)
     BUILT_INS.each_with_index do |spec, i|
@@ -65,12 +68,25 @@ class Style < ApplicationRecord
     end
   end
 
+  # True if any shipped video wears this style (ADR-0052): editing or deleting it would alter a sealed video.
+  def locked_by_ship? = scenes.where.not(shipped_at: nil).exists?
+
   # What the editor hands to the frontend.
   def as_json(*)
     { id:, name:, font:, palette: palette.slice(*ROLES), built_in: }
   end
 
   private
+    def stays_as_shipped
+      return unless (name_changed? || font_changed? || palette_changed?) && locked_by_ship?
+      errors.add(:base, "is used by a shipped video, so it can't change")
+    end
+
+    def prevent_destroy_if_shipped
+      return unless locked_by_ship?
+      errors.add(:base, "is used by a shipped video, so it can't be deleted")
+      throw(:abort)
+    end
     # Every required role present and a hex; any role given must be a hex; no stray keys.
     def palette_is_well_formed
       p = palette.is_a?(Hash) ? palette.stringify_keys : {}

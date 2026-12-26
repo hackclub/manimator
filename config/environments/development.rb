@@ -31,15 +31,6 @@ Rails.application.configure do
   # Change to :null_store to avoid any caching.
   config.cache_store = :memory_store
 
-  # Don't care if the mailer can't send.
-  config.action_mailer.raise_delivery_errors = false
-
-  # Make template changes take effect immediately.
-  config.action_mailer.perform_caching = false
-
-  # Set localhost to be used by links generated in mailer templates.
-  config.action_mailer.default_url_options = { host: "localhost", port: 3000 }
-
   # Print deprecation notices to the Rails logger.
   config.active_support.deprecation = :log
 
@@ -74,10 +65,23 @@ Rails.application.configure do
   # config.generators.apply_rubocop_autocorrect_after_generate!
 
   # Let ngrok tunnels reach the dev server (the subdomain changes every session).
-  config.hosts << /.*\.ngrok-free\.app/
-  config.hosts << /.*\.ngrok\.app/
+  config.hosts << /\A[a-z0-9-]+(?:\.[a-z0-9-]+)*\.ngrok-free\.app(?::\d+)?\z/i
+  config.hosts << /\A[a-z0-9-]+(?:\.[a-z0-9-]+)*\.ngrok\.app(?::\d+)?\z/i
 
   # Let Tailscale serve reach the dev server: its MagicDNS names end in .ts.net, and `tailscale serve`
-  # forwards that Host, so the server can be opened over HTTPS from a phone on the tailnet.
-  config.hosts << /.*\.ts\.net/
+  # forwards that Host (including the port, e.g. :3000), so the server can be opened over HTTPS from a phone on the tailnet.
+  config.hosts << /\A[a-z0-9-]+(?:\.[a-z0-9-]+)*\.ts\.net(?::\d+)?\z/i
+
+  # Let extra dev hostnames (e.g. a Cloudflare Tunnel hostname) reach the dev server via DEV_ALLOWED_HOSTS.
+  ENV.fetch("DEV_ALLOWED_HOSTS", "").split(",").each do |host|
+    host = host.strip
+    config.hosts << host unless host.empty?
+  end
+
+  # Serve the in-repo docs/ knowledgebase via spec at /~/spec/ alongside /kb (dev only).
+  spec_middleware = Rails.root.join("vendor/spec/adapters/rails/spec_dev_middleware.rb")
+  if spec_middleware.exist?
+    require spec_middleware.to_s
+    config.middleware.use SpecDevMiddleware, root: Rails.root
+  end
 end

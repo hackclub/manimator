@@ -5,7 +5,7 @@ The opening three beats have one job: turn an unexplained landing page into some
 
 ## drop
 
-`drop()` is pure animation. π enters above the stage (`enter("pi")`), falls under gravity (`pi.falling`, an eased `y` from the top to its resting spot), hits the field with a squash-and-stretch wobble and a `sfx.fall` → `sfx.land`, and wakes the vector field with a `burst()` ripple. The field behind everything is the live `ArrowVectorField(flow)` scene — `F(x, y)` evaluates `sin(k·y), sin(k·x)` — the same scene whose code { } will show you two beats later.
+`drop()` is pure animation. π enters above the stage (`enter("pi")`), falls under gravity (`pi.falling`, an eased `y` from the top to its resting spot), hits the field with a squash-and-stretch wobble and a `sfx.fall` → `sfx.land`, and wakes the vector field with a `burst()` ripple. The field behind everything is the live `ArrowVectorField(flow)` scene — `F(x, y)` evaluates `sin(k·y), sin(k·x)` — the same scene whose code { } will show you three beats later.
 
 When the story is *racing* to a later step (a dev `⇧←` or a chapter jump), `drop()` skips the fall entirely: π is already down, the field already awake.
 
@@ -33,6 +33,6 @@ Two entry points reuse this phase. If a prior visit is handed in as `@progress`,
 
 That is a Fourier epicycle drawing. `PI_PATH` is a rough outline of the glyph π; `epicycles()` takes its discrete Fourier transform (biggest circles first), and the stage traces the outline with circles riding on circles over `EPI_LOOP` seconds. It is passed to `say()` as an `until` moment, so the line holds while the drawing plays — and a click calls its `rush()` to finish the trace at once and make π cheer (`cheer()`).
 
-This beat is the payoff of the hook: before you have typed anything, you have seen the symbols on the rail *do* the math they stand for. It is the concrete face of ∫'s role — the examples gallery — which you'll find again in the editor's rail.
+This beat is the payoff of the hook: before you have typed anything, you have seen the symbols on the rail *do* the math they stand for. It is the concrete face of ∫'s role, the examples gallery (which the editor's rail hides for now).
 
 ![∫ traces the π glyph with Fourier epicycles while the editor frame appears](images/examples.png)

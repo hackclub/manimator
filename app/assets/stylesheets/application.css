@@ -48,7 +48,6 @@ a:hover { color: #9fdcec; }
 .c-green { color: var(--green); }
 .c-red { color: var(--red); }
 .c-purple { color: var(--purple); }
-.c-teal { color: var(--teal); }
 .c-faint { color: var(--ink-faint); }
 
 /* Buttons */
@@ -67,22 +66,22 @@ a:hover { color: #9fdcec; }
 .btn--ghost:hover { border-color: var(--ink); color: var(--ink); }
 
 /* Every button springs: it squashes while held and bounces back past its size when let go (the sound is in application.js) */
-.btn, .btn-sm, .btn-md, .btn-xs, .pill, .resume__open { transition: transform .45s cubic-bezier(.34, 2.2, .5, 1); }
-:is(.btn, .btn-sm, .btn-md, .btn-xs, .pill, .resume__open):active:not(:disabled) { transform: scale(.92); transition: transform .08s ease-out; }
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .btn-sm, .btn-md, .btn-xs, .pill, .resume__open { transition: transform .45s cubic-bezier(.34, 2.2, .5, 1); }
+  :is(.btn, .btn-sm, .btn-md, .btn-xs, .pill, .resume__open):active:not(:disabled) { transform: scale(.92); transition: transform .08s ease-out; }
+}
 
 /* Things that lift on hover would move out from under a pointer resting on their bottom edge: the hover ends, they
    drop back under it, lift again, and flicker. While one's hovered, an unseen strip hangs under it, as deep as it
    rises (its spring's overshoot and its tilt's corners included: --hover-hold), so the pointer stays on it. Only while
    hovered, so at rest nothing reaches past its edge; and never deeper than the gap below, so no strip covers the next
    thing's edge. */
-:is(.resume__open, .btn--primary, .card, .prize, .goal__time, .pick__card, .pick__pull) { position: relative; }
-:is(.resume__open, .btn--primary, .card, .prize, .goal__time, .pick__card:not(.pick__card--grid), .pick__pull):hover::after {
+:is(.resume__open, .btn--primary, .card, .prize, .goal__time) { position: relative; }
+:is(.resume__open, .btn--primary, .card, .prize, .goal__time):hover::after {
   content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--hover-hold, 3px);
 }
 .prize { --hover-hold: 8px; } /* 4px up, and its tilt's low corner as much again (gap 18px) */
 .goal__time { --hover-hold: 4px; } /* 2px up and tilted (gap 6px) */
-.pick__pull { --hover-hold: 11px; } /* 10px up, a little past on its spring */
-.pick__pulls--open .pick__pull { --hover-hold: 7px; } /* turned over: 6px up (gap 8px on a phone) */
 
 /* Below 720px: menu button instead of nav links, shorter hints, no player clock */
 .narrow-only { display: none; }
@@ -165,8 +164,7 @@ html.menu-open { overflow: hidden; }
   .lockup__x { font-size: clamp(17px, 5vw, 20px); }
   .lockup__3b1b { font-size: clamp(16px, 4.5vw, 18px); }
 }
-.hero__dates, .hero__hint { margin: 0; font-style: italic; font-size: 18px; color: var(--ink-muted); text-shadow: 0 0 10px var(--bg); }
-.hero__dates { margin-top: -8px; }
+.hero__dates { margin: -8px 0 0; font-style: italic; font-size: 18px; color: var(--ink-muted); text-shadow: 0 0 10px var(--bg); }
 .hero__title {
   margin: 0; font-size: clamp(64px, min(18vw, 26svh), 236px); line-height: 1.1; font-style: italic;
   font-weight: 400; color: transparent; user-select: none;
@@ -212,47 +210,12 @@ html.menu-open { overflow: hidden; }
 .section__title { margin: 0; font-size: clamp(44px, 5.4vw, 76px); font-weight: 400; line-height: 1; }
 .section__lede { margin: 0; max-width: 620px; font-size: 21px; line-height: 1.45; color: var(--ink-muted); text-wrap: pretty; }
 
-/* How it works: the steps on the left, one small scene on the right that follows them */
-.how { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 56px; align-items: start; }
-.how .steps { grid-column: 1; grid-row: 1; }
-.stage { grid-column: 2; grid-row: 1; position: sticky; top: 18vh; margin: 32px 0 0; }
-.stage canvas { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; background: #000; border: 1px solid var(--line); }
-
-.steps { display: flex; flex-direction: column; border-bottom: 1px solid var(--line-strong); }
-/* The number shares a grid row with the step's title so the two stay centered on each other */
-.step {
-  display: grid; grid-template-columns: 64px minmax(0, 1fr);
-  grid-template-areas: "num title" ". text";
-  align-items: center; gap: 8px 28px; padding: 32px 0; border-top: 1px solid var(--line-strong);
-}
-.step__num { grid-area: num; font-size: 60px; font-style: italic; line-height: 1; }
-.step__body { display: contents; }
-.step__body h3 { grid-area: title; margin: 0; font-size: 30px; font-weight: 400; }
-.step__body > p { grid-area: text; align-self: start; margin: 0; max-width: 520px; font-size: 19px; line-height: 1.5; color: var(--ink-muted); text-wrap: pretty; }
-
-@media (max-width: 719.98px) {
-  .how { grid-template-columns: minmax(0, 1fr); }
-  .how .steps { grid-row: 2; }
-  /* On phones the scene pins to the top while the steps scroll underneath it */
-  .stage { grid-column: 1; grid-row: 1; top: 8px; z-index: 5; margin: 0; padding-bottom: 6px; background: var(--bg); }
-  .step { grid-template-columns: 44px minmax(0, 1fr); column-gap: 16px; }
-  .step__num { font-size: 48px; }
-  .step__body h3 { font-size: 26px; }
-}
-
-/* Examples */
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 24px; }
+/* Shared card frame (used by nudge_links/stop.html.erb) */
 .card {
   display: flex; flex-direction: column; gap: 14px; padding: 12px 12px 20px; border-radius: 16px;
   background: var(--bg-raised); border: 1px solid var(--line); transition: border-color .2s, transform .2s;
 }
 .card:hover { border-color: var(--line-hover); transform: translateY(-3px); }
-.card__stage { aspect-ratio: 16 / 9; border-radius: 10px; background: #000; overflow: hidden; }
-.card__stage svg { width: 100%; height: 100%; display: block; }
-.card__body { display: flex; flex-direction: column; gap: 6px; padding: 0 6px; }
-.card__body h3 { margin: 0; font-size: 23px; font-weight: 400; }
-.card__body h3 sup { font-size: .65em; line-height: 0; }
-.card__body p { margin: 0; font-size: 17px; line-height: 1.45; color: var(--ink-muted); text-wrap: pretty; }
 
 /* FAQ */
 .faq { display: flex; flex-direction: column; border-bottom: 1px solid var(--line-strong); }
@@ -276,19 +239,14 @@ html.menu-open { overflow: hidden; }
 /* Footer */
 .footer { position: relative; overflow: hidden; border-top: 1px solid var(--line); background: var(--bg-footer); }
 .footer__field { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .45; pointer-events: none; }
-.footer__inner { position: relative; }
 .footer__inner {
-  max-width: 1280px; margin: 0 auto; padding: clamp(72px, 9vw, 120px) var(--gutter) 112px;
+  position: relative; max-width: 1280px; margin: 0 auto; padding: clamp(72px, 9vw, 120px) var(--gutter) 112px;
   display: flex; flex-direction: column; gap: 64px;
 }
-.footer__top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 32px; }
-.footer__cta { flex: 1 1 420px; display: flex; flex-direction: column; gap: 20px; }
 .footer__title { margin: 0; font-size: clamp(52px, 7vw, 104px); font-weight: 400; font-style: italic; line-height: .95;
   /* The italic Y starts .2em inside its box; pull it back so the ink lines up with the text below */
   margin-left: -.2em;
 }
-.footer .bubble { margin-bottom: 110px; max-width: 230px; }
-.footer .pi__hop { width: clamp(140px, 14vw, 210px); aspect-ratio: 1; height: auto; }
 .footer__bottom {
   display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 20px 40px;
   padding-top: 28px; border-top: 1px solid var(--line);
@@ -297,8 +255,7 @@ html.menu-open { overflow: hidden; }
 .footer__bottom nav { display: flex; flex-wrap: wrap; gap: 10px 24px; font-style: italic; font-size: 17px; }
 
 /* Scroll progress along the top edge */
-.progress { position: fixed; top: 0; left: 0; right: 0; z-index: 40; pointer-events: none; }
-.progress { height: 2px; }
+.progress { position: fixed; top: 0; left: 0; right: 0; z-index: 40; height: 2px; pointer-events: none; }
 .progress__fill { display: block; height: 100%; background: var(--blue); transform-origin: 0 50%; transform: scaleX(0); }
 
 /* Headings trace their outline left to right, then fill in, like manim's Write() */
@@ -307,6 +264,12 @@ html.menu-open { overflow: hidden; }
   color: var(--ink); clip-path: inset(-20% -5% -20% -5%);
   transition: clip-path 1.3s cubic-bezier(.45,0,.2,1), color .7s ease 1s, -webkit-text-stroke-color .7s ease 1.3s;
   -webkit-text-stroke-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .btn-sm, .btn-md, .btn-xs, .pill, .resume__open, .card, .faq__icon::after, .write.is-written { transition: none; }
+  .hero .pi__bob, .faq details[open] p { animation: none; }
+  .write { color: var(--ink); -webkit-text-stroke-color: transparent; clip-path: none; }
 }
 
 

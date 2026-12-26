@@ -8,8 +8,9 @@ import { play as sound } from "editor/sounds"
 // buttons' clicks), the music, and the video's own sounds. A switch over them turns all sound on or off, the same
 // switch as the landing page's "sound on". All of it is kept per browser (audio.js).
 //
-// The music is the landing page's piano bed, much quieter here: carried on from the last page if it's playing, else
-// started by your first click or key (browsers allow audio only after one).
+// The music is one of its own tracks, picked at random each time the editor loads and rolling on to the next as each
+// ends, much quieter than the landing page's: crossfaded from the last page's piano bed if that's playing, else started
+// by your first click or key (browsers allow audio only after one).
 const CHANNELS = ["ui", "music", "video"]
 
 export default class extends Controller {
@@ -64,7 +65,7 @@ export default class extends Controller {
     audio.changeBed(opt.dataset.src, this.levelValue, { stream: opt.dataset.stream === "true", onEnd: this.onBedEnd })
   }
 
-  // A different track picked: crossfade to it and remember it. A soft note to confirm.
+  // A different track picked: crossfade to it (for now: the next load picks its own). A soft note to confirm.
   track({ target }) {
     this.play(target.selectedOptions[0])
     sound("soft", s => s.plink(2))

@@ -25,7 +25,7 @@ Everything at `/editor`: a code pane, a live preview, a timeline, and the full-s
 - [The shell](editor/shell.md) — the sliding filmstrip, node relocation across layouts, the bottom bar
 - [The timeline](editor/timeline/README.md) → [scrubbing](editor/timeline/scrubbing.md)
 - [Objects](editor/objects/README.md) — the left column, the unified object/type selector
-- [The inspector bar](editor/inspector/README.md) — selecting and editing an object in place
+- [The inspector](editor/inspector/README.md) — selecting and editing an object in place
 - [Style](editor/style/README.md) — fonts, colours, the scrubbable preview
 - [Code & docs](editor/code-and-docs/README.md) → [the docs pane](editor/code-and-docs/docs.md)
 - [Export & ship](editor/export-and-ship/README.md) — the proof view, export MP4, and ship-for-review
@@ -33,7 +33,7 @@ Everything at `/editor`: a code pane, a live preview, a timeline, and the full-s
 
 ## Across all three — [the reusable components](components/README.md)
 
-Cutting across every surface above is a small set of custom UI primitives — the segmented switch, the sliding filmstrip, the docked menu, the drawer selector, the dialog, and the motion helpers that make the [“transition everything” principle](../ui-ux-principles.md) real. The [components section](components/README.md) documents the ones complex or cross-coupled enough that a file-top comment can't carry the story: what's already shared, what's still trapped in the editor god-object and slated for extraction, and what's specced but net-new.
+Cutting across every surface above is a small set of custom UI primitives — the segmented switch, the sliding filmstrip, the inspector band / docked menu, the drawer selector, the dialog, and the motion helpers that make the [“transition everything” principle](../ui-ux-principles.md) real. The [components section](components/README.md) documents the ones complex or cross-coupled enough that a file-top comment can't carry the story: what's already shared and what's still trapped in the editor god-object and slated for extraction.
 
 ## How these guides stay honest
 

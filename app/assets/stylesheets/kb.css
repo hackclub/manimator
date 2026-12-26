@@ -1,13 +1,14 @@
 /* The dev-only knowledge-base viewer (/kb, KbController + kb_comments_controller). A three-column reading view —
-   nav · document · comments — over the app's own dark tokens. Not shipped to production. */
-:root {
+   nav · document · comments — over the app's own dark tokens. Only /kb wears it, but every page loads it (the
+   application layout links every stylesheet, in production too), so all of it stays under .kb-body or a .kb- class:
+   tokens set on :root here would restyle the whole site. */
+.kb-body {
   --bg: #0e0f11; --bg-raised: #121417; --ink: #ece9e2; --ink-muted: #a9aeb5; --ink-faint: #80868e;
   --line: #22252a; --line-hover: #3a3e45; --blue: #58C4DD; --yellow: #F4D345; --green: #83C167; --red: #FC6255;
   --serif: "Computer Modern Serif", Georgia, serif; --mono: ui-monospace, "SF Mono", Menlo, monospace;
 }
-* { box-sizing: border-box; }
-html, body { margin: 0; }
-.kb-body { background: var(--bg); color: var(--ink); font-family: var(--serif); }
+.kb-body, .kb-body *, .kb-body *::before, .kb-body *::after { box-sizing: border-box; }
+.kb-body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink); font-family: var(--serif); }
 
 .kb { display: grid; grid-template-columns: 260px minmax(0, 1fr) 320px; min-height: 100vh; }
 
@@ -79,31 +80,31 @@ a.kb__group--link.is-current { color: var(--yellow); }
 .kb-src__file { font: 12px var(--mono); color: var(--ink); background: none; padding: 0; }
 .kb-src__stamp { font: 12px var(--mono); color: var(--ink-faint); white-space: nowrap; }
 .kb-src__stamp--warn { color: var(--yellow); }
-.prose img { max-width: 100%; height: auto; border-radius: 8px; }
+:where(.kb-body) .prose img { max-width: 100%; height: auto; border-radius: 8px; }
 .kb__badge { flex: none; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
   background: var(--yellow); color: #0e0f11; font: 600 11px var(--mono); display: inline-flex; align-items: center; justify-content: center; }
 
 /* ── Document (rendered markdown) ────────────────────────────────────────── */
 .kb__main { min-width: 0; display: flex; justify-content: center; padding: 48px 56px 120px; }
 .kb__content { width: 100%; max-width: 760px; }
-.prose { font-size: 17px; line-height: 1.65; color: #d7d4cd; }
-.prose h1 { font-size: 30px; line-height: 1.2; margin: 0 0 18px; color: var(--ink); }
-.prose h2 { font-size: 22px; margin: 38px 0 12px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--ink); }
-.prose h3 { font-size: 18px; margin: 26px 0 8px; color: var(--ink); }
-.prose h4 { font-size: 15px; margin: 20px 0 6px; color: var(--ink-muted); font-family: var(--mono); }
-.prose a { color: var(--blue); text-decoration: none; }
-.prose a:hover { text-decoration: underline; }
-.prose p, .prose li { margin: 0 0 12px; }
-.prose ul, .prose ol { padding-left: 22px; }
-.prose code { font: 13.5px var(--mono); background: #ffffff10; padding: 1px 5px; border-radius: 4px; }
-.prose pre { background: #0a0b0d; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; }
-.prose pre code { background: none; padding: 0; font-size: 13px; }
-.prose blockquote { margin: 0 0 14px; padding: 2px 0 2px 16px; border-left: 3px solid var(--line-hover); color: var(--ink-muted); }
-.prose table { border-collapse: collapse; width: 100%; margin: 0 0 16px; font-size: 14px; }
-.prose th, .prose td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; }
-.prose th { background: #ffffff08; }
-.prose hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0; }
-.prose em strong, .prose strong { color: var(--ink); }
+:where(.kb-body) .prose { font-size: 17px; line-height: 1.65; color: #d7d4cd; }
+:where(.kb-body) .prose h1 { font-size: 30px; line-height: 1.2; margin: 0 0 18px; color: var(--ink); }
+:where(.kb-body) .prose h2 { font-size: 22px; margin: 38px 0 12px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--ink); }
+:where(.kb-body) .prose h3 { font-size: 18px; margin: 26px 0 8px; color: var(--ink); }
+:where(.kb-body) .prose h4 { font-size: 15px; margin: 20px 0 6px; color: var(--ink-muted); font-family: var(--mono); }
+:where(.kb-body) .prose a { color: var(--blue); text-decoration: none; }
+:where(.kb-body) .prose a:hover { text-decoration: underline; }
+:where(.kb-body) .prose p, :where(.kb-body) .prose li { margin: 0 0 12px; }
+:where(.kb-body) .prose ul, :where(.kb-body) .prose ol { padding-left: 22px; }
+:where(.kb-body) .prose code { font: 13.5px var(--mono); background: #ffffff10; padding: 1px 5px; border-radius: 4px; }
+:where(.kb-body) .prose pre { background: #0a0b0d; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; }
+:where(.kb-body) .prose pre code { background: none; padding: 0; font-size: 13px; }
+:where(.kb-body) .prose blockquote { margin: 0 0 14px; padding: 2px 0 2px 16px; border-left: 3px solid var(--line-hover); color: var(--ink-muted); }
+:where(.kb-body) .prose table { border-collapse: collapse; width: 100%; margin: 0 0 16px; font-size: 14px; }
+:where(.kb-body) .prose th, :where(.kb-body) .prose td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; }
+:where(.kb-body) .prose th { background: #ffffff08; }
+:where(.kb-body) .prose hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0; }
+:where(.kb-body) .prose em strong, :where(.kb-body) .prose strong { color: var(--ink); }
 .kb-error { color: var(--red); font-family: var(--mono); }
 
 /* Quoted-by-a-comment text */

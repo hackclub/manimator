@@ -1,24 +1,23 @@
-<!-- sources: docs/decisions/0041-in-place-object-selector.md, app/javascript/controllers/editor_controller.js -->
-# Drawer selector (net-new)
+<!-- sources: docs/decisions/0041-in-place-object-selector.md, docs/decisions/0083-chained-animate-inspector.md, docs/decisions/0087-axis-reveal-emerge-then-lift.md, app/javascript/editor/picking.js, app/javascript/editor/axis_reveal.js, app/javascript/controllers/editor_controller.js, app/assets/stylesheets/app.css -->
+# Drawer selector
 
 ## What it is
 
-The **drawer selector** is the component you called out first, and it is the only one on this page that is genuinely *net-new* — specified but not yet built. ADR-0041 ("in-place object selector") describes the behaviour; no implementation of the generalised component exists yet. Today the timeline's object/type picker opens in place from the left-column object element (category label on top, types below, selection handoff), but that logic is hand-wired, not a reusable primitive.
+The **drawer selector** is implemented across two extracted modules: `AxisReveal` ([`app/javascript/editor/axis_reveal.js`](../../../app/javascript/editor/axis_reveal.js)) owns the pure size + transform + `clip-path` reveal motion along any of the four growth directions, and `TimelinePicker` ([`app/javascript/editor/picking.js`](../../../app/javascript/editor/picking.js)) owns the portalled DOM, placement, calm-hover gating, focus, and keyboard handling.
 
-The abstraction you asked for is a **drawer**: a panel that grows in place from the element that opened it (the [“transition everything” principle](../../ui-ux-principles.md) — "drawers grow in place from the element that opened them", and the [“bias for physicality” principle](../../ui-ux-principles.md)), presents a two-level choice (category → type), and hands the selection back to the opener. It should serve three shapes from one core:
+It serves all three selector shapes from the same visual grammar and `AxisReveal` core:
 
-1. **In-place type selector** (today's object/type picker) — opens from the object row.
-2. **Horizontal category compaction** — a row of category pills that *slides and compacts into a single pill* when one is chosen, and expands back out. This is the case that needs the [`pillThumb`](segswitch-and-pill-thumb.md) core (thumb hugging a shrinking set of cells) and the horizontal-slide of the [filmstrip](filmstrip.md).
-3. **Plain dropdown** — the degenerate single-level case, for "numerous other places that need a dropdown."
+1. **In-place object/type selector** (`openCategorySelector`, `openTypeChooser`, `openTypeSelector`) — five category pills on the timeline band whose chosen pill rises into a vertical drawer (category header on top, types below).
+2. **Animation adder / chooser** (`openAnimAdder`, `openAnimChooser`) — the same portalled category strip and vertical `AxisReveal` drawers, reusing the exact fan-out and reverse-cascade transitions for empty spots and single-animation chips.
+3. **Single-level vertical drawer (`menuDrawerButton`)** — used for the play **Group** picker (`LaggedStart`, `AnimationGroup`, `Succession`), **Add change** (`+`) on `.animate` clips, and single-link **`Change It` / `Remove`** drawers on 2+ chained `.animate` clips and `self.camera.frame` ([ADR-0083](/kb/decisions/0083-chained-animate-inspector)).
 
-## The plan (decided: build on extracted `menu.js` first)
+## Key invariants (`menuDrawerButton` + `AxisReveal`)
 
-Per the decided answers (Q1 = *on extracted `menu.js` first*), the drawer is **not** built from scratch. The order is:
+- **Bold, muted, non-selectable headers:** `.tl__typesel-head` carries `role="presentation"`, `cursor: default`, `user-select: none`, and a bottom hairline, inheriting the standard option row's background and muted text color so it never reads as selected.
+- **Calm until pointer moves:** opening under a still cursor applies `.tl__typesel-body--calm` so hover highlights and live previews wait until `REVEAL_OPEN_MS` settles and the pointer moves (or keyboard focus arrives).
+- **Staggered switching & commit safety:** switching between drawers on one inspector animates the prior drawer shut while staggering the next open by 50% (`CASCADE = 0.5`), tracking closing portals in `closingDrawers`. In-flight commits (`d.committing`) lock out interruption, and `placeMenuDrawer()` tears down non-`top` drawers whose row scrolls past `.tl__body` (calling `onRestore` on active drawers).
+- **Clamping & keyboard:** drawers clamp horizontally past `.app__rail` on desktop and within the viewport on phones. `Escape` and `Tab` close the drawer first before dismissing the inspector (`Home`/`End` jump within the drawer); global `Backspace`/`Delete` is suppressed while a drawer is open or pending.
+- **Emerge above first, then lift ([ADR-0087](/kb/decisions/0087-axis-reveal-emerge-then-lift)):** when `selected > 0`, `selected` and `near` rows stay parked on the resting pill while `far` rows emerge from `selected`'s far seam (clipped strictly to that seam, outer header flush with the clip edge); once the last `far` row clears `selected`, the whole stack lifts together at that same eased velocity. Close and commit-close run the exact reverse with zero clip-height stall.
+- **Reduced motion:** `still()` skips WAAPI animations and swaps cleanly.
 
-1. Land [`menu.js`](docked-menu.md) (docking, outside-dismiss, focus-trap, open/close glide, reduced-motion) — the keystone extraction.
-2. Land the [`pillThumb`](segswitch-and-pill-thumb.md) core (needed for the category-compaction case) — which the `choiceTo` → `pillThumb` merge produces anyway.
-3. Build `drawer.js` as a thin layer over `menu.js` + `pillThumb`: it supplies the two-level category/type body, the compact-to-pill transition, and the selection-handoff contract.
-
-Building the drawer before `menu.js` exists would mean re-deriving docking a third time — exactly the duplication this section is meant to end. So the drawer is sequenced last among the three, on purpose.
-
-Spec reference: [ADR-0041](/kb/decisions/0041-in-place-object-selector). Interface context: [timeline guide](/kb/ui/editor/timeline/README).
+Spec references: [ADR-0041](/kb/decisions/0041-in-place-object-selector), [ADR-0070](/kb/decisions/0070-inspector-in-the-row), [ADR-0083](/kb/decisions/0083-chained-animate-inspector), [ADR-0087](/kb/decisions/0087-axis-reveal-emerge-then-lift). Interface context: [timeline guide](/kb/ui/editor/timeline/README), [inspector guide](/kb/ui/editor/inspector/README), [objects guide](/kb/ui/editor/objects/README).

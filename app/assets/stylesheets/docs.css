@@ -47,14 +47,15 @@
 .docs__crumb { color: var(--ink-faint); }
 .docs__editor { margin-left: auto; font-size: 16px; white-space: nowrap; }
 
-/* Code colours, the editor's */
-.docs .tok-kw { color: var(--yellow); }
-.docs .tok-str { color: var(--green); }
-.docs .tok-num, .docs .tok-fn { color: var(--blue); }
-.docs .tok-class { color: var(--teal); }
-.docs .tok-self { color: var(--purple); font-style: italic; }
-.docs .tok-comment { color: var(--ink-faint); font-style: italic; }
-.docs .tok-punct { color: var(--ink-muted); }
+/* Code colours, shared with the editor via :root --tok-* tokens in app.css */
+.docs .tok-kw { color: var(--tok-kw); }
+.docs .tok-str { color: var(--tok-str); }
+.docs .tok-num { color: var(--tok-num); }
+.docs .tok-fn { color: var(--tok-fn); }
+.docs .tok-class { color: var(--tok-class); }
+.docs .tok-self { color: var(--tok-self); font-style: italic; }
+.docs .tok-comment { color: var(--tok-comment); font-style: italic; }
+.docs .tok-punct { color: var(--tok-punct); }
 
 /* The yellow bits: numbers to drag, words to click */
 .docs .knob {

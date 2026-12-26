@@ -5,26 +5,39 @@
   --bar: 0px; --rail: 0px; --code: 0px; --tl: 0px; --corner: 124px;
   position: fixed; inset: 0; overflow: hidden; background: var(--bg); user-select: none; -webkit-user-select: none;
 }
+/* Each editor piece slides in as the story reaches it; story_controller.layout() toggles these data-attributes and the
+   layout vars ramp from 0 to the editor's own size (the shared --ed-* tokens in app.css), pushing the stage frame to
+   make room. Driving the sizes from CSS here keeps them in step with the editor — the stage lines up with /editor's layout vars. */
+.story[data-bar] { --bar: var(--ed-bar); }
+.story[data-rail] { --rail: var(--ed-rail); }
+.story[data-code] { --code: var(--ed-code); }
+.story[data-timeline] { --tl: var(--ed-rail); }   /* the pre-final timeline is a thin strip, the rail's width */
+.story[data-final] { --tl: var(--ed-tl); }          /* once the story's done, the full timeline height (wins over the strip) */
+@media (max-width: 1240px) { .story[data-code] { --code: var(--ed-code-narrow); } }
+/* Code pane hidden on a phone. The JS this replaced zeroed --code at innerWidth < 760 (strict), while the pane's own
+   display:none rule below is max-width:760px (≤760); keep --code's zero at 759.98px so exactly-760 still reserves the
+   pane's width, matching the old behaviour to the pixel. */
+@media (max-width: 759.98px) { .story[data-code] { --code: 0px; } }
 /* The story is the whole screen: nothing underneath should scroll it. */
 html:has(.story), body:has(.story) { overflow: hidden; overscroll-behavior: none; }
 .story__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
-/* The editor, arriving. Every piece has the editor's own size (app.css), so when the story hands over to /editor
-   nothing moves: bar 60, rail 64, code 520 (420 on narrower screens), timeline 250 once the story is done. */
+/* The editor, arriving. Every piece uses the editor's own size tokens (app.css): bar 60, rail 64, code 520 (420 on
+   narrower screens, hidden on phones), timeline 250 once the story is done. */
 .story__bar, .story__rail, .story__code, .story__timeline {
   position: absolute; transition: transform .8s cubic-bezier(.2, .8, .2, 1), opacity .6s, left .8s cubic-bezier(.2, .8, .2, 1),
     top .8s cubic-bezier(.2, .8, .2, 1), bottom .8s cubic-bezier(.2, .8, .2, 1), height .8s cubic-bezier(.2, .8, .2, 1);
 }
 
 .story__bar {
-  top: 0; left: 0; right: 0; height: 60px; display: flex; align-items: center; gap: 16px; padding: 0 20px; box-sizing: border-box;
+  top: 0; left: 0; right: 0; height: var(--ed-bar); display: flex; align-items: center; gap: 16px; padding: 0 20px; box-sizing: border-box;
   border-bottom: 1px solid var(--line); background: var(--bg); transform: translateY(-100%); opacity: 0;
 }
 .story[data-bar] .story__bar { transform: none; opacity: 1; }
 .story__file { font: 15px var(--serif); color: var(--ink); }
 
 .story__rail {
-  top: var(--bar); bottom: 0; left: 0; width: 64px; display: flex; flex-direction: column; gap: 2px; padding: 10px 0 16px;
+  top: var(--bar); bottom: 0; left: 0; width: var(--ed-rail); display: flex; flex-direction: column; gap: 2px; padding: 10px 0 16px;
   box-sizing: border-box; border-right: 1px solid var(--line); background: var(--bg-footer); transform: translateX(-100%); opacity: 0;
 }
 .story[data-rail] .story__rail { transform: none; opacity: 1; }
@@ -45,11 +58,11 @@ html:has(.story), body:has(.story) { overflow: hidden; overscroll-behavior: none
 
 /* The code: the same font and gutter as the editor's CodeMirror, showing the code the editor will open with. */
 .story__code {
-  top: var(--bar); bottom: var(--tl); left: var(--rail); width: 520px; box-sizing: border-box; padding: 14px 0;
+  top: var(--bar); bottom: var(--tl); left: var(--rail); width: var(--ed-code); box-sizing: border-box; padding: 14px 0;
   border-right: 1px solid var(--line); background: var(--bg-raised); font: 15px/1.55 var(--mono); color: var(--ink);
   overflow: hidden; transform: translateX(-105%); opacity: 0; user-select: text; -webkit-user-select: text;
 }
-@media (max-width: 1240px) { .story__code { width: 420px; } }
+@media (max-width: 1240px) { .story__code { width: var(--ed-code-narrow); } }
 @media (max-width: 760px) { .story__code { display: none; } }
 .story[data-code] .story__code { transform: none; opacity: 1; }
 .sl { display: flex; white-space: pre; padding-right: 12px; transition: background-color .3s, box-shadow .3s; }
@@ -110,7 +123,7 @@ html:has(.story), body:has(.story) { overflow: hidden; overscroll-behavior: none
 .story__front { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 
 /* Through the portal to Hack Club (story#throughPortal), as hackclub.com's hero shows it: photos as tilted prints with
-   a white border, Hack Club's stickers, prizes as polaroids, sign-in steps on sticky notes, and a big serif line with a
+   a white border, Hack Club's stickers, prizes as polaroids, and a big serif line with a
    rainbow word. The world covers the stage (story#placeWorld sets its box and --u, one stage unit in px); everything in
    it starts small at the portal and flies out to (--x, --y) when π gets to it (data-show). */
 .story__world {
@@ -288,15 +301,15 @@ html:has(.story), body:has(.story) { overflow: hidden; overscroll-behavior: none
 }
 .story__input:focus { border-color: var(--yellow); }
 .story__ask .story__choice { padding-left: 16px; }
-/* π asking where to send your spot: the email, a way past it, and what it's for in small print. */
+/* π asking where to send your spot: the email input and what it's for in small print. */
 .story__email { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .story__email .story__ask { flex-wrap: wrap; }
 .story__fine { margin: 0; color: var(--ink-faint); font: 12px var(--mono); }
 .story__fine a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .story__fine a:hover { color: var(--ink-muted); }
 
-/* Choosing your idea (onboarding/sketches.js, with the idea step's cards from ideas_demo.css): the cast steps out of the
-   way of π's sketch, and the dialogue keeps one height so the stage above it keeps its size. */
+/* Choosing your idea (story_controller.js, questionCards): the cast steps out of the way of π's sketch, and the dialogue keeps one
+   height so the stage above it keeps its size. The picker's card styles are below (.pick__card and on). */
 .story__cast { transition: opacity .5s; }
 .story[data-choosing] .story__cast { opacity: 0; }
 .story[data-choosing] .story__dialog { max-height: calc(100% - var(--bar) - var(--tl) - 120px); overflow-y: auto; }
@@ -335,6 +348,19 @@ html:has(.story), body:has(.story) { overflow: hidden; overscroll-behavior: none
   left: calc(var(--rail) + 20px); right: 20px; top: calc(var(--bar) + 16px); z-index: 5; max-width: none; max-height: none;
   background: #16181b; cursor: default; scroll-padding: 16px;
 }
+/* The card box itself. */
+.pick__card {
+  border: 1px solid var(--line-hover); border-radius: 10px; background: var(--bg); color: var(--ink); font: 16px var(--serif);
+  text-align: left; cursor: pointer; transition: border-color .15s, background-color .15s, transform .15s;
+  display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 10px;
+  animation: pick-in .3s ease-out backwards; animation-delay: calc(var(--i, 0) * .05s);
+}
+@keyframes pick-in { from { opacity: 0; transform: translateY(6px); } }
+.pick__card:hover, .pick__card:focus-visible { border-color: var(--yellow); background: color-mix(in srgb, var(--yellow) 8%, var(--bg)); outline: none; }
+.pick__card:hover { transform: translateY(-2px); }
+.pick__card-title { font-size: 16px; line-height: 1.25; padding: 0 4px; overflow-wrap: break-word; }
+.pick__card canvas { display: block; width: 100%; aspect-ratio: 14.2 / 8; border-radius: 6px; background: #08090a; margin-bottom: 4px; }
+
 .pick__picker { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
 /* Every card one size: rows as tall as the tallest card, and each card filling its row. With a card chosen, only the
    cards in a row match. */
@@ -401,6 +427,10 @@ html:has(.story), body:has(.story) { overflow: hidden; overscroll-behavior: none
   .pick__card--selected .pick__card-title { font-size: 19px; }
 }
 @media (max-width: 760px) { .pick__card--grid canvas { display: block; } }
+@media (max-width: 600px) {
+  .story[data-choosing] .story__dialog:has(.pick__picker) { left: calc(var(--rail) + 10px); right: 10px; padding-bottom: 92px; }
+  .pick__grid, .pick__grid--focus { grid-template-columns: 1fr; }
+}
 
 /* Development only (story_controller drawDevBar): a slim row of the chapters along the very bottom, to see where
    Shift+←/→/S have taken you and to jump to one. Over the timeline's last few pixels, with the dialogue lifted clear of it. */
@@ -462,6 +492,12 @@ html:has(.story), body:has(.story) { overflow: hidden; overscroll-behavior: none
 }
 @keyframes story-jump-run { to { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .story__jump[data-running] .story__jump-toggle { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .story__slot--met .story__glyph, .story__slot--home .story__glyph, .sl--new, .story[data-final] .story__tl-bar,
+  .story__clip, .story__toast { animation: none; }
+  .story__slot, .story__glyph .friend, .story__tool, .sl, .story__clips, .story__head, .story__toast,
+  .world__print, .world__sticker, .world__steps :is(.step, .step-arrow, .step-cell, .step-digit) { transition-duration: .01s; }
+}
 /* Phones: a touch bigger to tap, still tucked in the corner. */
 @media (max-width: 760px) {
   .story__jump { top: 6px; right: 6px; }

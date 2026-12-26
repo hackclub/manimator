@@ -29,7 +29,7 @@ real sign-in is used.
 
 ## Consequences
 
-The dev user is granted `verification_status: verified` and `ysws_eligible: true`
+`/dev/auth`'s user is granted `verification_status: verified` and `ysws_eligible: true`
 unconditionally — safe only because the routes 404 outside development.
 `DevController#approve` also stands in for a not-yet-built review flow (see
 [ADR-0053](0053-stubbed-video-approval.md)). To view the editor locally: `GET /dev/sign_in`.

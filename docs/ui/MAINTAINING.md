@@ -8,19 +8,19 @@ Every figure in these guides is listed in [`screenshots.manifest.json`](screensh
 
 ```json
 {
-  "surface": "editor",
+  "surface": "export-and-ship",
   "img": "editor/export-and-ship/images/export-dialog.png",
-  "caption": "The Export dialog: size and frame-rate pickers over the timeline.",
+  "caption": "The export dialog: a Size dropdown, a Frame rate dropdown, and a blue Export MP4 button",
   "url": "/editor?view=code&scene=27",
-  "setup": "Sign in at /dev/sign_in, open the scene, wait for the first bake, click Export on the timeline.",
-  "viewport": { "width": 1440, "height": 900 },
+  "setup": "Wait for the first bake to finish, then click the small Export button under the preview. Capture the whole dialog.",
+  "viewport": "desktop",
   "captured": true
 }
 ```
 
 - **`img`** is the path the markdown references (co-located in an `images/` folder beside the guide).
-- **`url` / `viewport` / `setup`** are everything needed to re-take it — the same URL, the same window size, the same clicks.
-- **`captured`** reflects whether the PNG currently exists on disk. `captured_count` / `total_count` at the top of the file summarise coverage.
+- **`url` / `viewport` / `setup`** are everything needed to re-take it — the same URL, the same window (`desktop` or `mobile`), the same clicks.
+- **`captured`** reflects whether the PNG currently exists on disk. `captured_count` / `total_count` at the end of the file summarise coverage.
 
 ### Pending shots render cleanly
 
@@ -30,7 +30,7 @@ This means you can write a guide *before* its screenshots exist: reference the i
 
 ### Re-shooting
 
-Capture is driven through the preview browser against the local dev server (see the per-shot `setup`). The scene used throughout is **`scene=27` (FeatureDemo)** — a deliberately dense demo scene that exercises most object types. A few practical notes, learned the hard way:
+Capture is driven through the preview browser against the local dev server (see the per-shot `setup`). The scene used throughout is **`scene=27` (FeatureDemo)** — a deliberately dense demo scene that exercises most object types. The timeline, objects and inspector figures use a small one instead, `docs/ui/inspector-demo.py`: paste it into a scene of your own, since taking them presses things that change the code. A few practical notes, learned the hard way:
 
 - **Full page loads re-trigger the first-bake shroud** (~15–30s). Switch views by clicking the rail tabs *in-app* rather than navigating `?view=` URLs, and you keep the baked state.
 - **`home` and `style` paint immediately**; every other view waits behind the shroud.

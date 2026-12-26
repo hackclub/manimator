@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/audio.js, app/javascript/editor/sounds.js, app/javascript/controllers/sound_options_controller.js, config/soundtrack.yml, script/compress_soundtrack.rb -->
+<!-- sources: app/javascript/audio.js, app/javascript/sfx.js, app/javascript/editor/sounds.js, app/javascript/controllers/sound_options_controller.js, app/javascript/controllers/chime_controller.js, app/helpers/soundtrack_helper.rb, config/soundtrack.yml, script/compress_soundtrack.rb -->
 # Editor sound and the soundtrack
 
 The editor makes sound, and it is careful about it. People sit in this screen for hours, so interaction sound is present but quiet, music is optional and remembered, and nothing plays until the browser says it may. Three pieces work together: one audio engine shared across the whole visit (`audio.js`), the editor's own set of quiet instruments (`editor/sounds.js`), and a Sound dialog that governs all of it (`sound_options_controller.js`).

@@ -31,7 +31,7 @@ header (e.g. `// codemirror@6.0.2 downloaded from https://ga.jspm.io/npm:codemir
 
 Upgrading a dep is manual: re-download, rename, re-pin, bump the version comment — no
 lockfile, no `npm audit`, no automated transitive resolution. Version drift between the
-pinned comment and the file is possible and unchecked. ~1.9 MB of third-party JS lives in
+pinned comment and the file is possible and unchecked. ~2.2 MB of third-party JS lives in
 git, fetched as separate modules on the editor page.
 
 ## Evidence

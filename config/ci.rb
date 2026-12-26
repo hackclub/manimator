@@ -5,10 +5,15 @@ CI.run do
 
   step "Tests: Rails", "bin/rails test"
 
-  # Pure-ESM characterization tests for the editor's shared modules (FrameStore, renderPayload,
-  # and — as they're extracted — the worker reply protocol and playback clock). No bundler, no
-  # node_modules, consistent with the buildless importmap (ADR-0024). See test/js/README.md.
+  # Tests of the pure modules pulled out of the controllers (frames, playback, scrubbing, the worker host…), on Node's
+  # own runner. No bundler, no node_modules, in keeping with the buildless importmap (ADR-0073). See test/js/README.md.
   step "Tests: JavaScript", "node --import ./test/js/register.mjs --test 'test/js/**/*_test.mjs'"
+
+  # Real-pointer transition telemetry on changed editor UI files (exits in <100ms when none changed;
+  # set SKIP_TRANSITION_AUDIT=1 in headless environments without local Chromium).
+  unless ENV["SKIP_TRANSITION_AUDIT"] == "1"
+    step "Tests: Transition audit (changed UI)", "bin/transition-audit check --changed --boot-server --fail-on=high"
+  end
 
   step "Style: Ruby", "bin/rubocop"
 

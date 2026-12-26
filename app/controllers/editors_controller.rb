@@ -13,6 +13,7 @@ class EditorsController < ApplicationController
   # Opens ?scene= if it's yours, or the one you edited last. Someone who's never typed anything has none yet: the
   # editor makes one on their first edit.
   def show
+    current_user.ensure_feature_demo!
     scenes = current_user.scenes
     @scenes = scenes.recent.select(:id, :name, :edited_at, :example, :shipped_at).to_a
     @scene = (scenes.find_by(id: params[:scene]) if params[:scene]) || scenes.recent.first
@@ -20,5 +21,6 @@ class EditorsController < ApplicationController
     # The Style tab's looks: their own copies of the built-ins (backfilled for anyone from before styles existed).
     Style.seed_for!(current_user) unless current_user.styles.where(built_in: true).exists?
     @styles = current_user.styles.ordered.to_a
+    @locked_style_ids = current_user.scenes.where.not(shipped_at: nil).distinct.pluck(:style_id).compact.to_set
   end
 end

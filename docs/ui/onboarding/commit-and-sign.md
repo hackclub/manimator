@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/controllers/story_controller.js, app/controllers/onboarding_controller.rb -->
+<!-- sources: app/javascript/controllers/story_controller.js, app/controllers/onboarding_controller.rb, app/models/hack_club_auth_build.rb -->
 # Commit and sign — buddy, prize, sign, signed, proof, editor
 
 The closing phase turns an idea into a commitment: a pace you can keep, a prize to work toward, and a signed pledge — then it dissolves into the editor.
@@ -17,7 +17,7 @@ These three share the `buddy` chapter; the choices are plain `.story__choice` bu
 
 ## prize
 
-Σ arrives — "I add up your hours" — and ∫ draws **the one prize you're working toward**. The stage shows a logarithmic axis of hours with each prize standing at the hours it takes; the area under an `e^x` curve is literally the hours, so the first hours spread out and the big prizes stay in sight. Hovering a prize fills the area up to it (`preview`); picking one replays it an hour at a time, then pours into the prize.
+Σ arrives — "I add up your hours" — and ∫ draws **the one prize you're working toward**. The stage shows a logarithmic axis of hours with each prize standing at the hours it takes; the area under an `e^x` curve is literally the hours, so the first hours spread out and the big prizes stay in sight. Hovering a prize fills the area up to it (`preview`); picking one replays it an hour at a time, and the curve stays full (representing hours carrying over toward the next prize) before hiding.
 
 ![The prize shelf: featured prizes plus a "more" card, over the hours curve](images/prize.png)
 
@@ -25,7 +25,7 @@ The choices come from `prizesValue`: featured prizes as image cards (`.story__ch
 
 ## sign
 
-`askSign()` restates the whole pledge in one line — "So: '<your idea>'. <hours> on it gets you the <prize>, and at your pace that's <date>." — then springs the gesture. `trap()` drops a cage of golden bars around the entire cast (drawn on the `.story__front` canvas by `drawCage`), and the only way out is to **hold a button**.
+`askSign()` restates the whole pledge in one line — "So: '<your idea>'. <hours> on it gets you the <prize>, and at your pace that's <date>." — then springs the gesture. `trap()` drops a cage over each of the friends (drawn on the `.story__front` canvas by `drawCage`), and the only way out is to **hold a button**.
 
 Holding is `holdToSign()`: a `.story__hold` button whose `.story__hold-fill` fills over `HOLD_MS`, bowing the cage bars apart as if someone inside is pushing, shaking as it's about to give, and flying off when it does (`breakFree`). A hold — not a click — is the deliberate, physical act of signing.
 
@@ -34,7 +34,7 @@ Holding is `holdToSign()`: a `.story__hold` button whose `.story__hold-fill` fil
 What the hold does depends on whether you're already signed in:
 
 - **Signed in** — holding just frees everyone, and `sign()` POSTs the `Pledge` and your scene right here.
-- **Not signed in** — the way out is a **portal to Hack Club** (`throughPortal`). Before sending you off, π shows what Hack Club is (real photos, #treasure-cove prize polaroids, and exactly what signing in will ask — email, a 6-digit code, name and birthday if you're new), because most newcomers sent to Hack Club Auth never come back, and nobody should land there wondering if any of this is real. The hold (`.story__hold--hc`, in Hack Club red) opens the portal; `dive()` grows it over the screen, `signIn()` submits the sign-in form, and your answers wait in the tab for `resume()` to finish on your return.
+- **Not signed in** — the way out is a **portal to Hack Club** (`throughPortal`). Before sending you off, π shows what Hack Club is (real photos and `#treasure-cove` prize polaroids) and renders a preview of Hack Club Auth's sign-in page (`drawAuthSide`, fed by `HackClubAuthBuild.current` on `OnboardingController`), because most newcomers sent to Hack Club Auth never come back, and nobody should land there wondering if any of this is real. Outside `Rails.configuration.x.dev_auth`, `whoami()` checks `data-story-whoami-url-value` to skip re-asking email when already signed in to Hack Club Auth. The hold (`.story__hold--hc`, in Hack Club red) opens the portal; `dive()` grows it over the screen, `signIn()` submits the sign-in form (with `login_hint`), and your answers wait in the tab for `resume()` to finish on your return.
 
 Signing in *is* signing the pledge. The pledge requires real effort before you can ship — three heartbeat hours, enforced server-side ([ADR-0052](/kb/decisions/0052-ship-gate-and-seal)) — so this gesture is the start of a real commitment, which is also why there is no ship-skipping shortcut in production.
 
@@ -46,4 +46,4 @@ Back and signed, `finish()` runs: everyone cheers, confetti bursts, the top bar 
 
 `handOff()` is the dissolve. The dialogue closes, the timeline opens to its full `data-final` height, the music fades, and every friend **hops home** into their rail slot (`goHome()` animates each actor to its slot's rect and drops it in with a blip). Then `savePoster()` snapshots the framed stage to `sessionStorage`, and `location.assign` navigates to `/editor` — a full page load, because Python needs a fresh page.
 
-Because the stage has matched the editor's canvas geometry the whole time ([ADR-0042](/kb/decisions/0042-sliding-filmstrip-shell)), the hand-over changes nothing on screen: the editor shows your poster frame until Pyodide bakes the first real one, and you're already in the editor with your scene open, your pledge signed, and seven friends in the rail.
+The hand-over is meant to change nothing on screen ([ADR-0042](/kb/decisions/0042-sliding-filmstrip-shell)). The bar, rail, code pane and timeline are the same sizes on both sides, through the `--ed-*` tokens, but for now the stage shifts and grows a little, and the rail goes from 8 slots to 5 ([refactoring notes](/kb/refactoring-notes), I2). The editor shows your poster frame until Pyodide bakes the first real one, and you're already in the editor with your scene open, your pledge signed, and your friends in the rail.

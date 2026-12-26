@@ -1,6 +1,6 @@
 # ADR-0033: Spawn the Pyodide worker from a blob: URL so it inherits the page's COEP
 
-- **Status:** accepted
+- **Status:** accepted; its claim that the blob is enough is corrected by [ADR-0078](0078-coep-header-on-the-worker-script.md) (Safari needs the header too)
 - **Date:** 2026-12-21
 - **Deciders:** manimator maintainers
 
@@ -30,15 +30,14 @@ missing per-asset header. The worker module lives outside the import map
 
 ## Consequences
 
-The blob-wrapper is **load-bearing and fragile**, and is currently **duplicated across four
-spawn sites** (editor, style preview, docs engine, exporter) — each must use an absolute URL
-or the import fails. Because the worker is outside the import map, its dependencies are passed
-as absolute asset paths, coupling it to Rails' digest-stamped paths. **The four copies are the
-top duplication-refactor candidate** (a single `python_worker_host` helper) — see the
-refactoring report.
+The blob-wrapper is **load-bearing and fragile**: it must use an absolute URL or the import
+fails. It was once **duplicated across four spawn sites** (editor, style preview, docs engine,
+exporter), which drifted; all four now spawn through one helper, `spawnPythonWorker`.
+Because the worker is outside the import map, its dependencies are passed as absolute asset
+paths, coupling it to Rails' digest-stamped paths.
 
 ## Evidence
 
-- `app/javascript/controllers/editor_controller.js` (`startWorker`: blob/import/`new Worker`/`revokeObjectURL` + comment)
-- `app/javascript/controllers/style_controller.js`, `app/javascript/editor/exporter.js`, `app/javascript/docs/engine.js` (same pattern)
+- `app/javascript/editor/python_worker_host.js` (`spawnPythonWorker`: blob/import/`new Worker`/`revokeObjectURL` + comment)
+- Its callers: `app/javascript/editor/bake_session.js` (used by `app/javascript/controllers/editor_controller.js` via `startWorker`), `app/javascript/controllers/style_controller.js`, `app/javascript/editor/exporter.js`, `app/javascript/docs/engine.js`
 - `app/javascript/workers/python_worker.js` header; commit `0bf88dd`

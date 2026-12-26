@@ -16,7 +16,9 @@ sound moves into the home content. Rendering two copies would duplicate state.
 at its home position and a `dest(narrow, home)` function returning which slot it belongs in. On
 a `matchMedia('(max-width: 960px)')` change it **physically moves the single DOM node** into the
 right slot (or back to its anchor), so **each element exists once** and keeps its state and
-listeners across layouts.
+listeners across layouts. On narrow screens with motion enabled, switching between home and
+editing defers the reparent until `.app__screen--home`'s `transform` transition ends (or a
+`420ms` fallback) so controls don't snap before the filmstrip finishes sliding.
 
 ## Alternatives considered
 
@@ -27,7 +29,8 @@ listeners across layouts.
 
 No duplicated markup and no divergence; element identity (and CodeMirror/goal state) is
 preserved. Cost: imperative reparenting logic and anchor-comment bookkeeping to restore order.
-Relates to the sliding-shell layout ([ADR-0042](0042-sliding-filmstrip-shell.md)).
+(The scene name no longer moves: narrow screens don't show it, and sound has its place at the
+left of the bar.) Relates to the sliding-shell layout ([ADR-0042](0042-sliding-filmstrip-shell.md)).
 
 ## Evidence
 

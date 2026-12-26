@@ -30,10 +30,11 @@ Each `src_line` is carried per item, enabling the editor to hit-test and highlig
 line produced a shape. Text is **not** shaped in Python (only a box + string index), so JS
 measures/lays out fonts — meaning the body font can be swapped at draw time without re-baking.
 A fixed 15-float header couples `manim.py` and `frames.js`/`renderer.js`: they must change
-together.
+together (`manim.py` asserts the length it emits against its own `HEADER`, so a one-sided change to
+the emission fails at bake).
 
 ## Evidence
 
 - `app/assets/python/manim.py` (buffer layout; `_flush` concatenates frames, emits data/lengths/meta)
 - `app/javascript/workers/python_worker.js` (copies to Float32/Int32Array, postMessage with transferables)
-- `app/javascript/editor/frames.js` (FrameStore keeps chunks as views); `app/javascript/editor/renderer.js`
+- `app/javascript/editor/frames.js` (FrameStore keeps chunks as views; `HEADER`, the field map `F`, `walkItems`); `app/javascript/editor/renderer.js`; `test/js/frame_header_test.mjs`

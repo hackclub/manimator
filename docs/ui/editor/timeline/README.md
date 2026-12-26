@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/reel.js, app/javascript/editor/frames.js -->
+<!-- sources: app/assets/python/manim.py, app/views/editors/show.html.erb, app/assets/stylesheets/app.css, app/javascript/controllers/editor_controller.js, app/javascript/editor/clip_kind.js, app/javascript/editor/inspector_band.js, app/javascript/editor/animate_chain.js, app/javascript/editor/playback.js, app/javascript/editor/scrub.js, app/javascript/editor/pan.js, app/javascript/editor/recorder.js, app/javascript/editor/timeline_ops.js, app/javascript/editor/frames.js -->
 # The timeline
 
 The timeline is the bottom third of the **code** view — the band under the preview where the
@@ -13,38 +13,49 @@ Python and re-bakes rather than mutating a private model
 > gesture — pointer capture, the glide spring, and why buttons inside a track still click — is
 > its own page: [scrubbing](scrubbing.md).
 
-![The full timeline under the preview: the fixed inspector bar on top, then the seconds ruler with its play blocks, the lane-name column at the left, and the lanes with clips. The yellow playhead stands at the moment on screen.](images/full-timeline.png)
+![The full timeline under the preview: the seconds ruler with its play blocks on top, the row labels at the left, and the lanes with clips. The yellow playhead stands at the moment on screen.](images/full-timeline.png)
 
 ## The parts, top to bottom
 
 The whole surface is one `.app__timeline` section. Its markup (in
-`app/views/editors/show.html.erb`) stacks four things:
+`app/views/editors/show.html.erb`) stacks two things, each in two columns (what's before 0s, as wide as the labels, and what's after):
 
-- **The inspector bar** (`.tl__inspector`, target `inspector`). One fixed-height bar, always
-  present. Whatever you pick in the timeline docks its controls here; with nothing picked it
-  shows a hint. It never resizes, so the timeline below it never jumps
-  ([ADR-0043](/kb/decisions/0043-docked-inspector-bar)).
-- **The ruler row** (`.tl__rulerbox` → `.tl__strip`). Always in sight, it holds the seconds
+- **The ruler row** (`.tl__rulerbox`). Always in sight as the rows scroll up and down; sideways it goes with them.
+  First **the corner** (`.tl__corner`): the zoom slider (`.tl__zoom`) and the fold toggle (`.tl__fold`), separated from the
+  pinned labels below by a bottom border and scrolling off to the left with the seconds ([ADR-0079](/kb/decisions/0079-zoom-and-fold-on-the-timeline)). Then `.tl__strip`, which holds the seconds
   ticks (`.tl__ruler`), a **play block per `play()`/`wait()`** (`.tl__plays`, each a
   `.tl__playblock`), and the ruler's own piece of the playhead (`.tl__head--ruler`, the piece
   that carries the round knob).
-- **The lanes** — a pinned name column (`.tl__names`, target `laneNames`) beside a scrolling
-  body (`.tl__body` → `.tl__track`). The track holds the wait shading (`.tl__waits`), the
+- **The lanes** — a pinned column of row labels (`.tl__names`, target `laneNames`) sitting **over** the scrolling
+  body (`.tl__body` → `.tl__track`) and under the inspector, over a darker far-left column (`--tl-col: #060708`): label pills
+  and `+` buttons stay above scrolled clips, while empty space between them passes clicks through. The track holds the wait shading (`.tl__waits`), the
   lanes themselves (`.tl__lanes`, one row per mobject with its `.clip`s), and the body's piece
   of the playhead (`.tl__head`).
-- **The corner** (`.tl__corner`), level with the ruler above the names: the zoom slider
-  (`.tl__zoom`) and the fold toggle (`.tl__fold`).
 
-The ruler stays put vertically while the lanes scroll under it, and the name column and the
-lane body scroll together — the body follows the names and the names follow the body
-(`namesScrolled`, `timelineScrolled`) so each name always sits beside its row.
+The ruler stays put vertically while the lanes scroll under it. The labels are in the lanes' own scroller, stuck to its left, so
+each is always beside its row. The ruler row is a second scroller, brought level sideways by `timelineScrolled` (`levelRuler`).
+
+![Scrolled a little along: the zoom slider and the fold toggle have gone off to the left with the ruler, while the row label pills and + buttons stay on top of the scrolled clips.](images/scrolled.png)
+
+## The inspector, over the rows
+
+Press something in the timeline and [the inspector](../inspector/README.md) opens on it: a full-width light band over a
+row when its label is pressed ([ADR-0070](/kb/decisions/0070-inspector-in-the-row)), or a **floating, content-sized
+pill** with a top pip and subtle 3D parallax shadow hovering directly beneath a clip, spot, group, or play/wait
+([ADR-0086](/kb/decisions/0086-floating-pill-inspector)). Element and play pills never push rows below down — the timeline
+layout stays still, pills keep their full natural width and move physically 1:1 with the timeline as you scroll sideways
+(clamped only at `0s` and clipped clear of `.app__rail`), and `.tl__body` keeps `58px` of bottom padding so bottom-row
+pills scroll cleanly above the horizontal scrollbar. `InspectorBand` mounts it outside the markup and tracks its row and
+target midpoint every frame.
 
 ## Custom scrollbars, always there
 
-The timeline draws its **own** scrollbars (`.tl__scroll--y` at the far left by the names,
+The timeline draws its **own** scrollbars (`.tl__scroll--y` sticky inside `.tl__body` at the far left beside the names,
 `.tl__scroll--x` along the bottom under the lanes), not the system's. They are always visible
 rather than appearing and vanishing, so the layout never reflows when a scrollbar comes and
-goes, and so the timeline can fade out cleanly at its bottom edge. Each is a track with a
+goes, and so the timeline can fade out cleanly at its bottom edge. Because `.tl__scroll--y` sits
+inside `.tl__body` above the clips and playhead and under the inspector, it stays draggable over
+scrolled clips while the inspector passes cleanly above it. Each is a track with a
 `.tl__thumb`, dragged through `editor#barDown`.
 
 ## One lane per mobject, one clip per animation
@@ -52,9 +63,17 @@ goes, and so the timeline can fade out cleanly at its bottom edge. Each is a tra
 Every mobject your `construct()` names gets a lane, **even if nothing ever animates it** —
 the bake reports named mobjects (`FrameStore.names`) precisely so the lane is there to drag
 onto. Each `play(...)` animation becomes a `.clip` on its target's lane, coloured by its
-kind. A `ValueTracker` plots its value as a curve along its own lane. This metadata all comes
+kind; chained `.animate` calls join their method names with ` + ` (e.g. `shift + set_color`)
+while keeping canonical dot names internally for source matching and optimistic updates.
+A `ValueTracker` plots its value as a curve along its own lane. This metadata all comes
 out of the Pyodide engine at bake time ([ADR-0040](/kb/decisions/0040-direct-manipulation-rewrites-source)); the
 timeline is rebuilt from it, never hand-maintained.
+
+Cells where an animation can't be added (waits, plays before an object is created, unnamed rows, or plays the object already animates in) are shaded in the dark inter-row background color (`--bg-footer`) with no hover highlight; clicking one opens a tooltip explaining why. Valid empty cells wear a lighter shade (`rgba(255, 255, 255, .048)`) so they stand out cleanly against blocked cells. Clips are colored by their **lifecycle role**, read from the baked engine metadata (`Animation.clip_kind()` in `manim.py`) through `editor/clip_kind.js` ([ADR-0084](/kb/decisions/0084-semantic-timeline-colors)): **appearances** are green (`clip--appear`: `Create`, `Write`, `FadeIn`, `GrowFromCenter`, `SpinIn`, `self.add()`, …), **animations** are blue (`clip--animate`: `.animate.*`, `Transform`, `Rotate`, `Indicate`, `Wiggle`, `Circumscribe`, `Flash`, …), and **departures** are red (`clip--depart`: `FadeOut`, `Uncreate`, `Unwrite`, `ShrinkToCenter`). Waits, play blocks, group brackets, and `always_redraw` spans remain neutral.
+
+Clicking a timeline element (a clip, row label, play, wait, or group) scrolls to and highlights its line in the code
+(`.cm-line-picked`) without moving the text cursor or stealing focus, so Space still plays/pauses and clicking a clip loops
+its column.
 
 Because the bake is the source of truth, a structural edit is a **round-trip**: dragging a
 clip's edge rewrites `run_time=` on that exact source line and re-bakes, and the timeline
@@ -75,7 +94,7 @@ is hidden at rest and revealed on hover, focus, or when the block is picked (`--
 touch it is always shown. A block too narrow to hold its duration keeps just the handle
 (`--tiny`).
 
-Clicking a block opens its menu in the inspector bar (`openPlayMenu`); dragging a clip
+Clicking a block opens its inspector under the plays bar (`openPlayMenu`); dragging a clip
 sideways onto another block moves the animation to that play. These are clicks on elements
 **inside** the scrub track, which is only possible because `scrub()` reconstructs them — see
 [scrubbing](scrubbing.md).
@@ -84,16 +103,19 @@ sideways onto another block moves the animation to that play. These are clicks o
 
 The zoom slider (`.tl__zoom` → `editor#zoom`) sets **pixels-per-second** (`this.pps`); `px()`
 and `frameAtX()` convert between frames and track pixels through it. Zoom is read out as *how
-many seconds the view shows across* (`sayZoom`), the same wording at any width, and it zooms
-**about the playhead** when the playhead is in view, else about the centre of the view, so
-the thing you are looking at stays put. The slider position is remembered per scene in
-`localStorage`.
+many seconds the view shows across* (`sayZoom`), the same wording at any width. The slider is on the
+timeline, so while it's in sight the view **stays where it is** and everything grows or shrinks to the right of 0s:
+zooming about anything else would scroll the slider out from under the pointer. The view doesn't follow the playhead
+while the slider's held either (`holdForZoom`). Worked from the keyboard once it's out of sight, it zooms about the
+playhead when that's in view, else about the centre of the view. Tab to it from further along and the timeline
+comes back to the start (`rulerFocused`). The slider position is remembered per scene in `localStorage`.
 
-The fold toggle (`.tl__fold`) folds away rows that have nothing in the visible slice of the
+The fold toggle (`.tl__fold`) is a borderless colored pill reading **Collapsed** (blue, inward chevrons,
+when rows with nothing in view are folded) or **Expanded** (neutral, outward chevrons, when all rows are open). Clicking it
+leaves the current selection and open inspector intact. It folds away rows that have nothing in the visible slice of the
 timeline — like a code peek — and opens them again as their clips scroll into view, the
 scroll itself driving how open each row is (`foldLanes`, `laneOpenness`). A row being worked
-on stays open. Pointing at the toggle previews what a click would do (`foldEnter`/`foldLeave`,
-the dashed `.tl__fold--preview` state).
+on stays open.
 
 ## The playhead
 
@@ -141,5 +163,11 @@ watches; it changes nothing.
 - [ADR-0037 — baked frames are the source of truth](/kb/decisions/0037-baked-frames-source-of-truth)
 - [ADR-0038 — frames rendered in Manim coordinates](/kb/decisions/0038-canvas2d-manim-coordinates)
 - [ADR-0040 — direct manipulation rewrites the source](/kb/decisions/0040-direct-manipulation-rewrites-source)
-- [ADR-0043 — the docked inspector bar](/kb/decisions/0043-docked-inspector-bar)
+- [ADR-0070 — the inspector in the timeline's rows](/kb/decisions/0070-inspector-in-the-row)
+- [ADR-0086 — floating pill inspector for elements and plays](/kb/decisions/0086-floating-pill-inspector)
+- [ADR-0079 — the zoom and the fold on the timeline](/kb/decisions/0079-zoom-and-fold-on-the-timeline)
+- [ADR-0080 — optimistic `FrameStore` splicing](/kb/decisions/0080-optimistic-framestore-splicing)
+- [ADR-0081 — CodeMirror undo/redo timeline selection](/kb/decisions/0081-codemirror-undo-timeline-selection)
+- [ADR-0083 — chained `.animate` methods inline in the inspector](/kb/decisions/0083-chained-animate-inspector)
+- [ADR-0084 — semantic colors on the timeline](/kb/decisions/0084-semantic-timeline-colors)
 - [ADR-0051 — frame-clock easing and the recorder](/kb/decisions/0051-frame-clock-easing-and-recorder)
