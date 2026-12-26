@@ -246,7 +246,7 @@ export default class extends Controller {
     el.dataset.id = style.id
     el.classList.toggle("style-card--on", on)
     el.classList.toggle("style-card--preview", previewing)
-    const accents = ["accent1", "accent2", "accent3", "accent4"].map(r => `<span class="style-card__dot" style="background:${p[r] || p.text}"></span>`).join("")
+    const accents = ["accent1", "accent2", "accent3", "accent4"].map(r => `<span class="style-card__dot" style="background:${escapeHtml(p[r] || p.text)}"></span>`).join("")
     const pickLabel = this.sceneShipped ? (on ? `In use: ${style.name}` : `Preview ${style.name}`) : `Use ${style.name}`
     el.innerHTML = `
       <button type="button" class="style-card__pick" aria-label="${escapeHtml(pickLabel)}">
@@ -488,7 +488,7 @@ export default class extends Controller {
     this.pendingSaveStyle = null
     const body = { name: style.name, font: style.font, palette: pick(style.palette, ROLES) }
     const res = await this.api(`${this.stylesUrlValue}/${style.id}`, "PATCH", { style: body })
-    this.savedTarget.textContent = res?.ok ? "saved" : (res?.body?.error || "couldn't save")
+    this.savedTarget.textContent = res?.ok ? "saved" : formatStyleError(res?.body)
     clearTimeout(this.savedTimer)
     if (res?.ok) this.savedTimer = setTimeout(() => { if (this.element.isConnected && this.savedTarget.textContent === "saved") this.savedTarget.textContent = "" }, 1500)
   }
@@ -505,7 +505,7 @@ export default class extends Controller {
     if (!e) return
     const name = (e.draft.name || "").trim() || this.variantName(e.base.name)
     const res = await this.api(this.stylesUrlValue, "POST", { style: { name, font: e.draft.font, palette: pick(e.draft.palette, ROLES) } })
-    if (!res?.ok) { this.savedTarget.textContent = "couldn't save"; return }
+    if (!res?.ok) { this.savedTarget.textContent = formatStyleError(res?.body); return }
     const created = { ...res.body, palette: { ...res.body.palette } }
     this.styles.push(created)
     sound("notable", s => s.chime([2, 4, 7], .06))
@@ -1040,6 +1040,16 @@ export default class extends Controller {
 function csrf() { return document.querySelector('meta[name="csrf-token"]')?.content || "" }
 function pick(obj, keys) { return Object.fromEntries(keys.filter(k => obj[k] != null).map(k => [k, obj[k]])) }
 function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])) }
+function formatStyleError(body) {
+  if (typeof body?.error === "string" && body.error.trim()) return body.error
+  if (body && typeof body === "object") {
+    const parts = Object.entries(body)
+      .filter(([, msgs]) => (Array.isArray(msgs) && msgs.length > 0) || (typeof msgs === "string" && msgs.trim()))
+      .map(([field, msgs]) => `${field} ${Array.isArray(msgs) ? msgs.join(", ") : msgs}`)
+    if (parts.length > 0) return parts.join("; ")
+  }
+  return "couldn't save"
+}
 function defaultPalette() {
   return { background: "#000000", text: "#FFFFFF", accent1: "#58C4DD", accent2: "#83C167", accent3: "#FFFF00", accent4: "#FC6255", muted: "#888888" }
 }
