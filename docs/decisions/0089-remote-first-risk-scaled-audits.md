@@ -15,9 +15,9 @@ concurrency cap. Meanwhile, running 6 parallel `transition-audit` shards against
 `FeatureDemo` row caused `409 Conflict` optimistic-concurrency races, running audits serially
 stalled active development on `indy-main`, and unbounded audit-fix-reaudit loops risked churn.
 
-At the same time, running all 51 transition scenarios and all 6 end-to-end shipped-video journeys
+At the same time, running all 55 transition scenarios and all 6 end-to-end shipped-video journeys
 for a small, low-risk edit wastes time, while skipping or running unfocused checks on a broad or
-high-risk change misses real regressions. Both audits need to focus intelligently on the work that
+high-risk change misses real regressions. All three audits need to focus intelligently on the work that
 spawned them and scale intensity to change size and risk.
 
 ## Decision
@@ -103,10 +103,10 @@ Additionally, dogfooding fixes rolled into the same update:
 
 ## Consequences
 
-- Small, low-risk changes get fast, focused `smoke` verification without running all 51 scenarios
+- Small, low-risk changes get fast, focused `smoke` verification without running all 55 scenarios
   or shipping 6 MP4 videos; broad or high-risk changes automatically escalate to all 6 parallel
   subagents on the remote machine.
-- Both skills enforce the exact same remote-first, change-focused workflow and share one tested
+- All three skills enforce the exact same remote-first, change-focused workflow and share one tested
   scoping table.
 - Related decisions: [ADR-0073](0073-node-tests-for-pure-modules.md),
   [ADR-0085](0085-transition-integrity-audit.md),

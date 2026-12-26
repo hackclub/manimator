@@ -65,7 +65,7 @@ bin/transition-audit scope --changed=indy-main --intensity=auto --max-agents=4 -
 | `skip` | 0 transition-relevant files changed | none | 0 (exit immediately) | no |
 | `smoke` | 1–2 targeted files, ≤ 60 lines, no broad core files | matched only | 1–2 shards | off (fast telemetry) |
 | `targeted` | 2–4 files, 61–250 lines, 1 broad file ≤ 120 lines, or 2–3 subsystems | matched only | 2–6 shards | on |
-| `full` | ≥ 5 files, > 250 lines, ≥ 2 broad files, 1 broad file > 120 lines, ≥ 4 subsystems, or `script/transition_audit/` changed | all 6 groups (51 scenarios) | up to **6 parallel subagents** (`--shard=1/n` .. `--shard=n/n`, `n = recommendedShards ≤ maxAgents`) | on |
+| `full` | ≥ 5 files, > 250 lines, ≥ 2 broad files, 1 broad file > 120 lines, ≥ 4 subsystems, or `script/transition_audit/` changed | all 6 groups (55 scenarios) | up to **6 parallel subagents** (`--shard=1/n` .. `--shard=n/n`, `n = recommendedShards ≤ maxAgents`) | on |
 
 Use `--intensity=skip|smoke|targeted|full` and `--max-agents=1..6` as tunable knobs to control how much time and compute a given audit invests (e.g., `--max-agents=2` or `3` for quick low-risk checks, `--max-agents=6` for full pre-merge coverage).
 

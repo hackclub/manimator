@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/picking.js, app/javascript/editor/axis_reveal.js, app/javascript/editor/inspector_band.js, app/javascript/editor/code_ast.js, app/javascript/editor/parts.js, app/assets/stylesheets/app.css -->
+<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/picking.js, app/javascript/editor/axis_reveal.js, app/javascript/editor/inspector_band.js, app/javascript/editor/code_ast.js, app/javascript/editor/parts.js, app/assets/stylesheets/app.css, docs/decisions/0086-floating-pill-inspector.md -->
 # The object column & the in-place object/type selector
 
 The timeline's far-left column names every object in the scene. A row's label opens [the
@@ -42,7 +42,7 @@ clip.
 between labels — above the first, below the last, centred in the column as an overlay
 so **nothing moves** when one brightens. They stay subtly visible at rest and brighten
 when you point at an adjacent name or at the "+" itself (folded runs hide redundant
-gaps so they never stack). When rows make room for an `under` inspector they glide smoothly with the gaps (hiding only the slot occupied by the open inspector and gaps around folded strips so strip taps stay unobstructed). The "+" is pinned to a fixed
+gaps so they never stack). Under [ADR-0086](/kb/decisions/0086-floating-pill-inspector), element and play inspectors float as pills without pushing rows down; row and gap layout stays still unless rows themselves fold or resize, and when rows glide the "+" tracks smoothly. The "+" is pinned to a fixed
 pixel offset, not `left: 50%`, so it always stays centred down the column.
 
 Clicking a "+" deselects everything else on the timeline and calls `openCategorySelector(j, gap)`. While the selector is up,
@@ -72,8 +72,9 @@ handle. While `picking` is set, the handlers that pair rows to engine data by in
 rows (`role="menuitem"` buttons) become descendants, and a `<button>` may not contain
 interactive descendants.
 
-The whole catsel is `position: fixed`, portalled onto the controller element so it
-clears the names/body scroll clips and the code pane's stacking context.
+The whole catsel is `position: fixed`, portalled onto `.tl__band-clip` (aligned with
+`.tl__frame`'s left edge) so it clears the names/body scroll clips and the code pane's
+stacking context without ever covering `.app__rail`.
 `startPickingPlacement()` then keeps it glued to the anchor row's live position as the
 timeline scrolls (`placePicking`), and a wheel or drag on it scrolls the timeline
 sideways — so the detached overlay still *feels* welded to the column.

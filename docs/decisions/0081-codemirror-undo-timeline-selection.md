@@ -14,10 +14,7 @@ longer existed.
 ## Decision
 
 We attach a CodeMirror `historySelectionExtension()` (in `app/javascript/editor/code_ast.js`) using `StateEffect`
-(`historySelEffect`) and `invertedEffects` from `@codemirror/commands`. Each timeline-initiated edit records
-`{ before, after }` selection snapshots (`clip`, `row`, `add`, `play`, `group`, or `none`). On undo or redo, the inverted
-effect carries the exact prior selection snapshot back to `editor_controller.js`, which restores it immediately if the
-target is already drawn, or queues it in `this.pendingRestore` until the matching bake lands.
+(`historySelEffect`) and `invertedEffects` from `@codemirror/commands`. - Each timeline-initiated edit records `{ before, after }` selection snapshots (`clip`, `row`, `add`, `play`, `group`, or `none`). Scrub drags coalesce live previews into a single undo entry via `beginScrubGroup()` / `endScrubGroup()` and `minimalTextChange()` (from `editor/args_parse.js`). On undo or redo, the inverted effect carries the exact prior selection snapshot back to `editor_controller.js`, which restores it immediately if the target is already drawn, or queues it in `this.pendingRestore` until the matching bake lands.
 
 ## Alternatives considered
 
@@ -36,5 +33,6 @@ target is already drawn, or queues it in `this.pendingRestore` until the matchin
 ## Evidence
 
 - `app/javascript/editor/code_ast.js` (`historySelEffect`, `historySelectionExtension`)
+- `app/javascript/editor/code_editor.js` (`beginScrubGroup`, `endScrubGroup`), `app/javascript/editor/args_parse.js` (`minimalTextChange`)
 - `app/javascript/controllers/editor_controller.js` (`applyPendingRestore`, `clearInertMenus`)
 - `test/js/code_editor_ast_test.mjs`

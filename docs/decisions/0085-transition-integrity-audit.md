@@ -45,17 +45,17 @@ the workspace skill at `.agents/skills/transition-audit/SKILL.md`:
   `--changed[=REF]` maps modified paths (`picking.js`, `axis_reveal.js`,
   `segswitch.js`, `inspector_band.js`, `args*.js`, `animate_chain*.js`,
   `pan.js`, `playback.js`, `reduced_motion.js`, `editor_controller.js`,
-  `app.css`, `app/views/editor/*`) to the affected scenario groups and exits `0`
+  `app.css`, `app/views/editors/*`) to the affected scenario groups and exits `0`
   in under 100ms before booting a browser or server when no UI transition files
   changed. `config/ci.rb` runs `bin/transition-audit check --changed
   --boot-server --fail-on=high` (bypassable via `SKIP_TRANSITION_AUDIT=1`), and
   `AGENTS.md` requires the same check on editor UI changes plus adding a
   scenario in `scenarios.mjs` for new timeline/inspector transitions.
-- **Curated, shardable catalog (`scenarios.mjs`):** 51 `FeatureDemo` scenarios
+- **Curated, shardable catalog (`scenarios.mjs`):** 55 `FeatureDemo` scenarios
   across desktop (`1440×900`), mobile (`390×844` touch), and reduced motion,
   organized into 6 groups with deterministic `--shard=k/n` partitioning. Parallel
-  runs are documented at ≤ 6 shards and gated by a 2-slot cross-process browser
-  semaphore to respect laptop RAM and Puma's 3-thread pool.
+  runs run at up to 6 shards on the unified fast-lane `/tmp/manimator-audit-browser-slots`
+  pool (see [ADR-0089](0089-remote-first-risk-scaled-audits.md); 2 slots locally).
 - **Evidence & gallery (`record`, `gallery.mjs`):** Records real-timestamp
   60fps H.264 before/after `.mp4` clips via CDP `Page.startScreencast` +
   `ffmpeg` (recording the actual git SHA in `manifest-<phase>.json`), validates

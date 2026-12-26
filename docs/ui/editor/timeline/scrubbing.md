@@ -28,9 +28,11 @@ bug [ADR-0039](/kb/decisions/0039-pointer-capture-scrubbing) exists to prevent.
 The track keeps pointer-capture scrubbing as its one gesture, but interactive children get
 their click back in one of two ways:
 
-1. **The child stops the pointerdown from reaching `scrub`.** A new-play pip calls
-   `stopPropagation()` + `preventDefault()` in its own `newPlayDown`, so `scrub()` never runs
-   for it.
+1. **The child bubbles into `scrub()` and lets `scrub()` hand off drag vs tap.** A new-play
+   `.tl__pip` button calls `newPlayDown()` without `stopPropagation()` so dragging across a pip
+   still scrubs the playhead smoothly on mouse and touch; if the pointer moves `< 5px` (a tap),
+   `scrub()` reconstructs `openNewPlayPip(pip)` on pointerup (and `newPlayClick` handles keyboard
+   activation).
 2. **`scrub()` detects what was pressed and reconstructs that control's action on
    pointerup**, but only when the gesture was a **click, not a drag** (the pointer moved less
    than ~5px, `Math.hypot(...) < 5`). On that condition `scrub()` itself calls:

@@ -1,6 +1,6 @@
 # ADR-0070: Put the inspector in the timeline's rows, one light band on what it's about
 
-- **Status:** accepted (supersedes [ADR-0043](0043-docked-inspector-bar.md); amends [ADR-0041](0041-in-place-object-selector.md))
+- **Status:** accepted (supersedes [ADR-0043](0043-docked-inspector-bar.md); amends [ADR-0041](0041-in-place-object-selector.md); amended by [ADR-0086](0086-floating-pill-inspector.md))
 - **Date:** 2026-12-22
 - **Deciders:** the maintainer (the design), manimator maintainers (the open cases below)
 
@@ -19,7 +19,9 @@ clickable over scrolled clips, while still sitting under the inspector.)
 ## Decision
 
 There is one **inspector**: a light band a row tall, in the timeline, with everything that edits something in it. The docked
-bar is gone.
+bar is gone. *(Amended by [ADR-0086](0086-floating-pill-inspector.md): `under` and `top` inspectors now render as floating,
+content-sized pills with a top pip and parallax shadow rather than pushing rows down, and cross-anchor switches cascade at
+`SWITCH_CASCADE = 0.5`; `over` row inspectors remain full-width sliding bands.)*
 
 **Where it is says what it's about** (its *anchor*, `editor/inspector_band.js`):
 

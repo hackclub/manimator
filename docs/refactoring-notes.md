@@ -1,10 +1,7 @@
 # Refactoring notes — duplication & architecture
 
 A review of the codebase for messy / poorly-architected code and for components
-duplicated across areas that should be generalized and merged. Re-verified and
-updated at `ab3fe2a` on `t3/despaghettify-phase-3` after Waves 1A–4C and the post-`a8b4321`
-re-evaluation/remediation pass (merging `indy-main` `a8b4321`: chained `.animate` inspector,
-drawer header polish, and semantic timeline colors). **What's still open comes first; what's closed is
+duplicated across areas that should be generalized and merged. Re-verified and updated at `00f30d8` on `indy-audit` after the first full 3-suite audit (`transition-audit`, `virtual-user-qa`, `kb-audit`) and Wave 1 fixes. **What's still open comes first; what's closed is
 one line each under [Resolved](#resolved).** Findings keep their original
 numbers and letters, since other docs cite them.
 
@@ -25,7 +22,7 @@ numbers and letters, since other docs cite them.
   until after `19c2a5d` is deployed on Orchard.
 
 ### A. Remaining `editor_controller.js` & `story_controller.js` work — medium
-`editor_controller.js` is now **8,972 lines** (down from 10,733 after `dc44883` and 9,271 after `a8b4321`). Extracted so far:
+`editor_controller.js` is now **9,618 lines** (up from 8,972 at `ab3fe2a` as floating pills, undo coalescing, shipped-scene guards, and timeline polish landed). Extracted so far:
 `python_worker_host.js`, `bake_session.js`, `picking.js`, `axis_reveal.js`, `reduced_motion.js`, `segswitch.js`,
 `reel.js`, `inspector_band.js`, `pan.js`, `playback.js`, `scrub.js`, `menu_dock.js`, `el.js`, `args_parse.js`,
 `code_ast.js`, `timeline_ops.js`, `clip_kind.js`, `animate_chain.js`, `animate_chain_inspector.js`, `python_string.js`,
@@ -38,7 +35,7 @@ and beat choreography; `onboarding/question_order.js` (`spread`) and `onboarding
 
 ### I. Remaining interface alignment
 2. **Story → editor hand-off:** the story still has its own stage sizing (`targetRect()` vs `fitStage`) and 8 rail
-   friends (including Φ) vs the editor's 5.
+   slots (7 met friends plus unmet Φ) vs the editor's 5.
 
 ### J. Verified-keep items (not dead)
 - `OnboardingHelper::POSTCARD_RULE` — asserted directly as a copy contract in `test/helpers/onboarding_helper_test.rb`.
@@ -53,6 +50,7 @@ and beat choreography; `onboarding/question_order.js` (`spread`) and `onboarding
 
 ## Resolved
 
+- **First 3-suite VPS audit & Wave 1 fixes (`bdef7ce`..`00f30d8`)** — added zero-dependency read-only audit dashboard (`bin/audit-dashboard`, [ADR-0091](decisions/0091-audit-dashboard.md)); fixed `F30`, `F12`, `F16`, `F38`, shipped-scene inspector/style controls (`fb12896`), `VU-01..05`/`VU-09`, dashboard/analyzer `errors` summary & `audit_scope`/`kb_audit` checks (`d28a454`), and stale onboarding comments (`00f30d8`).
 - **Post-`a8b4321` re-evaluation & remediation (`627c749`, `7330d7e`, `ab3fe2a`)** — fixed `PICK_EDGE` `ReferenceError` in `picking.js`, `.tl__typesel-opt--danger` & `.tl__drawer-btn--open` CSS specificity bugs, `.clip__props` WCAG AA contrast, `endPreview`/`followLanes`/`resetScene`/`codeOut` timer & `disconnect()` ordering bugs, `menuDrawer` commit-interruption/scroll-out/keyboard/header-hover/post-close refresh/listener-cleanup bugs, `deselectOnPress`/`deselect()` `pendingRestore`/global Escape/`pressedAway` click-bleed, `spliceOptimisticPlay` `lane_line` shifts & `newPlayClick` gutter pips, `animMatch` for `.animate.rotate`, `parsePlayCall` null-`ArgList` & required-kwarg deletion guards, and `manim.py` `Animation.__init__` `introducer`/`remover` kwargs + `ShrinkToCenter#clean_up` + `Scene.add` `"kind"`; extracted `animate_chain_inspector.js` (357 lines, dead `.animate` code + 11 unused imports removed, `trashSvg` deduplicated, `ValueTracker` chip fixed); extended `clip_kind_test.mjs` (full Python inheritance parity across 45 classes/aliases), `animate_chain_test.mjs`, `timeline_ops_test.mjs`, and `script/verify_editor_browser.mjs` (semantic colors, chained `.animate`, danger hover, `Add change`, `ValueTracker`, camera filters).
 - **H1, H2 — String-editing bugs in the inspector** — fixed by `app/javascript/editor/python_string.js` (single-pass unescape, line breaks preserved, rejects concatenated literals like `"a" + "b"`).
 - **H3 — Space / ⌘Z leaking across editor tabs** — Wave 1B (`1c7c0fe`): `key()` guards on `this.view !== "code"`.

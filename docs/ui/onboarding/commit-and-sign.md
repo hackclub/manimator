@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/controllers/story_controller.js, app/controllers/onboarding_controller.rb -->
+<!-- sources: app/javascript/controllers/story_controller.js, app/controllers/onboarding_controller.rb, app/models/hack_club_auth_build.rb -->
 # Commit and sign — buddy, prize, sign, signed, proof, editor
 
 The closing phase turns an idea into a commitment: a pace you can keep, a prize to work toward, and a signed pledge — then it dissolves into the editor.
@@ -34,7 +34,7 @@ Holding is `holdToSign()`: a `.story__hold` button whose `.story__hold-fill` fil
 What the hold does depends on whether you're already signed in:
 
 - **Signed in** — holding just frees everyone, and `sign()` POSTs the `Pledge` and your scene right here.
-- **Not signed in** — the way out is a **portal to Hack Club** (`throughPortal`). Before sending you off, π shows what Hack Club is (real photos, #treasure-cove prize polaroids, and exactly what signing in will ask — email, a 6-digit code, name and birthday if you're new), because most newcomers sent to Hack Club Auth never come back, and nobody should land there wondering if any of this is real. The hold (`.story__hold--hc`, in Hack Club red) opens the portal; `dive()` grows it over the screen, `signIn()` submits the sign-in form, and your answers wait in the tab for `resume()` to finish on your return.
+- **Not signed in** — the way out is a **portal to Hack Club** (`throughPortal`). Before sending you off, π shows what Hack Club is (real photos and `#treasure-cove` prize polaroids) and renders a preview of Hack Club Auth's sign-in page (`drawAuthSide`, fed by `HackClubAuthBuild.current` on `OnboardingController`), because most newcomers sent to Hack Club Auth never come back, and nobody should land there wondering if any of this is real. Outside `Rails.configuration.x.dev_auth`, `whoami()` checks `data-story-whoami-url-value` to skip re-asking email when already signed in to Hack Club Auth. The hold (`.story__hold--hc`, in Hack Club red) opens the portal; `dive()` grows it over the screen, `signIn()` submits the sign-in form (with `login_hint`), and your answers wait in the tab for `resume()` to finish on your return.
 
 Signing in *is* signing the pledge. The pledge requires real effort before you can ship — three heartbeat hours, enforced server-side ([ADR-0052](/kb/decisions/0052-ship-gate-and-seal)) — so this gesture is the start of a real commitment, which is also why there is no ship-skipping shortcut in production.
 

@@ -39,10 +39,14 @@ changed since, or the video can't be stored, nothing ships and the upload is pur
 a server that stopped halfway.
 
 A shipped scene is a sealed record + immutable MP4; mistakes can't be corrected by editing (they
-need a new scene). The 3 h gate couples to the pledge constant, so changing ship effort is a
-one-constant change. Feeds the review lifecycle in [ADR-0053](0053-stubbed-video-approval.md).
+need a new scene). In the editor UI, `setLocked` adds `.app--locked` (`sceneShipped`), hides
+add/delete/reorder/chain/drawer mutation controls (including `.tl__chain-add` and `.tl__drawer-btn`),
+disables lead/rename/type/anim choosers (`aria-disabled`), disables docs *"Add to my scene"* buttons,
+and switches Style cards to read-only preview labels (`"Preview …"` / `"In use: …"`). Feeds the review
+lifecycle in [ADR-0053](0053-stubbed-video-approval.md).
 
 ## Evidence
 
 - `app/models/scene.rb` (`MIN_SHIP_SECONDS`, `store` then `ship!`'s with_lock + `NotShippable`, freeze `shipped_seconds`, `stays_as_shipped`, `seconds = shipped_seconds || heartbeats.sum`)
 - `app/models/pledge.rb` (`MIN_HOURS_TO_SHIP = 3`); `app/controllers/ships_controller.rb` (`NotShippable` → 422)
+- `app/javascript/controllers/editor_controller.js` (`setLocked`, `.app--locked`, `sceneShipped` guards), `app/javascript/editor/animate_chain_inspector.js`, `app/javascript/controllers/style_controller.js`, `app/assets/stylesheets/app.css`

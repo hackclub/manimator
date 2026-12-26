@@ -1,18 +1,18 @@
-<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/inspector_band.js, app/javascript/editor/menu_dock.js, app/javascript/controllers/sound_options_controller.js -->
+<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/editor/inspector_band.js, app/javascript/editor/menu_dock.js, app/javascript/controllers/sound_options_controller.js, docs/decisions/0086-floating-pill-inspector.md -->
 # Docked menu (`menu` — half extracted)
 
 ## What it is
 
 The **docked menu** is what [the inspector](/kb/ui/editor/inspector/README) holds: a row of choices and values about one thing, with the words and buttons that finish it. It comes in two parts, one extracted and one not.
 
-**The band it sits in is a primitive:** `InspectorBand` (`app/javascript/editor/inspector_band.js`). It owns the element, its place on the page, how it slides in and out, and how one menu gives way to another ([ADR-0070](/kb/decisions/0070-inspector-in-the-row)). It's told where rows are and makes no assumptions about scenes, so where it goes is tested on its own (`test/js/inspector_band_test.mjs`).
+**The band it sits in is a primitive:** `InspectorBand` (`app/javascript/editor/inspector_band.js`). It owns the element, its place on the page, how it slides in and out (full-width sliding band for `at: "over"` row inspectors; floating content-sized pill with top pip, parallax shadow, and stagger fades for `at: "under"` / `at: "top"` element and play inspectors per [ADR-0086](/kb/decisions/0086-floating-pill-inspector)), and how one menu gives way to another ([ADR-0070](/kb/decisions/0070-inspector-in-the-row)). It's told where rows are and makes no assumptions about scenes, so where it goes is tested on its own (`test/js/inspector_band_test.mjs`).
 
 **What goes in it is still in the god-object**, `editor_controller.js`:
 
 | Symbol | Role |
 |---|---|
 | `menuShell` | builds the row: the trail, the choices, the words, Done and Delete |
-| `dockMenu` | puts it in the band at an anchor (with the row's type and name first via `leadInspector` on `at: "over"` row inspectors only), its keys and its focus |
+| `dockMenu` | puts it in the band at an anchor (with the row's type and name first via `leadInspector` on `at: "over"` row inspectors only), its keys, stagger-fade hooks (`menu.collapseExpanded`), and its focus |
 | `undockMenu` | takes it out; focus goes back to what opened it |
 
 The outside-press half is already out: `OutsideDock` in `editor/menu_dock.js` keeps one document listener per slot (`insert`, `add`, `edit`, `make`), so reopening a menu can't leave an old listener behind. It is tested in `test/js/menu_dock_test.mjs`.
