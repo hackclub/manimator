@@ -8438,7 +8438,8 @@ export default class extends Controller {
     if (button.dataset.armed !== "1") {
       sound("whisper", s => s.press()) // (armed: one more to do it)
       button.dataset.armed = "1"
-      button.textContent = "Reset? Click again"
+      const touch = e.pointerType === "touch" || window.matchMedia?.("(pointer: coarse)")?.matches
+      button.textContent = touch ? "Reset? Tap again" : "Reset? Click again"
       clearTimeout(button.disarm)
       button.disarm = setTimeout(() => { button.dataset.armed = ""; button.textContent = label(button) }, 4000)
       return
