@@ -192,12 +192,17 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
 /* Gone: hidden too once it has slid away (visibility), so its buttons leave the Tab order and aren't read out */
 .app__error:not(.app__error--on) { max-height: 0; opacity: 0; border-top-width: 0; pointer-events: none; visibility: hidden; }
 .app__error-head { display: flex; align-items: center; gap: 8px; min-height: 25px; padding: 3px 12px; line-height: 17px; font-size: 12.5px; color: var(--red); }
-.app__error-caret { display: block; flex: none; width: 12px; font: 11px var(--mono); color: var(--red); transition: transform .2s ease; background: none; border: 0; padding: 0; cursor: pointer; }
+.app__error-caret { position: relative; display: block; flex: none; width: 12px; font: 11px var(--mono); color: var(--red); transition: transform .2s ease; background: none; border: 0; padding: 0; cursor: pointer; }
 button.app__error-text { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
 .app__error-caret:focus-visible, button.app__error-text:focus-visible { outline: 1px solid var(--red); outline-offset: 2px; border-radius: 2px; }
 .app__error-text { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .app__error--stuck .app__error-head { color: var(--yellow); }
-.app__error-stop { margin-left: auto; flex: none; font: inherit; color: var(--ink); background: none; border: 1px solid var(--line-hover); border-radius: 4px; padding: 0 8px; height: 19px; cursor: pointer; }
+.app__error-stop { position: relative; margin-left: auto; flex: none; font: inherit; color: var(--ink); background: none; border: 1px solid var(--line-hover); border-radius: 4px; padding: 0 8px; height: 19px; cursor: pointer; }
+.app__error-caret::before, .app__error-stop::before, .app__error-fix::before { content: ""; position: absolute; inset: -10px -8px; }
+@media (pointer: coarse) {
+  .app__error-caret { min-width: 24px; min-height: 24px; display: flex; align-items: center; justify-content: center; }
+  .app__error-stop, .app__error-fix { min-height: 28px; padding: 0 10px; }
+}
 .app__error-stop:hover { border-color: var(--ink); }
 .app__error-fix { color: var(--yellow); border-color: rgba(255, 213, 79, .45); }
 .app__error-fix:hover, .app__error-fix:focus-visible { border-color: var(--yellow); outline: none; }
