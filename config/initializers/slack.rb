@@ -4,7 +4,7 @@
 #     bot_token: xoxb-...
 #
 # or the environment (SLACK_BOT_TOKEN). The bot needs the chat:write scope, nothing else: posting to someone's Slack
-# ID DMs them. Without a token π sends nothing and logs nothing. Tests never have one unless they set it themselves.
+# ID DMs them. Without a token π sends nothing (SlackBot.dm logs an info line and returns nil). Tests never have one unless they set it themselves.
 slack_bot_token = (Rails.application.credentials.dig(:slack, :bot_token) || ENV["SLACK_BOT_TOKEN"] unless Rails.env.test?)
 
 Rails.application.config.x.slack_bot_token = slack_bot_token.presence
