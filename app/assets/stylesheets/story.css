@@ -358,7 +358,7 @@ html:has(.story), body:has(.story) { overflow: hidden; overscroll-behavior: none
 @keyframes pick-in { from { opacity: 0; transform: translateY(6px); } }
 .pick__card:hover, .pick__card:focus-visible { border-color: var(--yellow); background: color-mix(in srgb, var(--yellow) 8%, var(--bg)); outline: none; }
 .pick__card:hover { transform: translateY(-2px); }
-.pick__card-title { font-size: 16px; line-height: 1.25; padding: 0 4px; }
+.pick__card-title { font-size: 16px; line-height: 1.25; padding: 0 4px; overflow-wrap: break-word; }
 .pick__card canvas { display: block; width: 100%; aspect-ratio: 14.2 / 8; border-radius: 6px; background: #08090a; margin-bottom: 4px; }
 
 .pick__picker { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
@@ -427,6 +427,10 @@ html:has(.story), body:has(.story) { overflow: hidden; overscroll-behavior: none
   .pick__card--selected .pick__card-title { font-size: 19px; }
 }
 @media (max-width: 760px) { .pick__card--grid canvas { display: block; } }
+@media (max-width: 600px) {
+  .story[data-choosing] .story__dialog:has(.pick__picker) { left: calc(var(--rail) + 10px); right: 10px; padding-bottom: 92px; }
+  .pick__grid, .pick__grid--focus { grid-template-columns: 1fr; }
+}
 
 /* Development only (story_controller drawDevBar): a slim row of the chapters along the very bottom, to see where
    Shift+←/→/S have taken you and to jump to one. Over the timeline's last few pixels, with the dialogue lifted clear of it. */
