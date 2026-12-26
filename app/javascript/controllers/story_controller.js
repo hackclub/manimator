@@ -15,10 +15,10 @@ import { prefersReducedMotion } from "editor/reduced_motion"
 // meet friends, each a math symbol, who show you something and bring a tool along: ∫ the examples, { } the code, ∞ your
 // buddy, Σ the board, √ the docs, Δ the proof. The editor assembles itself around you as they arrive: the stage gets a frame, the code pane slides
 // in, then the timeline, the rail of friends and the top bar. The questions are theirs to ask, as dialogue choices; at
-// the end you sign, which signs you in with Hack Club and keeps a Pledge, and the friends hop into their rail slots as the
-// editor finishes assembling. Every piece is at the editor's own size and the stage ends where the editor's canvas is,
-// so the hand-over to /editor (a full page load: Python needs it) changes nothing on screen; a snapshot of the last
-// frame stands in on the editor's stage until Python has drawn the first one.
+// the end you sign, which signs you in with Hack Club and keeps a Pledge, and the friends hop into their rail slots (with
+// Φ's slot still empty) as the editor finishes assembling. Every piece is at the editor's own size and the stage ends
+// where the editor's canvas is, so the hand-over to /editor (a full page load: Python needs it) changes nothing on
+// screen; a snapshot of the last frame stands in on the editor's stage until Python has drawn the first one.
 //
 // Click, Space or Enter moves the dialogue on; skip fast-forwards to the next question, the way a game skips a
 // cutscene (you still answer everything, so the pledge still gets made). The script is run(): a plain list of beats.
@@ -947,7 +947,7 @@ export default class extends Controller {
   }
 
   // Shift+S (development): what's being asked is answered for you, with jump's answer where it has one, else a
-  // stand-in: a dev email, "Dev" for a name, and the hold held. Then the talk races on to the next question.
+  // stand-in: a dev email, a fallback string, and the hold held. Then the talk races on to the next question.
   fill() {
     if (this.gone || this.restarting) return
     this.filling = true // (the bar says so till the next question's up, say)
@@ -964,7 +964,7 @@ export default class extends Controller {
     const a = this.autoAnswer(made)
     if (a !== undefined) return a
     if (made.hold) return true
-    return "Dev" // (a name)
+    return "Dev" // (fallback stand-in)
   }
 
   // The development bar along the top (jumpValue): the chapters, the one you're in lit and the ones behind you filled,
@@ -1096,16 +1096,16 @@ export default class extends Controller {
     this.jumpBox.querySelector(".story__jump-toggle").setAttribute("aria-expanded", "false")
   }
 
-  // Forward one step that always makes progress: a question on screen (a name, a choice, the slider, the sign hold)
-  // is answered and left behind with fill (which, unlike jump, fills the name and holds the hold); otherwise the
+  // Forward one step that always makes progress: a question on screen (a choice, the slider, the email, the sign hold)
+  // is answered and left behind with fill (which, unlike jump, fills the answer and holds the hold); otherwise the
   // talk steps on with jump.
   stepForward() {
     if (this.asking || this.fillNow || this.fillPending) return this.fill()
     this.jump(1)
   }
 
-  // ⏭ Skip the whole onboarding, answering everything on the way (fill's stand-ins: first choice, "Dev" for a name,
-  // the dev email, the slider where it is, and the hold held). It auto-advances on a timer — essentially holding ⇧S —
+  // ⏭ Skip the whole onboarding, answering everything on the way (fill's stand-ins: first choice, the dev email,
+  // the slider where it is, and the hold held). It auto-advances on a timer — essentially holding ⇧S —
   // and carries itself across the sign-in reload via sessionStorage, until the editor. Clicking it again stops it.
   skipAll() {
     if (this.autopilot) return this.stopAutopilot()
@@ -1569,7 +1569,7 @@ export default class extends Controller {
 
   // Σ and the board: the one prize you're working toward. ∫ draws the area under your curve on the stage, along an
   // axis of hours, with each prize standing at the hours it takes. Hovering a prize fills the area up to it; picking
-  // one replays it an hour at a time, then pours it into the prize and empties, since those hours are spent on it
+  // one replays it an hour at a time, then pours it into the prize, since those hours are spent on it
   // (minutes past a prize carry over to the next). The postcard is the one thing on top: it's made at 1 hour and
   // mailed with whatever you pick, so a small card stands at that hour and every fill passes it. ∫ says so before
   // you pick, never after.

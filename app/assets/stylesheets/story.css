@@ -7,7 +7,7 @@
 }
 /* Each editor piece slides in as the story reaches it; story_controller.layout() toggles these data-attributes and the
    layout vars ramp from 0 to the editor's own size (the shared --ed-* tokens in app.css), pushing the stage frame to
-   make room. Driving the sizes from CSS here keeps them in step with the editor — the hand-off to /editor doesn't jump. */
+   make room. Driving the sizes from CSS here keeps them in step with the editor — the stage lines up with /editor's layout vars. */
 .story[data-bar] { --bar: var(--ed-bar); }
 .story[data-rail] { --rail: var(--ed-rail); }
 .story[data-code] { --code: var(--ed-code); }
@@ -22,8 +22,8 @@
 html:has(.story), body:has(.story) { overflow: hidden; overscroll-behavior: none; }
 .story__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
-/* The editor, arriving. Every piece has the editor's own size (app.css), so when the story hands over to /editor
-   nothing moves: bar 60, rail 64, code 520 (420 on narrower screens), timeline 250 once the story is done. */
+/* The editor, arriving. Every piece uses the editor's own size tokens (app.css): bar 60, rail 64, code 520 (420 on
+   narrower screens, hidden on phones), timeline 250 once the story is done. */
 .story__bar, .story__rail, .story__code, .story__timeline {
   position: absolute; transition: transform .8s cubic-bezier(.2, .8, .2, 1), opacity .6s, left .8s cubic-bezier(.2, .8, .2, 1),
     top .8s cubic-bezier(.2, .8, .2, 1), bottom .8s cubic-bezier(.2, .8, .2, 1), height .8s cubic-bezier(.2, .8, .2, 1);
@@ -123,7 +123,7 @@ html:has(.story), body:has(.story) { overflow: hidden; overscroll-behavior: none
 .story__front { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 
 /* Through the portal to Hack Club (story#throughPortal), as hackclub.com's hero shows it: photos as tilted prints with
-   a white border, Hack Club's stickers, prizes as polaroids, sign-in steps on sticky notes, and a big serif line with a
+   a white border, Hack Club's stickers, prizes as polaroids, and a big serif line with a
    rainbow word. The world covers the stage (story#placeWorld sets its box and --u, one stage unit in px); everything in
    it starts small at the portal and flies out to (--x, --y) when π gets to it (data-show). */
 .story__world {
@@ -301,7 +301,7 @@ html:has(.story), body:has(.story) { overflow: hidden; overscroll-behavior: none
 }
 .story__input:focus { border-color: var(--yellow); }
 .story__ask .story__choice { padding-left: 16px; }
-/* π asking where to send your spot: the email, a way past it, and what it's for in small print. */
+/* π asking where to send your spot: the email input and what it's for in small print. */
 .story__email { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .story__email .story__ask { flex-wrap: wrap; }
 .story__fine { margin: 0; color: var(--ink-faint); font: 12px var(--mono); }
