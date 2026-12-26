@@ -149,6 +149,7 @@ export default class extends Controller {
     this.sceneShipped = true
     const s = this.styleOf(this.sceneStyleId)
     if (s) s.locked = true
+    this.markCards()
   }
 
   disconnect() {
@@ -234,13 +235,17 @@ export default class extends Controller {
     this.cardsTarget.append(add)
   }
 
+  inUseId() { return this.sceneShipped ? this.sceneStyleId : this.appliedId }
+
   card(style) {
     const p = style.palette
-    const on = style.id === this.appliedId
+    const on = style.id === this.inUseId()
+    const previewing = this.sceneShipped && style.id === this.appliedId && !on
     const el = document.createElement("div")
     el.className = "style-card"
     el.dataset.id = style.id
     el.classList.toggle("style-card--on", on)
+    el.classList.toggle("style-card--preview", previewing)
     const accents = ["accent1", "accent2", "accent3", "accent4"].map(r => `<span class="style-card__dot" style="background:${p[r] || p.text}"></span>`).join("")
     el.innerHTML = `
       <button type="button" class="style-card__pick" aria-label="Use ${escapeHtml(style.name)}">
@@ -258,9 +263,12 @@ export default class extends Controller {
 
   // Ring and check the applied card, without rebuilding the grid.
   markCards() {
+    const inUse = this.inUseId()
     for (const el of this.cardsTarget.querySelectorAll(".style-card[data-id]")) {
-      const on = Number(el.dataset.id) === this.appliedId
+      const id = Number(el.dataset.id)
+      const on = id === inUse
       el.classList.toggle("style-card--on", on)
+      el.classList.toggle("style-card--preview", this.sceneShipped && id === this.appliedId && !on)
       el.querySelector(".style-card__check")?.toggleAttribute("hidden", !on)
     }
   }
@@ -406,14 +414,18 @@ export default class extends Controller {
       }
       e.dirty = true
       this.saveNewTarget.classList.add("is-shown")
-      this.dispatch("changed", { detail: { style: { ...e.draft, palette: { ...e.draft.palette } }, apply: false } })
+      if (!this.sceneShipped || this.sceneStyleId !== e.base.id) {
+        this.dispatch("changed", { detail: { style: { ...e.draft, palette: { ...e.draft.palette } }, apply: false } })
+      }
       this.bake()
     } else {
       // Your own style: write back to the real one, auto-save, and follow it live if your video uses it.
       Object.assign(e.base, { name: e.draft.name, font: e.draft.font, palette: { ...e.draft.palette } })
       this.updateCard(e.base)
       this.save()
-      if (this.appliedId === e.base.id) this.dispatch("changed", { detail: { style: e.base, apply: false } })
+      if ((!this.sceneShipped || this.sceneStyleId !== e.base.id) && this.appliedId === e.base.id) {
+        this.dispatch("changed", { detail: { style: e.base, apply: false } })
+      }
       this.bake()
     }
     this.syncPlaceholder()   // reflect the edited look while it re-bakes; land() reveals the render
@@ -446,7 +458,9 @@ export default class extends Controller {
     this.editorTarget.setAttribute("aria-hidden", "true"); this.editorTarget.inert = true
     this.selectorTarget.removeAttribute("aria-hidden"); this.selectorTarget.inert = false
     this.saveNewTarget.classList.remove("is-shown")
-    if (restore && e?.builtIn) this.dispatch("changed", { detail: { style: e.base, apply: false } })
+    if (restore && e?.builtIn && (!this.sceneShipped || this.sceneStyleId !== e.base.id)) {
+      this.dispatch("changed", { detail: { style: e.base, apply: false } })
+    }
     this.bake()
     this.syncPlay()   // back to the selector — resume auto-play (land() alone wouldn't, if nothing re-baked)
   }

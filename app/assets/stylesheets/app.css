@@ -1825,6 +1825,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .style-card { position: relative; display: flex; flex-direction: column; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--bg-raised); color: var(--ink); overflow: hidden; transition: border-color .15s, box-shadow .15s; }
 .style-card:hover { border-color: var(--line-hover); }
 .style-card--on { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
+.style-card--preview { border-color: var(--line-hover); box-shadow: 0 0 0 1px var(--line-hover); }
 .style-card__pick { display: flex; flex-direction: column; width: 100%; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; text-align: left; }
 .style-card__swatch { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 74px; padding: 0 14px; }
 .style-card__aa { font-size: 27px; line-height: 1; }
