@@ -6128,12 +6128,21 @@ export default class extends Controller {
       const dt = Math.min(24, now - (this.foldAt ?? now))
       this.foldAt = now
       const ease = still() ? 1 : 1 - Math.exp(-dt / (FOLD_LANES_MS / 4)) // (nine tenths of the way in a little over half of it)
+      const deltas = data.map((l, i) => {
+        const want = target[i]
+        const was = open.get(l.name)
+        if (was == null || moved) return null
+        return Math.abs(want - was) < 0.002 ? want - was : (want - was) * ease
+      })
+      // Cap combined multi-row collapse velocity during eased rebuilds so sibling rows folding together stay smooth.
+      const totalPx = deltas.reduce((sum, d) => sum + (d == null ? 0 : Math.abs(d) * 30), 0)
+      const capScale = !still() && totalPx > 9 ? 9 / totalPx : 1
       let easing = false
       o = data.map((l, i) => {
         const want = target[i]
         const was = open.get(l.name)
         if (was == null || moved) return want // (the view moving drives it: exactly where it puts it)
-        const v = Math.abs(want - was) < 0.002 ? want : was + (want - was) * ease
+        const v = Math.abs(want - was) < 0.002 && capScale === 1 ? want : was + deltas[i] * capScale
         if (v !== want) easing = true
         return v
       })
