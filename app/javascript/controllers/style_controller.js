@@ -960,7 +960,7 @@ export default class extends Controller {
     const c = this.active()
     if (!c.store || c.store.length < 2) return
     this.playing = true
-    this.playTarget.textContent = "⏸"
+    this.playTarget.textContent = "❚❚"
     this.playTarget.setAttribute("aria-label", "Pause")
     if (c.frame >= c.store.length - 1) c.frame = 0
     this.last = performance.now()
