@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { prefersReducedMotion } from "editor/reduced_motion"
 
 // Narrow (vertical) screens have no room for the top bar, so its bits move down into the preview's bottom control
 // bar: the sound button at the left, play + time in the middle, the goal dial at the right. The scene's name isn't shown.
@@ -88,7 +89,7 @@ export default class extends Controller {
       }
     }
     const strip = this.element.querySelector(".app__screen--home") ?? this.element.querySelector(".app__screen")
-    if (prev !== null && prevNarrow && narrow && prevHome !== home && strip && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (prev !== null && prevNarrow && narrow && prevHome !== home && strip && !prefersReducedMotion()) {
       const finish = () => { this.clearDefer(); apply() }
       this.onDeferEnd = e => { if (e.target === strip && e.propertyName === "transform") finish() }
       this.deferStrip = strip
