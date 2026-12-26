@@ -8025,7 +8025,7 @@ export default class extends Controller {
       }
     }
     this.updateSceneSelect(msg.scenes, msg.scene)
-    this.sceneNameTargets.forEach(t => t.textContent = msg.scene)
+    this.setSceneNames(msg.scene)
     this.playedScene = msg.scene // the class the video is of: where the docs' "Add to my scene" adds to
     // The tab too, so two scenes open in two tabs can be told apart
     if (msg.scene) document.title = `${msg.scene} · Manimator`
@@ -8904,7 +8904,7 @@ export default class extends Controller {
     // Its name from its class at once, not when (if) it first bakes: else the last scene's stays, or "scene"
     const name = /^class\s+(\w+)\s*\(/m.exec(code)?.[1]
     if (name) {
-      this.sceneNameTargets.forEach(t => t.textContent = name)
+      this.setSceneNames(name)
       document.title = `${name} · Manimator`
     }
     this.pendingRestore = null
@@ -8920,6 +8920,19 @@ export default class extends Controller {
   pickScene() {
     this.sceneName = this.sceneTarget.value
     if (this.editor) this.requestRun(this.editor.code)
+  }
+
+  setSceneNames(name) {
+    const text = String(name ?? "")
+    const parts = text.split(/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=_)(?=\w)/)
+    this.sceneNameTargets.forEach(t => {
+      if (!t.classList.contains("resume__name")) { t.textContent = text; return }
+      t.replaceChildren()
+      parts.forEach((part, i) => {
+        if (i > 0) t.append(document.createElement("wbr"))
+        t.append(document.createTextNode(part))
+      })
+    })
   }
 
   changeFps() {

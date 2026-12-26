@@ -170,7 +170,7 @@
                   else [ "in progress", "badge--yellow" ]
                 end %>
                 <span class="badge <%= resume_badge[1] %>" data-editor-target="resumeStatus"><%= resume_badge[0] %></span>
-                <span class="resume__name" data-editor-target="sceneName"><%= @scene&.name.presence || "scene" %></span>
+                <span class="resume__name" data-editor-target="sceneName"><%= safe_join((@scene&.name.presence || "scene").split(/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=_)(?=\w)/), tag.wbr) %></span>
                 <span class="resume__sub" data-editor-target="resumeMeta"></span>
                 <div class="app__spacer"></div>
                 <button class="resume__open" data-action="shell#show" data-shell-view-param="code">Open the editor →</button>
