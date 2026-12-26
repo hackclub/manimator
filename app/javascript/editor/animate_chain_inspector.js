@@ -107,6 +107,7 @@ export function mountAnimateChainInspector({ ctl, menu, clip, line, index, edito
     menu.unshowArgs = unshowChain
     const isCamera = cur.target === "self.camera.frame"
     const isValue = !!ctl.store?.values?.[clip.lane]
+    const isLocked = !!ctl.sceneShipped
     const multi = cur.methods.length >= 2
 
     cur.methods.forEach((m, mi) => {
@@ -123,9 +124,9 @@ export function mountAnimateChainInspector({ ctl, menu, clip, line, index, edito
         return lm ? { from: lm.dotFrom ?? lm.from, to: lm.to } : null
       }
       let chip
-      if (isValue) {
+      if (isValue || isLocked) {
         chip = el("span", "tl__menu-chip tl__menu-chip--fixed")
-        chip.title = `${cur.target}.animate.${m.name}(…)`
+        chip.title = isLocked ? "Shipped video — read-only." : `${cur.target}.animate.${m.name}(…)`
         chip.append(el("span", "tl__menu-chip-label", label))
       } else if (!multi && !isCamera) {
         chip = el("button", "tl__menu-chip")
@@ -153,6 +154,7 @@ export function mountAnimateChainInspector({ ctl, menu, clip, line, index, edito
               current: entry.method === liveMethod.name,
               onPreview: entry.method === liveMethod.name ? null : () => previewPlan(replaceChainMethod(anim(), mi, entry.method, entry.defaultCode)),
               act: () => {
+                if (ctl.sceneShipped) return
                 const y = anim()
                 const change = replaceChainMethod(y, mi, entry.method, entry.defaultCode)
                 if (!change) return
@@ -175,6 +177,7 @@ export function mountAnimateChainInspector({ ctl, menu, clip, line, index, edito
                 icon: trashSvg(),
                 onPreview: () => previewPlan(removeChainMethod(anim(), mi)),
                 act: () => {
+                  if (ctl.sceneShipped) return
                   const y = anim()
                   const change = removeChainMethod(y, mi)
                   if (!change) return
@@ -220,6 +223,7 @@ export function mountAnimateChainInspector({ ctl, menu, clip, line, index, edito
             return (spec.positional ? lm.args.items.find(i => !i.name) : lm.args.items.find(i => i.name === spec.argName))?.text ?? null
           },
           set: (code, live = false) => {
+            if (ctl.sceneShipped) return
             const lm = anim()?.methods?.[mi]
             if (!lm) return
             const liveSpec = spec.positional ? { ...spec, item: lm.args.items.find(i => !i.name) ?? null } : spec
@@ -268,7 +272,7 @@ export function mountAnimateChainInspector({ ctl, menu, clip, line, index, edito
       row.append(step)
     })
 
-    if (!isValue) {
+    if (!isValue && !isLocked) {
       const addBtn = ctl.menuDrawerButton(menu, {
         label: "Add change",
         headLabel: "Add change",
@@ -282,6 +286,7 @@ export function mountAnimateChainInspector({ ctl, menu, clip, line, index, edito
           title: `Chain .${entry.method}(${entry.defaultCode})`,
           onPreview: () => previewPlan(appendChainMethod(anim(), entry.method, entry.defaultCode)),
           act: () => {
+            if (ctl.sceneShipped) return
             const y = anim()
             const change = appendChainMethod(y, entry.method, entry.defaultCode)
             if (!change) return

@@ -2481,9 +2481,9 @@ export default class extends Controller {
   get pendingSeek() { return this.bakeSession?.pendingSeek ?? null }
 
   openCategorySelector(at, anchorEl) { return this.sceneShipped ? null : this.picker?.openCategorySelector(at, anchorEl) }
-  openTypeChooser(menu) { return this.picker?.openTypeChooser(menu) }
-  openAnimChooser(menu, clip) { return this.picker?.openAnimChooser(menu, clip) }
-  openAnimAdder(menu, spot, n) { return this.picker?.openAnimAdder(menu, spot, n) }
+  openTypeChooser(menu) { return this.sceneShipped ? null : this.picker?.openTypeChooser(menu) }
+  openAnimChooser(menu, clip) { return this.sceneShipped ? null : this.picker?.openAnimChooser(menu, clip) }
+  openAnimAdder(menu, spot, n) { return this.sceneShipped ? null : this.picker?.openAnimAdder(menu, spot, n) }
   closeTypeSelector(instant = false) { return this.picker?.closeTypeSelector(instant) }
   closeCategorySelector(instant = false) { return this.picker?.closeCategorySelector(instant) }
   dropPicking() { return this.picker?.dropPicking() }
@@ -3571,71 +3571,80 @@ export default class extends Controller {
       })
     }
     if (isBringIn) {
-      const head = el("div", "tl__menu-items tl__args")
-      let unshowArg = null
-      const sw = segswitch(
-        BRING_IN.map(e => ({ value: e.fn, label: e.label, title: `${e.fn}(${a.target ?? clip.lane})` })),
-        {
-          value: a.fn, variant: "tl", ariaLabel: "How to bring it in",
-          collapsible: true,
-          onToggle: (_open, { user } = {}) => { if (user) sound("whisper", s => s.tick(0)) },
-          sound: v => sound("whisper", s => s.tick(BRING_IN.findIndex(e => e.fn === v))),
-          onChange: nextFn => {
-            const x = anim()
-            if (!x || x.kind !== "call" || x.fn === nextFn) return
-            const entry = BRING_IN.find(e => e.fn === nextFn)
-            if (!entry) return
-            const v = entryValues(entry)
-            const rt = x.args.items.find(i => i.name === "run_time")?.text
-            if (rt != null) v.run_time = rt
-            const code = entryCode(entry, x.target ?? clip.lane, v)
-            const sel = this.captureSelection()
-            editor.change({ from: x.from, to: x.to, insert: code }, { isolate: true, historySel: { before: sel, after: sel } })
-            this.timelineSig = null
-            const matches = this.clipEls?.filter(c => c.lane === clip.lane && c.line === line && c.section === clip.section)
-            for (const live of (matches?.length ? matches : [clip])) {
-              live.name = entry.fn
-              live.displayName = entry.fn
-              if (live.label?.firstChild?.nodeType === 3) live.label.firstChild.data = entry.fn
-              if (live.propsEl) { live.propsEl.textContent = ""; live.propsEl.hidden = true }
-              if (live.el) {
-                live.el.title = `line ${live.line}: ${entry.fn}`
-                live.el.setAttribute("aria-label", `${entry.fn} ${clip.lane}, line ${live.line}, ${(live.start / (this.store?.fps ?? 30)).toFixed(1)} to ${(live.end / (this.store?.fps ?? 30)).toFixed(1)} seconds`)
+      if (this.sceneShipped) {
+        const chip = el("span", "tl__menu-chip tl__menu-chip--fixed", BRING_IN.find(e => e.fn === a.fn)?.label ?? a.fn)
+        chip.title = "Shipped video — read-only."
+        const head = el("div", "tl__menu-items tl__args")
+        head.append(chip, ...(makeArgs()[0]?.childNodes ?? []))
+        this.menuStage(menu, [head])
+      } else {
+        const head = el("div", "tl__menu-items tl__args")
+        let unshowArg = null
+        const sw = segswitch(
+          BRING_IN.map(e => ({ value: e.fn, label: e.label, title: `${e.fn}(${a.target ?? clip.lane})` })),
+          {
+            value: a.fn, variant: "tl", ariaLabel: "How to bring it in",
+            collapsible: true,
+            onToggle: (_open, { user } = {}) => { if (user) sound("whisper", s => s.tick(0)) },
+            sound: v => sound("whisper", s => s.tick(BRING_IN.findIndex(e => e.fn === v))),
+            onChange: nextFn => {
+              if (this.sceneShipped) return
+              const x = anim()
+              if (!x || x.kind !== "call" || x.fn === nextFn) return
+              const entry = BRING_IN.find(e => e.fn === nextFn)
+              if (!entry) return
+              const v = entryValues(entry)
+              const rt = x.args.items.find(i => i.name === "run_time")?.text
+              if (rt != null) v.run_time = rt
+              const code = entryCode(entry, x.target ?? clip.lane, v)
+              const sel = this.captureSelection()
+              editor.change({ from: x.from, to: x.to, insert: code }, { isolate: true, historySel: { before: sel, after: sel } })
+              this.timelineSig = null
+              const matches = this.clipEls?.filter(c => c.lane === clip.lane && c.line === line && c.section === clip.section)
+              for (const live of (matches?.length ? matches : [clip])) {
+                live.name = entry.fn
+                live.displayName = entry.fn
+                if (live.label?.firstChild?.nodeType === 3) live.label.firstChild.data = entry.fn
+                if (live.propsEl) { live.propsEl.textContent = ""; live.propsEl.hidden = true }
+                if (live.el) {
+                  live.el.title = `line ${live.line}: ${entry.fn}`
+                  live.el.setAttribute("aria-label", `${entry.fn} ${clip.lane}, line ${live.line}, ${(live.start / (this.store?.fps ?? 30)).toFixed(1)} to ${(live.end / (this.store?.fps ?? 30)).toFixed(1)} seconds`)
+                }
               }
-            }
-            clearTimeout(this.debounce)
-            this.requestRun(editor.code)
-            if (!this.playing) this.requestSeek(editor.code, this.frame)
-            menu.say(said())
-            renderArgs()
-          },
-        }
-      )
-      const renderArgs = () => {
-        this.flipMenuArgs(menu, () => {
-          unshowArg?.()
-          const panel = makeArgs()
-          unshowArg = menu.unshowArgs
-          const refresh = menu.refreshArgs
-          if (!sw.el.parentElement) head.append(sw.el)
-          for (const c of [...head.children]) if (c !== sw.el) c.remove()
-          head.append(...(panel[0]?.childNodes ?? []))
-          menu.refreshArgs = () => {
-            const curFn = anim()?.kind === "call" ? anim().fn : null
-            if (curFn && BRING_IN.some(e => e.fn === curFn)) sw.set(curFn)
-            refresh?.()
+              clearTimeout(this.debounce)
+              this.requestRun(editor.code)
+              if (!this.playing) this.requestSeek(editor.code, this.frame)
+              menu.say(said())
+              renderArgs()
+            },
           }
-          menu.unshowArgs = () => { unshowArg?.(); sw.dispose() }
-        })
+        )
+        const renderArgs = () => {
+          this.flipMenuArgs(menu, () => {
+            unshowArg?.()
+            const panel = makeArgs()
+            unshowArg = menu.unshowArgs
+            const refresh = menu.refreshArgs
+            if (!sw.el.parentElement) head.append(sw.el)
+            for (const c of [...head.children]) if (c !== sw.el) c.remove()
+            head.append(...(panel[0]?.childNodes ?? []))
+            menu.refreshArgs = () => {
+              const curFn = anim()?.kind === "call" ? anim().fn : null
+              if (curFn && BRING_IN.some(e => e.fn === curFn)) sw.set(curFn)
+              refresh?.()
+            }
+            menu.unshowArgs = () => { unshowArg?.(); sw.dispose() }
+          })
+        }
+        renderArgs()
+        menu.collapseExpanded = () => {
+          if (!sw.isExpanded()) return false
+          sw.collapse()
+          sw.el.querySelector(".segswitch-opt.is-on")?.focus({ preventScroll: true })
+          return true
+        }
+        this.menuStage(menu, [head])
       }
-      renderArgs()
-      menu.collapseExpanded = () => {
-        if (!sw.isExpanded()) return false
-        sw.collapse()
-        sw.el.querySelector(".segswitch-opt.is-on")?.focus({ preventScroll: true })
-        return true
-      }
-      this.menuStage(menu, [head])
     } else if (a.kind === "animate") {
       mountAnimateChainInspector({ ctl: this, menu, clip, line, index, editor, now, anim, playsTime, get, set, said, methodLabel, isStill: still })
     } else {
@@ -4216,6 +4225,7 @@ export default class extends Controller {
     // Two or more animations side by side in a play: a vertical drawer (like the type selector) to group them as
     // LaggedStart (staggered), AnimationGroup (all at once), or Succession (one after another); then the group's bar
     const groupRow = () => {
+      if (this.sceneShipped) return []
       const p = play(), items = p?.items.filter(i => !i.name) ?? []
       if (kindOf() !== "play" || items.length < 2) return []
       return [this.menuDrawerButton(menu, {
@@ -4258,10 +4268,18 @@ export default class extends Controller {
       },
     })
     if (isEmptyColumn()) {
-      const head = el("div", "tl__menu-items tl__args")
-      let unshowArg = null
-      const sw = this.playWaitSwitch(kind, nextKind => {
-        const beforeCode = editor.code
+      if (this.sceneShipped) {
+        const head = el("div", "tl__menu-items tl__args")
+        const chip = el("span", "tl__menu-chip tl__menu-chip--fixed", kind === "wait" ? "wait" : "play")
+        chip.title = "Shipped video — read-only."
+        head.append(chip, ...(makeArgs()[0]?.childNodes ?? []))
+        this.menuStage(menu, [head])
+      } else {
+        const head = el("div", "tl__menu-items tl__args")
+        let unshowArg = null
+        const sw = this.playWaitSwitch(kind, nextKind => {
+          if (this.sceneShipped) return
+          const beforeCode = editor.code
         const historySel = { before: { kind: "play", line }, after: { kind: "play", line } }
         if (nextKind === "wait") {
           const c = playCall()
@@ -4324,6 +4342,7 @@ export default class extends Controller {
         const k = kindOf()
         if (k) sw.set(k)
         prevRefresh?.()
+      }
       }
     } else {
       this.menuStage(menu, [...makeArgs(), ...groupRow()])
@@ -5404,8 +5423,9 @@ export default class extends Controller {
     const lead = el("div", "tl__ins-lead"), type = el("button", "tl__ins-type"), button = el("button", "tl__ins-name", name)
     type.type = button.type = "button"
     type.setAttribute("aria-haspopup", "menu")
-    type.addEventListener("click", () => this.openTypeChooser(menu))
+    type.addEventListener("click", () => { if (!this.sceneShipped) this.openTypeChooser(menu) })
     button.addEventListener("click", () => {
+      if (this.sceneShipped) return
       const voice = this.voice(this.labelOf(menu.lead.name))
       sound("whisper", s => s.tick(voice.step + 2, voice.pan)) // (a pluck a little higher than the row's own)
       this.startRename(menu)
@@ -5420,23 +5440,27 @@ export default class extends Controller {
   refreshLead(menu) {
     const lead = menu.lead
     if (!lead) return
+    const locked = !!this.sceneShipped
     const line = Number(this.labelOf(lead.name)?.dataset.editorLineParam) || this.laneData?.find(l => l.name === lead.name)?.line
     // (its row not drawn yet, just made or renamed: what it was known to be stands till it is)
     const fn = !line && lead.fn !== undefined ? lead.fn : this.madeOf({ name: lead.name, line: line || menu.madeLine })?.fn ?? null
     lead.line = line || lead.line || menu.madeLine
     lead.button.textContent = lead.name
-    lead.button.title = `Rename ${lead.name} everywhere in the code`
-    lead.button.setAttribute("aria-label", `${lead.name}: rename it`)
+    lead.button.title = locked ? "Shipped video — read-only." : `Rename ${lead.name} everywhere in the code`
+    lead.button.setAttribute("aria-label", locked ? `${lead.name} (read-only)` : `${lead.name}: rename it`)
+    lead.button.setAttribute("aria-disabled", String(locked))
+    lead.button.tabIndex = locked ? -1 : 0
     if (fn === lead.fn) return
     lead.fn = fn
     const info = typeInfo(fn), label = info?.label ?? fn ?? "not made here"
     const word = el("span", "tl__ins-typename")
     word.append(el("span", "", label))
     lead.type.replaceChildren(iconEl(fn), word)
-    lead.type.classList.toggle("tl__ins-type--fixed", !info)
-    lead.type.setAttribute("aria-disabled", String(!info))
-    lead.type.setAttribute("aria-label", info ? `${label}: change what it is` : `${label}: changed only in the code`)
-    lead.type.title = info ? `A ${label}. Change what it is` : fn ? `Made with ${fn}(): change that in the code` : "It isn't made on a line of its own: change it in the code"
+    lead.type.classList.toggle("tl__ins-type--fixed", !info || locked)
+    lead.type.setAttribute("aria-disabled", String(!info || locked))
+    lead.type.tabIndex = locked ? -1 : 0
+    lead.type.setAttribute("aria-label", locked ? `${label} (read-only)` : info ? `${label}: change what it is` : `${label}: changed only in the code`)
+    lead.type.title = locked ? "Shipped video — read-only." : info ? `A ${label}. Change what it is` : fn ? `Made with ${fn}(): change that in the code` : "It isn't made on a line of its own: change it in the code"
   }
 
   // What the add menu's mode means, drawn on the timeline (the one chosen, or the one pointed at). Join: the play's clips
@@ -5795,7 +5819,7 @@ export default class extends Controller {
   // the code, Escape keeps it as it was
   startRename(menu) {
     const lead = menu?.lead
-    if (!lead || this.renaming) return
+    if (this.sceneShipped || !lead || this.renaming) return
     const { name, line, button } = lead
     const input = el("input", "tl__name-input")
     Object.assign(input, { value: name, spellcheck: false, autocomplete: "off", title: `Rename ${name} everywhere in the code` })

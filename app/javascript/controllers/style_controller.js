@@ -247,8 +247,9 @@ export default class extends Controller {
     el.classList.toggle("style-card--on", on)
     el.classList.toggle("style-card--preview", previewing)
     const accents = ["accent1", "accent2", "accent3", "accent4"].map(r => `<span class="style-card__dot" style="background:${p[r] || p.text}"></span>`).join("")
+    const pickLabel = this.sceneShipped ? (on ? `In use: ${style.name}` : `Preview ${style.name}`) : `Use ${style.name}`
     el.innerHTML = `
-      <button type="button" class="style-card__pick" aria-label="Use ${escapeHtml(style.name)}">
+      <button type="button" class="style-card__pick" aria-label="${escapeHtml(pickLabel)}">
         <span class="style-card__swatch" style="background:${escapeHtml(p.background)};color:${escapeHtml(p.text)};font-family:${escapeHtml(FONTS[style.font]?.css || "inherit")}">
           <span class="style-card__aa">Aa</span>
           <span class="style-card__dots">${accents}</span>
@@ -267,9 +268,14 @@ export default class extends Controller {
     for (const el of this.cardsTarget.querySelectorAll(".style-card[data-id]")) {
       const id = Number(el.dataset.id)
       const on = id === inUse
+      const st = this.styleOf(id)
       el.classList.toggle("style-card--on", on)
       el.classList.toggle("style-card--preview", this.sceneShipped && id === this.appliedId && !on)
       el.querySelector(".style-card__check")?.toggleAttribute("hidden", !on)
+      if (st) {
+        const pickLabel = this.sceneShipped ? (on ? `In use: ${st.name}` : `Preview ${st.name}`) : `Use ${st.name}`
+        el.querySelector(".style-card__pick")?.setAttribute("aria-label", pickLabel)
+      }
     }
   }
 
