@@ -168,8 +168,8 @@ test("filterBySeverity and summarizeResults enforce fail thresholds", () => {
   assert.equal(summarizeResults(results, "none").ok, true)
 })
 
-test("SCENARIOS catalog is well-formed and 6-way sharding partitions all 51 cleanly", () => {
-  assert.equal(SCENARIOS.length, 51)
+test("SCENARIOS catalog is well-formed and 6-way sharding partitions all 55 cleanly", () => {
+  assert.equal(SCENARIOS.length, 55)
   const ids = new Set()
   const groupSet = new Set(GROUPS)
   const validVps = new Set(["desktop", "laptop", "mobile", "reduced"])
@@ -183,7 +183,7 @@ test("SCENARIOS catalog is well-formed and 6-way sharding partitions all 51 clea
   const seen = []
   for (let k = 1; k <= 6; k++) {
     const part = selectScenarios({ shard: `${k}/6` })
-    assert.ok(part.length >= 8 && part.length <= 9, `shard ${k}/6 size=${part.length}`)
+    assert.ok(part.length >= 8 && part.length <= 10, `shard ${k}/6 size=${part.length}`)
     seen.push(...part.map(s => s.id))
   }
   assert.equal(seen.length, SCENARIOS.length)
@@ -352,4 +352,51 @@ test("withBrowserSlot fast-lane prioritizes high-priority transition shards ahea
   } finally {
     fs.rmSync(slotsDir, { recursive: true, force: true })
   }
+})
+
+test("analyzeTelemetry understands floating pill geometry and inner body clip-path transitions", () => {
+  const validUnder = baseFrame({
+    t: 0,
+    inspectors: [{
+      id: 10, isOver: false, isPill: true, inside: false, inert: false,
+      anchorAt: "under", anchorName: "circle",
+      l: 120, t: 733, r: 340, b: 888, w: 220, h: 28,
+      vr: { l: 120, t: 733, r: 340, b: 888 },
+      stop: "733px", op: 1, tf: "none", cp: "none",
+      shellOp: 1, shellTf: "none", bodyCp: "inset(0px 60px 10px 60px round 14px)",
+      vis: "visible", menu: null,
+    }],
+  })
+  assert.deepEqual(analyzeTelemetry([validUnder]), [])
+
+  const validTop = baseFrame({
+    t: 0,
+    inspectors: [{
+      id: 11, isOver: false, isPill: true, inside: false, inert: false,
+      anchorAt: "top", anchorName: null,
+      l: 120, t: 696, r: 340, b: 724, w: 220, h: 28,
+      vr: { l: 120, t: 696, r: 340, b: 724 },
+      stop: "696px", op: 1, tf: "none", cp: "none",
+      shellOp: 0.4, shellTf: "matrix(1, 0, 0, 1, 0, -2)", bodyCp: "none",
+      vis: "visible", menu: null,
+    }],
+  })
+  assert.deepEqual(analyzeTelemetry([validTop]), [])
+
+  const badPill = baseFrame({
+    t: 16,
+    inspectors: [{
+      id: 12, isOver: false, isPill: true, inside: false, inert: false,
+      anchorAt: "under", anchorName: "circle",
+      l: 120, t: 740, r: 340, b: 896, w: 220, h: 28,
+      vr: { l: 120, t: 740, r: 340, b: 896 },
+      stop: "740px", op: 1, tf: "none", cp: "none",
+      shellOp: 1, shellTf: "none", bodyCp: "none",
+      vis: "visible", menu: null,
+    }],
+  })
+  const hits = analyzeTelemetry([validUnder, badPill])
+  assert.ok(hits.some(h => h.kind === "DESYNC" && h.msg.includes('trails row "circle"')))
+  assert.ok(hits.some(h => h.kind === "CLIP" && h.msg.includes("past .tl__body bottom")))
+  assert.ok(hits.some(h => h.kind === "CUT"))
 })

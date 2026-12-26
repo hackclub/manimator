@@ -3,7 +3,7 @@ import { clipKind, timelineLineKinds } from "editor/clip_kind"
 import { el } from "editor/el"
 import { EXAMPLES } from "editor/examples"
 import { FrameStore } from "editor/frames"
-import { InspectorBand } from "editor/inspector_band"
+import { InspectorBand, isPillAnchor, menuPropertyItems, staggerFadeItems, PILL_GAP, PILL_PIP_H, PILL_HEIGHT } from "editor/inspector_band"
 import { OutsideDock } from "editor/menu_dock"
 import { advance, projectFrame } from "editor/playback"
 import { BakeSession } from "editor/bake_session"
@@ -885,8 +885,8 @@ export default class extends Controller {
     // read off the rows, the room for it made among them
     this.bandHost = el("div", "tl__band-clip")
     this.element.append(this.bandHost)
-    this.band = new InspectorBand({ host: this.bandHost, calm: still, rect: a => this.bandRect(a), slot: (a, h) => this.bandSlot(a, h),
-      inside: a => (this.stacked && a.name ? this.tlBodyTarget : null) })
+    this.band = new InspectorBand({ host: this.bandHost, calm: still, rect: (a, t) => this.bandRect(a, t), slot: (a, h) => this.bandSlot(a, h),
+      inside: a => (this.stacked && a.at === "over" && a.name ? this.tlBodyTarget : null) })
     // Pane sizes as last dragged, kept in bounds as the window changes size
     this.fitSizes = () => { if (!this.stacked) this.applySizes(this.paneSizes) }
     this.fitSizes()
@@ -1204,7 +1204,7 @@ export default class extends Controller {
     if (this.folding || this.foldEasing) this.foldLanes() // (each frame: what's in view, and what's picked, change with no redraw; and while one eases)
     this.placeBars()
     this.closeRowless()
-    this.placeBand() // (with its row, wherever this frame's put it)
+    this.placeBand(now) // (with its row, wherever this frame's put it)
     if (this.roomMoving || this.band.leaving.size > 0 || this.foldEasing) this.positionPluses()
     if (this.roomMoving || this.band.leaving.size > 0) this.placeGroups()
     if (this.undoNote) this.liftUndo()
@@ -1574,8 +1574,7 @@ export default class extends Controller {
         const name = node.dataset.editorNameParam
         if (!name || node.classList.contains("tl__name--fold")) continue
         const mb = parseFloat(getComputedStyle(node).marginBottom) || 0
-        const wantMb = this.band.anchor?.at === "under" && this.band.anchor.name === name ? fullRoom : 0
-        if (Math.abs(mb - wantMb) > 0.5) roomNow.set(name, mb)
+        if (mb > 0.5) roomNow.set(name, mb)
       }
     }
     this.laneNamesTarget.replaceChildren(...lanes.map(l => {
@@ -1674,7 +1673,7 @@ export default class extends Controller {
       for (const [name, fromMb] of roomNow) {
         const idx = lanes.findIndex(l => l.name === name)
         if (idx < 0) continue
-        const targetMb = this.band.anchor?.at === "under" && this.band.anchor.name === name ? full : 0
+        const targetMb = 0
         if (Math.abs(fromMb - targetMb) <= 0.5) continue
         const rem = Math.max(40, Math.min(ROOM_MS, Math.round(ROOM_MS * Math.abs(targetMb - fromMb) / full)))
         maxRem = Math.max(maxRem, rem)
@@ -2015,10 +2014,9 @@ export default class extends Controller {
     this.dockMenu(menu, () => this.closeMakeMenu(), anchor, {
       enter,
       pos: r ? (r.start + r.end) / 2 : null,
+      target: () => this.groupEls?.find(g => g.line === line && g.index === index)?.el ?? this.playEls?.find(p => p.line === line)?.el ?? null,
       onMount: () => {
-        const targetScroll = r ? this.centerSpanInView(r.start, r.end) : this.tlBodyTarget.scrollLeft
-        const t = this.groupEls?.find(g => g.line === line && g.index === index)?.el ?? this.playEls?.find(p => p.line === line)?.el
-        if (t) this.centerBandUnder(t, menu, this.tlBodyTarget.scrollLeft - targetScroll)
+        if (r) this.centerSpanInView(r.start, r.end)
         if (r && this.makeMenu === menu) this.glideTo(r.start)
       },
     })
@@ -3102,10 +3100,9 @@ export default class extends Controller {
       : spot.after ? [spot.after.at, spot.after.at + Math.max(1, Math.round((spot.after.duration ?? 1) * this.store.fps))] : null
     this.dockMenu(menu, () => this.clearPick(), { at: "under", name: n }, {
       pos: spotSpan ? (spotSpan[0] + spotSpan[1]) / 2 : null,
+      target: () => this.lanesTarget.querySelector(".tl__ghost--picked") ?? this.waitsTarget.querySelector(".tl__band--picked"),
       onMount: () => {
-        const targetScroll = spotSpan ? this.centerSpanInView(spotSpan[0], spotSpan[1]) : this.tlBodyTarget.scrollLeft
-        const t = this.lanesTarget.querySelector(".tl__ghost--picked") ?? this.waitsTarget.querySelector(".tl__band--picked")
-        if (t) this.centerBandUnder(t, menu, this.tlBodyTarget.scrollLeft - targetScroll)
+        if (spotSpan) this.centerSpanInView(spotSpan[0], spotSpan[1])
         if (on) this.openAnimAdder(menu, spot, n)
       },
     }) // Esc lets go of the spot too, as a press elsewhere does (and the tip says)
@@ -3566,6 +3563,8 @@ export default class extends Controller {
         BRING_IN.map(e => ({ value: e.fn, label: e.label, title: `${e.fn}(${a.target ?? clip.lane})` })),
         {
           value: a.fn, variant: "tl", ariaLabel: "How to bring it in",
+          collapsible: true,
+          onToggle: (_open, { user } = {}) => { if (user) sound("whisper", s => s.tick(0)) },
           sound: v => sound("whisper", s => s.tick(BRING_IN.findIndex(e => e.fn === v))),
           onChange: nextFn => {
             const x = anim()
@@ -3616,6 +3615,12 @@ export default class extends Controller {
         })
       }
       renderArgs()
+      menu.collapseExpanded = () => {
+        if (!sw.isExpanded()) return false
+        sw.collapse()
+        sw.el.querySelector(".segswitch-opt.is-on")?.focus({ preventScroll: true })
+        return true
+      }
       this.menuStage(menu, [head])
     } else if (a.kind === "animate") {
       mountAnimateChainInspector({ ctl: this, menu, clip, line, index, editor, now, anim, playsTime, get, set, said, methodLabel, isStill: still })
@@ -3653,12 +3658,14 @@ export default class extends Controller {
     this.dockMenu(menu, () => this.closeEditMenu(), { at: "under", name: clip.lane }, {
       enter,
       pos: (clip.start + clip.end) / 2,
+      target: () => {
+        const k = clip.keyK ?? 0
+        const same = (this.clipEls ?? []).filter(x => x.section === clip.section && x.lane === clip.lane && x.line === line && !x.add).sort((x, y) => x.start - y.start)
+        return same[k]?.el ?? same[0]?.el ?? (clip.el?.isConnected ? clip.el : null)
+      },
       onMount: () => {
-        const targetScroll = sec && this.px(sec.end - sec.start) <= this.viewWidth
-          ? this.centerSpanInView(sec.start, sec.end)
-          : this.centerSpanInView(clip.start, clip.end)
-        const c = this.clipEls?.find(x => x.lane === clip.lane && x.line === line && x.section === clip.section && x.start === clip.start) ?? clip
-        if (c?.el?.isConnected) this.centerBandUnder(c.el, menu, this.tlBodyTarget.scrollLeft - targetScroll)
+        if (sec && this.px(sec.end - sec.start) <= this.viewWidth) this.centerSpanInView(sec.start, sec.end)
+        else this.centerSpanInView(clip.start, clip.end)
         if (this.editMenu === menu) this.loopEdited()
       },
     })
@@ -4074,11 +4081,8 @@ export default class extends Controller {
     this.dockMenu(menu, () => this.closeMakeMenu(), { at: addLine != null ? "under" : "over", name }, {
       enter,
       pos: addClip ? (addClip.start + addClip.end) / 2 : null,
-      onMount: addClip ? () => {
-        const targetScroll = this.centerSpanInView(addClip.start, addClip.end)
-        const c = this.clipEls?.find(x => x.add && x.lane === name && x.line === addLine) ?? addClip
-        if (c?.el?.isConnected) this.centerBandUnder(c.el, menu, this.tlBodyTarget.scrollLeft - targetScroll)
-      } : null,
+      target: addLine != null ? () => this.clipEls?.find(x => x.add && x.lane === cur.name && x.line === addLine)?.el ?? (addClip?.el?.isConnected ? addClip.el : null) : null,
+      onMount: addClip ? () => { this.centerSpanInView(addClip.start, addClip.end) } : null,
     })
     // A press anywhere else closes it, but not one on the labels (another row's opens it there), the lanes or the ruler
     this.dock.show("make", ev => this.pressedAway(ev, ".tl__names, .tl__lanes, .tl__strip, .cm-content, .cm-gutters", () => this.closeMakeMenu()))
@@ -4294,6 +4298,12 @@ export default class extends Controller {
         })
       }
       renderArgs()
+      menu.collapseExpanded = () => {
+        if (!sw.isExpanded()) return false
+        sw.collapse()
+        sw.el.querySelector(".segswitch-opt.is-on")?.focus({ preventScroll: true })
+        return true
+      }
       this.menuStage(menu, [head])
       const prevRefresh = menu.refreshArgs
       menu.refreshArgs = () => {
@@ -4311,10 +4321,9 @@ export default class extends Controller {
     this.dockMenu(menu, () => this.closeMakeMenu(), { at: "top" }, {
       enter,
       pos: s ? (s.start + s.end) / 2 : null,
+      target: () => this.playEls?.find(x => x.line === line)?.el ?? null,
       onMount: () => {
-        const targetScroll = s ? this.centerSpanInView(s.start, s.end) : this.tlBodyTarget.scrollLeft
-        const p = this.playEls?.find(x => x.line === line)
-        if (p?.el) this.centerBandUnder(p.el, menu, this.tlBodyTarget.scrollLeft - targetScroll)
+        if (s) this.centerSpanInView(s.start, s.end)
         if (this.makeMenu === menu) this.glideTo(s?.start ?? this.frame)
       },
     })
@@ -4558,7 +4567,8 @@ export default class extends Controller {
       const r = el.getBoundingClientRect()
       if (!r.height || r.bottom <= foot || r.top >= pane.bottom - 6) return
       if (leaving && (r.right <= note.left - 8 || r.left >= note.right + 8)) return
-      if (r.top < top) top = r.top
+      const effTop = r.top - (el.classList.contains("tl__inspector--pill") ? PILL_PIP_H : 0)
+      if (effTop < top) top = effTop
     }
     check(this.band.el, false)
     for (const b of this.band.leaving) check(b.el, true)
@@ -4708,11 +4718,13 @@ export default class extends Controller {
   warnMenu(menu) {
     const words = menu.heading.querySelector(".tl__menu-words")
     if (menu.classList.contains("tl__menu--warn")) {
+      this.placeBand()
       this.showInBand(words)
       return
     }
     this.flipMenuArgs(menu, () => menu.classList.add("tl__menu--warn"))
     if (words && !still()) words.animate([{ opacity: 0, transform: "translateX(-4px)" }, { opacity: 1, transform: "translateX(0px)" }], { duration: 160, delay: 65, easing: "ease-out", fill: "backwards" })
+    this.placeBand()
     this.showInBand(words)
   }
 
@@ -4858,14 +4870,25 @@ export default class extends Controller {
       if (had !== document.activeElement && had?.isConnected && menu.contains(had)) had.focus({ preventScroll: true })
       stage.classList.remove("tl__menu-stage--in")
       if (animate) {
-        void stage.offsetWidth // restart its fade in
-        stage.classList.add("tl__menu-stage--in")
+        const inItems = menuPropertyItems(stage)
+        if (inItems.length) {
+          staggerFadeItems(inItems, { out: false, order: "ltr", duration: 165, maxSpread: 75, maxStep: 24, offsetY: 3, fill: "backwards", easing: "ease-out" })
+        } else {
+          void stage.offsetWidth // restart its fade in
+          stage.classList.add("tl__menu-stage--in")
+        }
       }
       if (keys) (stage.querySelector(".tl__menu-item:not([aria-pressed='true'])") ?? stage.querySelector(".tl__menu-item") ?? stage.querySelector(".segswitch-opt[tabindex='0']") ?? stage.querySelector(".segswitch-opt") ?? menu.confirm)?.focus({ preventScroll: true })
     }
     if (!stage.childElementCount || still()) return show(false)
-    stage.classList.add("tl__menu-stage--out")
-    setTimeout(show, 120)
+    const outItems = menuPropertyItems(stage)
+    if (outItems.length) {
+      const { totalMs } = staggerFadeItems(outItems, { out: true, order: "rtl", duration: 95, maxSpread: 55, maxStep: 20, offsetY: 2, fill: "forwards", easing: "ease-in" })
+      setTimeout(show, Math.max(100, totalMs))
+    } else {
+      stage.classList.add("tl__menu-stage--out")
+      setTimeout(show, 120)
+    }
   }
 
   // A chosen animation's (or new thing's) arguments, all at once: a row of their names (manim's own), each with its
@@ -4874,37 +4897,83 @@ export default class extends Controller {
   //   when nothing's written; fallback(name) → manim's default; note(name) → a word on it, in its tooltip
   // where(name): the stretch of code a value is (or, unwritten, what it would go in), lit up and glided to while it's
   // pointed at, scrubbed or typed in
-  // FLIP-animate persistent pills and fade newly appearing arg chips when an inspector's argument row swaps in place.
+  // FLIP-animate persistent pills and stagger entering/exiting property items when an inspector's controls swap in place.
   flipMenuArgs(menu, mutate) {
     if (!menu?.isConnected || still() || document.documentElement.classList.contains("scrubbing-value")) { mutate(); return }
-    const sel = ".tl__arg, .tl__drawer-btn, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__menu-title, .tl__menu-item"
-    const argKey = el => {
-      if (!el.classList.contains("tl__arg")) return null
-      const name = el.querySelector(".tl__arg-name")?.textContent
+    const parent = menu.parentElement
+    if (parent) for (const g of parent.querySelectorAll(".tl__menu-ghosts")) g.remove()
+    const sel = ".tl__arg, .tl__drawer-btn, .tl__menu-chip, .tl__chain-sep, .tl__chain-add, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .tl__menu-title, .tl__menu-item, .segswitch"
+    const matchItems = root => {
+      const raw = [...root.querySelectorAll(sel)].filter(n => !n.hidden && !n.closest("[hidden]"))
+      const set = new Set(raw)
+      return raw.filter(n => {
+        let p = n.parentElement
+        while (p && p !== root) {
+          if (set.has(p)) return false
+          p = p.parentElement
+        }
+        return true
+      })
+    }
+    const itemKey = node => {
+      if (node.dataset?.flipKey) return node.dataset.flipKey
+      if (!node.classList.contains("tl__arg")) return null
+      const name = node.querySelector(".tl__arg-name")?.textContent
       if (!name) return null
       return name === "run_time" || name === "duration" ? "arg:time" : `arg:${name}`
     }
-    const elLefts = new Map(), argLefts = new Map()
-    for (const node of menu.querySelectorAll(sel)) {
+    const parentRect = (parent ?? menu).getBoundingClientRect()
+    const elLefts = new Map(), keyLefts = new Map(), beforeEntries = []
+    for (const node of matchItems(menu)) {
       const r = node.getBoundingClientRect()
       if (!r.width) continue
+      const key = itemKey(node)
       elLefts.set(node, r.left)
-      const k = argKey(node)
-      if (k) argLefts.set(k, r.left)
+      if (key) keyLefts.set(key, r.left)
+      if (!node.classList.contains("tl__menu-title")) beforeEntries.push({ node, key, rect: r })
     }
     mutate()
     const ease = { duration: 180, easing: "cubic-bezier(.22, .68, .28, 1)" }
-    for (const node of menu.querySelectorAll(sel)) {
+    const survivingNodes = new Set(), survivingKeys = new Set(), entering = []
+    for (const node of matchItems(menu)) {
       const r = node.getBoundingClientRect()
       if (!r.width) continue
-      const k = argKey(node)
-      const before = elLefts.has(node) ? elLefts.get(node) : (k && argLefts.has(k) ? argLefts.get(k) : null)
+      const key = itemKey(node)
+      survivingNodes.add(node)
+      if (key) survivingKeys.add(key)
+      const before = elLefts.has(node) ? elLefts.get(node) : (key && keyLefts.has(key) ? keyLefts.get(key) : null)
       if (before == null) {
-        if (k) node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 130, delay: 75, easing: "ease-out", fill: "backwards" })
+        if (!node.classList.contains("tl__menu-title")) entering.push(node)
       } else {
         const dx = before - r.left
         if (Math.abs(dx) >= 1) node.animate([{ transform: `translateX(${dx}px)` }, { transform: "translateX(0px)" }], ease)
       }
+    }
+    if (entering.length) {
+      staggerFadeItems(entering, { out: false, order: "ltr", duration: 145, maxSpread: 85, maxStep: 28, delayOffset: 50, offsetY: -2, fill: "backwards", easing: "ease-out" })
+    }
+    const exiting = beforeEntries.filter(e => !survivingNodes.has(e.node) && !(e.key && survivingKeys.has(e.key)))
+    if (exiting.length && parent) {
+      const layer = el("div", "tl__menu-ghosts")
+      layer.inert = true
+      layer.setAttribute("aria-hidden", "true")
+      layer.style.cssText = "position:absolute;inset:0;pointer-events:none;overflow:hidden"
+      const ghosts = exiting.map(({ node, rect }) => {
+        const g = node.cloneNode(true)
+        g.style.position = "absolute"
+        g.style.left = `${rect.left - parentRect.left}px`
+        g.style.top = `${rect.top - parentRect.top}px`
+        g.style.width = `${rect.width}px`
+        g.style.height = `${rect.height}px`
+        g.style.margin = "0"
+        layer.append(g)
+        return g
+      })
+      parent.append(layer)
+      const { anims } = staggerFadeItems(ghosts, { out: true, order: "rtl", duration: 115, maxSpread: 65, maxStep: 24, offsetY: 2, fill: "forwards", easing: "ease-in" })
+      const last = anims.at(-1)
+      if (last) last.onfinish = () => layer.remove()
+      else layer.remove()
     }
   }
 
@@ -5017,6 +5086,7 @@ export default class extends Controller {
     return [row]
   }
 
+
   // Scrolls [startFrame, endFrame] to the horizontal center of the visible tracks area (clamped to scroll bounds)
   centerSpanInView(startFrame, endFrame) {
     const body = this.tlBodyTarget
@@ -5033,36 +5103,10 @@ export default class extends Controller {
     return to
   }
 
-  // Aligns the visible inspector properties horizontally centered beneath targetEl (clamped inside the timeline frame)
-  centerBandUnder(targetEl, menu, shiftX = 0) {
-    if (!targetEl || !menu || !this.band.holds(menu)) return
-    let minLeft = Infinity, maxRight = -Infinity
-    for (const child of menu.children) {
-      if (child.hidden) continue
-      const r = child.getBoundingClientRect()
-      if (r.width > 0) {
-        if (r.left < minLeft) minLeft = r.left
-        if (r.right > maxRight) maxRight = r.right
-      }
-    }
-    if (!Number.isFinite(minLeft)) return
-    const tr = targetEl.getBoundingClientRect()
-    const targetW = targetEl.offsetWidth || tr.width
-    const targetCenter = tr.left + targetW / 2 + shiftX
-    const contentCenter = (minLeft + maxRight) / 2
-    const contentW = maxRight - minLeft
-    const fl = this.tlFrameTarget.getBoundingClientRect()
-    const lo = fl.left + 12, hi = fl.right - 12
-    let delta = targetCenter - contentCenter
-    if (contentW <= hi - lo) delta = Math.max(lo - minLeft, Math.min(hi - maxRight, delta))
-    else delta = lo - minLeft
-    this.band.align((this.band.now?.shift ?? 0) + delta)
-  }
-
   // A menu into the inspector, at an anchor (InspectorBand). About a row itself (at: "over"), it starts with what that
   // is: its type and its name, each a button to change it (leadInspector). Element inspectors (under/top) show only their
   // own properties. close: what Escape does.
-  dockMenu(menu, close, anchor, { enter, pos = null, onMount = null } = {}) {
+  dockMenu(menu, close, anchor, { enter, pos = null, target = null, onMount = null } = {}) {
     this.pendingRestore = null // (a manual selection supersedes any pending undo-restore)
     this.editNewPlay = null
     this.drawGhost(null, true)
@@ -5100,6 +5144,11 @@ export default class extends Controller {
           btn?.focus({ preventScroll: true })
           return
         }
+        if (menu.collapseExpanded?.()) {
+          e.stopPropagation()
+          sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
+          return
+        }
         sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
         close()
         // (unless the close put focus somewhere itself; the bar, fading, may still hold it)
@@ -5110,7 +5159,12 @@ export default class extends Controller {
     })
     // A drag or a wheel on it is on the timeline it's part of. (More in it than fits: an up-and-down wheel goes along it,
     // as on the category selector.)
-    this.armRowScroll(menu, () => !menu.inert, { rows: true, wheelRows: () => menu.offsetWidth <= innerWidth })
+    this.armRowScroll(menu, () => !menu.inert, {
+      rows: true,
+      wheelRows: () => (isPillAnchor(anchor)
+        ? menu.offsetWidth <= this.tlFrameTarget.getBoundingClientRect().width - 2 * PICK_EDGE
+        : menu.offsetWidth <= innerWidth),
+    })
     // The keyboard gone to something in it that's out of view: brought in
     menu.addEventListener("focusin", e => { if (e.target !== menu && e.target.matches(":focus-visible")) this.showInBand(e.target) })
     const lane = anchor.name && this.laneData?.find(l => l.name === anchor.name)
@@ -5119,6 +5173,7 @@ export default class extends Controller {
     this.band.show(menu, anchor, {
       enter,
       pos,
+      target,
       onOpen: () => {
         const active = document.activeElement
         if (!active || active === document.body || (!this.element.querySelector(".cm-editor")?.contains(active) && !active.matches("input, textarea"))) {
@@ -5132,9 +5187,9 @@ export default class extends Controller {
 
   // The inspector, and the category selector if it's open, where the timeline's got to. Each frame, and again by whatever
   // scrolls it in a frame of its own (a glide, a coasting finger): that can come after the tick, and they'd be a frame behind.
-  placeBand() {
+  placeBand(now = null) {
     this.carryBand()
-    this.band.place()
+    this.band.place(now)
     if (this.menuDrawer || this.hasClosingDrawers) this.placeMenuDrawer()
     if (this.picking) this.placePicking()
   }
@@ -5146,6 +5201,12 @@ export default class extends Controller {
   carryBand() {
     const at = this.tlBodyTarget.scrollLeft, yours = this.scrolledByYou ?? 0, rest = at - (this.bandScroll ?? at) - yours
     const { now } = this.band, moving = this.glide || this.tlGlide || this.viewSpring || this.pageSlide
+    if (now && isPillAnchor(now.anchor)) {
+      this.bandScroll = at
+      this.bandPps = this.pps
+      this.scrolledByYou = 0
+      return
+    }
     if (now && now.wide !== innerWidth) { // just opened; or the window's changed, and all it moves is its own till that's over
       now.settling = true
       now.resized = now.wide && performance.now() + RESIZE_MS
@@ -5164,6 +5225,26 @@ export default class extends Controller {
   // Something in the inspector brought into view, by scrolling the timeline (and the row it's on, if that's out of view)
   showInBand(node) {
     if (!node || this.picking || !this.band.el?.contains(node)) return
+    if (this.band.now && isPillAnchor(this.band.now.anchor)) {
+      this.seeBand()
+      const menu = this.band.now.menu
+      const mr = menu.getBoundingClientRect(), nr = node.getBoundingClientRect()
+      const baseLeft = this.band.settledMenuLeft() ?? mr.left
+      const nodeLeft = baseLeft + (nr.left - mr.left)
+      const nodeRight = nodeLeft + nr.width
+      const fl = this.tlFrameTarget.getBoundingClientRect()
+      const minLeft = fl.left + PICK_EDGE, maxRight = fl.right - PICK_EDGE
+      const by = nr.width > maxRight - minLeft || nodeLeft < minLeft
+        ? nodeLeft - minLeft
+        : Math.max(0, nodeRight - maxRight)
+      if (Math.abs(by) < 1) return
+      const body = this.tlBodyTarget
+      this.sizeTrack()
+      if (this.playing && this.loop) { this.loopViewHeld = true; this.loopViewFor = this.loop.join() }
+      else if (!this.playing) this.headHeld = this.frame
+      this.glideTimeline(Math.max(0, body.scrollLeft + by), body.scrollTop, null, { carries: true })
+      return
+    }
     // (in among the rows, the browser may have scrolled them to it already as it was focused: counted first, as yours)
     if (this.band.el.inside && this.bandScroll != null) { this.scrolledByYou = this.tlBodyTarget.scrollLeft - this.bandScroll; this.placeBand() }
     this.seeBand()
@@ -5193,7 +5274,7 @@ export default class extends Controller {
       const { anchor, el: band } = this.band.now, r = anchor.name && this.bandRect(anchor)
       if (!r?.row) return 0
       const bottomPad = 6
-      const room = anchor.at === "under" ? 4 + band.offsetHeight + bottomPad : bottomPad
+      const room = anchor.at === "under" ? PILL_GAP + PILL_PIP_H + (band.offsetHeight || PILL_HEIGHT) + bottomPad : bottomPad
       if (r.row.top < r.view.top) return r.row.top - r.view.top - 4
       if (r.row.bottom + room > r.view.bottom) return r.row.bottom + room - r.view.bottom
       return 0
@@ -5243,48 +5324,44 @@ export default class extends Controller {
 
   // Where the inspector's row is now, and the part of the page its rows show in (InspectorBand's rect). Null: that row
   // isn't there (taken out, or a run that failed before it).
-  bandRect(anchor) {
+  bandRect(anchor, targetFn = null) {
     const f = this.tlFrameTarget.getBoundingClientRect(), b = this.tlBodyTarget.getBoundingClientRect()
     const row = anchor.name ? this.labelOf(anchor.name)?.getBoundingClientRect() : null
     if (anchor.name && !row) return null
     const at = anchor.name ? this.labelOf(anchor.name) : null // (within: its place among the rows, whatever's scrolled)
     const within = at && { top: at.offsetTop, bottom: at.offsetTop + at.offsetHeight }
-    return { row, within, view: { top: b.top, bottom: b.bottom - 10 }, bar: f.top + 42, left: f.left, scrolled: this.tlBodyTarget.scrollLeft } // (10: the scrollbar's strip)
+    let target = null
+    if (targetFn) {
+      const el = targetFn()
+      if (el?.isConnected) {
+        const tr = el.getBoundingClientRect()
+        if (tr.width > 0 || tr.height > 0) target = { left: tr.left, right: tr.right, center: tr.left + tr.width / 2 }
+      }
+    }
+    const frozen = !!(this.retiming?.dragging || document.documentElement.classList.contains("scrubbing-value"))
+    return { row, within, view: { top: b.top, bottom: b.bottom - 10 }, bodyBottom: b.bottom, bar: f.top + 42, left: f.left, frameWidth: f.width, vw: window.innerWidth, vh: window.innerHeight, scrolled: this.tlBodyTarget.scrollLeft, target, frozen } // (10: the scrollbar's strip)
   }
 
-  // The room made for it: under its row (both halves of it: its lane and its label), or above them all; over a row, none
-  // (it's a row's height). Again each frame, as the rows are drawn afresh.
-  // The rows it moves ease there (tl__row--room), and only as it opens, closes or changes height: a row's height and
-  // margins are otherwise the fold's, set outright each frame (foldLanes). The +s between the labels are out of the way
-  // till they've stopped, then placed again.
-  bandSlot(anchor, height) {
+  // Floating pill inspectors (under/top) overlay the timeline without pushing rows down; row inspectors (over) match row height.
+  // Clear any stale slot classes if present so rows stay still.
+  bandSlot(anchor, _height) {
     const frame = this.tlFrameTarget, was = this.bandAt
-    const wasUnder = was?.at === "under" ? was.name : null
-    const nowUnder = anchor?.at === "under" ? anchor.name : null
-    const rowsShifted = wasUnder !== nowUnder || (!!nowUnder && height !== was?.height)
-    this.bandAt = anchor ? { at: anchor.at, name: anchor.name, height } : null
-    if (anchor && height !== this.bandHeight) frame.style.setProperty("--ins-h", `${this.bandHeight = height}px`)
-    frame.classList.toggle("tl__frame--top", anchor?.at === "top")
-    const rows = [...this.lanesTarget.children].filter(l => !l.classList.contains("tl__lane--newrow"))
-    this.nameEls?.forEach((n, i) => {
-      const under = anchor?.at === "under" && n.el.dataset.editorNameParam === anchor.name
-      for (const x of [n.el, rows[i]]) {
-        if (rowsShifted && x) for (const a of x.getAnimations()) if (a.id === "room-resume") a.cancel()
-        if (rowsShifted && !still() && (under || x?.matches(".tl__row--under"))) x?.classList.add("tl__row--room")
-        x?.classList.toggle("tl__row--under", under)
+    const hasStale = frame.classList.contains("tl__frame--top") || !!frame.querySelector(".tl__row--under")
+    if (!anchor || isPillAnchor(anchor) || anchor.at === "over") {
+      this.bandAt = null
+      if (!hasStale && !was) return
+      frame.classList.remove("tl__frame--top")
+      for (const x of frame.querySelectorAll(".tl__row--under")) x.classList.remove("tl__row--under")
+      if (!was) return
+      this.roomMoving = true
+      const settle = () => {
+        if (!this.element.isConnected) return
+        for (const x of frame.querySelectorAll(".tl__row--room")) x.classList.remove("tl__row--room")
+        this.roomMoving = false
+        this.positionPluses()
       }
-    })
-    if (!rowsShifted) return
-    this.roomMoving = true
-    const settle = () => {
-      if (!this.element.isConnected) return
-      // (folded away till now, its row takes the room only once the fold's done with it: foldLanes)
-      if (!still() && frame.querySelector(".tl__row--room:is(.tl__lane--fold, .tl__name--fold).tl__row--under")) return this.after("bandRoom", ROOM_MS, settle)
-      for (const x of frame.querySelectorAll(".tl__row--room")) x.classList.remove("tl__row--room")
-      this.roomMoving = false
-      this.positionPluses()
+      this.after("bandRoom", still() ? 0 : ROOM_MS, settle)
     }
-    this.after("bandRoom", still() ? 0 : ROOM_MS, settle)
   }
 
   // The row it's on gone from the code (its line deleted, its name changed there), so nothing's left for it to be about:
@@ -5459,6 +5536,8 @@ export default class extends Controller {
       back.focus({ preventScroll: true })
     }
     this.band.hide(menu, instant)
+    const p = menu.parentElement
+    if (p) for (const g of p.querySelectorAll(".tl__menu-ghosts")) g.remove()
   }
 
   // Shows a planned edit in the code and, once the pointer rests on it, runs the scene with it
@@ -6237,7 +6316,7 @@ export default class extends Controller {
       const to = Math.max(0, Math.min(r.offsetTop - body.clientHeight / 3, body.scrollHeight - body.clientHeight))
       if (still()) { body.scrollTop = to; return }
       // Eased here, frame by frame (the browser's own smooth scroll is cut short by the playhead's sideways one)
-      const from = body.scrollTop, t0 = performance.now(), ms = 320
+      const from = body.scrollTop, t0 = performance.now(), ms = Math.max(320, Math.round(Math.abs(to - from) * 9))
       const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
       const tween = this.laneTween = { raf: 0 }
       const step = () => {
@@ -8875,6 +8954,12 @@ export default class extends Controller {
       sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
       this.closeMenuDrawer()
       btn?.focus({ preventScroll: true })
+      return
+    }
+    if (e.key === "Escape" && (this.editMenu?.collapseExpanded?.() || this.makeMenu?.collapseExpanded?.())) {
+      e.preventDefault()
+      e.stopPropagation()
+      sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
       return
     }
     if (e.key === "Escape" && this.picking && (!this.picking.committing || this.picking.dismissing)) { // a commit in flight can't be interrupted (except a second Escape during dismissal)

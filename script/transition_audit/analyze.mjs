@@ -76,10 +76,11 @@ export function analyzeTelemetry(frames, opts = {}) {
       for (const ins of inspectors) {
         if (ins.inside || ins.isOver || ins.op < 0.1 || ins.vis === "hidden") continue
         if (ins.anchorAt === "under") {
-          if (ins.vr.t < f.body.t - 1.5 || ins.vr.b > f.body.b - 8.5) {
+          const botLimit = ins.isPill ? f.body.b + 1.5 : f.body.b - 8.5
+          if (ins.vr.t < f.body.t - 1.5 || ins.vr.b > botLimit) {
             if (ins.tf !== "none" && ins.vr.t < f.body.t - 1.5) {
               add("CLIP", "high", f.t, `under inspector bleeds above .tl__body during transform (visTop=${ins.vr.t}, bodyTop=${f.body.t}, cp=${ins.cp})`)
-            } else if (ins.vr.b > f.body.b - 8.5) {
+            } else if (ins.vr.b > botLimit) {
               add("CLIP", "med", f.t, `under inspector bleeds past .tl__body bottom (visBot=${ins.vr.b}, bodyBot=${f.body.b}, cp=${ins.cp})`)
             }
           }
@@ -94,14 +95,14 @@ export function analyzeTelemetry(frames, opts = {}) {
         const stop = parseFloat(ins.stop)
         if (!Number.isFinite(stop)) continue
         if (ins.anchorAt === "top") {
-          const want = f.frame.t + 42
+          const want = ins.isPill ? f.frame.t + 48 : f.frame.t + 42
           if (Math.abs(stop - want) > 1.5) {
             add("DESYNC", "high", f.t, `top inspector style.top=${stop} != playsBarBottom=${want}`)
           }
         } else if (ins.anchorName) {
           const row = rows.find(r => r.name === ins.anchorName)
           if (row) {
-            const want = ins.anchorAt === "under" ? row.lb + 4 : row.lt
+            const want = ins.anchorAt === "under" ? row.lb + (ins.isPill ? 7 : 4) : row.lt
             if (Math.abs(stop - want) > 1.5) {
               add("DESYNC", "med", f.t, `${ins.anchorAt} inspector trails row "${ins.anchorName}" (stop=${stop}, want=${want}, diff=${(stop - want).toFixed(1)}px)`)
             }
@@ -241,7 +242,9 @@ export function analyzeTelemetry(frames, opts = {}) {
           add("FLICKER", "high", f.t, `inspector menu flashed at left=${ins.menu.l} before aligning to ${next.menu.l}`)
         }
       }
-      if (!pins && ins.op >= 0.99 && ins.tf === "none" && ins.cp === "none" && !allowInstant && !allowViewSwitch) {
+      const hasAnim = ins.op < 0.99 || ins.tf !== "none" || ins.cp !== "none"
+        || (ins.isPill && ((ins.shellOp != null && ins.shellOp < 0.99) || (ins.shellTf && ins.shellTf !== "none") || (ins.bodyCp && ins.bodyCp !== "none")))
+      if (!pins && !hasAnim && !allowInstant && !allowViewSwitch) {
         add("CUT", "med", f.t, `inspector appeared without transform/clip/opacity transition`)
       }
     }

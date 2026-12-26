@@ -1,7 +1,7 @@
 import { el } from "editor/el"
 import { Pan } from "editor/pan"
 import { AxisReveal, DRAWER_EASE_OPEN, DRAWER_EASE_CLOSE, REVEAL_OPEN_MS, REVEAL_CLOSE_MS } from "editor/axis_reveal"
-import { SLIDE_MS, SLIDE_EASE } from "editor/inspector_band"
+import { SLIDE_MS, SLIDE_EASE, isPillAnchor, PILL_CATSEL_PAD, PROPERTY_ITEM_SELECTOR } from "editor/inspector_band"
 import { play as sound } from "editor/sounds"
 import { BRING_IN, CATALOGUE, entryValues, entryCode, animCatalog as buildAnimCatalog, animMatch as matchAnim } from "editor/timeline_ops"
 
@@ -110,8 +110,8 @@ export class TimelinePicker {
 
   // Each category's button: a pill behind its text (revealed on hover/focus). Built detached so it can be portalled.
   // Returns the catsel with its buttons on `._cats`. `order` lets the edit flow put an element's own category first.
-  buildCatsel(order = this.deps.INSERTABLE) {
-    const catsel = el("div", "tl__catsel")
+  buildCatsel(order = this.deps.INSERTABLE, { pill = false } = {}) {
+    const catsel = el("div", pill ? "tl__catsel tl__catsel--pill" : "tl__catsel")
     catsel._openedAt = performance.now()
     const cats = order.filter(Boolean).map(([category]) => {
       // A div (role=button), not a <button>, because when its drawer opens its type rows (role=menuitem buttons) become
@@ -415,6 +415,14 @@ export class TimelinePicker {
     const r = this.pickingRowRect()
     if (!r) return
     const hostLeft = this.syncBandHostLeft()
+    if (p.catsel.classList.contains("tl__catsel--pill") && this.ctl.band.now && isPillAnchor(this.ctl.band.now.anchor)) {
+      const b = this.ctl.band.now
+      const pillLeft = b.lastPillLeft ?? ((parseFloat(b.el.style.left) || 0) + hostLeft)
+      p.catsel.style.left = `${Math.round(pillLeft + PILL_CATSEL_PAD / 2 - hostLeft)}px`
+      p.catsel.style.top = `${Math.round(r.top + (r.height - p.catsel.offsetHeight) / 2)}px`
+      if (p.catsel.style.clipPath) p.catsel.style.clipPath = ""
+      return
+    }
     const fl = this.ctl.tlFrameTarget.getBoundingClientRect()
     const vw = fl.width
     const w0 = p.catselW0 || p.catsel.offsetWidth
@@ -468,6 +476,7 @@ export class TimelinePicker {
     else if (drawerRight > vw - this.deps.PICK_EDGE) ds = drawerRight - (vw - this.deps.PICK_EDGE) // off the right: scroll right, drawer slides left
     else if (drawerLeft < minLeft) ds = drawerLeft - minLeft        // off the left: scroll left, drawer slides right
     if (!ds) return
+    this.ctl.sizeTrack()
     const bodyEl = this.ctl.tlBodyTarget
     const max = bodyEl.scrollWidth - bodyEl.clientWidth
     const target = Math.max(0, Math.min(max, bodyEl.scrollLeft + ds))
@@ -614,9 +623,9 @@ export class TimelinePicker {
 
     // Base-anchor the slab inside the clip (so each row's rest position is stable as the clip grows), then drive the open as
     // ONE AxisReveal motion: the collapsed drawer shows just the SELECTED row — the element's current type in the edit flow,
-    // else the category label (head) — and every row rides up at a single speed, parking when it reaches its slot (selected
-    // first, then the rows below it, then the rows above it last). No opacity. The pill's WIDTH is the cross-axis beat,
-    // animated alongside. (playCommitClose runs the reveal in reverse to the chosen type; playCommitOpen reverses the close.)
+    // else the category label (head). Rows on the growth side emerge from `selected`'s far seam first while `selected` stays
+    // parked, then the whole stack lifts together at one continuous velocity. No opacity. The pill's WIDTH is the cross-axis
+    // beat, animated alongside. (playCommitClose runs the reveal in reverse to the chosen type; playCommitOpen reverses the close.)
     inner.style.position = "absolute"
     inner.style.left = inner.style.right = "0"
     inner.style.top = down ? "0" : ""
@@ -643,6 +652,7 @@ export class TimelinePicker {
       p.reveal.open()
     }
     const prevLeft = parseFloat(p.catsel.style.left) || 0
+    if (p.catsel.classList.contains("tl__catsel--pill")) this.ctl.band.place()
     this.placePicking() // re-glue now the drawer is open — base shifts from the tucked rest position to the margin
     // New-row flow: opening a category moves the row from its tucked-off-screen rest to the margin. Glide that shift over the
     // open so it doesn't jump. (The edit flow slides the whole selector in instead, and keeps the drawer at the margin throughout.)
@@ -780,8 +790,8 @@ export class TimelinePicker {
   }
 
   // The shared closing choreography for a commit (new row OR existing element): run the drawer's AxisReveal in REVERSE to the
-  // CHOSEN type (collapse to one row, the chosen type riding down to the category-selector row and held there — selected-first,
-  // base-near, base-far parking in reverse). Calls done() at that point through it (CASCADE: midway), when the caller
+  // CHOSEN type (the list drops as one rigid slab until the chosen type lands on the base pill, then the rows beyond it
+  // telescope cleanly behind its seam). Calls done() at that point through it (CASCADE: midway), when the caller
   // sends the whole selector off, the drawer still closing on it as it goes.
   playCommitClose(p, chosen, done, at = this.deps.CASCADE) {
     const items = [p.headRow, ...(p.opts || [])]
@@ -842,9 +852,8 @@ export class TimelinePicker {
 
   // Every visible pill/item in an inspector menu, in left-to-right DOM order
   menuFadeItems(menu) {
-    return [...menu.querySelectorAll(
-      ".tl__ins-type, .tl__ins-name, .tl__name-input, .tl__menu-chip, .tl__chain-sep, .tl__chain-add, .tl__drawer-btn, .tl__arg, .tl__menu-item, .tl__menu-head, .tl__menu-words, .tl__menu-delete, .tl__menu-ungroup, .tl__menu-confirm, .segswitch"
-    )].filter(n => !n.hidden && !n.closest("[hidden]") && n.getClientRects().length)
+    return [...menu.querySelectorAll(PROPERTY_ITEM_SELECTOR)]
+      .filter(n => !n.hidden && !n.closest("[hidden]") && n.getClientRects().length)
   }
 
   // Staggered opacity transition for inspector values when trading with or expanding into the category selector:
@@ -980,8 +989,17 @@ export class TimelinePicker {
     const { r: restRect, endLeft: activeEndLeft } = endOf(activeCat, activeIdx)
     const liveRect = liveRects?.get(activeCat) ?? restRect
     const startDx = liveRect.left - restRect.left
-    const endDx = target.left - activeEndLeft
-    const targetCenter = target.left + target.width / 2
+    let targetLeft = target.left
+    let targetCenter = target.left + target.width / 2
+    if (p.kind === "anim" && this.ctl.band.now && isPillAnchor(this.ctl.band.now.anchor)) {
+      const settledLeft = this.ctl.band.settledMenuLeft()
+      const menuRect = menu.getBoundingClientRect()
+      if (settledLeft != null && menuRect.width > 0) {
+        targetLeft = settledLeft + (target.left - menuRect.left)
+        targetCenter = targetLeft + target.width / 2
+      }
+    }
+    const endDx = targetLeft - activeEndLeft
 
     const selfAnim = activeCat.animate(
       [{ transform: `translateX(${startDx}px)` }, { transform: `translateX(${endDx}px)` }],
@@ -1118,6 +1136,9 @@ export class TimelinePicker {
       if (fresh) { menu = fresh; replaced = true }
       else if (p.mode === "edit") this.ctl.refreshLead(menu)
     }
+    if (p.mode === "edit-anim" && this.ctl.band.now && isPillAnchor(this.ctl.band.now.anchor)) {
+      this.ctl.band.setContentSource(null, { dur: instant || this.deps.still() ? 0 : REVEAL_CLOSE_MS })
+    }
     this.ctl.placePluses()
     if (!this.ctl.band.holds(menu)) {
       drawer?.reveal?.cancel()
@@ -1228,6 +1249,12 @@ export class TimelinePicker {
     if (animated) { this.clearLater(this.typeselCloseTimer); this.typeselCloseTimer = this.typeselCloseRestore = null }
     this.endPicking(p)
 
+    let pillAddClosed = false
+    if (p.mode === "add-anim" && !p.committed && this.ctl.addMenu === p.menu && this.ctl.band.now && isPillAnchor(this.ctl.band.now.anchor)) {
+      pillAddClosed = true
+      p.catsel.style.pointerEvents = "none"
+      this.ctl.clearPick()
+    }
     // The removal is held in a single flushable slot so a rapid re-open (openCategorySelector/openTypeChooser, which call
     // flushPickingClose) tears the row down synchronously BEFORE it measures its own — else the next selector is placed
     // against a still-collapsing provisional row and sits a row off for the session.
@@ -1241,7 +1268,7 @@ export class TimelinePicker {
       if (p.mode === "new") {
         p.nameRow.remove(); p.laneRow.remove() // the provisional row
         this.ctl.placePluses() // the +s come back around the real rows
-      } else if (!p.committed && this.ctl.addMenu === p.menu) {
+      } else if (!pillAddClosed && !p.committed && this.ctl.addMenu === p.menu) {
         this.ctl.clearPick()
       }
     }
@@ -1249,7 +1276,7 @@ export class TimelinePicker {
     if (instant || this.deps.still()) return finish()
 
     // The closing animation: the category pills fade out as a staggered group, the provisional row collapsing in step
-    const CAT_FADE_MS = 150, CAT_STAGGER = 45
+    const CAT_FADE_MS = pillAddClosed ? 120 : 150, CAT_STAGGER = pillAddClosed ? 20 : 45
     const fadeEnd = CAT_FADE_MS + Math.max(0, p.cats.length - 1) * CAT_STAGGER
     p.cats.forEach((c, i) => c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CAT_FADE_MS, delay: i * CAT_STAGGER, easing: "ease", fill: "forwards" }))
     if (p.mode === "new") {
@@ -1355,7 +1382,8 @@ export class TimelinePicker {
     menu.unlook?.()
     menu.unshowArgs?.()
     this.ctl.endPreview()
-    const catsel = this.buildCatsel(catalog)
+    const pill = !!(this.ctl.band.now && isPillAnchor(this.ctl.band.now.anchor))
+    const catsel = this.buildCatsel(catalog, { pill })
     this.ctl.bandHost.append(catsel)
     const ownIndex = catalog.findIndex(([c]) => c === match.category)
     const catEl = catsel._cats[ownIndex]
@@ -1370,6 +1398,7 @@ export class TimelinePicker {
       editCategory: match.category, editBase: match.entry?.label ?? null, ownIndex, originCatEl: catEl,
       catsel, cats: catsel._cats, catselW0: catsel.offsetWidth,
     }
+    if (pill) this.ctl.band.setContentSource(catsel, { pad: PILL_CATSEL_PAD, dur: REVEAL_OPEN_MS })
     this.ctl.element.classList.add("app--picking")
     menu.inert = true
     this.startPickingPlacement()
@@ -1410,20 +1439,22 @@ export class TimelinePicker {
     this.flushPickingClose()
     if (this.picking) return
     const catalog = this.animCatalog(spot, n, { allowAppear: true })
-    const catsel = this.buildCatsel(catalog)
+    const pill = !!(this.ctl.band.now && isPillAnchor(this.ctl.band.now.anchor))
+    const catsel = this.buildCatsel(catalog, { pill })
     this.ctl.bandHost.append(catsel)
     const centerTarget = this.ctl.lanesTarget.querySelector(".tl__ghost--picked") ?? this.ctl.waitsTarget.querySelector(".tl__band--picked")
     const p = this.picking = {
       mode: "add-anim", kind: "anim", menu, spot, target: spot.replace?.target ?? n, catalog,
       rowEl: this.ctl.band.el, centerTarget, catsel, cats: catsel._cats, catselW0: catsel.offsetWidth,
     }
+    if (pill) this.ctl.band.setContentSource(catsel, { pad: PILL_CATSEL_PAD, dur: 0 })
     this.ctl.element.classList.add("app--picking")
     this.startPickingPlacement()
     this.armCatselKeys(catsel, catsel._cats)
     this.armPickingOutside()
     if (!this.deps.still()) catsel._cats.forEach((cat, i) => cat.animate(
-      [{ opacity: 0, transform: "translateX(-10px)" }, { opacity: 1, transform: "none" }],
-      { duration: 260, delay: 60 + i * 45, easing: "cubic-bezier(.2, .7, .3, 1)", fill: "backwards" }))
+      pill ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: "translateX(-10px)" }, { opacity: 1, transform: "none" }],
+      pill ? { duration: 200, delay: 60 + i * 25, easing: "ease-out", fill: "backwards" } : { duration: 260, delay: 60 + i * 45, easing: "cubic-bezier(.2, .7, .3, 1)", fill: "backwards" }))
     sound("soft", s => s.arrive())
     if (catalog.length === 1) this.openTypeSelector(catalog[0][0], catsel._cats[0])
     catsel._cats[0]?.focus({ preventScroll: true })
@@ -1506,7 +1537,22 @@ export class TimelinePicker {
       const H = inner.offsetHeight
       let pr = btn.getBoundingClientRect()
       if (this.ctl.band.now) {
-        if (pr.left + W > innerWidth - this.deps.PICK_EDGE) {
+        if (isPillAnchor(this.ctl.band.now.anchor)) {
+          const minLeft = hostLeft + this.deps.PICK_EDGE
+          let ds = 0
+          if (W > innerWidth - minLeft - this.deps.PICK_EDGE) ds = pr.left - minLeft
+          else if (pr.left + W > innerWidth - this.deps.PICK_EDGE) ds = pr.left + W - (innerWidth - this.deps.PICK_EDGE)
+          else if (pr.left < minLeft) ds = pr.left - minLeft
+          if (ds) {
+            this.ctl.sizeTrack()
+            const bodyEl = this.ctl.tlBodyTarget
+            const max = Math.max(0, bodyEl.scrollWidth - bodyEl.clientWidth)
+            const target = Math.max(0, Math.min(max, bodyEl.scrollLeft + ds))
+            if (Math.round(target) !== Math.round(bodyEl.scrollLeft)) {
+              bodyEl.scrollTo({ left: target, behavior: this.deps.still() ? "auto" : "smooth" })
+            }
+          }
+        } else if (pr.left + W > innerWidth - this.deps.PICK_EDGE) {
           this.ctl.band.align((this.ctl.band.now.shift ?? 0) - (pr.left + W - (innerWidth - this.deps.PICK_EDGE)))
           pr = btn.getBoundingClientRect()
           this.placeMenuDrawer()

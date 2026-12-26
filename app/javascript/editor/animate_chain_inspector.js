@@ -110,7 +110,11 @@ export function mountAnimateChainInspector({ ctl, menu, clip, line, index, edito
     const multi = cur.methods.length >= 2
 
     cur.methods.forEach((m, mi) => {
-      if (mi > 0) row.append(el("span", "tl__chain-sep", "+"))
+      if (mi > 0) {
+        const sep = el("span", "tl__chain-sep", "+")
+        sep.dataset.flipKey = `chain-sep:${m.name}:${mi}`
+        row.append(sep)
+      }
       const step = el("span", "tl__chain-step")
       step.dataset.methodIndex = String(mi)
       const label = methodLabel(m)
@@ -190,6 +194,7 @@ export function mountAnimateChainInspector({ ctl, menu, clip, line, index, edito
           },
         })
       }
+      chip.dataset.flipKey = `chain-chip:${m.name}:${mi}`
       chip.addEventListener("pointerenter", () => { if (!ctl.menuDrawer && ctl.drawerOpenTimer == null) ctl.editor?.showRange(linkRange()) })
       chip.addEventListener("pointerleave", () => { if (!ctl.menuDrawer && ctl.drawerOpenTimer == null && !state.held && !state.pointed) ctl.editor?.showRange(null) })
       chip.addEventListener("focus", () => { if (!ctl.menuDrawer && ctl.drawerOpenTimer == null) ctl.editor?.showRange(linkRange()) })
@@ -257,6 +262,7 @@ export function mountAnimateChainInspector({ ctl, menu, clip, line, index, edito
           where: whereFn,
           clearable: () => spec.clearable,
         }, state)
+        argChip.dataset.flipKey = `chain-arg:${m.name}:${mi}:${spec.argName}`
         step.append(argChip)
       }
       row.append(step)
@@ -293,6 +299,7 @@ export function mountAnimateChainInspector({ ctl, menu, clip, line, index, edito
           },
         })),
       })
+      addBtn.dataset.flipKey = "chain-add"
       row.append(addBtn)
     }
 
@@ -335,6 +342,8 @@ export function mountAnimateChainInspector({ ctl, menu, clip, line, index, edito
 
     if (initial) {
       ctl.menuStage(menu, [row])
+    } else if (animateIndex == null) {
+      ctl.flipMenuArgs(menu, () => menu.stage.replaceChildren(row))
     } else {
       menu.stage.replaceChildren(row)
     }
@@ -343,13 +352,15 @@ export function mountAnimateChainInspector({ ctl, menu, clip, line, index, edito
       const stepEl = row.querySelector(`.tl__chain-step[data-method-index="${animateIndex}"]`)
       if (animateKind === "add" && stepEl) {
         const prevSep = stepEl.previousElementSibling?.classList.contains("tl__chain-sep") ? stepEl.previousElementSibling : null
-        for (const target of [prevSep, stepEl].filter(Boolean)) {
-          target.animate([{ opacity: 0, transform: "translateX(-8px) scale(.94)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(.2, .7, .3, 1)" })
-        }
+        const items = [prevSep, ...stepEl.children].filter(Boolean)
+        items.forEach((target, i) => {
+          target.animate([{ opacity: 0, transform: "translateX(-6px) scale(.95)" }, { opacity: 1, transform: "none" }], { duration: 200, delay: i * 32, easing: "cubic-bezier(.2, .7, .3, 1)", fill: "backwards" })
+        })
       } else if (animateKind === "swap" && stepEl) {
-        for (const argEl of stepEl.querySelectorAll(".tl__arg")) {
-          argEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" })
-        }
+        const args = [...stepEl.querySelectorAll(".tl__arg")]
+        args.forEach((argEl, i) => {
+          argEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 170, delay: i * 32, easing: "ease-out", fill: "backwards" })
+        })
       }
     }
   }

@@ -60,7 +60,7 @@ The `/kb` viewer is commentable (dev only): selecting text leaves a note in
   `.click()`** — verify editor interactions with a real pointer via
   `node script/verify_editor_browser.mjs [http://127.0.0.1:3027]` (or the `?rec=1`
   recorder). See `docs/decisions/0039` and `0051`.
-- **Transition / animation integrity audit (remote-first, non-blocking, up to 6 parallel subagents):** Whenever your change
+- **Transition / animation integrity audit (remote-first, non-blocking — never block other work, up to 6 parallel subagents):** Audits must **never** stall edits, merges, user requests, or other work; allow new changes to go in freely while an audit runs (cancelling or letting stale runs finish in the background). Whenever your change
   touches `app/javascript/controllers/editor_controller.js`,
   `app/javascript/editor/*`, `app/assets/stylesheets/app.css`, or
   `app/views/editors/*`, run `bin/transition-audit scope --changed --json` to
@@ -74,7 +74,7 @@ The `/kb` viewer is commentable (dev only): selecting text leaves a note in
   <100ms when no UI transition files changed). When adding a new interactive
   timeline or inspector transition, add a scenario to
   `script/transition_audit/scenarios.mjs` in the same change. See
-  `docs/decisions/0085`, `docs/decisions/0089`, and
+  `docs/decisions/0085`, `docs/decisions/0086`, `docs/decisions/0087`, `docs/decisions/0089`, and
   `.agents/skills/transition-audit/SKILL.md`.
 - **Virtual-user end-to-end QA (remote-first, non-blocking, up to 6 parallel subagents):** `bin/virtual-user-qa` and
   `.agents/skills/virtual-user-qa/SKILL.md` run on the linked remote machine

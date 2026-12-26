@@ -96,12 +96,16 @@ so there's room above over the code pane), flipping **downward** only when there
 genuinely more room below — a top row in a tall timeline — so it can never clip
 off-screen unreachable. Either way the category label is the top row.
 
-The open and close are one reusable motion, `AxisReveal`: the clip grows from showing
-just the **selected** row to the full list, every row riding at one shared eased
-velocity and parking as it reaches its slot (selected first, then the near rows, then
-the far rows last — so nothing ever changes speed and the motion reads as seamless).
-It's pure size + transform, no opacity. The same class runs the close in reverse, and
-is reused for commit choreography.
+The open and close are one reusable motion, `AxisReveal`
+([ADR-0087](/kb/decisions/0087-axis-reveal-emerge-then-lift)): the clip grows smoothly
+from the collapsed **selected** pill to the full list at one shared eased velocity.
+While `selected` and the rows below it stay parked on the pill, the rows above emerge
+cleanly from `selected`'s top seam (the category header pinned flush to the rising rim);
+the instant the row directly above `selected` clears it, `selected` and the rows below
+latch on and rise together as one rigid slab. Closing and commit-close run the exact
+reverse — dropping as one rigid slab until the chosen row lands on the pill, then
+telescoping the rows above cleanly behind it. It's pure size + transform + `clip-path`,
+no opacity.
 
 ### Calm until you move
 

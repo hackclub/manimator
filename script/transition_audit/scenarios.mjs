@@ -1049,9 +1049,14 @@ export const SCENARIOS = [
       })
       if (!hit) throw new Error("circle:31 clip not found")
       await realClick(page, hit)
-      const opened = await page.waitForFunction(() => !!document.querySelector(".segswitch--tl"), null, { timeout: 2500 }).then(() => true).catch(() => false)
+      const opened = await page.waitForFunction(() => !!document.querySelector(".segswitch--tl.is-collapsed"), null, { timeout: 2500 }).then(() => true).catch(() => false)
       if (!opened) throw new Error("F34 open failed")
-      await page.waitForTimeout(550)
+      await page.waitForTimeout(450)
+      const trigger = await liveRect(page, ".segswitch--tl.is-collapsed .segswitch-opt.is-on")
+      if (!trigger) throw new Error("Create collapsed trigger missing in .segswitch--tl")
+      await realClick(page, trigger)
+      await waitFor(page, () => !!document.querySelector(".segswitch--tl.is-expanded"))
+      await page.waitForTimeout(450)
     },
     action: async page => {
       const opt = await liveRect(page, ".segswitch--tl .segswitch-opt", "FadeIn")
@@ -1059,6 +1064,69 @@ export const SCENARIOS = [
       await realClick(page, opt)
     },
     postMs: 750,
+  },
+  {
+    id: "F52",
+    title: "Bring-in clickable property expands into slider switch",
+    group: "args-edits",
+    vp: "desktop",
+    setup: async page => {
+      await expandAll(page)
+      await clipBox(page, { lane: "circle", line: 31 })
+      const hit = await page.evaluate(() => {
+        const ctl = window.tlRecord?.rec?.ctl
+        const c = (ctl.clipEls || []).find(x => x.lane === "circle" && x.line === 31)
+        if (!c) return null
+        c.el.scrollIntoView({ block: "center", inline: "center" })
+        ctl.placeBand()
+        const r = c.el.getBoundingClientRect()
+        return { x: r.left, y: r.top, width: r.width, height: r.height }
+      })
+      if (!hit) throw new Error("circle:31 clip not found")
+      await realClick(page, hit)
+      await waitFor(page, () => !!document.querySelector(".segswitch--tl.is-collapsed"))
+      await page.waitForTimeout(450)
+    },
+    action: async page => {
+      const trigger = await liveRect(page, ".segswitch--tl.is-collapsed .segswitch-opt.is-on")
+      if (!trigger) throw new Error("Collapsed Bring-in trigger missing")
+      await realClick(page, trigger)
+    },
+    postMs: 550,
+  },
+  {
+    id: "F53",
+    title: "Expanded Bring-in slider switch collapses back to clickable property",
+    group: "args-edits",
+    vp: "desktop",
+    setup: async page => {
+      await expandAll(page)
+      await clipBox(page, { lane: "circle", line: 31 })
+      const hit = await page.evaluate(() => {
+        const ctl = window.tlRecord?.rec?.ctl
+        const c = (ctl.clipEls || []).find(x => x.lane === "circle" && x.line === 31)
+        if (!c) return null
+        c.el.scrollIntoView({ block: "center", inline: "center" })
+        ctl.placeBand()
+        const r = c.el.getBoundingClientRect()
+        return { x: r.left, y: r.top, width: r.width, height: r.height }
+      })
+      if (!hit) throw new Error("circle:31 clip not found")
+      await realClick(page, hit)
+      await waitFor(page, () => !!document.querySelector(".segswitch--tl.is-collapsed"))
+      await page.waitForTimeout(450)
+      const trigger = await liveRect(page, ".segswitch--tl.is-collapsed .segswitch-opt.is-on")
+      if (!trigger) throw new Error("Collapsed Bring-in trigger missing")
+      await realClick(page, trigger)
+      await waitFor(page, () => !!document.querySelector(".segswitch--tl.is-expanded"))
+      await page.waitForTimeout(450)
+    },
+    action: async page => {
+      const active = await liveRect(page, ".segswitch--tl.is-expanded .segswitch-opt.is-on")
+      if (!active) throw new Error("Expanded Bring-in active option missing")
+      await realClick(page, active)
+    },
+    postMs: 550,
   },
   {
     id: "F35",
@@ -1346,6 +1414,70 @@ export const SCENARIOS = [
       await page.mouse.up()
     },
     postMs: 1300,
+  },
+  {
+    id: "F50",
+    title: "Floating pill width morph on Delete arm/disarm and chained .animate drawer",
+    group: "under-clip",
+    vp: "desktop",
+    setup: async page => {
+      await expandAll(page)
+      const cb = await page.evaluate(() => {
+        const ctl = window.tlRecord?.rec?.ctl
+        const animClip = (ctl?.clipEls || []).find(c => !c.add && String(c.fn || c.name || "").includes("animate"))
+          || (ctl?.clipEls || []).find(c => !c.add)
+        if (!animClip) return null
+        animClip.el.scrollIntoView({ block: "center", inline: "center" })
+        ctl.placeBand()
+        const r = animClip.el.getBoundingClientRect()
+        return { x: r.left, y: r.top, width: r.width, height: r.height }
+      })
+      if (!cb) throw new Error("animate clip not found")
+      await realClick(page, cb)
+      await waitFor(page, () => !!document.querySelector(".tl__inspector--pill"))
+      await page.waitForTimeout(450)
+    },
+    action: async page => {
+      const del = await liveRect(page, ".tl__inspector--pill .tl__menu-delete")
+      if (del) {
+        await realClick(page, del)
+        await page.waitForTimeout(320)
+        // Disarm via Escape
+        await page.keyboard.press("Escape")
+        await page.waitForTimeout(320)
+      }
+      const addBtn = await liveRect(page, ".tl__inspector--pill .tl__chain-add")
+      if (addBtn) {
+        await realClick(page, addBtn)
+        await page.waitForTimeout(380)
+        await page.keyboard.press("Escape")
+        await page.waitForTimeout(260)
+      }
+    },
+    postMs: 500,
+  },
+  {
+    id: "F51",
+    title: "Floating pill 1:1 horizontal scroll lockstep with clip & top pip",
+    group: "under-clip",
+    vp: "desktop",
+    probeOpts: { allowUserScroll: true },
+    setup: async page => {
+      await expandAll(page)
+      const cb = await clipBox(page, { lane: "circle", line: 31 })
+      await realClick(page, cb)
+      await waitFor(page, () => !!document.querySelector(".tl__inspector--pill"))
+      await page.waitForTimeout(450)
+    },
+    action: async page => {
+      await page.mouse.move(700, 760)
+      await page.mouse.wheel(160, 0)
+      await page.waitForTimeout(220)
+      await page.mouse.wheel(-120, 0)
+      await page.waitForTimeout(220)
+      await page.mouse.wheel(90, 0)
+    },
+    postMs: 400,
   },
 ]
 

@@ -44,6 +44,8 @@ Before editing any UI transition code, read:
 - `docs/decisions/0080-optimistic-framestore-splicing.md`
 - `docs/decisions/0081-codemirror-undo-timeline-selection.md`
 - `docs/decisions/0085-transition-integrity-audit.md`
+- `docs/decisions/0086-floating-pill-inspector.md`
+- `docs/decisions/0087-axis-reveal-emerge-then-lift.md`
 - `docs/decisions/0089-remote-first-risk-scaled-audits.md`
 
 ## Change-Focused, Risk-Scaled Intensity
@@ -67,11 +69,17 @@ bin/transition-audit scope --changed=indy-main --intensity=auto --max-agents=4 -
 
 Use `--intensity=skip|smoke|targeted|full` and `--max-agents=1..6` as tunable knobs to control how much time and compute a given audit invests (e.g., `--max-agents=2` or `3` for quick low-risk checks, `--max-agents=6` for full pre-merge coverage).
 
+## Non-Blocking Workflow (Audits Never Block Other Work)
+
+- Audits — whether full-suite or targeted `--ids=` / `--group=` runs — must **never** block edits, merges, user requests, or other work.
+- Always allow new changes to go in immediately while an audit is running; never pause or wait for an in-flight audit to finish before editing or responding.
+- Cancel or let stale background runs finish on their own; treat results collected mid-edit as stale once source files change (the dev server serves JS/CSS/ERB live). If you want fresh telemetry after edits settle, kick off a non-blocking run in the background or on demand when asked.
+
 ## Up to 6 Parallel Subagents (Tunable Resource Knob)
 
-Fan out **up to 6 parallel subagents** on the remote machine (`n = recommendedShards`, capped by `--max-agents=1..6`) — one shard each (`--shard=1/n` .. `--shard=n/n`):
+Partition the 55 curated `FeatureDemo` scenarios with `--shard=k/n` or `--group=<name>`, fanning out **up to 6 parallel subagents** on the remote machine (`n = recommendedShards`, capped by `--max-agents=1..6`, `--shard=1/n` .. `--shard=n/n`):
 
-- On the remote 64 GB host (`defaultMaxSlots() === 6`), all 6 shards run truly in parallel against `http://127.0.0.1:<port>`.
+- On the remote 64 GB host (`defaultMaxSlots() === 6`), all 6 shards run truly in parallel against `http://127.0.0.1:<port>` on the unified fast-lane `/tmp/manimator-audit-browser-slots` semaphore.
 - Local fallback (only when explicitly requested by the user) caps the semaphore at `2` slots.
 - Inspect the 6 groups with `bin/transition-audit list`.
 

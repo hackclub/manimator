@@ -415,10 +415,10 @@ export async function installProbe(page) {
       const ins = parseInset(cs.clipPath)
       if (!ins) return { l: r1(rect.left), t: r1(rect.top), r: r1(rect.right), b: r1(rect.bottom) }
       return {
-        l: r1(rect.left + ins[3]),
-        t: r1(rect.top + ins[0]),
-        r: r1(rect.right - ins[1]),
-        b: r1(rect.bottom - ins[2]),
+        l: r1(rect.left + Math.max(0, ins[3])),
+        t: r1(rect.top + Math.max(0, ins[0])),
+        r: r1(rect.right - Math.max(0, ins[1])),
+        b: r1(rect.bottom - Math.max(0, ins[2])),
       }
     }
 
@@ -504,9 +504,15 @@ export async function installProbe(page) {
             pills,
           }
         }
+        const isPill = ins.classList.contains("tl__inspector--pill")
+        const shellEl = isPill ? ins.querySelector(".tl__pill-shell") : null
+        const bodyPillEl = isPill ? ins.querySelector(".tl__pill-body") : null
+        const shellCs = shellEl ? getComputedStyle(shellEl) : null
+        const bodyPillCs = bodyPillEl ? getComputedStyle(bodyPillEl) : null
         return {
           id: idOf(ins),
           isOver: ins.classList.contains("tl__inspector--over"),
+          isPill,
           inside: !!ins.inside,
           inert: !!ins.inert,
           anchorAt: c?.band?.now?.el === ins ? c.band.now.anchor?.at : null,
@@ -523,6 +529,9 @@ export async function installProbe(page) {
           op: r1(parseFloat(cs.opacity)),
           tf: cs.transform,
           cp: cs.clipPath,
+          shellOp: shellCs ? r1(parseFloat(shellCs.opacity)) : null,
+          shellTf: shellCs ? shellCs.transform : null,
+          bodyCp: bodyPillCs ? bodyPillCs.clipPath : null,
           vis: cs.visibility,
           z: cs.zIndex,
           menu,
