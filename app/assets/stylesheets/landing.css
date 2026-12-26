@@ -16,8 +16,11 @@
 .beat__pic.arrive { animation: arrive .5s ease-out; }
 @keyframes arrive { 35% { scale: 1.025; } }
 @media (max-width: 719.98px) {
+  .section--how, .hc { overflow-x: clip; }
   .beat, .beat--flip { flex-direction: column; align-items: stretch; gap: 32px; padding: 48px 0; }
   .beat__pic { flex-basis: auto; }
+  .deck__card { width: min(260px, 72%); }
+  .deck__card[data-slot="2"] { left: 26%; }
 }
 
 /* Things you can press */
