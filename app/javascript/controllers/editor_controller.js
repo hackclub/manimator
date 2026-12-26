@@ -1473,22 +1473,35 @@ export default class extends Controller {
     // In the ruler, where each play() or wait() ends (and at the very start), a small pip pointing down at the plays
     // bar: a new play there. Each moves as its line does (one of dividerEls).
     const nearIdx = store.sections.findIndex(s => this.frame >= s.start && this.frame < s.end)
+    const prevPips = new Map()
+    for (const p of this.stripTarget.querySelectorAll(".tl__pip")) {
+      prevPips.set(`${p.dataset.editorWhereParam}:${p.dataset.editorSectionParam}`, p)
+    }
+    const usedPips = new Set()
     const pip = (section, before, at) => {
+      const where = before ? "before" : "after"
+      const key = `${where}:${section}`
       const near = nearIdx >= 0 && (before ? nearIdx === 0 && section === 0 : section === nearIdx || section === nearIdx - 1)
-      const p = el("button", `tl__pip${before ? " tl__pip--start" : ""}${near ? " tl__pip--near" : ""}`)
-      p.type = "button"
-      p.dataset.action = "click->editor#newPlayClick"
-      p.dataset.editorSectionParam = section
-      p.dataset.editorWhereParam = before ? "before" : "after"
+      let p = prevPips.get(key)
+      if (!p) {
+        p = el("button", `tl__pip${before ? " tl__pip--start" : ""}${near ? " tl__pip--near" : ""}`)
+        p.type = "button"
+        p.dataset.action = "click->editor#newPlayClick"
+        p.dataset.editorSectionParam = section
+        p.dataset.editorWhereParam = where
+        this.stripTarget.append(p)
+      } else {
+        p.classList.toggle("tl__pip--start", before)
+        p.classList.toggle("tl__pip--near", near)
+      }
+      usedPips.add(key)
       p.style.left = px(at)
       // (a name for it, read out: the + itself has no words)
       const s = store.sections[section]
       p.setAttribute("aria-label", before ? "Add a play at the start"
         : `Add a play after the ${isWaitSection(s) ? "wait" : "play"} on line ${s?.line}`)
-      this.stripTarget.append(p)
       return p
     }
-    this.stripTarget.querySelectorAll(".tl__pip").forEach(p => p.remove())
     this.pipPerkKey = nearIdx // (applied upfront so rebuilds never replay the pop-in transition)
     const locked = this.sceneShipped
     if (store.sections.length && !locked) pip(0, true, 0)
@@ -1499,6 +1512,7 @@ export default class extends Controller {
       const div = { el: d, start: s.end, end: s.end, section: i, edge: true }
       return locked ? [div] : [div, { el: pip(i, false, s.end), start: s.end, end: s.end, section: i, edge: true }]
     })
+    for (const [k, p] of prevPips) if (!usedPips.has(k)) p.remove()
     const lane = this.pickedLane
     const cursor = this.cursorUnlit || this.picked || this.addMenu || this.picking || lane ? null : this.cursorLine
     const fallbackLine = (!lane && !this.makeMenu?.playLine && !this.makeMenu?.groupKey && this.pickedLine) || cursor

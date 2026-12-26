@@ -184,10 +184,17 @@ export function analyzeTelemetry(frames, opts = {}) {
       add("FLICKER", "low", f.t, `.tl__gap "+" buttons popped back in (0 -> ${gaps.vis})`)
     }
 
-    // 10. FLICKER: pip--near rebuild bounce
+    // 10. FLICKER: pip--near rebuild bounce (flag resets to scale(1) or abrupt snaps, not smooth hover transitions)
     if (f.rebuiltNow && pips.near > 0 && prevPips.near > 0) {
       if (pips.nearTf && pips.nearTf !== prevPips.nearTf && /matrix/.test(pips.nearTf)) {
-        add("FLICKER", "med", f.t, `.tl__pip--near reset transform on rebuild (${prevPips.nearTf} -> ${pips.nearTf})`)
+        const s0 = /^matrix\(([-\d.eE]+)/.exec(prevPips.nearTf || "")
+        const s1 = /^matrix\(([-\d.eE]+)/.exec(pips.nearTf || "")
+        const v0 = s0 ? Number(s0[1]) : null
+        const v1 = s1 ? Number(s1[1]) : null
+        const isSnap = v0 == null || v1 == null || Math.abs(v1 - v0) > 0.08 || (v1 === 1 && Math.abs(v0 - 1) > 0.02)
+        if (isSnap) {
+          add("FLICKER", "med", f.t, `.tl__pip--near reset transform on rebuild (${prevPips.nearTf} -> ${pips.nearTf})`)
+        }
       }
     }
 
