@@ -244,7 +244,7 @@ export default class extends Controller {
     const accents = ["accent1", "accent2", "accent3", "accent4"].map(r => `<span class="style-card__dot" style="background:${p[r] || p.text}"></span>`).join("")
     el.innerHTML = `
       <button type="button" class="style-card__pick" aria-label="Use ${escapeHtml(style.name)}">
-        <span class="style-card__swatch" style="background:${p.background};color:${p.text};font-family:${FONTS[style.font]?.css || "inherit"}">
+        <span class="style-card__swatch" style="background:${escapeHtml(p.background)};color:${escapeHtml(p.text)};font-family:${escapeHtml(FONTS[style.font]?.css || "inherit")}">
           <span class="style-card__aa">Aa</span>
           <span class="style-card__dots">${accents}</span>
         </span>
