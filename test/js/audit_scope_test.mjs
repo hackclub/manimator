@@ -146,6 +146,13 @@ test("classifyAuditScope computes risk-scaled bidirectional kb audit domains", (
   assert.equal(full.kb.intensity, "full")
   assert.equal(full.kb.recommendedAgents, 6)
 
+  const dash = classifyAuditScope([
+    { file: "docs/decisions/0091-audit-dashboard.md", lines: 10 },
+    { file: "script/audit_dashboard/collect.mjs", lines: 10 },
+    { file: "test/js/audit_dashboard_test.mjs", lines: 10 },
+  ])
+  assert.deepEqual(dash.kb.domains, ["engine-tooling-meta"])
+
   const capped = classifyAuditScope([{ file: "docs/engineering-principles.md", lines: 12 }], { maxAgents: 3 })
   assert.equal(capped.kb.recommendedAgents, 3)
 })

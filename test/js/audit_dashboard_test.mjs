@@ -19,7 +19,7 @@ function makeFixture() {
     JSON.stringify({
       generatedAt: "2026-12-26T01:00:00Z",
       failOn: "high",
-      summary: { total: 2, counts: { high: 1, med: 0, low: 0 }, consoleErrors: 0, errors: 0, ok: false },
+      summary: { total: 2, counts: { high: 1, med: 0, low: 0 }, consoleErrors: 0, ok: false },
       results: [
         {
           id: "F01",
@@ -36,6 +36,7 @@ function makeFixture() {
           vp: "desktop",
           findings: [],
           consoleErrors: [],
+          error: "timeout",
         },
       ],
     })
@@ -168,6 +169,8 @@ test("collectAuditOverview aggregates transition shards, virtual-user QA, kb-aud
   assert.equal(overview.transitionAudit.source, "shards")
   assert.equal(overview.transitionAudit.summary.total, 2)
   assert.equal(overview.transitionAudit.summary.high, 1)
+  assert.equal(overview.transitionAudit.summary.errors, 1)
+  assert.equal(overview.transitionAudit.shards[0].errors, 1)
   assert.equal(overview.transitionAudit.shards.length, 1)
   assert.equal(overview.transitionAudit.clips.before, 1)
   assert.equal(overview.transitionAudit.openQuestions.length, 1)

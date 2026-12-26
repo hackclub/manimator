@@ -167,16 +167,18 @@ test("filterBySeverity and summarizeResults enforce fail thresholds", () => {
   const results = [
     { id: "A", findings: [{ kind: "CUT", severity: "low", t: 10, msg: "low" }], consoleErrors: [] },
     { id: "B", findings: [{ kind: "JUDDER", severity: "med", t: 20, msg: "med" }], consoleErrors: [] },
-    { id: "C", findings: [{ kind: "DESYNC", severity: "high", t: 30, msg: "high" }], consoleErrors: [] },
+    { id: "C", findings: [{ kind: "DESYNC", severity: "high", t: 30, msg: "high" }], consoleErrors: [], error: "boom" },
   ]
   assert.equal(filterBySeverity(results[0].findings, "high").length, 0)
   assert.equal(filterBySeverity(results[2].findings, "high").length, 1)
   const sumHigh = summarizeResults(results, "high")
   assert.deepEqual(sumHigh.counts, { high: 1, med: 1, low: 1 })
+  assert.equal(sumHigh.errors, 1)
   assert.deepEqual(sumHigh.failing, ["C"])
   assert.equal(sumHigh.ok, false)
   assert.deepEqual(summarizeResults(results, "med").failing, ["B", "C"])
-  assert.equal(summarizeResults(results, "none").ok, true)
+  assert.equal(summarizeResults(results, "none").ok, false)
+  assert.equal(summarizeResults(results.slice(0, 2), "none").ok, true)
 })
 
 test("SCENARIOS catalog is well-formed and 6-way sharding partitions all 55 cleanly", () => {

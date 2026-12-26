@@ -19,7 +19,7 @@ export const GROUPS = [
   "scroll-drag-shell",
 ]
 
-// 51 curated FeatureDemo transition scenarios partitioned across 6 balanced groups
+// 55 curated FeatureDemo transition scenarios partitioned across 6 balanced groups
 // (for up to 6 parallel audit shards without overlap).
 export const SCENARIOS = [
   // --- chooser-drawer ---

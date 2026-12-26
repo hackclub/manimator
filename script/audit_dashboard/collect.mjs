@@ -364,7 +364,7 @@ function collectTransitionAudit(repoRoot) {
         med: s.counts?.med ?? 0,
         low: s.counts?.low ?? 0,
         consoleErrors: s.consoleErrors ?? 0,
-        errors: s.errors ?? 0,
+        errors: s.errors ?? (data.results || []).filter(r => r.error).length,
         ok: Boolean(s.ok),
         updatedAt: data.generatedAt || (mtimeMs ? new Date(mtimeMs).toISOString() : null),
       })
@@ -465,7 +465,7 @@ function collectTransitionAudit(repoRoot) {
           med: activeSummary.counts?.med ?? 0,
           low: activeSummary.counts?.low ?? 0,
           consoleErrors: activeSummary.consoleErrors ?? 0,
-          errors: activeSummary.errors ?? 0,
+          errors: activeSummary.errors ?? activeResults.filter(r => r.error).length,
           ok: Boolean(activeSummary.ok),
         }
       : {

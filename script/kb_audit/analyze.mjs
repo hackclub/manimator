@@ -352,6 +352,7 @@ export function checkHackClubCapitalization({ rootDir, filePaths = null }) {
     ? filePaths.map(p => (path.isAbsolute(p) ? p : path.join(rootDir, p)))
     : [
         path.join(rootDir, "AGENTS.md"),
+        ...walkFiles(path.join(rootDir, ".agents/skills"), ".md"),
         ...walkFiles(path.join(rootDir, "docs"), ".md"),
         ...walkFiles(path.join(rootDir, "app/views"), ".erb"),
       ]

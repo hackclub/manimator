@@ -394,9 +394,11 @@ export function filterBySeverity(findings, minSeverity = "high") {
 export function summarizeResults(results, failOn = "high") {
   const counts = { high: 0, med: 0, low: 0 }
   let consoleErrors = 0
+  let errors = 0
   const failing = []
   for (const r of results || []) {
     consoleErrors += r.consoleErrors?.length || 0
+    if (r.error) errors++
     for (const f of r.findings || []) {
       if (f.severity in counts) counts[f.severity]++
     }
@@ -409,6 +411,7 @@ export function summarizeResults(results, failOn = "high") {
     total: (results || []).length,
     counts,
     consoleErrors,
+    errors,
     failing,
     ok: failing.length === 0,
   }

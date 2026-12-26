@@ -174,7 +174,7 @@ export const KB_RULES = [
     hint: "Database schema changed — verify data-model ADRs and two-step migration notes",
   },
   {
-    re: /^(app\/assets\/python\/manim\.py|app\/javascript\/workers\/|app\/javascript\/editor\/(frames|renderer|python_worker_host|bake_session)\.js|app\/controllers\/kb_controller\.rb|docs\/ui\/(MAINTAINING\.md|screenshots\.manifest\.json)|docs\/decisions\/(0001|0029|0030|0031|0032|0033|0034|0069|0073|0078|0085|0086|0087|0088|0089|0090)-|AGENTS\.md|GEMINI\.md|\.agents\/skills\/|bin\/(ci|transition-audit|virtual-user-qa|kb-audit|audit-.*)|config\/ci\.rb|script\/(transition_audit|virtual_user_qa)\/|script\/audit_.*|test\/js\/(audit_scope|kb_audit|transition_audit|virtual_user_qa)_test\.mjs)/,
+    re: /^(app\/assets\/python\/manim\.py|app\/javascript\/workers\/|app\/javascript\/editor\/(frames|renderer|python_worker_host|bake_session)\.js|app\/controllers\/kb_controller\.rb|docs\/ui\/(MAINTAINING\.md|screenshots\.manifest\.json)|docs\/decisions\/(0001|0029|0030|0031|0032|0033|0034|0069|0073|0078|0085|0086|0087|0088|0089|0090|0091)-|AGENTS\.md|GEMINI\.md|\.agents\/skills\/|bin\/(ci|transition-audit|virtual-user-qa|kb-audit|audit-.*)|config\/ci\.rb|script\/(transition_audit|virtual_user_qa|audit_dashboard)\/|script\/audit_.*|test\/js\/(audit_dashboard|audit_scope|kb_audit|transition_audit|virtual_user_qa)_test\.mjs)/,
     domains: ["engine-tooling-meta"],
     hint: "Align engine/tooling docs, ADR Evidence paths, AGENTS.md, and skills",
   },
