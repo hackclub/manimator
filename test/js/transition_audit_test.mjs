@@ -107,6 +107,17 @@ test("analyzeTelemetry flags CLIP when under inspector bleeds outside tl__body",
   })
   const hits = analyzeTelemetry([f])
   assert.ok(hits.some(h => h.kind === "CLIP" && h.severity === "high"))
+
+  // Fully clipped off-screen pill (vr.b <= vr.t) is invisible and must not trigger CLIP
+  const hiddenOffscreen = baseFrame({
+    inspectors: [{
+      id: 2, isOver: false, inside: false, inert: false, anchorAt: "under", anchorName: "circle",
+      l: 48, t: 1000, r: 400, b: 1036, w: 352, h: 28,
+      vr: { l: 48, t: 1000, r: 400, b: 999 },
+      stop: "1000px", op: 1, tf: "none", cp: "inset(-21px -48px 33px)", vis: "visible", menu: null,
+    }],
+  })
+  assert.equal(analyzeTelemetry([hiddenOffscreen]).some(h => h.kind === "CLIP"), false)
 })
 
 test("analyzeTelemetry flags JUMP, FLICKER, CUT, and JUDDER and honors exemptions", () => {

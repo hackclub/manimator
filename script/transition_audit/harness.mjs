@@ -716,6 +716,7 @@ export async function installProbe(page) {
         rebuiltNow: lastRebuildAt >= 0 && now - lastRebuildAt < 34,
         view: appEl?.dataset.view,
         headJump: !!appEl?.classList.contains("app--head-jump"),
+        gliding: !!ctl?.tlGlide,
         picking: c?.picking?.mode ?? null,
         retiming: c?.retiming ? (c.retiming.dragging ? "drag" : "hold") : null,
         playing: !!c?.playing,

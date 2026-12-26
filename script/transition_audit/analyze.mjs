@@ -75,6 +75,7 @@ export function analyzeTelemetry(frames, opts = {}) {
     if (f.body && !allowViewSwitch) {
       for (const ins of inspectors) {
         if (ins.inside || ins.isOver || ins.op < 0.1 || ins.vis === "hidden") continue
+        if (ins.vr.b <= ins.vr.t + 0.5 || ins.vr.r <= ins.vr.l + 0.5) continue
         if (ins.anchorAt === "under") {
           const botLimit = ins.isPill ? f.body.b + 1.5 : f.body.b - 8.5
           if (ins.vr.t < f.body.t - 1.5 || ins.vr.b > botLimit) {
@@ -165,10 +166,13 @@ export function analyzeTelemetry(frames, opts = {}) {
         Number.isFinite(prev.body.ch) &&
         f.body.st >= Math.max(0, f.body.sh - f.body.ch - 1.5) &&
         prev.body.st >= Math.max(0, prev.body.sh - prev.body.ch - 1.5)
-      if (Math.abs(dTop) > 4 && !allowInstant && !smoothBottomClamp) {
+      const dtMs = Math.max(16, (f.t ?? 0) - (prev.t ?? 0))
+      const smoothGlideTop = !!(f.gliding || prev.gliding) && Math.abs(dTop) <= Math.max(32, dtMs * 1.6)
+      const smoothGlideLeft = !!(f.gliding || prev.gliding) && Math.abs(dLeft) <= Math.max(48, dtMs * 2.5)
+      if (Math.abs(dTop) > 4 && !allowInstant && !smoothBottomClamp && !smoothGlideTop) {
         add("JUMP", "high", f.t, `tlBody.scrollTop jumped ${dTop > 0 ? "+" : ""}${dTop.toFixed(1)}px in 1 frame (${prev.body.st} -> ${f.body.st})`)
       }
-      if (Math.abs(dLeft) > 4 && !allowInstant && !f.headJump) {
+      if (Math.abs(dLeft) > 4 && !allowInstant && !f.headJump && !smoothGlideLeft) {
         add("JUMP", "med", f.t, `tlBody.scrollLeft jumped ${dLeft > 0 ? "+" : ""}${dLeft.toFixed(1)}px in 1 frame (${prev.body.sl} -> ${f.body.sl})`)
       }
       if (Math.abs(dSh) > 4 && !f.rebuiltNow && !allowInstant && prev.leavingCount > 0 && f.leavingCount === 0) {
