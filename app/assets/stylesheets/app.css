@@ -469,6 +469,9 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
 .tl__pip:focus-visible { outline: none; }
 .tl__pip--start { margin-left: 2px; } /* at 0s: clear of the zoom */
 @media (prefers-reduced-motion: reduce) { .tl__pip, .tl__pip::before, .tl__pip::after { transition: none !important; } }
+/* Shipped scenes are permanently sealed (ADR-0052): suppress timeline add/retime mutators and show calm read-only args */
+.app--locked :is(.tl__pip, .tl__gap, .tl__playblock-handle, .tl__menu-delete, .tl__menu-ungroup, .tl__arg-x) { display: none; }
+.app--locked :is(.tl__arg-num, .tl__arg-val, .tl__arg-name) { cursor: default; }
 .tl__body {
   min-width: 0; min-height: 0; overflow: auto; container-type: size; display: grid; grid-template-columns: var(--names) max-content; align-items: start;
   padding: 0 20px 16px 0; scroll-padding-left: var(--names);

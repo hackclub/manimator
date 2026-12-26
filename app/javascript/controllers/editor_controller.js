@@ -1490,12 +1490,14 @@ export default class extends Controller {
     }
     this.stripTarget.querySelectorAll(".tl__pip").forEach(p => p.remove())
     this.pipPerkKey = nearIdx // (applied upfront so rebuilds never replay the pop-in transition)
-    if (store.sections.length) pip(0, true, 0)
+    const locked = this.sceneShipped
+    if (store.sections.length && !locked) pip(0, true, 0)
     this.dividerEls = store.sections.flatMap((s, i) => {
       const d = el("div", "tl__divider")
       d.style.left = px(s.end)
       this.waitsTarget.append(d)
-      return [{ el: d, start: s.end, end: s.end, section: i, edge: true }, { el: pip(i, false, s.end), start: s.end, end: s.end, section: i, edge: true }]
+      const div = { el: d, start: s.end, end: s.end, section: i, edge: true }
+      return locked ? [div] : [div, { el: pip(i, false, s.end), start: s.end, end: s.end, section: i, edge: true }]
     })
     const lane = this.pickedLane
     const cursor = this.cursorUnlit || this.picked || this.addMenu || this.picking || lane ? null : this.cursorLine
@@ -2226,6 +2228,7 @@ export default class extends Controller {
     if (this.gapHeld) return // (holdGap's end places them)
     const names = this.laneNamesTarget
     names.querySelectorAll(":scope > .tl__gap").forEach(g => g.remove())
+    if (this.sceneShipped) return
     const rows = [...names.querySelectorAll(":scope > .tl__name")]
     for (let j = 0; j <= rows.length && rows.length; j++) {
       const gap = el("button", "tl__gap") // a heavy plus, drawn in CSS so it sits dead centre (app.css)
@@ -2240,7 +2243,7 @@ export default class extends Controller {
   // Update existing "+" gap buttons in place from live row positions (called each frame while rows move or fold,
   // avoiding DOM rebuilds and skipping folded strips and open under-row inspector slots).
   positionPluses() {
-    if (this.picking || this.gapHeld) return
+    if (this.picking || this.gapHeld || this.sceneShipped) return
     const names = this.laneNamesTarget
     const rows = [...names.querySelectorAll(":scope > .tl__name")]
     const gaps = [...names.querySelectorAll(":scope > .tl__gap")]
@@ -2310,7 +2313,7 @@ export default class extends Controller {
   }
 
   openNewPlayPip(pip) {
-    if (this.newPlayBusy) return
+    if (this.sceneShipped || this.newPlayBusy) return
     const before = pip.dataset.editorWhereParam === "before", section = Number(pip.dataset.editorSectionParam)
     const secs = this.store?.sections
     const range = this.editor?.statementLines(secs?.[section]?.line, { helpers: true })
@@ -2465,7 +2468,7 @@ export default class extends Controller {
   get pendingCode() { return this.bakeSession?.pendingCode ?? null }
   get pendingSeek() { return this.bakeSession?.pendingSeek ?? null }
 
-  openCategorySelector(at, anchorEl) { return this.picker?.openCategorySelector(at, anchorEl) }
+  openCategorySelector(at, anchorEl) { return this.sceneShipped ? null : this.picker?.openCategorySelector(at, anchorEl) }
   openTypeChooser(menu) { return this.picker?.openTypeChooser(menu) }
   openAnimChooser(menu, clip) { return this.picker?.openAnimChooser(menu, clip) }
   openAnimAdder(menu, spot, n) { return this.picker?.openAnimAdder(menu, spot, n) }
@@ -2685,7 +2688,7 @@ export default class extends Controller {
   // Picks the spot under a tap or click on a lane's empty space (anything else lets go of it)
   // Returns true when it took the press itself: the clip being added, clicked again (its preview's clip, or the spot)
   pickSpot(target, clientX) {
-    if (this.picking) return false // the category-selector handles its own presses; the rest just close it
+    if (this.sceneShipped || this.picking) return false // shipped scenes are read-only; category-selector owns its presses
     const row = target?.closest?.(".tl__lane")
     // (only once its preview's on show: a quick second click, a double-click, doesn't add what was never seen)
     if (this.addMenu?.takeFallback && this.store?.preview && (this.isPendingClip(target) || this.onPickedGhost(row, clientX)) && this.addMenu.takeFallback()) return true
@@ -4910,7 +4913,7 @@ export default class extends Controller {
     const tag = el("span", "tl__arg-name", name)
     tag.addEventListener("pointerdown", e => {
       const n = chip.querySelector(".tl__arg-num")
-      if (!n || e.button || e.pointerType === "touch") return
+      if (this.sceneShipped || !n || e.button || e.pointerType === "touch") return
       n._startScrub?.(e, tag)
     })
     chip.append(tag)
@@ -4937,6 +4940,7 @@ export default class extends Controller {
         chip.style.minWidth = ""
       }
       const put = (c, live) => {
+        if (this.sceneShipped) return
         set(c, live)
         if (!chip.isConnected) return
         if (this.rec?.on) this.rec.note("arg-set", { name, code: c, now: get(), live, menu: menu === this.editMenu ? "edit" : "make", retiming: this.retiming ? { section: this.retiming.section, dragging: !!this.retiming.dragging } : null })
@@ -4954,6 +4958,7 @@ export default class extends Controller {
         state.show()
       }
       chip.append(scrubValue(name, code, code ?? base() ?? def, {
+        readOnly: this.sceneShipped,
         set: put,
         done: () => {
           if (this.rec?.on) this.rec.note("arg-done", { name, dragging: !!this.retiming?.dragging })
@@ -4961,7 +4966,7 @@ export default class extends Controller {
           state.held = null; state.show()
         },
       }))
-      if (clearable() && code != null) {
+      if (!this.sceneShipped && clearable() && code != null) {
         const x = el("button", "tl__arg-x tl__menu-chip-x")
         x.type = "button"
         x.title = x.ariaLabel = `Take ${name} out of the code`
@@ -4978,7 +4983,7 @@ export default class extends Controller {
       }
       if (focused >= 0) chip.querySelectorAll(".tl__arg-num, .tl__arg-code[tabindex]")[focused]?.focus()
       chip.title = [note(), code == null ? `${name}: manim's default${def ? ` (${def})` : ""}` : name === "position" ? (/\.shift/.test(note() ?? "") ? `its middle at ${code}` : `.move_to(${code})`) : `${name}=${code}`,
-        "Drag the number sideways to change it, click it to type, or use ↑/↓ (with Shift, ten steps at a time)."].filter(Boolean).join("\n")
+        this.sceneShipped ? "Shipped video — read-only." : "Drag the number sideways to change it, click it to type, or use ↑/↓ (with Shift, ten steps at a time)."].filter(Boolean).join("\n")
     }
     state.labels.set(key, label)
     label()
@@ -7526,6 +7531,7 @@ export default class extends Controller {
   // Drag a play's right edge (in the plays bar): rewrites run_time= (or wait()) on that line and re-bakes live
   retime(e) {
     e.stopPropagation()
+    if (this.sceneShipped) return
     const rec = this.rec?.on ? this.rec : null
     rec?.note("retime", { section: e.params.section, button: e.button, x: e.clientX, drawnPlays: this.tlSections?.length ?? null, store: !!this.store, editor: !!this.editor, was: this.retiming ? { ...this.retiming, clip: this.retiming.clip?.id ?? null, naturals: undefined } : null })
     if (e.button > 0) return // (the main button's, as the panes' borders are: a right-drag isn't a retime)
@@ -7633,7 +7639,7 @@ export default class extends Controller {
       return e.repeat ? undefined : this.pickSound(e.currentTarget, () => this.openPlayMenu(this.store?.sections[e.params.section]?.line))
     }
     const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]
-    if (!step && e.key !== "Home") return
+    if (this.sceneShipped || (!step && e.key !== "Home")) return
     e.preventDefault()
     e.stopPropagation()
     const i = e.params.section, sec = this.tlSections?.[i] ?? this.store?.sections[i]
@@ -8496,14 +8502,26 @@ export default class extends Controller {
   // Shipping: once a video has its hours, export it and send it for review (ShipsController). Shipped, it's locked.
   // ---------------------------------------------------------------------------
 
+  get sceneShipped() {
+    return !!this.scene && this.scene.status !== "making"
+  }
+
   showShip() {
     const { id, status, seconds } = this.scene
+    const locked = status !== "making"
     const button = this.shipButtonTarget
-    this.editor?.setLocked(status !== "making")
+    this.element.classList.toggle("app--locked", locked)
+    this.editor?.setLocked(locked)
+    if (locked) {
+      if (this.picking) this.dropPicking()
+      this.closeAddMenu()
+      this.stripTarget.querySelectorAll(".tl__pip").forEach(p => p.remove())
+      this.laneNamesTarget.querySelectorAll(":scope > .tl__gap").forEach(g => g.remove())
+    }
     // The docs' "Add to my scene" can't add to a shipped video either: off, saying why, rather than a click that only
     // switches to the code and leaves it as it was
     for (const add of this.element.querySelectorAll('[data-action~="docs-live#insert"]')) {
-      add.disabled = status !== "making"
+      add.disabled = locked
       add.title = add.disabled ? "This video is shipped, so it can’t change" : ""
     }
     button.hidden = !id
@@ -9017,7 +9035,7 @@ export default class extends Controller {
     let lastX = e.clientX
     try { track.setPointerCapture(e.pointerId) } catch { /* not a live pointer */ }
     // A clip dragged sideways goes to another play: it follows the pointer, the play it would join lit up above
-    const held = e.target.closest(".clip") ? this.clipEls?.find(c => c.el === e.target.closest(".clip") && !c.add) : null
+    const held = this.sceneShipped ? null : (e.target.closest(".clip") ? this.clipEls?.find(c => c.el === e.target.closest(".clip") && !c.add) : null)
     const pip = e.target.closest(".tl__pip")
     this.scrubX = held || pip ? null : e.clientX // (a scroll while held: the playhead stays under it, timelineScrolled)
     if (!held && !pip) this.scrubTo(e.clientX, true)

@@ -22,7 +22,7 @@ export {
 
 const NAMES = Object.keys(COLORS)
 
-export function scrubValue(name, code, start, { set, done }) {
+export function scrubValue(name, code, start, { set, done, readOnly = false }) {
   const spec = kindOf(name), v = evaluate(start)
   const wrap = el("span", `tl__arg-val${code == null ? " tl__arg-val--unset" : ""}`)
   const nums = []
@@ -32,13 +32,14 @@ export function scrubValue(name, code, start, { set, done }) {
   const scrub = (value, { step, px, min = -Infinity, max = Infinity, fmt = num }) => {
     const i = values.push(value) - 1
     const s = el("span", "tl__arg-num", fmt(value))
-    s.tabIndex = 0
+    if (!readOnly) s.tabIndex = 0
     // A spin button to a screen reader: what it is, what it says (and its number, and how far it goes), and that
     // ↑/↓ change it (with Shift, or Page Up/Down, ten steps at a time; Home/End to either end)
     s.setAttribute("role", "spinbutton")
     s.setAttribute("aria-label", name)
     s.setAttribute("aria-valuetext", s.textContent)
     s.setAttribute("aria-valuenow", String(value))
+    if (readOnly) s.setAttribute("aria-readonly", "true")
     if (Number.isFinite(min)) s.setAttribute("aria-valuemin", String(min))
     if (Number.isFinite(max)) s.setAttribute("aria-valuemax", String(max))
     nums.push({ s, step, px, min, max, fmt, i })
@@ -127,6 +128,7 @@ export function scrubValue(name, code, start, { set, done }) {
     window.addEventListener("pointercancel", up)
     window.addEventListener("blur", up)
   }
+  if (readOnly) return wrap
   for (const n of nums) {
     n.s.addEventListener("pointerdown", e => startScrub(n, e, n.s))
     n.s._startScrub = (e, captureEl = n.s) => startScrub(n, e, captureEl)
