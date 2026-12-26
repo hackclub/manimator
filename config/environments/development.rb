@@ -77,4 +77,11 @@ Rails.application.configure do
     host = host.strip
     config.hosts << host unless host.empty?
   end
+
+  # Serve the in-repo docs/ knowledgebase via spec at /~/spec/ alongside /kb (dev only).
+  spec_middleware = Rails.root.join("vendor/spec/adapters/rails/spec_dev_middleware.rb")
+  if spec_middleware.exist?
+    require spec_middleware.to_s
+    config.middleware.use SpecDevMiddleware, root: Rails.root
+  end
 end

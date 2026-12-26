@@ -126,3 +126,4 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0089](0089-remote-first-risk-scaled-audits.md) — Run audits remote-first, non-blocking, with 6 parallel subagents, fast-lane slots, 2-wave convergence, and auto-audit handoff · accepted
 - [0090](0090-bidirectional-kb-codebase-audit.md) — Enforce bidirectional KB and codebase alignment with a shared risk-scaled audit · accepted
 - [0091](0091-audit-dashboard.md) — Serve a read-only zero-dependency audit dashboard across all three suites · accepted
+- [0092](0092-adopt-spec-dev-dual-serving.md) — Adopt `spec` dev dual-serving at `/~/spec/` alongside `/kb` (`tools: ["spec"]` only) · accepted

@@ -106,3 +106,14 @@ The `/kb` viewer is commentable (dev only): selecting text leaves a note in
   optional `AUDIT_DASHBOARD_AUTH="user:pass"`) aggregates `indy-main`/`indy-audit` hook state,
   browser slot occupancy, all three audit suites, unified open questions, and MP4 byte-range
   galleries without external dependencies or write routes. See `docs/decisions/0091`.
+
+<!-- spec:managed:start -->
+## spec Knowledgebase & Personal Tools (Hack Club Manimator)
+
+- Read `docs/README.md`, `docs/engineering-principles.md`, `docs/ui-ux-principles.md`, and `docs/decisions/README.md` before changing a subsystem.
+- Update relevant docs/ADRs in the same change as consequential behavior or architecture changes.
+- Check `tmp/kb_comments.jsonl` for open human review notes from the KB UI.
+- Enabled personal tools: `spec`. Keep them up to date with `./bin/spec-sync` (cooldown-throttled, fail-open; pointer bumps stay unstaged until committed or `./bin/spec-sync --commit`).
+- Theme policy: `project-custom` (Hack Club repository; do not force personal palette).
+- Always write "Hack Club" with that exact capitalization.
+<!-- spec:managed:end -->

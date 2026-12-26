@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# spec-auto-sync
+HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(cd "$HOOK_DIR/.." && pwd)"
+if [ -x "$HOOK_DIR/post-merge.local" ]; then
+  "$HOOK_DIR/post-merge.local" "$@" || true
+fi
+if [ -n "${SPEC_SKIP_SYNC:-}" ]; then
+  exit 0
+fi
+if [ -x "$REPO_ROOT/bin/spec-sync" ]; then
+  if [ "${SPEC_SYNC_FOREGROUND:-}" = "1" ]; then
+    "$REPO_ROOT/bin/spec-sync" --quiet >/dev/null 2>&1 || true
+  else
+    ( "$REPO_ROOT/bin/spec-sync" --quiet >/dev/null 2>&1 || true ) &
+  fi
+fi
+exit 0

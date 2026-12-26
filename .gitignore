@@ -40,3 +40,6 @@ __pycache__/
 
 # Raw studio soundtrack (compressed into app/assets/audio/tracks by script/compress_soundtrack.rb); never commit the ~2.3GB of source files
 /soundtrack
+tmp/kb_comments.jsonl
+tmp/spec-sync-state.json
+.githooks/*.local
