@@ -71,4 +71,10 @@ Rails.application.configure do
   # Let Tailscale serve reach the dev server: its MagicDNS names end in .ts.net, and `tailscale serve`
   # forwards that Host (including the port, e.g. :3000), so the server can be opened over HTTPS from a phone on the tailnet.
   config.hosts << /\A[a-z0-9-]+(?:\.[a-z0-9-]+)*\.ts\.net(?::\d+)?\z/i
+
+  # Let extra dev hostnames (e.g. a Cloudflare Tunnel hostname) reach the dev server via DEV_ALLOWED_HOSTS.
+  ENV.fetch("DEV_ALLOWED_HOSTS", "").split(",").each do |host|
+    host = host.strip
+    config.hosts << host unless host.empty?
+  end
 end
