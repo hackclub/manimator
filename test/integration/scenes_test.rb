@@ -170,4 +170,23 @@ class ScenesTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
     assert_equal [ CODE ], Scene.where.not(name: "FeatureDemo").pluck(:code)
   end
+
+  test "home tab renders accurate status badge for making, in_review, and approved scenes" do
+    user = sign_in
+    scene = user.scenes.create!(code: CODE)
+
+    get editor_path(scene: scene.id)
+    assert_response :ok
+    assert_select "[data-editor-target='resumeStatus'].badge--yellow", "in progress"
+
+    scene.update_columns(shipped_at: Time.current, shipped_seconds: Scene::MIN_SHIP_SECONDS)
+    get editor_path(scene: scene.id)
+    assert_response :ok
+    assert_select "[data-editor-target='resumeStatus'].badge--blue", "in review"
+
+    scene.update_columns(approved_at: Time.current)
+    get editor_path(scene: scene.id)
+    assert_response :ok
+    assert_select "[data-editor-target='resumeStatus'].badge--green", "approved"
+  end
 end

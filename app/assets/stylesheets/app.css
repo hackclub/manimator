@@ -55,6 +55,8 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; user-select: no
   font: 13px var(--mono); color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
 }
 .app .badge--yellow { --c: var(--yellow); }
+.app .badge--blue { --c: var(--blue); }
+.app .badge--green { --c: var(--green); }
 .app .avatar {
   --size: 34px; width: var(--size); height: var(--size); flex: none; display: grid; place-items: center;
   border-radius: 50%; background: var(--c); color: var(--bg); font: 700 calc(var(--size) * .43) var(--serif);

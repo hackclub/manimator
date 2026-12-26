@@ -715,7 +715,7 @@ function splitArgs(text) {
 export default class extends Controller {
   static targets = ["shroud", "code", "error", "wrap", "stage", "undoBtn", "redoBtn", "tooltip", "play", "time", "total", "main", "zoom", "fold", "vbar", "hbar", "tlBody", "tlFrame", "rulerBox", "strip", "rulerHead", "plays", "out", "transport", "controls",
     "scene", "fps", "timeline", "laneNames", "lanes", "ruler", "waits", "playhead",
-    "sceneName", "examples", "resumeMeta", "thumb", "scrub", "saved", "others", "exportButton",
+    "sceneName", "examples", "resumeMeta", "resumeStatus", "thumb", "scrub", "saved", "others", "exportButton",
     "shipButton", "devApprove", "shipDialog", "shipNote", "shipProgress", "shipGo",
     "exportDialog", "exportAbout", "exportProgress", "exportGo", "resolution", "resetCurrent"]
   static values = { worker: String, manim: String, tex: String, scenesUrl: String, scene: Object, scenes: Array, styles: Array }
@@ -8505,6 +8505,15 @@ export default class extends Controller {
       add.title = add.disabled ? "This video is shipped, so it can’t change" : ""
     }
     button.hidden = !id
+    if (this.hasResumeStatusTarget) {
+      const [label, mod] = status === "approved"
+        ? ["approved", "badge--green"]
+        : status === "in_review"
+          ? ["in review", "badge--blue"]
+          : ["in progress", "badge--yellow"]
+      this.resumeStatusTarget.textContent = label
+      this.resumeStatusTarget.className = `badge ${mod}`
+    }
     if (this.hasDevApproveTarget) this.devApproveTarget.hidden = status !== "in_review"
     if (status !== "making") this.setSaved("locked", "green")
     if (status === "approved") return this.setShip("Approved ✓", true)

@@ -164,7 +164,12 @@
                        aria-label="Scrub the preview">
               </div>
               <div class="resume__info">
-                <span class="badge badge--yellow">in progress</span>
+                <% resume_badge = case @scene&.status
+                  when "approved" then [ "approved", "badge--green" ]
+                  when "in_review" then [ "in review", "badge--blue" ]
+                  else [ "in progress", "badge--yellow" ]
+                end %>
+                <span class="badge <%= resume_badge[1] %>" data-editor-target="resumeStatus"><%= resume_badge[0] %></span>
                 <span class="resume__name" data-editor-target="sceneName"><%= @scene&.name.presence || "scene" %></span>
                 <span class="resume__sub" data-editor-target="resumeMeta"></span>
                 <div class="app__spacer"></div>
