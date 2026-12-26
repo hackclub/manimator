@@ -240,6 +240,7 @@ export const SCENARIOS = [
         const ctl = window.tlRecord?.rec?.ctl
         const body = ctl.tlBodyTarget
         ctl.scrollTimelineTo(Math.max(0, body.scrollWidth - body.clientWidth))
+        ctl.headHeld = ctl.frame
         ctl.timelineScrolled()
       })
       await page.waitForTimeout(180)
@@ -355,7 +356,7 @@ export const SCENARIOS = [
       if (!shapes) throw new Error("Shapes category missing")
       await realClick(page, shapes)
       await waitFor(page, () => !!document.querySelector(".tl__typesel-opt"))
-      await page.waitForTimeout(250)
+      await page.waitForTimeout(440)
       const circle = await liveRect(page, ".tl__typesel-opt", "Circle")
       if (!circle) throw new Error("Circle option missing")
       await realClick(page, circle)
@@ -728,7 +729,7 @@ export const SCENARIOS = [
     },
     action: async page => {
       const gLine = await page.evaluate(() => window.tlRecord?.rec?.ctl?.groupEls?.[0]?.line ?? 43)
-      const cb = await clipBox(page, { lane: "circle", line: gLine })
+      const cb = await clipBox(page, { lane: "circle", line: gLine, scroll: false })
       await realClick(page, cb)
       await page.waitForTimeout(550)
       await page.keyboard.press("Escape")
@@ -794,6 +795,7 @@ export const SCENARIOS = [
           const g = ctl.groupEls?.[0]
           if (g) {
             ctl.scrollTimelineTo(Math.max(0, parseFloat(g.el.style.left) - 100))
+            ctl.headHeld = ctl.frame
             ctl.timelineScrolled()
             ctl.foldLanes()
           }
@@ -873,6 +875,7 @@ export const SCENARIOS = [
         const g = ctl.groupEls?.[0]
         if (g) {
           ctl.scrollTimelineTo(Math.max(0, parseFloat(g.el.style.left) - 100))
+          ctl.headHeld = ctl.frame
           ctl.timelineScrolled()
         }
       })
@@ -903,6 +906,7 @@ export const SCENARIOS = [
         const g = ctl.groupEls?.[0]
         if (g) {
           ctl.scrollTimelineTo(Math.max(0, parseFloat(g.el.style.left) - 20))
+          ctl.headHeld = ctl.frame
           ctl.timelineScrolled()
         }
       })
@@ -1110,6 +1114,7 @@ export const SCENARIOS = [
       await page.evaluate(() => {
         const ctl = window.tlRecord?.rec?.ctl
         ctl.scrollTimelineTo(400)
+        ctl.headHeld = ctl.frame
         ctl.timelineScrolled()
         ctl.foldLanes()
       })
@@ -1137,6 +1142,7 @@ export const SCENARIOS = [
       await page.evaluate(() => {
         const ctl = window.tlRecord?.rec?.ctl
         ctl.scrollTimelineTo(300)
+        ctl.headHeld = ctl.frame
         ctl.timelineScrolled()
         ctl.foldLanes()
       })
@@ -1161,6 +1167,7 @@ export const SCENARIOS = [
       await page.evaluate(() => {
         const ctl = window.tlRecord?.rec?.ctl
         ctl.scrollTimelineTo(300)
+        ctl.headHeld = ctl.frame
         ctl.timelineScrolled()
         ctl.foldLanes()
       })
@@ -1294,6 +1301,7 @@ export const SCENARIOS = [
         if (!target) return null
         const body = ctl.tlBodyTarget
         ctl.scrollTimelineTo(Math.max(0, body.scrollWidth - body.clientWidth))
+        ctl.headHeld = ctl.frame
         ctl.timelineScrolled()
         const r = target.el.getBoundingClientRect()
         return { x: r.left, y: r.top, width: r.width, height: r.height }

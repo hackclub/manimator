@@ -10,17 +10,22 @@ export const ROOT = path.resolve(HERE, "../..")
 export const AUDIT_DIR = path.resolve(process.env.AUDIT_DIR || path.join(ROOT, "tmp/transition-audit"))
 export const SHEETS_DIR = process.env.AUDIT_SHEETS_DIR || path.join(AUDIT_DIR, "sheets")
 export const CLIPS_DIR = process.env.AUDIT_CLIPS_DIR || path.join(AUDIT_DIR, "clips")
-export const SLOTS_DIR = path.join(AUDIT_DIR, "slots")
+export const SHARED_BROWSER_SLOTS_DIR = "/tmp/manimator-audit-browser-slots"
+export const SLOTS_DIR = path.resolve(process.env.AUDIT_BROWSER_SLOTS_DIR || SHARED_BROWSER_SLOTS_DIR)
 export const SESSION_FILE = path.join(AUDIT_DIR, ".session.json")
 export const DEFAULT_BASE_URL = "http://127.0.0.1:3022"
 export const DEFAULT_HCA_ID = "dev!ui-transitions"
 export const DEFAULT_USER_NAME = "UI Transitions"
 
+export function resolveSlotsDir(override = null) {
+  return path.resolve(override || process.env.AUDIT_BROWSER_SLOTS_DIR || SHARED_BROWSER_SLOTS_DIR)
+}
+
 export function ensureAuditDirs() {
   fs.mkdirSync(AUDIT_DIR, { recursive: true })
   fs.mkdirSync(SHEETS_DIR, { recursive: true })
   fs.mkdirSync(CLIPS_DIR, { recursive: true })
-  fs.mkdirSync(SLOTS_DIR, { recursive: true })
+  fs.mkdirSync(resolveSlotsDir(), { recursive: true })
 }
 
 export function resolveBaseUrl(override = null) {
@@ -181,25 +186,72 @@ export function currentGitSha() {
   }
 }
 
-let cachedSession = null
+const cachedSessions = new Map()
+
+export function parseShardIndex(shard = process.env.AUDIT_SHARD) {
+  if (shard == null) return null
+  const raw = String(shard).trim()
+  if (!raw) return null
+  const m = /^(\d+)(?:\/(\d+))?$/.exec(raw)
+  if (!m) throw new Error(`Invalid shard "${shard}" (expected k/n or positive integer k)`)
+  const k = Number(m[1])
+  const n = m[2] != null ? Number(m[2]) : null
+  if (k < 1 || (n != null && (n < 1 || k > n))) {
+    throw new Error(`Invalid shard "${shard}": k must be in 1..n`)
+  }
+  return k
+}
+
+export function shardSessionConfig(shard = process.env.AUDIT_SHARD, { auditDir = AUDIT_DIR } = {}) {
+  const shardIndex = parseShardIndex(shard)
+  if (shardIndex == null) {
+    return {
+      shardIndex: null,
+      hcaId: process.env.AUDIT_HCA_ID || DEFAULT_HCA_ID,
+      name: DEFAULT_USER_NAME,
+      sessionFile: path.join(auditDir, ".session.json"),
+    }
+  }
+  return {
+    shardIndex,
+    hcaId: `dev!ui-transitions-shard-${shardIndex}@example.test`,
+    name: `UI Transitions Shard ${shardIndex}`,
+    sessionFile: path.join(auditDir, `.session-shard-${shardIndex}.json`),
+  }
+}
 
 export function ensureAuditScene({
-  hcaId = process.env.AUDIT_HCA_ID || DEFAULT_HCA_ID,
-  name = DEFAULT_USER_NAME,
+  shard = process.env.AUDIT_SHARD,
+  hcaId = null,
+  name = null,
   refresh = false,
 } = {}) {
-  const envUser = Number(process.env.AUDIT_USER_ID)
-  const envScene = Number(process.env.AUDIT_SCENE_ID)
-  if (!refresh && Number.isInteger(envUser) && envUser > 0 && Number.isInteger(envScene) && envScene > 0) {
-    return { userId: envUser, sceneId: envScene, source: "env" }
+  const cfg = shardSessionConfig(shard)
+  const resolvedHcaId = hcaId || cfg.hcaId
+  const resolvedName = name || cfg.name
+  const sessionFile = cfg.sessionFile
+
+  if (cfg.shardIndex == null) {
+    const envUser = Number(process.env.AUDIT_USER_ID)
+    const envScene = Number(process.env.AUDIT_SCENE_ID)
+    if (!refresh && Number.isInteger(envUser) && envUser > 0 && Number.isInteger(envScene) && envScene > 0) {
+      return { userId: envUser, sceneId: envScene, hcaId: resolvedHcaId, shardIndex: null, source: "env" }
+    }
   }
-  if (!refresh && cachedSession) return cachedSession
-  if (!refresh && fs.existsSync(SESSION_FILE)) {
+  if (!refresh && cachedSessions.has(resolvedHcaId)) return cachedSessions.get(resolvedHcaId)
+  if (!refresh && fs.existsSync(sessionFile)) {
     try {
-      const saved = JSON.parse(fs.readFileSync(SESSION_FILE, "utf8"))
-      if (saved?.hcaId === hcaId && saved.userId > 0 && saved.sceneId > 0) {
-        cachedSession = { userId: saved.userId, sceneId: saved.sceneId, source: "cache" }
-        return cachedSession
+      const saved = JSON.parse(fs.readFileSync(sessionFile, "utf8"))
+      if (saved?.hcaId === resolvedHcaId && saved.userId > 0 && saved.sceneId > 0) {
+        const entry = {
+          userId: saved.userId,
+          sceneId: saved.sceneId,
+          hcaId: resolvedHcaId,
+          shardIndex: cfg.shardIndex,
+          source: "cache",
+        }
+        cachedSessions.set(resolvedHcaId, entry)
+        return entry
       }
     } catch {}
   }
@@ -207,7 +259,7 @@ export function ensureAuditScene({
   ensureAuditDirs()
   const ruby = `
     require "json"
-    u = User.find_or_create_by!(hca_id: ${JSON.stringify(hcaId)}) { |x| x.name = ${JSON.stringify(name)} }
+    u = User.find_or_create_by!(hca_id: ${JSON.stringify(resolvedHcaId)}) { |x| x.name = ${JSON.stringify(resolvedName)} }
     u.ensure_feature_demo!
     s = u.scenes.find_by!(name: "FeatureDemo")
     puts JSON.generate({ userId: u.id, sceneId: s.id })
@@ -221,9 +273,72 @@ export function ensureAuditScene({
   const line = out.split("\n").map(l => l.trim()).reverse().find(l => l.startsWith("{"))
   if (!line) throw new Error(`Failed to resolve FeatureDemo audit scene from rails runner output:\n${out}`)
   const parsed = JSON.parse(line)
-  cachedSession = { userId: parsed.userId, sceneId: parsed.sceneId, source: "rails" }
-  fs.writeFileSync(SESSION_FILE, JSON.stringify({ hcaId, ...parsed, updatedAt: new Date().toISOString() }, null, 2))
-  return cachedSession
+  const entry = {
+    userId: parsed.userId,
+    sceneId: parsed.sceneId,
+    hcaId: resolvedHcaId,
+    shardIndex: cfg.shardIndex,
+    source: "rails",
+  }
+  cachedSessions.set(resolvedHcaId, entry)
+  fs.writeFileSync(
+    sessionFile,
+    JSON.stringify({ hcaId: resolvedHcaId, shardIndex: cfg.shardIndex, ...parsed, updatedAt: new Date().toISOString() }, null, 2)
+  )
+  return entry
+}
+
+export function cleanupShards({ auditDir = AUDIT_DIR } = {}) {
+  const ruby = `
+    require "json"
+    users = User.where("hca_id LIKE ?", "dev!ui-transitions-shard-%@example.test")
+    users_deleted = 0
+    scenes_deleted = 0
+    blobs_purged = 0
+    users.find_each do |u|
+      raise "Safety abort: unexpected hca_id #{u.hca_id}" unless u.hca_id.start_with?("dev!ui-transitions-shard-") && u.hca_id.end_with?("@example.test")
+      u.scenes.find_each do |s|
+        if s.video.attached?
+          s.video.purge
+          blobs_purged += 1
+        end
+        s.destroy!
+        scenes_deleted += 1
+      end
+      u.styles.destroy_all
+      u.heartbeats.delete_all
+      u.activities.destroy_all
+      u.pledges.destroy_all
+      u.onboarding_visits.destroy_all
+      u.nudges.destroy_all
+      u.sticker&.destroy!
+      u.destroy!
+      users_deleted += 1
+    end
+    puts JSON.generate({ usersDeleted: users_deleted, scenesDeleted: scenes_deleted, blobsPurged: blobs_purged })
+  `
+  const out = execFileSync(path.join(ROOT, "bin/rails"), ["runner", ruby], {
+    cwd: ROOT,
+    env: railsEnv(),
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  }).trim()
+  const line = out.split("\n").map(l => l.trim()).reverse().find(l => l.startsWith("{"))
+  const dbRes = line ? JSON.parse(line) : { usersDeleted: 0, scenesDeleted: 0, blobsPurged: 0 }
+
+  let sessionFilesRemoved = 0
+  if (fs.existsSync(auditDir)) {
+    for (const name of fs.readdirSync(auditDir)) {
+      if (/^\.session-shard-\d+\.json$/.test(name)) {
+        fs.rmSync(path.join(auditDir, name), { force: true })
+        sessionFilesRemoved++
+      }
+    }
+  }
+  for (const key of [...cachedSessions.keys()]) {
+    if (key.startsWith("dev!ui-transitions-shard-")) cachedSessions.delete(key)
+  }
+  return { ...dbRes, sessionFilesRemoved }
 }
 
 export function resetSceneDb({ userId, sceneId } = {}) {

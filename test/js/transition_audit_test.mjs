@@ -1,8 +1,14 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
 import { analyzeTelemetry, filterBySeverity, summarizeResults } from "../../script/transition_audit/analyze.mjs"
 import { GROUPS, SCENARIOS, selectScenarios } from "../../script/transition_audit/scenarios.mjs"
 import { groupsForChangedFiles } from "../../script/transition_audit/changed.mjs"
+import { parseShardIndex, shardSessionConfig, DEFAULT_HCA_ID } from "../../script/transition_audit/env.mjs"
+import { withBrowserSlot } from "../../script/transition_audit/harness.mjs"
+import { withQaBrowserSlot } from "../../script/virtual_user_qa/browser.mjs"
 
 function baseFrame(overrides = {}) {
   return {
@@ -276,5 +282,74 @@ test("groupsForChangedFiles maps non-UI, targeted modules, unions, and broad fil
     const res = groupsForChangedFiles([broad])
     assert.equal(res.all, true, broad)
     assert.deepEqual(res.groups, GROUPS, broad)
+  }
+})
+
+test("parseShardIndex and shardSessionConfig isolate per-shard users and cache files", () => {
+  assert.equal(parseShardIndex(null), null)
+  assert.equal(parseShardIndex(""), null)
+  assert.equal(parseShardIndex("3/6"), 3)
+  assert.equal(parseShardIndex("5"), 5)
+  assert.throws(() => parseShardIndex("7/6"))
+  assert.throws(() => parseShardIndex("0/6"))
+
+  const unsharded = shardSessionConfig(null, { auditDir: "/tmp/audit-test" })
+  assert.equal(unsharded.shardIndex, null)
+  assert.equal(unsharded.hcaId, DEFAULT_HCA_ID)
+  assert.equal(unsharded.sessionFile, "/tmp/audit-test/.session.json")
+
+  const shard4 = shardSessionConfig("4/6", { auditDir: "/tmp/audit-test" })
+  assert.equal(shard4.shardIndex, 4)
+  assert.equal(shard4.hcaId, "dev!ui-transitions-shard-4@example.test")
+  assert.equal(shard4.sessionFile, "/tmp/audit-test/.session-shard-4.json")
+})
+
+test("withBrowserSlot fast-lane prioritizes high-priority transition shards ahead of normal QA callers", async () => {
+  const slotsDir = fs.mkdtempSync(path.join(os.tmpdir(), "audit-slots-test-"))
+  try {
+    const order = []
+    let releaseBlocker
+    const blockerHeld = new Promise(resolve => { releaseBlocker = resolve })
+    let blockerAcquired
+    const blockerReady = new Promise(resolve => { blockerAcquired = resolve })
+
+    // Occupy the single slot first.
+    const pBlocker = withBrowserSlot(async () => {
+      blockerAcquired()
+      await blockerHeld
+    }, { maxSlots: 1, slotsDir, pollMs: 15, yieldMs: 60, priority: "high" })
+
+    await blockerReady
+
+    // Queue a normal-priority QA caller first, then a high-priority transition shard.
+    const pNormal = withQaBrowserSlot(async () => {
+      order.push("normal")
+    }, { maxSlots: 1, slotsDir, pollMs: 15, yieldMs: 80 })
+
+    const pHigh = withBrowserSlot(async () => {
+      order.push("high")
+    }, { maxSlots: 1, slotsDir, pollMs: 15, yieldMs: 80, priority: "high" })
+
+    // Give pHigh a moment to register its high-waiters/<pid> file.
+    await new Promise(r => setTimeout(r, 40))
+    const waiters = fs.readdirSync(path.join(slotsDir, "high-waiters"))
+    assert.ok(waiters.length >= 1, "expected high-waiters entry while high-priority caller waits")
+
+    releaseBlocker()
+    await Promise.all([pBlocker, pNormal, pHigh])
+
+    assert.deepEqual(order, ["high", "normal"])
+    assert.equal(fs.readdirSync(path.join(slotsDir, "high-waiters")).length, 0)
+
+    // Verify stale high-waiter PID files are cleaned up automatically so normal callers don't starve.
+    fs.writeFileSync(path.join(slotsDir, "high-waiters", "999999"), "999999")
+    let ranAfterStale = false
+    await withQaBrowserSlot(async () => {
+      ranAfterStale = true
+    }, { maxSlots: 1, slotsDir, pollMs: 15, yieldMs: 30 })
+    assert.equal(ranAfterStale, true)
+    assert.equal(fs.readdirSync(path.join(slotsDir, "high-waiters")).length, 0)
+  } finally {
+    fs.rmSync(slotsDir, { recursive: true, force: true })
   }
 })

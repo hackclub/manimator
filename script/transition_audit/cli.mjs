@@ -14,6 +14,7 @@ import {
   defaultMaxSlots,
   isRemoteEnvironment,
   ensureAuditScene,
+  cleanupShards,
   resetSceneDb,
   checkServerUp,
   withEphemeralServer,
@@ -57,6 +58,7 @@ Commands:
   check    Run real-pointer rAF telemetry checks across selected scenarios (writes report.json)
   record   Record 60fps H.264 before/after MP4 clips (updates manifest-<phase>.json)
   gallery  Build interactive side-by-side HTML video gallery (tmp/transition-audit/log.html)
+  cleanup  Delete throwaway dev!ui-transitions-shard-*@example.test users, scenes, and cache files
 
 Common options:
   --base-url=URL         Editor server URL (default: http://127.0.0.1:3022)
@@ -222,11 +224,18 @@ async function main() {
     return
   }
 
+  if (cmd === "cleanup") {
+    const res = cleanupShards()
+    console.log(JSON.stringify({ ok: true, ...res }, null, 2))
+    return
+  }
+
   if (cmd === "setup") {
     ensureAuditDirs()
+    const shard = flags.shard || process.env.AUDIT_SHARD || null
     await withResolvedServer(flags, async baseUrl => {
       const status = await checkServerUp(baseUrl)
-      const session = ensureAuditScene({ refresh: !!flags.refresh })
+      const session = ensureAuditScene({ shard, refresh: !!flags.refresh })
       resetSceneDb(session)
       const pwPath = resolvePlaywrightPath()
       const pwMod = await import(new URL(`file://${pwPath}`).href)
@@ -240,6 +249,8 @@ async function main() {
         serverStatus: status,
         userId: session.userId,
         sceneId: session.sceneId,
+        hcaId: session.hcaId,
+        shardIndex: session.shardIndex,
         sessionSource: session.source,
         gitSha: currentGitSha(),
         playwright: pwPath,
@@ -276,7 +287,7 @@ async function main() {
     const byVp = groupByViewport(selected)
 
     await withResolvedServer(flags, async baseUrl => {
-      const session = ensureAuditScene()
+      const session = ensureAuditScene({ shard: flags.shard || process.env.AUDIT_SHARD || null })
       const results = await withBrowserSlot(async () => {
         const list = []
         const browser = await launchBrowser()
@@ -326,7 +337,7 @@ async function main() {
           await browser.close()
         }
         return list
-      }, { maxSlots })
+      }, { maxSlots, priority: "high" })
 
       const summary = summarizeResults(results, failOn)
       const report = {
@@ -376,7 +387,7 @@ async function main() {
     const byVp = groupByViewport(selected)
 
     await withResolvedServer(flags, async baseUrl => {
-      const session = ensureAuditScene()
+      const session = ensureAuditScene({ shard: flags.shard || process.env.AUDIT_SHARD || null })
       const results = await withBrowserSlot(async () => {
         const list = []
         const browser = await launchBrowser()
@@ -431,7 +442,7 @@ async function main() {
           await browser.close()
         }
         return list
-      }, { maxSlots })
+      }, { maxSlots, priority: "high" })
 
       const existing = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, "utf8")) : []
       const merged = new Map(existing.map(x => [x.id, x]))

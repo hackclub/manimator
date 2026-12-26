@@ -2,6 +2,8 @@ import fs from "node:fs"
 import path from "node:path"
 import { execFileSync } from "node:child_process"
 import {
+  SLOTS_DIR,
+  resolveSlotsDir,
   resolveBaseUrl,
   resolvePlaywrightPath,
   resolveChromiumPath,
@@ -12,7 +14,7 @@ import {
   checkServerUp,
   withEphemeralServer,
 } from "../transition_audit/env.mjs"
-import { VIEWPORTS, launchBrowser, realClick, realTap } from "../transition_audit/harness.mjs"
+import { VIEWPORTS, launchBrowser, realClick, realTap, withBrowserSlot } from "../transition_audit/harness.mjs"
 import { QA_ROOT, saveActivity } from "./store.mjs"
 
 export {
@@ -31,49 +33,33 @@ export {
   withEphemeralServer,
 }
 
-export const QA_SLOTS_DIR = path.join(QA_ROOT, "slots")
+export const QA_SLOTS_DIR = SLOTS_DIR
 
 /**
- * Cross-process browser slot semaphore shared by parallel virtual-user subagents.
- * Caps simultaneous Chromium + Pyodide instances (default: 6 on remote/32GB+ hosts, 2 locally).
+ * Cross-process browser slot semaphore shared with transition-audit via
+ * /tmp/manimator-audit-browser-slots (or AUDIT_BROWSER_SLOTS_DIR).
+ * Runs at priority="normal", yielding 250ms whenever a live high-priority
+ * transition-audit shard is waiting for a slot.
  */
 export async function withQaBrowserSlot(
   fn,
-  { maxSlots = defaultMaxSlots(), pollMs = 500, staleMs = 360_000, slotsDir = QA_SLOTS_DIR } = {}
+  {
+    maxSlots = defaultMaxSlots(),
+    pollMs = 500,
+    yieldMs = 250,
+    staleMs = 360_000,
+    priority = "normal",
+    slotsDir = null,
+  } = {}
 ) {
-  fs.mkdirSync(slotsDir, { recursive: true })
-  let held = null
-  while (!held) {
-    for (let i = 0; i < maxSlots; i++) {
-      const dir = path.join(slotsDir, `slot-${i}`)
-      const pidFile = path.join(dir, "pid")
-      try {
-        fs.mkdirSync(dir)
-        fs.writeFileSync(pidFile, String(process.pid))
-        held = dir
-        break
-      } catch (err) {
-        if (err.code !== "EEXIST") throw err
-        try {
-          const st = fs.statSync(dir)
-          const pid = Number(fs.readFileSync(pidFile, "utf8").trim())
-          let alive = false
-          if (pid > 0) {
-            try { process.kill(pid, 0); alive = true } catch {}
-          }
-          if (!alive || Date.now() - st.mtimeMs > staleMs) {
-            fs.rmSync(dir, { recursive: true, force: true })
-          }
-        } catch {}
-      }
-    }
-    if (!held) await new Promise(r => setTimeout(r, pollMs))
-  }
-  try {
-    return await fn()
-  } finally {
-    try { fs.rmSync(held, { recursive: true, force: true }) } catch {}
-  }
+  return withBrowserSlot(fn, {
+    maxSlots,
+    pollMs,
+    yieldMs,
+    staleMs,
+    priority,
+    slotsDir: slotsDir ? resolveSlotsDir(slotsDir) : null,
+  })
 }
 
 export async function openIsolatedContext(browser, viewportName = "desktop") {

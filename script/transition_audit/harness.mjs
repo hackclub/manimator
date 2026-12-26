@@ -6,6 +6,8 @@ import {
   AUDIT_DIR,
   SHEETS_DIR,
   SLOTS_DIR,
+  resolveSlotsDir,
+  defaultMaxSlots,
   ensureAuditDirs,
   resolveBaseUrl,
   resolvePlaywrightPath,
@@ -33,36 +35,118 @@ async function loadPlaywright() {
   return cachedPlaywright
 }
 
-// Cross-process browser semaphore so parallel shards stay within Puma threads and keep 60fps rAF clean.
-export async function withBrowserSlot(fn, { maxSlots = 2, pollMs = 450, staleMs = 240_000 } = {}) {
-  ensureAuditDirs()
-  let held = null
-  while (!held) {
+let waiterSeq = 0
+
+function isPidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (err) {
+    return err?.code === "EPERM"
+  }
+}
+
+function hasLiveHighWaiters(highWaitersDir, staleMs) {
+  if (!fs.existsSync(highWaitersDir)) return false
+  let live = false
+  for (const name of fs.readdirSync(highWaitersDir)) {
+    const full = path.join(highWaitersDir, name)
+    try {
+      const st = fs.statSync(full)
+      const m = /^(\d+)/.exec(name)
+      const pid = m ? Number(m[1]) : Number(fs.readFileSync(full, "utf8").trim())
+      if (!isPidAlive(pid) || Date.now() - st.mtimeMs > staleMs) {
+        fs.rmSync(full, { force: true })
+      } else {
+        live = true
+      }
+    } catch {}
+  }
+  return live
+}
+
+function registerHighWaiter(highWaitersDir) {
+  fs.mkdirSync(highWaitersDir, { recursive: true })
+  const basePath = path.join(highWaitersDir, String(process.pid))
+  let target = basePath
+  if (fs.existsSync(target)) {
+    waiterSeq += 1
+    target = path.join(highWaitersDir, `${process.pid}-${waiterSeq}`)
+  }
+  fs.writeFileSync(target, String(process.pid))
+  return target
+}
+
+// Cross-process browser semaphore shared across transition-audit (priority: "high")
+// and virtual-user-qa (priority: "normal"). Normal callers yield 250ms whenever a live
+// high-priority waiter exists so 60fps transition shards never starve behind heavy Pyodide runs.
+export async function withBrowserSlot(
+  fn,
+  {
+    maxSlots = defaultMaxSlots(),
+    pollMs = 250,
+    yieldMs = 250,
+    staleMs = 240_000,
+    priority = "high",
+    slotsDir = null,
+  } = {}
+) {
+  const dirRoot = resolveSlotsDir(slotsDir)
+  const highWaitersDir = path.join(dirRoot, "high-waiters")
+  fs.mkdirSync(dirRoot, { recursive: true })
+  fs.mkdirSync(highWaitersDir, { recursive: true })
+
+  const tryAcquire = () => {
     for (let i = 0; i < maxSlots; i++) {
-      const dir = path.join(SLOTS_DIR, `slot-${i}`)
+      const dir = path.join(dirRoot, `slot-${i}`)
       const pidFile = path.join(dir, "pid")
       try {
         fs.mkdirSync(dir)
         fs.writeFileSync(pidFile, String(process.pid))
-        held = dir
-        break
+        return dir
       } catch (err) {
         if (err.code !== "EEXIST") throw err
         try {
           const st = fs.statSync(dir)
           const pid = Number(fs.readFileSync(pidFile, "utf8").trim())
-          let alive = false
-          if (pid > 0) {
-            try { process.kill(pid, 0); alive = true } catch {}
-          }
-          if (!alive || Date.now() - st.mtimeMs > staleMs) {
+          if (!isPidAlive(pid) || Date.now() - st.mtimeMs > staleMs) {
             fs.rmSync(dir, { recursive: true, force: true })
           }
         } catch {}
       }
     }
-    if (!held) await new Promise(r => setTimeout(r, pollMs))
+    return null
   }
+
+  let held = null
+  let waiterFile = null
+  try {
+    if (priority === "high") {
+      held = tryAcquire()
+      if (!held) {
+        waiterFile = registerHighWaiter(highWaitersDir)
+        while (!held) {
+          await new Promise(r => setTimeout(r, pollMs))
+          held = tryAcquire()
+        }
+      }
+    } else {
+      while (!held) {
+        if (hasLiveHighWaiters(highWaitersDir, staleMs)) {
+          await new Promise(r => setTimeout(r, yieldMs))
+          continue
+        }
+        held = tryAcquire()
+        if (!held) await new Promise(r => setTimeout(r, pollMs))
+      }
+    }
+  } finally {
+    if (waiterFile) {
+      try { fs.rmSync(waiterFile, { force: true }) } catch {}
+    }
+  }
+
   try {
     return await fn()
   } finally {
@@ -248,6 +332,7 @@ export async function clipBox(page, { lane = null, line = null, fnMatch = null, 
       if (label) body.scrollTop = Math.max(0, label.offsetTop - body.clientHeight / 2 + 13)
       const xMid = ctl.px((c.start + c.end) / 2)
       ctl.scrollTimelineTo(Math.max(0, xMid - ctl.viewWidth / 2))
+      ctl.headHeld = ctl.frame
       ctl.timelineScrolled()
       ctl.placeBand()
     }
@@ -275,6 +360,7 @@ export async function playBox(page, { nth = 0, kind = "play", minClips = 0, scro
     if (scroll) {
       const xMid = ctl.px((p.start + p.end) / 2)
       ctl.scrollTimelineTo(Math.max(0, xMid - ctl.viewWidth / 2))
+      ctl.headHeld = ctl.frame
       ctl.timelineScrolled()
     }
     const r = p.el.getBoundingClientRect()
