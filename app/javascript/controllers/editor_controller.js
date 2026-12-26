@@ -5763,17 +5763,25 @@ export default class extends Controller {
       Object.assign(why.style, { left: `${r.left}px`, top: up ? "" : `${r.bottom + 5}px`, bottom: up ? `${innerHeight - r.top + 5}px` : "" })
     }
     let whyHideTimer = null
-    const hideWhy = () => {
+    let onWhyHideEnd = null
+    const cancelWhyHide = () => {
       clearTimeout(whyHideTimer)
       whyHideTimer = null
+      if (onWhyHideEnd) { why.removeEventListener("transitionend", onWhyHideEnd); onWhyHideEnd = null }
+    }
+    const hideWhy = () => {
+      cancelWhyHide()
       if (!why.isConnected) return
+      const wasOpen = why.classList.contains("is-open")
       why.classList.remove("is-open")
-      if (still()) return why.remove()
-      whyHideTimer = setTimeout(() => { if (!why.classList.contains("is-open")) why.remove() }, 150)
+      if (still() || !wasOpen) return why.remove()
+      const finishHide = () => { cancelWhyHide(); if (!why.classList.contains("is-open")) why.remove() }
+      onWhyHideEnd = e => { if (e.target === why && e.propertyName === "opacity") finishHide() }
+      why.addEventListener("transitionend", onWhyHideEnd)
+      whyHideTimer = setTimeout(finishHide, 250)
     }
     const showWhy = () => {
-      clearTimeout(whyHideTimer)
-      whyHideTimer = null
+      cancelWhyHide()
       if (!why.isConnected) {
         document.body.append(why)
         placeWhy()
