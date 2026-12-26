@@ -72,6 +72,51 @@ test("checkAdrIntegrity detects unindexed ADR, broken link, asymmetric supersede
   }
 })
 
+test("checkAdrIntegrity handles uppercase Z in Evidence, skips superseded ADRs, and ignores negated/removed clauses", () => {
+  const repo = makeTempRepo()
+  try {
+    repo.put("app/exists.rb", "")
+    repo.put(
+      "docs/decisions/README.md",
+      "- [0001](0001-zoom.md)\n- [0002](0002-old.md)\n- [0003](0003-negated.md)\n"
+    )
+    repo.put(
+      "docs/decisions/0001-zoom.md",
+      "# ADR-0001\n- **Status:** accepted\n## Evidence\n- `app/exists.rb` (ZoomedScene / Zoom helper)\n- `app/after_z_missing.rb`\n"
+    )
+    repo.put(
+      "docs/decisions/0002-old.md",
+      "# ADR-0002\n- **Status:** superseded by [ADR-0001](0001-zoom.md)\n## Evidence\n- `app/historical_gone.rb`\n"
+    )
+    repo.put(
+      "docs/decisions/0003-negated.md",
+      [
+        "# ADR-0003",
+        "- **Status:** accepted",
+        "## Evidence",
+        "- `app/exists.rb`; no `config/cable.yml`, without `app/services`",
+        "- `app/exists.rb`; commit `34e3778` (`app/mailers/application_mailer.rb` removed in Phase 4C)",
+        "- `app/old_thing.rb` deleted in refactor",
+        "- `app/truly_missing.rb`",
+      ].join("\n") + "\n"
+    )
+
+    const findings = checkAdrIntegrity({ rootDir: repo.dir })
+    // Uppercase Z must NOT truncate ## Evidence before app/after_z_missing.rb
+    assert.ok(findings.some(f => f.kind === "BROKEN_EVIDENCE_PATH" && f.target === "app/after_z_missing.rb"))
+    // Superseded ADR historical path must be skipped
+    assert.ok(!findings.some(f => f.target === "app/historical_gone.rb"))
+    // Negated & removed/deleted clauses must be skipped, while real missing paths still flag
+    assert.ok(!findings.some(f => f.target === "config/cable.yml"))
+    assert.ok(!findings.some(f => f.target === "app/services"))
+    assert.ok(!findings.some(f => f.target === "app/mailers/application_mailer.rb"))
+    assert.ok(!findings.some(f => f.target === "app/old_thing.rb"))
+    assert.ok(findings.some(f => f.kind === "BROKEN_EVIDENCE_PATH" && f.target === "app/truly_missing.rb"))
+  } finally {
+    repo.cleanup()
+  }
+})
+
 test("checkRelativeMarkdownLinks, checkScreenshotManifest, checkKbInbox, and brand spelling work", () => {
   const repo = makeTempRepo()
   try {

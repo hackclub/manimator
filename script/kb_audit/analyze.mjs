@@ -164,28 +164,36 @@ export function checkAdrIntegrity({ rootDir }) {
       supersedesRefs.push({ from: f, to: sm[1] })
     }
 
-    // Check backticked repo paths under ## Evidence (skipping git show / line ranges / globs).
-    const evMatch = /^##\s+Evidence\s*$([\s\S]*?)(?=^##\s+|\Z)/m.exec(text)
+    // Skip historical evidence path checks on superseded ADRs ("Supersede, don't rewrite").
+    if (/^superseded\b/i.test(statusLine)) continue
+
+    // Check backticked repo paths under ## Evidence (skipping git show / line ranges / globs / negated or removed clauses).
+    const evMatch = /^##\s+Evidence\s*$([\s\S]*?)(?=^##\s+|(?![\s\S]))/m.exec(text)
     const evSection = evMatch ? evMatch[1] : text.split(/^##\s+Evidence\s*$/m)[1] || ""
     for (const line of evSection.split(/\r?\n/)) {
       if (/git\s+show/i.test(line)) continue
-      for (const bm of line.matchAll(/`([^`]+)`/g)) {
-        let token = bm[1].trim()
-        if (!token || token.includes(" ") || token.includes("*") || token.includes("<") || token.includes("[")) continue
-        token = token.replace(/:\d+(?:-\d+)?$/, "").replace(/#.*$/, "")
-        if (!REPO_PREFIX_RE.test(token)) continue
-        for (const candidate of expandBraces(token)) {
-          if (candidate.includes("{") || candidate.includes("}")) continue
-          const full = path.join(rootDir, candidate)
-          if (!fs.existsSync(full)) {
-            findings.push({
-              direction: "kb->code",
-              severity: "med",
-              kind: "BROKEN_EVIDENCE_PATH",
-              file: `docs/decisions/${f}`,
-              target: candidate,
-              msg: `Evidence path "${candidate}" does not exist on disk`,
-            })
+      for (const clause of line.split(";")) {
+        if (/\b(?:removed|deleted)\b/i.test(clause)) continue
+        for (const bm of clause.matchAll(/`([^`]+)`/g)) {
+          const before = clause.slice(0, bm.index)
+          if (/\b(?:no|without)\s+(?:`[^`]+`\s*(?:,|or|and)\s*)*$/i.test(before)) continue
+          let token = bm[1].trim()
+          if (!token || token.includes(" ") || token.includes("*") || token.includes("<") || token.includes("[")) continue
+          token = token.replace(/:\d+(?:-\d+)?$/, "").replace(/#.*$/, "")
+          if (!REPO_PREFIX_RE.test(token)) continue
+          for (const candidate of expandBraces(token)) {
+            if (candidate.includes("{") || candidate.includes("}")) continue
+            const full = path.join(rootDir, candidate)
+            if (!fs.existsSync(full)) {
+              findings.push({
+                direction: "kb->code",
+                severity: "med",
+                kind: "BROKEN_EVIDENCE_PATH",
+                file: `docs/decisions/${f}`,
+                target: candidate,
+                msg: `Evidence path "${candidate}" does not exist on disk`,
+              })
+            }
           }
         }
       }
