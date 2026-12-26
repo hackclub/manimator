@@ -1477,7 +1477,7 @@ export default class extends Controller {
       const near = nearIdx >= 0 && (before ? nearIdx === 0 && section === 0 : section === nearIdx || section === nearIdx - 1)
       const p = el("button", `tl__pip${before ? " tl__pip--start" : ""}${near ? " tl__pip--near" : ""}`)
       p.type = "button"
-      p.dataset.action = "pointerdown->editor#newPlayDown click->editor#newPlayClick"
+      p.dataset.action = "click->editor#newPlayClick"
       p.dataset.editorSectionParam = section
       p.dataset.editorWhereParam = before ? "before" : "after"
       p.style.left = px(at)
@@ -2299,17 +2299,19 @@ export default class extends Controller {
     return k < 0 ? [] : [gaps[k], gaps[k + 1]]
   }
 
-  // A pip between two plays (under the plays bar): kept from the press that would scrub; the click opens the new-play
-  // bar there, and the pip stays lit while it's open
-  newPlayDown(e) {
-    e.stopPropagation()
-    e.preventDefault()
-  }
-
+  // A pip between two plays (under the plays bar): pointerdown bubbles to scrub() so horizontal drags (>5px) scrub
+  // the playhead smoothly on touch & mouse while stationary taps (<=5px) reconstruct openNewPlayPip (ADR-0039).
+  // Native click still handles keyboard activation (Enter/Space) and synthetic clicks.
   newPlayClick(e) {
     e.stopPropagation()
+    const now = performance.now()
+    if (now - (this.pipHandledAt ?? -Infinity) < 400 || now - (this.pipDraggedAt ?? -Infinity) < 400) return
+    this.openNewPlayPip(e.currentTarget)
+  }
+
+  openNewPlayPip(pip) {
     if (this.newPlayBusy) return
-    const pip = e.currentTarget, before = e.params.where === "before", section = e.params.section
+    const before = pip.dataset.editorWhereParam === "before", section = Number(pip.dataset.editorSectionParam)
     const secs = this.store?.sections
     const range = this.editor?.statementLines(secs?.[section]?.line, { helpers: true })
     const at = range && { line: before ? range[0] : range[1], where: before ? "before" : "after" }
@@ -9016,15 +9018,17 @@ export default class extends Controller {
     try { track.setPointerCapture(e.pointerId) } catch { /* not a live pointer */ }
     // A clip dragged sideways goes to another play: it follows the pointer, the play it would join lit up above
     const held = e.target.closest(".clip") ? this.clipEls?.find(c => c.el === e.target.closest(".clip") && !c.add) : null
-    this.scrubX = held ? null : e.clientX // (a scroll while held: the playhead stays under it, timelineScrolled)
-    if (!held) this.scrubTo(e.clientX, true)
+    const pip = e.target.closest(".tl__pip")
+    this.scrubX = held || pip ? null : e.clientX // (a scroll while held: the playhead stays under it, timelineScrolled)
+    if (!held && !pip) this.scrubTo(e.clientX, true)
     // The ruler pressed: a tiny pluck where the playhead went (a lane, a clip or a play says so by what it opens)
     if (e.target.closest(".tl__strip") && !e.target.closest(".tl__playblock, .tl__pip")) sound("whisper", s => s.tick(this.timeStep(this.frame), panAt(e.clientX)), { key: "ruler", gap: 80 })
     let dragged = false
     let moving = false, dropAt = null, dragStartX = x0, lastDx = 0
     const move = ev => {
       if (ev.pointerId !== e.pointerId) return
-      if (!dragged && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return // a click's jitter: the glide goes on
+      if (!dragged && Math.hypot(ev.clientX - x0, ev.clientY - y0) <= (pip ? 5 : 4)) return // a click's jitter: the glide goes on
+      if (!dragged && pip) this.pipDraggedAt = performance.now()
       dragged = true
       if (held && (moving || Math.abs(ev.clientX - x0) > 8)) {
         if (!moving) {
@@ -9102,6 +9106,13 @@ export default class extends Controller {
             el.style.zIndex = ""
           }
           if (ev.type === "pointerup") sound("whisper", s => s.footstep(false, panAt(ev.clientX)))
+        }
+        return
+      }
+      if (pip) {
+        if (ev.type === "pointerup" && !dragged && Math.hypot(ev.clientX - x0, ev.clientY - y0) <= 5) {
+          this.pipHandledAt = performance.now()
+          this.openNewPlayPip(pip)
         }
         return
       }
