@@ -35,5 +35,5 @@ the real Pyodide re-bake is queued right behind it to reconcile truth.
 ## Evidence
 
 - `app/javascript/editor/timeline_ops.js` (`spliceOptimisticPlay`)
-- `app/javascript/controllers/editor_controller.js` (`newPlayDown` calling `this.spliceOptimisticPlay`)
+- `app/javascript/controllers/editor_controller.js` (`newPlayClick` calling `this.spliceOptimisticPlay`)
 - `test/js/timeline_ops_test.mjs`

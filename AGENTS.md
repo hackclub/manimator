@@ -60,35 +60,45 @@ The `/kb` viewer is commentable (dev only): selecting text leaves a note in
   `.click()`** — verify editor interactions with a real pointer via
   `node script/verify_editor_browser.mjs [http://127.0.0.1:3027]` (or the `?rec=1`
   recorder). See `docs/decisions/0039` and `0051`.
-- **Transition / animation integrity audit (remote-first, up to 6 parallel subagents):** Whenever your change
+- **Transition / animation integrity audit (remote-first, non-blocking, up to 6 parallel subagents):** Whenever your change
   touches `app/javascript/controllers/editor_controller.js`,
   `app/javascript/editor/*`, `app/assets/stylesheets/app.css`, or
   `app/views/editors/*`, run `bin/transition-audit scope --changed --json` to
   pick the focus hints and risk-scaled intensity (`skip` / `smoke` / `targeted` / `full`),
   then execute on the linked remote machine (e.g., `manimator-codespace`,
   `--max-slots=6`) — up to **6 parallel shards** (`--shard=1/6` .. `--shard=6/6`)
-  at `full` intensity. `bin/ci` runs
+  at `full` intensity. Each shard isolates its own `dev!ui-transitions-shard-<k>@example.test`
+  `FeatureDemo` scene (`bin/transition-audit cleanup` purges shard rows) and shares the
+  fast-lane `/tmp/manimator-audit-browser-slots` pool at `priority: "high"`. `bin/ci` runs
   `bin/transition-audit check --changed --boot-server --fail-on=high` (exits in
   <100ms when no UI transition files changed). When adding a new interactive
   timeline or inspector transition, add a scenario to
   `script/transition_audit/scenarios.mjs` in the same change. See
-  `docs/decisions/0085`, `docs/decisions/0087`, and
+  `docs/decisions/0085`, `docs/decisions/0089`, and
   `.agents/skills/transition-audit/SKILL.md`.
-- Pure JS unit tests: `node --import ./test/js/register.mjs --test 'test/js/**/*_test.mjs'`.
-- **Virtual-user end-to-end QA (remote-first, up to 6 parallel subagents):** `bin/virtual-user-qa` and
+- **Virtual-user end-to-end QA (remote-first, non-blocking, up to 6 parallel subagents):** `bin/virtual-user-qa` and
   `.agents/skills/virtual-user-qa/SKILL.md` run on the linked remote machine
-  (`--max-slots=6`), scaling via `bin/virtual-user-qa scope --changed --json`
+  (sharing `/tmp/manimator-audit-browser-slots` at `priority: "normal"` so fast-lane
+  transition shards never starve), scaling via `bin/virtual-user-qa scope --changed --json`
   (`skip` / `smoke` / `targeted` / `full`) from 1–2 focused virtual users on
   small low-risk diffs up to **6 parallel virtual users** (tunable via `--max-agents=1..6`)
   (`dev!vuser-1@example.test` .. `dev!vuser-6@example.test`) shipping real
   WebCodecs MP4s with 3h gate checks, before/after H.264 clips, and open-question
-  logging. See `docs/decisions/0086` and `docs/decisions/0087`.
-- **KB ↔ codebase alignment audit (remote-first, up to 6 parallel subagents):** `bin/kb-audit` and
+  logging. See `docs/decisions/0088` and `docs/decisions/0089`.
+- **KB ↔ codebase alignment audit (remote-first, non-blocking, up to 6 parallel subagents):** `bin/kb-audit` and
   `.agents/skills/kb-audit/SKILL.md` verify bidirectional drift (KB → code:
   `<!-- sources: -->`, ADR index/supersede symmetry/evidence paths, relative links,
   `screenshots.manifest.json`, `tmp/kb_comments.jsonl`, `"Hack Club"` spelling;
   code → KB: ADRs 0064/0066/0072, scoped stylesheets, `reduced_motion.js`,
   `spawnPythonWorker`). Run `bin/kb-audit scope --changed --json` and
-  `bin/kb-audit check --changed --fail-on=high`; multi-subagent reviews and
-  screenshot re-shoots run on the linked remote host, tunable via `--max-agents=1..6`.
-  See `docs/decisions/0088`.
+  `bin/kb-audit check --changed --fail-on=high` (or `--fail-on=med` for the final `docs/`
+  topological sink seal); multi-subagent reviews and screenshot re-shoots run on the linked
+  remote host, tunable via `--max-agents=1..6`. See `docs/decisions/0090`.
+- **3-Audit 2-Wave convergence & `indy-main` → `indy-audit` auto-audit handoff:** Use
+  `bin/audit-all scope --changed=<ref> --json` and `bin/audit-all plan-wave --since=<S0> --json`
+  to coordinate all three audits without stalling active work (Wave 1 parallel audits + code
+  fixes → Wave 2 delta cross-check → `docs/` topological sink sealed by
+  `bin/kb-audit check --fail-on=med`; docs-only diffs emit `sinkOnly: true` and skip browser
+  audits). Install non-blocking `indy-main` git hooks with `bin/audit-indy-main install-hooks`
+  to notify `Main Thread` to hand deltas off to `Audit Thread: indy-audit` asynchronously
+  (bypassable via `MANIMATOR_SKIP_AUTO_AUDIT=1`). See `docs/decisions/0089`.

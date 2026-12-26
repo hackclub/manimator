@@ -68,7 +68,7 @@ where it went? If not, it probably popped, and it should instead have *moved*.
 [0041](decisions/0041-in-place-object-selector.md),
 [0039](decisions/0039-pointer-capture-scrubbing.md),
 [0070](decisions/0070-inspector-in-the-row.md),
-[0079](decisions/0079-timeline-rows-scroll-with-ruler.md)
+[0079](decisions/0079-zoom-and-fold-on-the-timeline.md)
 
 ### 4. Be subtly delightful and juicy
 Borrow from video games as much as from standard applications. Interacting with the

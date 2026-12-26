@@ -39,5 +39,5 @@ paths, coupling it to Rails' digest-stamped paths.
 ## Evidence
 
 - `app/javascript/editor/python_worker_host.js` (`spawnPythonWorker`: blob/import/`new Worker`/`revokeObjectURL` + comment)
-- Its callers: `app/javascript/controllers/editor_controller.js` (`startWorker`), `app/javascript/controllers/style_controller.js`, `app/javascript/editor/exporter.js`, `app/javascript/docs/engine.js`
+- Its callers: `app/javascript/editor/bake_session.js` (used by `app/javascript/controllers/editor_controller.js` via `startWorker`), `app/javascript/controllers/style_controller.js`, `app/javascript/editor/exporter.js`, `app/javascript/docs/engine.js`
 - `app/javascript/workers/python_worker.js` header; commit `0bf88dd`

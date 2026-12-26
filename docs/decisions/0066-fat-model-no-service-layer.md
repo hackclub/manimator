@@ -36,5 +36,5 @@ deliberate, not pending.
 
 ## Evidence
 
-- No `app/services` directory; `app/controllers/concerns` and `app/models/concerns` contain only `.keep`
-- Fat AR models (`nudge.rb` ~170 lines, `user.rb`, `scene.rb`, `onboarding_visit.rb`, `activity.rb`); POROs in `app/models` (`slack_bot.rb`, `hack_club_auth_build.rb`, `proof.rb`)
+- No `app/services` directory; `app/controllers/concerns` contains only `.keep`; `app/models/concerns` now contains `app/models/concerns/owned.rb` ([ADR-0072](0072-owned-concern.md))
+- Fat AR models (`nudge.rb` ~190 lines, `user.rb`, `scene.rb`, `onboarding_visit.rb`, `activity.rb`); POROs in `app/models` (`slack_bot.rb`, `hack_club_auth_build.rb`, `proof.rb`)

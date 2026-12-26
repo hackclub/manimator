@@ -25,6 +25,12 @@ with real-pointer Playwright + CDP telemetry, up to **6 parallel subagents**, an
 3. If no remote environment is linked yet:
    - Do **not** silently launch headless Chromium locally. Call `t3_environment_link` (with a hint like `"manimator-codespace"`) and let the user connect the remote machine.
 
+## Non-Blocking Workflow, Fast-Lane Slots & Per-Shard Isolation
+
+- **Never block active work:** Audits never stall edits, merges, or feature work on `indy-main`. Use `bin/audit-all` for 2-wave `--changed=<S₀>` convergence and `bin/audit-indy-main` for automatic `Main Thread` (`indy-main`) → `Audit Thread: indy-audit` handoff.
+- **Unified fast-lane browser semaphore:** `withBrowserSlot` runs at `priority: "high"` on the shared `/tmp/manimator-audit-browser-slots` (`AUDIT_BROWSER_SLOTS_DIR`) pool, writing `high-waiters/<pid>` while waiting so normal-priority `virtual-user-qa` callers yield `250ms` and 60fps transition shards never starve.
+- **Per-shard isolated `FeatureDemo` scenes:** Passing `--shard=k/n` (or `AUDIT_SHARD=k/n`) automatically isolates each shard onto `dev!ui-transitions-shard-<k>@example.test` and `tmp/transition-audit/.session-shard-<k>.json`, eliminating cross-shard `409 Conflict` save races. Clean up shard rows afterward with `bin/transition-audit cleanup`.
+
 ## Read First
 
 Before editing any UI transition code, read:
@@ -38,7 +44,7 @@ Before editing any UI transition code, read:
 - `docs/decisions/0080-optimistic-framestore-splicing.md`
 - `docs/decisions/0081-codemirror-undo-timeline-selection.md`
 - `docs/decisions/0085-transition-integrity-audit.md`
-- `docs/decisions/0087-remote-first-risk-scaled-audits.md`
+- `docs/decisions/0089-remote-first-risk-scaled-audits.md`
 
 ## Change-Focused, Risk-Scaled Intensity
 
@@ -94,8 +100,11 @@ bin/transition-audit check --changed --boot-server --fail-on=high
 bin/transition-audit setup --base-url=http://127.0.0.1:3022
 bin/transition-audit check --base-url=http://127.0.0.1:3022 --changed --intensity=auto --fail-on=high
 
-# Full 6-shard run on the remote host
+# Full 6-shard run on the remote host (each shard uses its own FeatureDemo scene)
 bin/transition-audit check --base-url=http://127.0.0.1:3022 --shard=1/6 --bursts --max-slots=6
+
+# Clean up throwaway dev!ui-transitions-shard-*@example.test rows & cache files
+bin/transition-audit cleanup
 ```
 
 `bin/ci` runs `bin/transition-audit check --changed --boot-server --fail-on=high` automatically (set `SKIP_TRANSITION_AUDIT=1` in environments without Chromium). Outputs live in gitignored `tmp/transition-audit/`.

@@ -1,4 +1,4 @@
-# ADR-0087: Run transition and virtual-user audits remote-first with 6 parallel subagents and risk-scaled intensity
+# ADR-0089: Run audits remote-first, non-blocking, with 6 parallel subagents, fast-lane slots, and 2-wave convergence
 
 - **Status:** accepted
 - **Date:** 2026-12-25
@@ -7,10 +7,13 @@
 ## Context
 
 Both `bin/transition-audit` ([ADR-0085](0085-transition-integrity-audit.md)) and
-`bin/virtual-user-qa` ([ADR-0086](0086-virtual-user-qa-skill.md)) drive real Chromium instances
-with Pyodide workers, WebCodecs MP4 encoding, and `ffmpeg` screencast compression. Running them
+`bin/virtual-user-qa` ([ADR-0088](0088-virtual-user-qa-skill.md)) drive real Chromium instances
+with Pyodide workers, WebCodecs MP4 encoding, and `ffmpeg` screencast compression, alongside
+`bin/kb-audit` ([ADR-0090](0090-bidirectional-kb-codebase-audit.md)). Running browser audits
 locally clogs developer laptops (RAM, CPU, and tight disk space) and forces a low 2-browser
-concurrency cap.
+concurrency cap. Meanwhile, running 6 parallel `transition-audit` shards against one shared
+`FeatureDemo` row caused `409 Conflict` optimistic-concurrency races, running audits serially
+stalled active development on `indy-main`, and unbounded audit-fix-reaudit loops risked churn.
 
 At the same time, running all 51 transition scenarios and all 6 end-to-end shipped-video journeys
 for a small, low-risk edit wastes time, while skipping or running unfocused checks on a broad or
@@ -19,8 +22,35 @@ spawned them and scale intensity to change size and risk.
 
 ## Decision
 
-We will standardize both `.agents/skills/transition-audit/SKILL.md` and
-`.agents/skills/virtual-user-qa/SKILL.md` on three shared rules:
+We will standardize `.agents/skills/{transition-audit,virtual-user-qa,kb-audit}/SKILL.md` on six shared rules:
+
+- **Non-blocking workflow:** Audits never stall edits, merges, or other work on `indy-main`.
+  Feature work stays on `Main Thread` (`indy-main`) while audits run asynchronously on
+  `Audit Thread: indy-audit` (or remote subagents) and merge back once converged.
+- **Unified fast-lane browser semaphore & per-shard isolated `FeatureDemo` scenes:**
+  `withBrowserSlot` (`transition-audit`, `priority: "high"`) and `withQaBrowserSlot`
+  (`virtual-user-qa`, `priority: "normal"`) share one cross-process slot directory at
+  `/tmp/manimator-audit-browser-slots` (`AUDIT_BROWSER_SLOTS_DIR`). High-priority waiters register
+  `high-waiters/<pid>` (cleaning stale PIDs) and normal callers yield `250ms` while any live
+  high-priority waiter exists so 60fps transition shards run ahead of heavy Pyodide/WebCodecs
+  users. Each `--shard=k/n` isolates its own `dev!ui-transitions-shard-<k>@example.test` user,
+  `FeatureDemo` scene, and `.session-shard-<k>.json` cache (`bin/transition-audit cleanup` purges
+  them), eliminating cross-shard `409 Conflict` races.
+- **2-Wave `--changed=<S₀>` + `docs/` topological sink convergence (`bin/audit-all`):**
+  `bin/audit-all scope --changed=<ref> --json` plans all three audits in `<100ms`, emits
+  `sinkOnly: true` when only `docs/`/KB files changed (skipping browser audits), and structures
+  convergence into Wave 1 (parallel active audits + code fixes), Wave 2
+  (`bin/audit-all plan-wave --since=<S₀> --json` cross-checking only files touched by Wave 1
+  fixes), and a final `docs/` topological sink sealed by `bin/kb-audit check --fail-on=med`.
+- **Two-thread `Main Thread` (`indy-main`) → `Audit Thread: indy-audit` auto-audit handoff
+  (`bin/audit-indy-main`):** Non-blocking git hooks (`post-commit`, `post-merge`, `post-rewrite`,
+  chaining any existing `.local` hook, bypassable via `MANIMATOR_SKIP_AUTO_AUDIT=1`) evaluate the
+  `lastAuditedSha..HEAD` delta on `indy-main`, auto-advance `lastAuditedSha` when all 3 audits
+  skip, and otherwise spawn `t3 thread send <mainThreadId> <prompt>` detached (`<150ms`) with the
+  pre-computed `bin/audit-all` scope and handoff instructions for `Audit Thread: indy-audit`
+  (`git merge indy-main` on `manimator-codespace`, or `/tmp/manimator-indy-main-<headSha>.patch`
+  when triggered locally). Thread IDs auto-discover via `t3 thread list --project <repo> --json`
+  whenever unset.
 
 - **Remote-first execution by default:** Whenever an audit skill runs, agents check
   `t3_environment_links` first and execute on the linked remote machine (such as the 64 GB,
@@ -80,13 +110,16 @@ Additionally, dogfooding fixes rolled into the same update:
   scoping table.
 - Related decisions: [ADR-0073](0073-node-tests-for-pure-modules.md),
   [ADR-0085](0085-transition-integrity-audit.md),
-  [ADR-0086](0086-virtual-user-qa-skill.md).
+  [ADR-0088](0088-virtual-user-qa-skill.md),
+  [ADR-0090](0090-bidirectional-kb-codebase-audit.md).
 
 ## Evidence
 
+- `bin/audit-all` and `script/audit_all.mjs`
+- `bin/audit-indy-main` and `script/audit_indy_main.mjs`
 - `script/audit_scope.mjs`
 - `test/js/audit_scope_test.mjs`
-- `script/transition_audit/{env,changed,cli}.mjs`
+- `script/transition_audit/{env,changed,harness,scenarios,cli}.mjs`
 - `script/virtual_user_qa/{prompts,db,browser,store,cli}.mjs`
-- `.agents/skills/{transition-audit,virtual-user-qa}/SKILL.md`
+- `.agents/skills/{transition-audit,virtual-user-qa,kb-audit}/SKILL.md`
 - `AGENTS.md` (`## Testing & verifying`)

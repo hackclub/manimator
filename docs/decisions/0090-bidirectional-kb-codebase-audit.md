@@ -1,4 +1,4 @@
-# ADR-0088: Enforce bidirectional KB and codebase alignment with a shared risk-scaled audit
+# ADR-0090: Enforce bidirectional KB and codebase alignment with a shared risk-scaled audit
 
 - **Status:** accepted
 - **Date:** 2026-12-25
@@ -25,12 +25,18 @@ systematically checked **both directions** of drift:
 
 We will maintain a third reusable audit — `bin/kb-audit` (`script/kb_audit/{analyze,cli}.mjs`)
 paired with `.agents/skills/kb-audit/SKILL.md` — integrated directly into the shared
-`script/audit_scope.mjs` risk-scaling engine ([ADR-0087](0087-remote-first-risk-scaled-audits.md)):
+`script/audit_scope.mjs` risk-scaling engine and `bin/audit-all` 2-wave convergence planner
+([ADR-0089](0089-remote-first-risk-scaled-audits.md)):
 
 - **Zero-dependency pure analyzer (`script/kb_audit/analyze.mjs`):** Tested directly on Node
   ([ADR-0073](0073-node-tests-for-pure-modules.md)) in `test/js/kb_audit_test.mjs`, running both
   KB → Codebase and Codebase → KB checks deterministically with `high | med | low | none`
-  threshold gating (`--fail-on`).
+  threshold gating (`--fail-on`). Preserves historical ADRs ("Supersede, don't rewrite") by
+  skipping `BROKEN_EVIDENCE_PATH` on `superseded` ADRs and on negated/removed clauses (`no \`path\``,
+  `without \`path\``, or `removed`/`deleted` clauses).
+- **Topological `docs/` sink seal:** In multi-audit waves (`bin/audit-all`), `docs/` updates land
+  last as a topological sink (`sinkOnly: true` skips browser audits), sealed by
+  `bin/kb-audit check --fail-on=med` with 0 high and 0 med findings.
 - **6 parallelizable alignment domains (`script/audit_scope.mjs`):** `homepage-onboarding`,
   `editor-shell-timeline`, `style-docs-sound-ship`, `components-principles`,
   `platform-growth-backend`, and `engine-tooling-meta`. Auto-intensity scales from `skip` to
@@ -62,14 +68,14 @@ paired with `.agents/skills/kb-audit/SKILL.md` — integrated directly into the 
   [ADR-0069](0069-kb-viewer-file-inbox.md),
   [ADR-0073](0073-node-tests-for-pure-modules.md),
   [ADR-0085](0085-transition-integrity-audit.md),
-  [ADR-0086](0086-virtual-user-qa-skill.md),
-  [ADR-0087](0087-remote-first-risk-scaled-audits.md).
+  [ADR-0088](0088-virtual-user-qa-skill.md),
+  [ADR-0089](0089-remote-first-risk-scaled-audits.md).
 
 ## Evidence
 
-- `bin/kb-audit`
+- `bin/kb-audit`, `bin/audit-all`, `bin/audit-indy-main`
 - `script/kb_audit/{analyze,cli}.mjs`
-- `script/audit_scope.mjs`
+- `script/audit_scope.mjs`, `script/audit_all.mjs`, `script/audit_indy_main.mjs`
 - `test/js/kb_audit_test.mjs`
 - `test/js/audit_scope_test.mjs`
 - `.agents/skills/kb-audit/SKILL.md`

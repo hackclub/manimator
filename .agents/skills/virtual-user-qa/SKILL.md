@@ -25,6 +25,12 @@ always executed on the **linked remote machine** and scoped to the work that spa
 3. If no remote environment is linked yet:
    - Do **not** silently launch headless Chromium locally. Call `t3_environment_link` (with a hint like `"manimator-codespace"`) so the user can connect the remote machine.
 
+## Non-Blocking Workflow & Coordination
+
+- **Never block active work:** Audits never stall edits, merges, or feature work on `indy-main`. Run QA asynchronously via `Audit Thread: indy-audit` (triggered automatically via `bin/audit-indy-main` hooks on `indy-main` → `Main Thread` → `Audit Thread: indy-audit`) or remote subagents.
+- **Unified fast-lane browser semaphore:** `withQaBrowserSlot` shares `/tmp/manimator-audit-browser-slots` (`AUDIT_BROWSER_SLOTS_DIR`) with `transition-audit` at `priority: "normal"`, yielding `250ms` whenever any live high-priority `transition-audit` shard is queued (`high-waiters/<pid>`).
+- **2-Wave `--changed=<S₀>` + `docs/` sink convergence (`bin/audit-all`):** Run `bin/audit-all scope --changed=<ref> --json` before Wave 1 and `bin/audit-all plan-wave --since=<S₀> --json` for Wave 2 delta cross-checks; docs-only diffs emit `sinkOnly: true` and skip browser audits, sealing with `bin/kb-audit check --fail-on=med`.
+
 ## Read First
 
 Before starting a run or fixing any bug, read:
@@ -34,8 +40,8 @@ Before starting a run or fixing any bug, read:
 - `docs/decisions/0052-ship-gate-and-seal.md`
 - `docs/decisions/0077-questions-from-files-not-idea-cards.md`
 - `docs/decisions/0085-transition-integrity-audit.md`
-- `docs/decisions/0086-virtual-user-qa-skill.md`
-- `docs/decisions/0087-remote-first-risk-scaled-audits.md`
+- `docs/decisions/0088-virtual-user-qa-skill.md`
+- `docs/decisions/0089-remote-first-risk-scaled-audits.md`
 - `.agents/skills/transition-audit/SKILL.md`
 - `tmp/kb_comments.jsonl` (if present)
 

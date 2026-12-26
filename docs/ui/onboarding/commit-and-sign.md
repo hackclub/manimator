@@ -17,7 +17,7 @@ These three share the `buddy` chapter; the choices are plain `.story__choice` bu
 
 ## prize
 
-Σ arrives — "I add up your hours" — and ∫ draws **the one prize you're working toward**. The stage shows a logarithmic axis of hours with each prize standing at the hours it takes; the area under an `e^x` curve is literally the hours, so the first hours spread out and the big prizes stay in sight. Hovering a prize fills the area up to it (`preview`); picking one replays it an hour at a time, then pours into the prize.
+Σ arrives — "I add up your hours" — and ∫ draws **the one prize you're working toward**. The stage shows a logarithmic axis of hours with each prize standing at the hours it takes; the area under an `e^x` curve is literally the hours, so the first hours spread out and the big prizes stay in sight. Hovering a prize fills the area up to it (`preview`); picking one replays it an hour at a time, and the curve stays full (representing hours carrying over toward the next prize) before hiding.
 
 ![The prize shelf: featured prizes plus a "more" card, over the hours curve](images/prize.png)
 

@@ -34,6 +34,11 @@ manifest, and `AGENTS.md`) and its codebase aligned in **both directions**:
   3. If unlinked and browser/multi-agent work is needed, call `t3_environment_link`
      (e.g., `hint: "manimator-codespace"`) rather than launching local Chromium.
 
+## Non-Blocking Workflow & `docs/` Topological Sink
+
+- **Never block active work:** Audits run asynchronously (`Audit Thread: indy-audit` via `bin/audit-indy-main` hooks on `indy-main` → `Main Thread` → `Audit Thread: indy-audit`) and never stall edits or merges.
+- **2-Wave `--changed=<S₀>` convergence (`bin/audit-all`):** Run `bin/audit-all scope --changed=<ref> --json` for Wave 1 and `bin/audit-all plan-wave --since=<S₀> --json` for Wave 2. Land all `docs/` updates last as a topological sink — `bin/audit-all` emits `sinkOnly: true` for docs-only diffs (skipping browser audits) and seals with `bin/kb-audit check --fail-on=med` (0 high, 0 med).
+
 ## Read First
 
 - `AGENTS.md`
@@ -43,8 +48,8 @@ manifest, and `AGENTS.md`) and its codebase aligned in **both directions**:
 - `docs/decisions/README.md`
 - `docs/decisions/0001-record-architecture-decisions.md`
 - `docs/decisions/0069-kb-viewer-file-inbox.md`
-- `docs/decisions/0087-remote-first-risk-scaled-audits.md`
-- `docs/decisions/0088-bidirectional-kb-codebase-audit.md`
+- `docs/decisions/0089-remote-first-risk-scaled-audits.md`
+- `docs/decisions/0090-bidirectional-kb-codebase-audit.md`
 - `tmp/kb_comments.jsonl` (if present)
 
 ## Change-Focused, Risk-Scaled Intensity

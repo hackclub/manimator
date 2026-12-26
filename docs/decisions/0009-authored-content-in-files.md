@@ -12,9 +12,10 @@ content that changes *with the app*, not per-user data.
 ## Decision
 
 Store this content as **YAML/Python files under `config/` and `db/scenes`**
-(`demo_questions.yml`, `proofs.yml`, `config/demos`, `db/scenes/feature_demo.py`) and
-load it through plain Ruby objects (`Proof`), re-reading on each request in
-development and memoizing in production. Only truly dynamic, user-authored records
+(`config/demo_questions.yml`, `config/proofs.yml`, `config/demos/*.yml`,
+`db/scenes/feature_demo.py`) and load it through plain Ruby objects (`Proof`,
+`DemosController`), re-reading on each request in development and memoizing in
+production. Only truly dynamic, user-authored records
 (scenes, styles, pledges) live in the DB. (The `Idea` question-cards were the
 exception, authored in files yet compiled into DB rows
 ([ADR-0054](0054-idea-content-pipeline.md)), until
@@ -34,4 +35,5 @@ restart); development re-reads for a live loop.
 ## Evidence
 
 - `app/models/proof.rb` (loads `config/demo_questions.yml`, `config/proofs.yml`; memoized only in production)
+- `app/controllers/demos_controller.rb` (serves `config/demos/*.yml`)
 - `config/routes.rb` comments; `app/models/scene.rb` (`FEATURE_DEMO` read & frozen, `EXAMPLES`)

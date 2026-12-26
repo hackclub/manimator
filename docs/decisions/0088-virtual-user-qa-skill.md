@@ -1,4 +1,4 @@
-# ADR-0086: Run 6-subagent virtual-user end-to-end QA with real MP4 exports and before/after clips
+# ADR-0088: Run 6-subagent virtual-user end-to-end QA with real MP4 exports and before/after clips
 
 - **Status:** accepted
 - **Date:** 2026-12-25
@@ -43,10 +43,12 @@ invoked via `bin/virtual-user-qa`, paired with the workspace skill at
   `stays_as_shipped` immutability).
 - **Concurrency & disk discipline (`browser.mjs`, `cleanup`, `prune`):** Reuses
   `script/transition_audit/env.mjs` and `harness.mjs` for Playwright/Chromium/`ffmpeg` discovery
-  and real-pointer/touch helpers. Caps concurrent Chromium + Pyodide sessions via a 2-slot
-  cross-process semaphore (`tmp/virtual-user-qa/slots`), compresses clips as compact H.264
-  (`-crf 26`), deletes raw JPEG frames immediately in `finally`, and synchronously calls
-  `scene.video.purge` (destroying scenes before styles so `Style#prevent_destroy_if_shipped`
+  and real-pointer/touch helpers. Shares the cross-process fast-lane browser semaphore at
+  `/tmp/manimator-audit-browser-slots` (`AUDIT_BROWSER_SLOTS_DIR`, capped at `defaultMaxSlots()`
+  = `6` on remote/32 GB+ hosts and `2` locally) at `priority: "normal"` so high-priority 60fps
+  `transition-audit` shards run ahead of heavy Pyodide/WebCodecs users. Compresses clips as
+  compact H.264 (`-crf 26`), deletes raw JPEG frames immediately in `finally`, and synchronously
+  calls `scene.video.purge` (destroying scenes before styles so `Style#prevent_destroy_if_shipped`
   stays respected) on `cleanup`.
 - **Single-writer fix loop with evidence & open questions:** Subagents discover bugs and record
   `before` `.mp4` clips without editing repo source files. Clear bugs are fixed one root cause
@@ -83,7 +85,9 @@ invoked via `bin/virtual-user-qa`, paired with the workspace skill at
   [ADR-0073](0073-node-tests-for-pure-modules.md),
   [ADR-0077](0077-questions-from-files-not-idea-cards.md),
   [ADR-0083](0083-chained-animate-inspector.md),
-  [ADR-0085](0085-transition-integrity-audit.md).
+  [ADR-0085](0085-transition-integrity-audit.md),
+  [ADR-0089](0089-remote-first-risk-scaled-audits.md),
+  [ADR-0090](0090-bidirectional-kb-codebase-audit.md).
 
 ## Evidence
 

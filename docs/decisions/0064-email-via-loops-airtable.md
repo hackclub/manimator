@@ -41,4 +41,4 @@ path recently.
 ## Evidence
 
 - `app/models/onboarding_visit/loops_sync.rb` ("Airtable is the only sanctioned path to Loops; no direct API"; only `sent` arm gets the fields)
-- `config/initializers/airtable.rb`; `app/jobs/onboarding_followup_job.rb`; `config/recurring.yml` (every 5 min); commit `34e3778` (`app/mailers/application_mailer.rb`, `app/views/layouts/mailer.*`, and `action_mailer/railtie` removed in Phase 4C)
+- `config/initializers/airtable.rb`; `app/jobs/onboarding_followup_job.rb`; `config/recurring.yml` (every 5 min); commit `34e3778` (replaced SMTP `OnboardingMailer` with Loops via Airtable); commit `ea3355a` (`app/mailers/application_mailer.rb`, `app/views/layouts/mailer.*`, and `action_mailer/railtie` removed in Phase 4C)

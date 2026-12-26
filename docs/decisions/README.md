@@ -120,6 +120,6 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0069](0069-kb-viewer-file-inbox.md) — Dev-only /kb docs viewer with a file-inbox for comments · accepted
 - [0073](0073-node-tests-for-pure-modules.md) — Test pure browser modules directly on Node via importmap loader · accepted
 - [0085](0085-transition-integrity-audit.md) — Verify UI transition smoothness with real-pointer telemetry and before/after clips · accepted
-- [0086](0086-virtual-user-qa-skill.md) — Run 6-subagent virtual-user end-to-end QA with real MP4 exports and before/after clips · accepted
-- [0087](0087-remote-first-risk-scaled-audits.md) — Run transition and virtual-user audits remote-first with 6 parallel subagents and risk-scaled intensity · accepted
-- [0088](0088-bidirectional-kb-codebase-audit.md) — Enforce bidirectional KB and codebase alignment with a shared risk-scaled audit · accepted
+- [0088](0088-virtual-user-qa-skill.md) — Run 6-subagent virtual-user end-to-end QA with real MP4 exports and before/after clips · accepted
+- [0089](0089-remote-first-risk-scaled-audits.md) — Run audits remote-first, non-blocking, with 6 parallel subagents, fast-lane slots, 2-wave convergence, and auto-audit handoff · accepted
+- [0090](0090-bidirectional-kb-codebase-audit.md) — Enforce bidirectional KB and codebase alignment with a shared risk-scaled audit · accepted
