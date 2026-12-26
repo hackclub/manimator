@@ -67,6 +67,8 @@ export default class extends Controller {
     clearTimeout(this.inking)
     clearTimeout(this.stamping); clearTimeout(this.rising); clearTimeout(this.meeting)
     clearTimeout(this.starting)
+    if (this.hasStartTarget) this.startTarget.hidden = true
+    if (this.hasDialTarget) this.dialTarget.classList.remove("goal__dial--pop")
     clearInterval(this.clock)
     SIGNS.forEach(sign => window.removeEventListener(sign, this.noteActivity, { capture: true }))
   }

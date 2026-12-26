@@ -1391,11 +1391,13 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   @media (max-width: 350px) { .app__controls--ship .tl__time { max-width: 0; margin-left: -8px; opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .app__controls :is(.tl__time, .tl__wide), .app__controls .app__cbar--right .app__ship { transition: none; } }
 
-  /* Goal and sound, sized to sit in the 38px bar: a small dial, no goal text, and the start bubble opens upward */
-  .app__cbar .goal { gap: 0; }
+  /* Goal and sound, sized to sit in the 38px bar: a small dial, no goal text, and the start bubble opens upward.
+     Anchor the bubble to the full-width bottom bar (not .goal) so sliding Ship open never pushes it past the left edge. */
+  .app:not([data-view="home"]) .app__controls { position: relative; }
+  .app__cbar .goal { gap: 0; position: static; }
   .app__cbar .goal__dial { width: 28px; height: 28px; }
   .app__cbar .goal__pi .friend { width: 11px; height: 11px; }
-  .app__cbar .goal__start { top: auto; bottom: calc(100% + 12px); left: auto; right: 0; }
+  .app__cbar .goal__start { top: auto; bottom: calc(100% + 12px); left: auto; right: 12px; max-width: min(280px, calc(100vw - 24px)); }
   .app__cbar .goal__start::after { top: auto; bottom: -6px; left: auto; right: 15px; }
   .app__cbar .app__sound { width: 28px; height: 28px; }
   .app__split { display: none; } /* stacked: the panes split the height themselves, not resizable */
