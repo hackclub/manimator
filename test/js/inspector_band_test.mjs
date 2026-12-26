@@ -1376,3 +1376,24 @@ test("floating pill ignores segswitch-thumb width transitions but tracks .segswi
     assert.equal(band.now.displayW, 340)
   })
 })
+
+test("over-band leave animates menu transform even when interrupted before catchX (uCatch === 0)", () => {
+  withFakeDom(makeBand => {
+    let now = 0
+    const { band, makeMenu } = makeBand({
+      clock: () => now,
+      rect: () => ({ row: { top: 400, bottom: 426 }, view: { top: 0, bottom: 800 }, bar: 40, left: 0, frameWidth: 1000, vw: 1000, vh: 800, scrolled: 0 }),
+    })
+    const m = makeMenu("m-over-int", 600)
+    // Make contentRight exceed startEdge after interrupting early (enterP = 0.1 -> fromU < 0.5)
+    m.children = [{ hidden: false, getBoundingClientRect: () => ({ left: 0, width: 900, right: 900 }) }]
+    band.show(m, { at: "over", name: "circle" })
+    now = 60
+    band.now.enterAnims = [{ currentTime: 60, cancel() {} }]
+    band.now.enterDuration = 560
+    band.hide(m)
+    assert.ok(m._anims.length > 0, "expected b.menu.animate to run when catchX > 0 even if uCatch === 0")
+    const last = m._anims.at(-1)
+    assert.match(last.kf[0].transform, /translateX\(/)
+  })
+})

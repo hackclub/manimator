@@ -929,7 +929,7 @@ export class InspectorBand {
       } else {
         if (plan.startRight > hostW + cap) b.el.style.width = `${Math.ceil(plan.startRight)}px`
         out = b.el.animate(plan.frames.map(f => ({ transform: `translateX(${px(f.bandDx)})`, offset: f.offset })), time)
-        if (plan.uCatch > 0) b.menu.animate(plan.frames.map(f => ({ transform: `translateX(${px(f.menuLocalDx)})`, offset: f.offset })), time)
+        if (plan.catchX > 0) b.menu.animate(plan.frames.map(f => ({ transform: `translateX(${px(f.menuLocalDx)})`, offset: f.offset })), time)
       }
     } else if (isPillAnchor(b.anchor)) {
       clearMenuGhosts(b.el)
