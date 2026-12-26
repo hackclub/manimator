@@ -102,3 +102,7 @@ The `/kb` viewer is commentable (dev only): selecting text leaves a note in
   audits). Install non-blocking `indy-main` git hooks with `bin/audit-indy-main install-hooks`
   to notify `Main Thread` to hand deltas off to `Audit Thread: indy-audit` asynchronously
   (bypassable via `MANIMATOR_SKIP_AUTO_AUDIT=1`). See `docs/decisions/0089`.
+- **Read-only live audit dashboard:** `bin/audit-dashboard serve` (default `127.0.0.1:4100`,
+  optional `AUDIT_DASHBOARD_AUTH="user:pass"`) aggregates `indy-main`/`indy-audit` hook state,
+  browser slot occupancy, all three audit suites, unified open questions, and MP4 byte-range
+  galleries without external dependencies or write routes. See `docs/decisions/0091`.
