@@ -1,6 +1,19 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { execFileSync } from "node:child_process"
 import { parseGitNumstat, classifyAuditScope } from "../../script/audit_scope.mjs"
+import { buildAuditPlan } from "../../script/audit_all.mjs"
+import {
+  readAuditConfig,
+  writeAuditConfig,
+  readAuditState,
+  installHooks,
+  resolveThreadIds,
+  runTrigger,
+} from "../../script/audit_indy_main.mjs"
 
 test("parseGitNumstat parses normal, binary, and nested paths", () => {
   const sample = `
@@ -135,4 +148,159 @@ test("classifyAuditScope computes risk-scaled bidirectional kb audit domains", (
 
   const capped = classifyAuditScope([{ file: "docs/engineering-principles.md", lines: 12 }], { maxAgents: 3 })
   assert.equal(capped.kb.recommendedAgents, 3)
+})
+
+test("buildAuditPlan emits sinkOnly for docs-only diffs and Wave 1/Wave 2 plans for code diffs", () => {
+  const docsOnly = buildAuditPlan(
+    [{ file: "docs/decisions/0088-virtual-user-qa-skill.md", lines: 25 }],
+    { baseRef: "5ce9cda", baseSha: "5ce9cda", headSha: "abc1234", remote: true }
+  )
+  assert.equal(docsOnly.sinkOnly, true)
+  assert.equal(docsOnly.allSkipped, false)
+  assert.equal(docsOnly.convergenceReady, true)
+  assert.equal(docsOnly.audits.transition.intensity, "skip")
+  assert.equal(docsOnly.audits.virtualUser.intensity, "skip")
+  assert.notEqual(docsOnly.audits.kb.intensity, "skip")
+  assert.equal(docsOnly.waves.length, 1)
+  assert.equal(docsOnly.waves[0].name, "docs-sink-seal")
+
+  const codeDiff = buildAuditPlan(
+    [
+      { file: "app/javascript/controllers/editor_controller.js", lines: 140 },
+      { file: "app/assets/stylesheets/app.css", lines: 60 },
+    ],
+    { baseRef: "5ce9cda", baseSha: "5ce9cda", headSha: "def5678", maxAgents: 6, remote: true, wave: 1 }
+  )
+  assert.equal(codeDiff.sinkOnly, false)
+  assert.equal(codeDiff.allSkipped, false)
+  assert.equal(codeDiff.maxParallelBrowsers, 6)
+  assert.equal(codeDiff.waves.length, 2)
+  assert.equal(codeDiff.waves[0].parallel, true)
+  assert.equal(codeDiff.waves[0].audits.length, 3)
+  assert.equal(codeDiff.waves[0].audits[0].priority, "high")
+  assert.equal(codeDiff.waves[0].audits[1].priority, "normal")
+
+  const wave2 = buildAuditPlan(
+    [{ file: "app/javascript/editor/picking.js", lines: 10 }],
+    { baseRef: "5ce9cda", baseSha: "5ce9cda", headSha: "def9999", wave: 2, remote: true }
+  )
+  assert.equal(wave2.wave, 2)
+  assert.equal(wave2.waves[0].name, "delta-cross-check")
+})
+
+function makeTempGitRepo(branch = "indy-main") {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "audit-indy-main-test-"))
+  const git = (...args) =>
+    execFileSync("git", args, {
+      cwd: dir,
+      env: {
+        ...process.env,
+        GIT_AUTHOR_NAME: "Test",
+        GIT_AUTHOR_EMAIL: "test@example.test",
+        GIT_COMMITTER_NAME: "Test",
+        GIT_COMMITTER_EMAIL: "test@example.test",
+      },
+      stdio: "pipe",
+    })
+  git("init", "-b", branch)
+  fs.writeFileSync(path.join(dir, "README.md"), "# initial\n")
+  git("add", "README.md")
+  git("commit", "-m", "Initial commit")
+  return {
+    dir,
+    gitDir: path.join(dir, ".git"),
+    git,
+    cleanup: () => fs.rmSync(dir, { recursive: true, force: true }),
+  }
+}
+
+test("audit_indy_main manages config/state, hooks, skip guards, thread discovery, and dry-run prompts", () => {
+  const repo = makeTempGitRepo("indy-main")
+  try {
+    // Install hooks with existing hook chaining
+    const hooksDir = path.join(repo.gitDir, "hooks")
+    fs.mkdirSync(hooksDir, { recursive: true })
+    fs.writeFileSync(path.join(hooksDir, "post-commit"), "#!/usr/bin/env bash\necho custom\n", { mode: 0o755 })
+
+    const installed = installHooks({
+      repoRoot: repo.dir,
+      gitDir: repo.gitDir,
+      configPatch: { remoteEnvironmentId: "env-123" },
+    })
+    assert.equal(installed.hooks.length, 3)
+    assert.ok(fs.existsSync(path.join(hooksDir, "post-commit.local")))
+    assert.equal(readAuditConfig(repo.gitDir).remoteEnvironmentId, "env-123")
+
+    // Thread ID auto-discovery
+    const discovered = resolveThreadIds({
+      repoRoot: repo.dir,
+      config: readAuditConfig(repo.gitDir),
+      listThreads: () => [
+        { id: "thr-main", title: "Main Thread" },
+        { id: "thr-audit", title: "Audit Thread: indy-audit" },
+      ],
+    })
+    assert.equal(discovered.mainThreadId, "thr-main")
+    assert.equal(discovered.auditThreadId, "thr-audit")
+
+    // MANIMATOR_SKIP_AUTO_AUDIT skips immediately
+    const skipEnv = runTrigger({
+      repoRoot: repo.dir,
+      gitDir: repo.gitDir,
+      env: { MANIMATOR_SKIP_AUTO_AUDIT: "1" },
+    })
+    assert.equal(skipEnv.action, "skipped")
+
+    // Add a non-audited file commit -> auto-advances lastAuditedSha
+    fs.mkdirSync(path.join(repo.dir, "test/models"), { recursive: true })
+    fs.writeFileSync(path.join(repo.dir, "test/models/noop_test.rb"), "# noop\n")
+    repo.git("add", "test/models/noop_test.rb")
+    repo.git("commit", "-m", "Add noop test")
+    const autoAdv = runTrigger({ repoRoot: repo.dir, gitDir: repo.gitDir, env: {} })
+    assert.equal(autoAdv.action, "auto-advanced")
+    assert.ok(readAuditState(repo.gitDir).lastAuditedSha)
+
+    // Add a real editor change -> dry-run emits prompt without mutating state
+    const beforeState = readAuditState(repo.gitDir)
+    fs.mkdirSync(path.join(repo.dir, "app/javascript/editor"), { recursive: true })
+    fs.writeFileSync(path.join(repo.dir, "app/javascript/editor/picking.js"), "export const x = 1\n")
+    repo.git("add", "app/javascript/editor/picking.js")
+    repo.git("commit", "-m", "Touch picking.js")
+
+    const dryRemote = runTrigger({
+      repoRoot: repo.dir,
+      gitDir: repo.gitDir,
+      dryRun: true,
+      env: {},
+      remote: true,
+      listThreads: () => [
+        { id: "thr-main", title: "Main Thread" },
+        { id: "thr-audit", title: "Audit Thread: indy-audit" },
+      ],
+    })
+    assert.equal(dryRemote.action, "dry-run")
+    assert.match(dryRemote.prompt, /git merge indy-main/)
+    assert.match(dryRemote.prompt, /thr-audit/)
+    assert.deepEqual(readAuditState(repo.gitDir), beforeState)
+
+    const dryLocal = runTrigger({
+      repoRoot: repo.dir,
+      gitDir: repo.gitDir,
+      dryRun: true,
+      env: {},
+      remote: false,
+      listThreads: () => [
+        { id: "thr-main", title: "Main Thread" },
+        { id: "thr-audit", title: "Audit Thread: indy-audit" },
+      ],
+    })
+    assert.match(dryLocal.prompt, /\/tmp\/manimator-indy-main-.*\.patch/)
+
+    // Wrong branch skips cleanly
+    writeAuditConfig(repo.gitDir, { branch: "other-branch" })
+    const wrongBranch = runTrigger({ repoRoot: repo.dir, gitDir: repo.gitDir, env: {} })
+    assert.equal(wrongBranch.action, "skipped")
+  } finally {
+    repo.cleanup()
+  }
 })
