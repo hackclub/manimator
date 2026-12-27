@@ -8,7 +8,7 @@ Auto-generated when `manimator` was onboarded to `spec`. Synthesize durable note
 - **Theme policy:** `project-custom`
 - **Branch:** `indy-main`
 - **Stack:** `rails`
-- **Recommended `/spec/` adapter:** `adapters/rails/spec_dev_middleware.rb`
+- **Recommended `/~spec/` adapter:** `adapters/rails/spec_dev_middleware.rb`
 - **Enabled personal tools:** `spec`
 
 ## Adapter Snippet
@@ -188,7 +188,7 @@ Onboard the existing knowledge and AI context for "Hack Club Manimator" (manimat
    - Populate `docs/engineering-principles.md` with real invariants and verification commands.
    - Populate `docs/ui-ux-principles.md` (or mark headless/CLI-only if no UI exists).
    - Record consequential choices as ADRs under `docs/decisions/` and index them in `docs/decisions/README.md`.
-   - Wire the `/spec/` dev adapter (adapters/rails/spec_dev_middleware.rb) so collaborators can browse without private access.
+   - Wire the `/~spec/` dev adapter (adapters/rails/spec_dev_middleware.rb) so collaborators can browse without private access.
    - Keep enabled personal tools (spec) up to date via `./bin/spec-sync`.
 
 3. Run `spec check --dir .` and resolve any broken links, missing `<!-- sources: ... -->` headers, or manifest drift.

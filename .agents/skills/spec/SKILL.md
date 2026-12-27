@@ -19,7 +19,7 @@ description: >-
    - Keep `<!-- sources: ... -->` comments accurate on every guide under `docs/ui/` (except `MAINTAINING.md`).
    - Update `docs/ui/screenshots.manifest.json` when UI screenshots change.
 3. **Dual-serving & AI endpoints**:
-   - In dev, browse `/spec/` (plus `/spec/index.json`, `/spec/llms.txt`, `/spec/raw/<path>.md`, `/spec/comments.json`).
+   - In dev, browse `/~spec/` (plus `/~spec/index.json`, `/~spec/llms.txt`, `/~spec/raw/<path>.md`, `/~spec/comments.json`).
    - On the central console, browse `/<slug>/` (and `/setup` to onboard or create projects).
 4. **Personal tools sync**:
    - Run `./bin/spec-sync` to pull latest `vendor/<tool>` submodules (cooldown-throttled, fail-open, leaves bumps unstaged).

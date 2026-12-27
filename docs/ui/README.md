@@ -34,7 +34,7 @@ Everything at `/editor`: a code pane, a live preview, a timeline, and the full-s
 
 ### 4. Standalone & developer pages
 - [Demos catalog & question pages](demos/README.md) — public `/demos` index and live `/demos/:slug` problem/tool scenes
-- [Knowledge base viewer (`/kb`)](kb/README.md) — dev-only 3-column docs browser and comment inbox (dual-served at `/spec/`)
+- [Knowledge base viewer (`/kb`)](kb/README.md) — dev-only 3-column docs browser and comment inbox (dual-served at `/~spec/`)
 
 ## Across all three — [the reusable components](components/README.md)
 

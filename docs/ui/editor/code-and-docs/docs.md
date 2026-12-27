@@ -45,7 +45,7 @@ The interactive Docs reference (`config/docs.yml`) serves both the `/editor?view
 - **Search & forgiveness:** type in the filter box (`docs-filter`) for CamelCase-aware word-prefix matching with everyday synonyms (`bigger` → `scale`, `spin` → `rotate`). Zero matches trigger one-click *Did you mean …?* suggestions via Damerau-Levenshtein distance.
 - **Live recipes (`docs-live`):** expanding a row lazy-bakes it on screen (auto-playing while visible, pausing off-screen). Drag yellow numeric knobs or click yellow word knobs (keyboard arrow keys supported) to re-bake immediately; hover code lines to highlight matching shapes; click variant chips to swap related classes; click **replay** to restart.
 - **Surface action:** inside `/editor`, **Add to my scene** inserts into the open editable scene (disabled with tooltip on shipped scenes). On public `/docs`, **Open in the editor** starts a new scene from the recipe.
-- **Scope boundaries:** full problem-question demos live at `/demos`; long-form developer docs live at `/kb` and `/spec/`.
+- **Scope boundaries:** full problem-question demos live at `/demos`; long-form developer docs live at `/kb` and `/~spec/`.
 
 ## Decision Log
 
