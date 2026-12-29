@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+GIT_COMMON_DIR="$(git rev-parse --git-common-dir 2>/dev/null || true)"
+if [ -n "$GIT_COMMON_DIR" ] && [ -x "$GIT_COMMON_DIR/hooks/post-commit" ]; then
+  exec "$GIT_COMMON_DIR/hooks/post-commit" "$@"
+fi
+exit 0

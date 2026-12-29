@@ -1,6 +1,7 @@
 # ADR-0041: Make row-creation and type-editing one in-place selector anchored to the object column
 
-- **Status:** evolving
+- **Status:** evolving; amended by [ADR-0070](0070-inspector-in-the-row.md): a row's label is one button, and changing its type
+  starts from the type on the inspector, not from an icon in the label
 - **Date:** 2026-12-21
 - **Deciders:** manimator maintainers
 
@@ -41,4 +42,4 @@ through several revisions.
 ## Evidence
 
 - Commits `0151adb` (in-place row creation & type-selector choreography), `3d7dc9f` (collapsedSize = pill height; edit-flow re-park)
-- `app/javascript/controllers/editor_controller.js` (`openCategorySelector`/`openTypeSelector`/`chooseType`/`commitNewType`); `app/javascript/editor/code_editor.js` (`madeAt(...).base` source range)
+- `app/javascript/editor/picking.js` (`TimelinePicker`: `openCategorySelector`/`openTypeSelector`/`chooseType`/`commitNewType`/`openTypeChooser`/`openAnimChooser`/`openAnimAdder`); `app/javascript/editor/axis_reveal.js` (`AxisReveal`); `app/javascript/editor/code_ast.js` (`madeAt(...).base` source range)

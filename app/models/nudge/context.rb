@@ -4,11 +4,11 @@ class Nudge::Context
   # In the editor this recently means they're working right now, and π doesn't interrupt.
   WORKING_NOW = 5.minutes
 
-  attr_reader :user, :pledge, :now, :local_now, :built_on
+  attr_reader :user, :pledge, :now, :local_now, :built_on, :timezone
 
   def initialize(user, now = Time.current, built_on: nil)
     @user = user
-    @pledge = user.pledges.order(:signed_at, :id).last
+    @pledge = user.latest_pledge
     @now = now
     @timezone = user.timezone.presence || pledge&.timezone.presence
     @local_now = now.in_time_zone(Activity.zone_for(@timezone))
@@ -60,36 +60,11 @@ class Nudge::Context
     last_beat.present? && last_beat > now - WORKING_NOW
   end
 
-  # Not quiet hours, π not stopped and not just heard from, under the caps, not in the editor this minute, and
-  # today's goal isn't met already.
-  def may_nudge?
-    return false unless reachable?
-    return false if quiet? || just_messaged? || sent_today.count >= Nudge::DAILY_CAP
-    return false if user.nudges.issued.real.where.not(kind: "cheer").where(sent_at: now - 7.days..).count >= Nudge::WEEKLY_CAP
-    !working_now? && !day(today).completed?
-  end
-
-  # A cheer for built_on is still owed: π not stopped, the day's still today or yesterday with its goal still met,
-  # and no cheer for that day, or any today, yet.
-  def cheer_due?
-    return false unless built_on && reachable?
-    return false if !(today - 1..today).cover?(built_on) || !day(built_on).completed?
-
-    cheers = user.nudges.issued.cheers
-    !cheers.where(built_on:).or(cheers.where(sent_at: local_now.beginning_of_day..)).exists?
-  end
-
-  # Owed, and this is a moment π can speak: not quiet hours, nothing else just said.
-  def may_cheer?
-    cheer_due? && cheer_waits_until.nil?
-  end
-
-  # When a cheer owed now can go instead, if not now: once quiet hours end, or MESSAGE_GAP after whatever π last
-  # sent them. Nil when now's fine.
-  def cheer_waits_until
-    return quiet_ends_at if quiet?
-    last_messaged_at + Nudge::MESSAGE_GAP if just_messaged?
-  end
+  # Whether π may speak now, and when a held cheer can go instead: decided by Nudge::Eligibility from the facts here.
+  def may_nudge? = eligibility.may_nudge?
+  def cheer_due? = eligibility.cheer_due?
+  def may_cheer? = eligibility.may_cheer?
+  def cheer_waits_until = eligibility.cheer_waits_until
 
   def sent_today
     user.nudges.issued.real.where(sent_at: local_now.beginning_of_day..)
@@ -139,47 +114,10 @@ class Nudge::Context
     Rails.configuration.x.app_url + Rails.application.routes.url_helpers.frame_path(scene.signed_id(purpose: :frame))
   end
 
-  # What copy can fill in. Anything missing or not worth saying (no streak, no prize picked) is left out, and copy
-  # that needs it won't be picked.
-  def vars
-    @vars ||= {
-      idea: pledge&.idea.presence&.then { |idea| "“#{idea.squish.truncate(80)}”" } || "your video",
-      local_time: local_now.strftime(local_now.min.zero? ? "%-l%P" : "%-l:%M%P"),
-      goal: minutes(day(today).goal_seconds),
-      left_today: minutes(day(today).goal_seconds - day(today).seconds),
-      hours: (hours(seconds_total) if seconds_total >= 3600),
-      prize: prize&.dig(:name),
-      prize_hours: (hours(prize[:hours] * 3600) if prize),
-      prize_left: (hours(prize[:hours] * 3600 - seconds_total, :ceil) if prize && seconds_total < prize[:hours] * 3600),
-      streak: (streak if streak >= 2),
-      streak_next: (streak + 1 if streak >= 2),
-      **cheer_vars
-    }.compact
-  end
+  # What copy can fill in (Nudge::Vars). Anything missing or not worth saying (no streak, no prize picked) is left
+  # out, and copy that needs it won't be picked.
+  def vars = @vars ||= Nudge::Vars.new(self).to_h
 
   private
-    # For a cheer: how long they worked on the day it's for, and which day that is from where they are now ("today"
-    # or "yesterday", so a cheer held for the morning still reads right). The total only once it's more than that day.
-    def cheer_vars
-      return {} unless built_on
-
-      seconds = day(built_on).seconds
-      { minutes: minutes(seconds, :floor), day: built_on == today ? "today" : "yesterday",
-        next_day: built_on == today ? "tomorrow" : "today",
-        total: (seconds_total >= 3600 ? hours(seconds_total) : minutes(seconds_total, :floor) if seconds_total >= seconds + 60) }
-    end
-
-    # "1 minute", "14 minutes". What's left to do is rounded up, so it's never "0 minutes"; what's done (:floor) is
-    # rounded down, so π never says more than they did.
-    def minutes(seconds, rounding = :ceil)
-      count = [ (seconds / 60.0).public_send(rounding), 1 ].max
-      "#{count} #{"minute".pluralize(count)}"
-    end
-
-    # "1 hour", "7 hours", "2h 10m": whole hours in words, hours and minutes when there are both. Rounded like
-    # minutes are: down for what's done, up (:ceil) for what's left.
-    def hours(seconds, rounding = :floor)
-      whole, rest = (seconds / 60.0).public_send(rounding).divmod(60)
-      rest.zero? ? "#{whole} #{"hour".pluralize(whole)}" : "#{whole}h #{rest}m"
-    end
+    def eligibility = @eligibility ||= Nudge::Eligibility.new(self)
 end

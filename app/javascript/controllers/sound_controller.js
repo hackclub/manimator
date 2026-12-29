@@ -96,9 +96,9 @@ export default class extends Controller {
     sfx.strum(letter, pan)
   }
 
-  // Hero π varies its pitch a little each poke; the footer π answers a fifth higher.
-  poke({ detail: { variant } = {} } = {}) {
-    const rate = variant === "end" ? 1.5 : 2 ** ((Math.random() * 4 - 2) / 12)
+  // Hero π varies its pitch a little each poke.
+  poke() {
+    const rate = 2 ** ((Math.random() * 4 - 2) / 12)
     audio.play(this.pokeBuf, { gain: .55, rate })
   }
 }

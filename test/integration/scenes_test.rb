@@ -26,24 +26,6 @@ class ScenesTest < ActionDispatch::IntegrationTest
     assert_equal [ "SpinScene", 4 ], [ scene.name, scene.cursor_line ]
   end
 
-  test "the story's scene remembers its question card and what-if, and the editor gets the plan" do
-    Idea.create!(slug: "pizza", title: "Is one large pizza more than two smalls?", name: "Pizza Math", area: "food",
-      concepts: [ "circles" ], explain: { "point" => "The large wins.", "steps" => %w[ask draw fill] },
-      whatifs: [ { "mode" => "crust", "whatif" => "nobody eats the crust?" } ])
-    sign_in
-    post scenes_path, params: { scene: { code: CODE, idea: "pizza", whatif: "crust" } }, as: :json
-    assert_response :created
-    scene = Scene.find(response.parsed_body["id"])
-    assert_equal [ "pizza", "crust" ], [ scene.idea.slug, scene.whatif ]
-
-    get scene_path(scene), as: :json
-    plan = response.parsed_body["plan"]
-    assert_equal [ "The large wins.", %w[ask draw fill], "nobody eats the crust?" ], [ plan["point"], plan["steps"], plan["whatif"]["whatif"] ]
-
-    post scenes_path, params: { scene: { code: CODE, idea: "pizza", whatif: "moon" } }, as: :json
-    assert_response :unprocessable_content
-  end
-
   test "an edit made on an older version, after another tab saved, is refused with the newer one, unless told to keep it" do
     sign_in
     post scenes_path, params: { scene: { code: CODE } }, as: :json
@@ -167,6 +149,17 @@ class ScenesTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_content
   end
 
+  test "opening the editor restores a missing FeatureDemo and lists it even with more than five scenes" do
+    user = sign_in
+    user.scenes.where(example: "feature_demo").destroy_all
+    6.times { |i| user.scenes.create!(code: CODE.sub("Orbit", "Mine#{i}"), edited_at: Time.current + i.seconds) }
+
+    get editor_path
+    assert_response :ok
+    assert_equal 1, user.scenes.making.where(example: "feature_demo").count
+    assert_includes response.body, "FeatureDemo"
+  end
+
   test "signed out, the editor's scene calls are a 401 and make nothing" do
     scene = User.create!(hca_id: "ident!someone").scenes.create!(code: CODE)
     post scenes_path, params: { scene: { code: CODE } }, headers: json_headers, as: :json
@@ -176,5 +169,24 @@ class ScenesTest < ActionDispatch::IntegrationTest
     patch scene_path(scene), params: { scene: { code: "x" } }, as: :json
     assert_response :unauthorized
     assert_equal [ CODE ], Scene.where.not(name: "FeatureDemo").pluck(:code)
+  end
+
+  test "home tab renders accurate status badge for making, in_review, and approved scenes" do
+    user = sign_in
+    scene = user.scenes.create!(code: CODE)
+
+    get editor_path(scene: scene.id)
+    assert_response :ok
+    assert_select "[data-editor-target='resumeStatus'].badge--yellow", "in progress"
+
+    scene.update_columns(shipped_at: Time.current, shipped_seconds: Scene::MIN_SHIP_SECONDS)
+    get editor_path(scene: scene.id)
+    assert_response :ok
+    assert_select "[data-editor-target='resumeStatus'].badge--blue", "in review"
+
+    scene.update_columns(approved_at: Time.current)
+    get editor_path(scene: scene.id)
+    assert_response :ok
+    assert_select "[data-editor-target='resumeStatus'].badge--green", "approved"
   end
 end

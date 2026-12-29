@@ -3,10 +3,11 @@
     The editor slides in over the selector from the RIGHT when you edit a style. Cards and the font list are rendered by
     the controller so edits, new styles and deletes update live. The preview runs its own Python worker (a second one,
     booted only once you open this tab). %>
-<section class="style" data-controller="style"
-         data-style-styles-value="<%= styles.map(&:as_json).to_json %>"
+<section class="style" data-controller="style" data-action="editor:changed@window->style#codeChanged editor:switched@window->style#sceneSwitched editor:shipped@window->style#onSceneShipped"
+         data-style-styles-value="<%= styles.map { |s| s.as_json.merge(locked: (locked_style_ids || Set.new).include?(s.id)) }.to_json %>"
          data-style-current-id-value="<%= scene&.style_id %>"
          data-style-scene-id-value="<%= scene&.id %>"
+         data-style-shipped-value="<%= scene&.shipped? ? "true" : "false" %>"
          data-style-scenes-url-value="<%= scenes_path %>"
          data-style-styles-url-value="<%= styles_path %>"
          data-style-mine-value="<%= scene&.code %>"
@@ -17,7 +18,7 @@
   <div class="style__body">
     <%# Selector pane: the style cards, with the editor sliding in over them from the right when you edit a style %>
     <div class="style__left" data-style-target="left">
-      <div class="style__slide" data-style-target="slide">
+      <div class="style__slide">
         <%# The style cards (ten built-ins + your own), then a dotted button to make a new one %>
         <div class="style__selector" data-style-target="selector">
           <div class="style__cards" data-style-target="cards"></div>

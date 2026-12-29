@@ -1,10 +1,12 @@
-# The in-repo knowledge base (docs/: ADRs, design principles, refactoring notes), served human-readably at /kb and
+# The in-repo knowledge base (docs/: ADRs, engineering and UI/UX principles, interface guides, refactoring notes), served human-readably at /kb and
 # commentable. Development only (routed only in development). Comments are appended to a JSONL inbox that Claude reads
 # directly — that's the whole point: leave a note on a decision in the browser, and it's waiting on disk for the next
-# session to act on. Nothing here ships to production.
+# session to act on. No route to it exists in production.
 require "open3"
 
 class KbController < ApplicationController
+  before_action { head :not_found unless Rails.env.development? }
+
   ROOT  = Rails.root.join("docs")
   INBOX = Rails.root.join("tmp/kb_comments.jsonl")
 
@@ -31,11 +33,11 @@ class KbController < ApplicationController
   IMAGE_TYPES = { ".png" => "image/png", ".jpg" => "image/jpeg", ".jpeg" => "image/jpeg",
                   ".gif" => "image/gif", ".svg" => "image/svg+xml", ".webp" => "image/webp" }.freeze
   def asset
-    full = File.expand_path(params[:path].to_s, ROOT)
-    ext  = File.extname(full).downcase
-    ok   = full.start_with?("#{ROOT}/") && File.file?(full) && IMAGE_TYPES.key?(ext)
-    return head(:not_found) unless ok
-    send_file full, type: IMAGE_TYPES[ext], disposition: "inline"
+    # Looked up among the images there are, so what's asked for never makes a path
+    image = Dir.glob("**/*", base: ROOT).find { |path| path == params[:path] }
+    type  = image && IMAGE_TYPES[File.extname(image).downcase]
+    return head(:not_found) unless type
+    send_file ROOT.join(image), type: type, disposition: "inline"
   end
 
   # Every comment, or just one document's (?path=), newest first — for the panel and for Claude to curl.
@@ -105,7 +107,7 @@ class KbController < ApplicationController
     parts[0...-1].each_index.map do |i|
       seg  = parts[0..i]
       href = ROOT.join(*seg, "README.md").file? ? "/kb/#{seg.join('/')}/README" : "/kb/#{seg.join('/')}"
-      [seg.last, href]
+      [ seg.last, href ]
     end
   end
   helper_method :breadcrumbs
@@ -162,9 +164,9 @@ class KbController < ApplicationController
   def git_last_commit(relpath)
     out, status = Open3.capture2("git", "-C", Rails.root.to_s, "log", "-1", "--format=%h · %cd",
                                  "--date=format:%Y-%m-%d", "--", relpath)
-    [out.strip, status.success?]
+    [ out.strip, status.success? ]
   rescue
-    [nil, false]
+    [ nil, false ]
   end
 
   # Rewrite relative references so the knowledge base browses as one site:
@@ -188,7 +190,7 @@ class KbController < ApplicationController
       alt = img["alt"].to_s.strip
       parent = img.parent
       # The image stands alone in its own paragraph → promote it to a captioned <figure>.
-      standalone = parent&.name == "p" && parent.children.reject { |n| n.text? && n.text.strip.empty? } == [img]
+      standalone = parent&.name == "p" && parent.children.reject { |n| n.text? && n.text.strip.empty? } == [ img ]
 
       if ROOT.join(rel).file?
         img["src"] = "/kb/asset/#{rel}"

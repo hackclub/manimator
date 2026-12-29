@@ -18,9 +18,9 @@ a home-grown unsubscribe page). Hack Club has a standard delivery path (Loops) a
 into an Airtable `users` table with `Loops - manimator…` fields; Hack Club's Airtable→Loops sync
 turns those into Loops contact properties; a **Loops workflow** fires on the `manimatorFollowupAt`
 timestamp and sends the mail. Only the `sent` arm carries the followup fields, so holdouts and
-duplicate-email visits never trigger a send ([ADR-0062](0062-hash-bucketed-ab-arms.md)). Loops owns
-unsubscribe, so the app's unsubscribe page and SMTP config were deleted. `ApplicationMailer` is left
-as the **untouched Rails scaffold** (`from@example.com`) because nothing delivers mail. The whole
+duplicate-email visits never trigger a send ([ADR-0071](0071-experiment-one-bucketing-helper.md)). Loops owns
+unsubscribe, so the app's unsubscribe page and SMTP config were deleted. The leftover `ApplicationMailer`
+scaffold, mailer layouts, and `action_mailer/railtie` were later removed in Phase 4C because nothing delivers mail. The whole
 path is gated on `loops_sync_configured`. Airtable access goes through the `norairrecord` gem.
 
 ## Alternatives considered
@@ -34,11 +34,11 @@ path is gated on `loops_sync_configured`. Airtable access goes through the `nora
 
 manimator can't send mail without the external Airtable→Loops pipeline and the correct columns
 existing. Delivery is asynchronous and out of the app's observability — the app only sets a
-timestamp. **The leftover scaffold `ApplicationMailer` is a trap** for anyone who assumes Rails mail
-works (flagged for cleanup in the refactoring report). Status **evolving** — this replaced the SMTP
+timestamp. The leftover `ApplicationMailer` scaffold, mailer layouts, and `action_mailer/railtie` were
+removed in Phase 4C so nothing implies Rails mail is active. Status **evolving** — this replaced the SMTP
 path recently.
 
 ## Evidence
 
 - `app/models/onboarding_visit/loops_sync.rb` ("Airtable is the only sanctioned path to Loops; no direct API"; only `sent` arm gets the fields)
-- `app/mailers/application_mailer.rb` (untouched scaffold); `config/initializers/airtable.rb`; `app/jobs/onboarding_followup_job.rb`; `config/recurring.yml` (every 5 min); commit `34e3778`
+- `config/initializers/airtable.rb`; `app/jobs/onboarding_followup_job.rb`; `config/recurring.yml` (every 5 min); commit `34e3778` (replaced SMTP `OnboardingMailer` with Loops via Airtable); commit `ea3355a` (`app/mailers/application_mailer.rb`, `app/views/layouts/mailer.*`, and `action_mailer/railtie` removed in Phase 4C)

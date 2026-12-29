@@ -7,14 +7,17 @@ class User < ApplicationRecord
   has_many :heartbeats, dependent: :delete_all
   has_many :nudges, dependent: :destroy
   has_many :onboarding_visits, dependent: :nullify
-  # The look of a video: everyone starts with the built-in styles, kept as their own editable copies (Style.seed_for!).
+  # The look of a video: everyone starts with their own copy of the built-in styles (Style.seed_for!), and makes more from them.
   has_many :styles, dependent: :destroy
 
   has_one :sticker, dependent: :destroy
 
   validates :hca_id, presence: true, uniqueness: true
 
-  after_create :add_feature_demo
+  # Another Slack account: that the bot couldn't DM the last one says nothing about this one
+  before_update { self.slack_dm_failed_at = nil if slack_id_changed? }
+
+  after_create :ensure_feature_demo!
   after_create { Style.seed_for!(self) }
 
   # Where to post things, from Hack Club Auth (its address claim), as wrong tool keeps it: street_address, locality,
@@ -75,6 +78,9 @@ class User < ApplicationRecord
     streak
   end
 
+  # The pledge you signed last, which is the one everything goes by (the goal, the proof, nudges). Nil if you never have.
+  def latest_pledge = pledges.order(:signed_at, :id).last
+
   # All your time in the editor.
   def seconds_total
     activities.total_seconds
@@ -131,10 +137,12 @@ class User < ApplicationRecord
     nil
   end
 
+  # Everyone always has an open copy of FeatureDemo among their scenes, dated when they joined so it sits under
+  # anything they make and the editor never opens it in place of their own work.
+  def ensure_feature_demo!
+    return if scenes.making.where(example: "feature_demo").exists?
+    scenes.create!(code: Scene::FEATURE_DEMO, example: "feature_demo", edited_at: created_at - 1.second)
+  end
+
   private
-    # Everyone starts with the feature demo among their scenes, dated when they joined so it sits under anything
-    # they make and the editor never opens it in place of their own work.
-    def add_feature_demo
-      scenes.create!(code: Scene::FEATURE_DEMO, example: "feature_demo", edited_at: created_at - 1.second)
-    end
 end

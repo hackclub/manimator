@@ -1,16 +1,16 @@
 # Editor sounds: what changed and why
 
-The editor was nearly silent. The only sound was the play button's chime on a scene's first play, and that ignored the sound-off setting. This pass gives the editor's interactions sound, using only the instruments already in `app/javascript/sfx.js`: bells, plucks, air, sweeps, all tuned to C major pentatonic so they sit together.
+The editor was nearly silent. The only sound was the play button's chime on a scene's first play, and that ignored the sound-off setting. This pass gives the editor's interactions sound, using the instruments in `app/javascript/sfx.js` (and a few short ones added there since: `flick`, `place`, `drop`, `grab`, `pop`): bells, plucks, air, sweeps, all tuned to C major pentatonic so they sit together.
 
 The aim is a calm, cozy-game feel. Most things whisper, and a few consequential moments ring out.
 
 ## How it works
 
-- **`app/javascript/editor/sounds.js` (new):** `play(level, s => s.someSound(...), { key, gap })` plays any `sfx.js` sound at one of four levels, without changing `sfx.js` or the landing page.
+- **`app/javascript/editor/sounds.js` (new):** `play(level, s => s.someSound(...), { key, gap })` plays any `sfx.js` sound at one of four levels, without changing how it sounds on the landing page.
   - The levels are whisper (0.3), soft (0.55), notable (0.85) and big (1.1). They're relative to `sfx.js`'s own volumes, which were tuned for the landing page.
   - `key` and `gap` stop one sound machine-gunning when a key is held or a drag is fast.
   - It works by pointing `audio.sfx`/`audio.room` at a gain node for that level while the sound's nodes are built.
-- **`detent(n)`:** the single shared "scrub" tick: a faint pluck whose note walks with the value. It's used for every value you can drag or arrow through.
+- **`detent(n)`:** the single shared "scrub" tick: a faint pluck whose note walks with the value. It's used for every value you can step through with the arrows, or with a click in the code. A drag is silent on the way: `grab()` as it's picked up, `release()` as it's let go.
 - **Sound off means silent:** turning sound off (the landing page's toggle, stored in `manimator:sound`) silences everything here, including the play chime, which used to bypass it.
 - **Unlocking:** nothing plays until the first press or key in the editor. Browsers only allow audio after a gesture.
 - **Sounds go where the person acts:** each sound sits at the call site where the person acts, never inside shared functions like `setPlaying`, `openEditMenu`, `closeMakeMenu` or `clearPick`. Those also run on their own (after a bake, on a scroll, on scene open), and sounding them there would make the editor chatter by itself.
@@ -19,12 +19,14 @@ The aim is a calm, cozy-game feel. Most things whisper, and a few consequential 
 
 | Level | Used for | Instruments |
 |---|---|---|
-| whisper | Frequent things: play/pause, picks, steps, toggles, Done, Escape, closing | `tick`, `press`, `release`, `footstep`, `plink(0)`, a two-bell `chime` |
-| soft | Opening a dialog or a scene, a refusal, Undo, an error fixed, a failure | `plink`, `wake`, `reveal`, `note(-5)` (a low "no"), falling two-bell `chime` |
-| notable | Committing a change: an animation chosen, a thing or wait added, a delete, a rename, a group, an export or ship starting, the first play of a scene | `chime` runs, `arrive`, `meet`, `bell`, `launch`, `write` |
+| whisper | Frequent things: play/pause, picks, steps, toggles, Done, Escape, closing | `tick`, `flick`, `press`, `grab`, `release`, `footstep`, a two-bell `chime` |
+| soft | Opening a dialog or a scene, an animation chosen, a thing added, a delete, a refusal, Undo, an error fixed, a failure | `plink`, `wake`, `reveal`, `place`, `arrive`, `drop`, `note(-5)` (a low "no"), falling two-bell `chime` |
+| notable | Committing a change: a wait added, a clip moved to another play, a play's run_time broken, a rename, a group, an export or ship starting, the first play of a scene | `chime` runs, `arrive`, `meet`, `bell`, `pop`, `launch`, `write` |
 | big | Finishing something big: an export downloaded, a video shipped, the day's goal closed | `burst`, `land` + `rise` |
 
 ## What has a sound now
+
+The pitches here are the ones each sound started with. Where [Musical, like the onboarding](#musical-like-the-onboarding) gives a sound its lane's, its play's or its moment's note, it plays that instead.
 
 ### Playing and the timeline (`editor_controller.js`)
 
@@ -40,12 +42,13 @@ The aim is a calm, cozy-game feel. Most things whisper, and a few consequential 
 | Fold / show all rows | `tick(0)` / `tick(2)` (whisper) | A small toggle; its pitch says which way. |
 | Clicking a clip, a play's block, a run_time handle, a gutter pip, Enter on a clip | `tick(1)` for a clip, `tick(2)` for a play (whisper) | A bar opening for you. Silent when the bar was already open, or when it opens by itself. |
 | Lifting a clip to drag it | `press()` (whisper) | Picked up. |
-| A dragged clip passing over somewhere it can go | `footstep` (whisper; throttled) | You feel each place it could land. |
+| A dragged clip passing over somewhere it can go | `tick` at that play's note (whisper; throttled) | You feel each place it could land. |
 | Dropping it into another play | `arrive()` (notable) | A real edit to the scene: a little pop. |
 | Dropping it nowhere | low `footstep` (whisper) | It settles back. |
-| Dragging a play's run_time | `detent` per 0.1 s written (whisper) | Each step is felt; dragging plays a little scale. |
-| Letting go of that drag (if it changed) | `release()` (whisper) | The pluck that ends a press, as everywhere. |
-| Arrow keys on a run_time handle | `detent`; Home `tick(0)` (whisper) | Same as dragging. |
+| Picking up a run_time handle (a play's or a clip's) to drag it | `grab()` (whisper) | The press's tock, an octave lower. Nothing more until it's let go. |
+| Letting go of that drag (if it moved) | `release()` (whisper) | The pluck that ends a press, as everywhere. |
+| Giving an animation its own length when its play has a run_time | `pop()` (notable) | The play's run_time gives way: it's taken out of the code. |
+| Arrow keys on a play's run_time handle | `detent`; Home `tick(0)` (whisper) | Each step is felt, as a little scale. |
 
 ### Making and editing
 
@@ -56,13 +59,16 @@ The aim is a calm, cozy-game feel. Most things whisper, and a few consequential 
 | play / wait switch | `tick(0)`/`tick(2)` (whisper) | A toggle with pitch. |
 | Picking what to animate in a new play | `tick` (whisper) | A choice; the next bar says the rest. |
 | Adding a wait | one long low `bell(2)` (notable) | A breath held. |
-| Clicking an empty lane cell | `plink(0)` (whisper) | The faintest "something could go here". |
+| Clicking an empty lane cell | `tick` at its lane's note (whisper) | The faintest "something could go here". |
 | Cancelling a pending add (press while previewing, Escape) | `press()` (whisper) | Dismissal. |
 | Choosing an animation | `place([root, root+2])` (soft): two quick dry plucks stepping up from its lane's note | It's written into your code. (It was a three-bell chord at notable, which was too much for something done so often.) |
 | Adding a thing (Circle, Text…) | `arrive()` (soft) | A new thing in the scene. (Was notable: too much for something done so often.) |
 | Done / Enter on a bar | `chime([4,2])` (whisper) | Two bells settling: closed, kept. |
-| Escape on a bar | `press()` (whisper) | Dismissal. |
-| × on an edit bar's animation chip | `tick(0)` (whisper) | Taking back a choice. |
+| Escape on an inspector or drawer | `press()` (whisper) | Dismissal (closes an open drawer first). |
+| Opening a `menuDrawerButton` drawer (`Group`, `Change It`, `Add change`) | `arrive()` (soft) | A vertical choice slab rises from the pill. |
+| Adding a chained `.animate` change (`+` → pick) | `plink(idx % 3)` (soft) | A new link added to the chain. |
+| Swapping a chained `.animate` link | `arrive()` (soft) | Updated link settled in place. |
+| Removing a chained `.animate` link | `drop([4,2])` (soft) | One link taken out of the chain. |
 | Delete an animation, a play line, or a thing from `self.add()` | `drop([4,2])` (soft): two quick dry plucks falling | Taken out. (It was three ringing bells, `chime([4,2,0])` at notable, which was too much.) |
 | Delete a whole thing | `drop([5,3,1])` (soft): three plucks falling | A bigger removal, still quiet. (It was four bells, `chime([7,4,2,0])`.) |
 | A delete refused (used elsewhere, the only line in a block) | low pluck, `note(-5)` (soft; throttled) | A gentle "no", never a buzzer. |
@@ -80,8 +86,9 @@ The aim is a calm, cozy-game feel. Most things whisper, and a few consequential 
 
 | Interaction | Sound (level) | Why |
 |---|---|---|
-| Each step of a dragged or arrowed number, angle or vector in a bar | `detent` (whisper; throttled) | One shared detent everywhere you scrub. |
-| Each step of a number or colour scrubbed in the code | `detent` (whisper) | Same. |
+| Each step of an arrowed number, angle or vector in a bar | `detent` (whisper; throttled) | One shared detent for every step. |
+| Clicking a side of a number or colour in the code (one step) | `detent` (whisper) | Same. |
+| Picking up a value to drag it, in a bar or the code | `grab()` (whisper) | Picked up; quiet on the way. |
 | Letting go of a value drag | `release()` (whisper) | Ends the press. |
 | Typing a value and pressing Enter (when it changed) | `tick(3)` (whisper) | Taken. |
 
@@ -89,7 +96,7 @@ The aim is a calm, cozy-game feel. Most things whisper, and a few consequential 
 
 | Interaction | Sound (level) | Why |
 |---|---|---|
-| Clicking a "Reveal N lines" strip | `reveal()`, longer for more lines (whisper) | A harp running up as the lines open. |
+| Clicking a "Reveal N lines" strip (peek folds; automatic code-row folding is off per ADR-0082) | `reveal()`, longer for more lines (whisper) | A harp running up as the lines open. |
 | An error your edit made appears | `chime([1,-1])` (whisper; at most once in 1.5 s) | Two bells stepping down, quietly. Not alarming, and never on opening a scene. |
 | That error fixed | `chime([-1,1])` (soft) | The same bells stepping back up: a small reward. |
 | The error bar's fix button (Use Circle, Add from manim import *) | `arrive()` (notable) | Fixed for you. |
@@ -101,7 +108,7 @@ The aim is a calm, cozy-game feel. Most things whisper, and a few consequential 
 
 | Interaction | Sound (level) | Why |
 |---|---|---|
-| Switching view on the rail (home / code / docs) | `tick` by view (whisper) | Each view has its own note. |
+| Switching view on the rail (home / code / docs / proof / style) | `tick` by view (whisper) | Each view has its own note. |
 | Opening another scene | `wake()` (soft) | A low bell under air as the shroud comes down. |
 | The shroud lifting on that scene | `reveal(.9)` (soft) | The landing page's own "field washing away" sound. Not on the page's first load. |
 | New scene | `arrive()` (notable) | |
@@ -134,12 +141,22 @@ The aim is a calm, cozy-game feel. Most things whisper, and a few consequential 
 | It booked | `chime([2,4,7])` (soft) | A date, three bells. |
 | Closing the card (×, Esc, the shade) | quiet `bell(0)` (whisper) | Keep going is a `.btn-sm`, which already sounds itself. |
 
+### Style tab (`style_controller.js`)
+
+| Interaction | Sound (level) | Why |
+|---|---|---|
+| Switching source ("Your video" \| "Feature demo") | `tick(0 \| 2)` (whisper) | Matches the editor's `play \| wait` switch. |
+| Clicking a style card | `tick(2)` (whisper; 90ms gap) | Gentle confirmation on apply. |
+| Opening the custom-style editor | `arrive()` (soft) | Drawer slides in. |
+| Backing out of the editor | `press()` (whisper) | Dismissal. |
+| Saving as new style / creating a new style | `chime([2,4,7])` (notable) | New style persisted. |
+
 ## Deliberately silent
 
 - **Continuous or automatic things:** typing, hovering, scrolling and wheel, zoom, dragging the playhead, timeline redraws, clips growing in, bakes, autosaves, playback looping or reaching the end.
 - **A click into the code:** it also picks the line's timeline item, and a sound on every click in the code would wear thin fast.
 - **Bars opening by themselves:** after a bake, from a code click, or on a hand-off between bars.
-- **Clicking outside a bar to close it:** that click lands on something with its own sound.
+- **Clicking outside a bar to close it:** that click lands on something with its own sound. (On the lanes' empty space, it's a `press()`.)
 - **Programmatic clicks:** for example, Delete's key path calls `del.click()`, and only the button sounds.
 
 ## Changes to behaviour besides sound
@@ -182,12 +199,12 @@ These follow your answers to the three questions.
   - **Video:** the video's own sounds.
   - The landing page's "sound on/off" still turns all of it on or off at once. A slider's value is squared into its gain, so the middle of the slider sounds like the middle.
 - **The modal:** a speaker in the editor's bar opens a Sound dialog (`sound_options_controller.js`), styled like the export dialog.
-  - An On/Off switch at the top controls all sound. Under it, one row per channel has a slider and a Mute button.
+  - An On/Off switch at the top controls all sound. Under it, one row per channel has a slider and a Mute button, then a Track picker for the music.
   - Moving a slider also unmutes that channel. The UI slider plays a tick at its new level once you stop, so you can hear how loud it is.
   - The speaker shows a cross instead of its waves when everything is silent.
-- **The video channel has nothing to control yet.** Scenes can't play sounds: there's no `self.add_sound()` in the manim shim, nor any audio in the preview or the export. The channel and its row are ready for it, and the row says so.
-- **Music in the editor:** the landing page's piano bed now plays in the editor too, at 0.12 instead of 0.35, before the music channel's own volume.
-  - It carries on from the landing page, fading down, or starts on your first click or key.
+- **The video channel has nothing to control yet.** Scenes can't play sounds: there's no `self.add_sound()` in the manim shim, nor any audio in the preview or the export. The channel and its row are ready for it.
+- **Music in the editor:** the editor plays the soundtrack (`config/soundtrack.yml`), at 0.12 instead of the landing page's 0.35, before the music channel's own volume. It opens on a random track and rolls on to the next as one ends. (It was the landing page's piano bed at first, which still plays if there are no tracks.)
+  - It crossfades from the landing page's music if that's playing, or starts on your first click or key.
   - Turning sound off stops it, and turning it back on brings it back.
 - **Quieter buttons:** `application.js`'s press/release on `.btn`, `.btn-sm`, `.btn-md`, `.pill` and similar buttons plays at the editor's whisper level inside the editor (`.app`). Elsewhere it stays at full volume.
 

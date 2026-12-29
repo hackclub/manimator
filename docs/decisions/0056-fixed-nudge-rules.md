@@ -36,4 +36,4 @@ port-and-trim convention this exemplifies.)
 ## Evidence
 
 - `app/models/nudge.rb` ("There's no bandit: the rules are fixed..."; "wrong-tool's Nudge, without the bandit and the dramatic arm, with the holdout made real")
-- `app/models/nudge/fixed.rb` (`self.for` order); `app/models/nudge/copy.rb` (random variant); commit `11c254b`
+- `app/models/nudge/fixed.rb` (`self.for` order; `self.session`, the sit-down they booked, is tried before it in `Nudge.deliver_to`); `app/models/nudge/copy.rb` (random variant); commit `11c254b`

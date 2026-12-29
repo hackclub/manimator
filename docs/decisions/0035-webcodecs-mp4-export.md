@@ -32,10 +32,11 @@ every 2 s; the encode queue is throttled (`encodeQueueSize > 8` → await). `can
 Export is a **full re-bake** (preview frames aren't persisted) and spins up a third Pyodide
 worker, so the boot cost is paid again per export. Style must be threaded into the export bake
 so the video matches the preview ([ADR-0036](0036-style-via-engine-globals.md)). Hardcoded
-codec levels; unsupported heights fall back to 1080p. (This worker is one of the four
-blob-wrapper copies — [ADR-0033](0033-blob-wrapper-worker.md).)
+codec levels; a height not in the table falls back to 1080p, and one the browser can't
+encode is an error. (This worker is spawned through the shared blob-wrapper helper —
+[ADR-0033](0033-blob-wrapper-worker.md).)
 
 ## Evidence
 
-- `app/javascript/editor/exporter.js` (mp4-muxer import; HEIGHTS table; `VideoEncoder` + Muxer; throttle; own worker)
+- `app/javascript/editor/exporter.js` (mp4-muxer import; HEIGHTS table; `VideoEncoder` + Muxer; throttle; own worker, through `PythonWorkerHost`)
 - `config/importmap.rb` (pin `mp4-muxer`); commits `9057b06`, `f3f453e`

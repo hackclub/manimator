@@ -1,6 +1,6 @@
 # ADR-0062: Assign A/B arms by deterministic hash with baked-in holdouts for causal measurement
 
-- **Status:** accepted
+- **Status:** superseded by [ADR-0071](0071-experiment-one-bucketing-helper.md) (the hashing; storing the arm and the holdout stand)
 - **Date:** 2026-12-21
 - **Deciders:** manimator maintainers
 

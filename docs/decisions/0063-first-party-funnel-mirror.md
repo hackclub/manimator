@@ -20,7 +20,7 @@ funnel in our own database, next to PostHog's". It doubles as **resumable state*
 `progress` / `restart!` let a returning unsigned visitor pick up where they left). This is
 deliberately redundant with PostHog, which is kept but **routed through the app's own `/ingest`
 domain** so blockers don't drop events ([ADR-0010](0010-posthog-first-party-proxy.md)); the DB and
-PostHog share the `email_arm` key ([ADR-0062](0062-hash-bucketed-ab-arms.md)) so the two datasets
+PostHog share the `email_arm` key ([ADR-0071](0071-experiment-one-bucketing-helper.md)) so the two datasets
 line up.
 
 ## Alternatives considered

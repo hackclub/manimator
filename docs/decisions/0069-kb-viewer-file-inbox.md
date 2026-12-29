@@ -33,7 +33,7 @@ drives selection → composer → POST and re-highlights quoted spans on load.
 - **Client-side markdown rendering via importmap** — rejected: server-side kramdown keeps the page
   readable without JS and makes link/anchor rewriting straightforward.
 - **Reuse `/docs`** — not available: `/docs` is the editor's Manim reference
-  ([DocsController], `config/docs.yml`). Hence `/kb`.
+  (`DocsController`, `config/docs.yml`). Hence `/kb`.
 
 ## Consequences
 
@@ -41,12 +41,15 @@ Dev-only; `kramdown` + `kramdown-parser-gfm` are dev dependencies. Comments live
 file — transient by design (feedback, not content), so they are not versioned or shared. Highlight
 re-matching has to normalize whitespace because kramdown preserves markdown source line-wraps as `\n`
 inside text nodes while the browser collapses them to spaces. Served over Tailscale during testing,
-so it inherits the `*.ts.net` host allowance ([0053]/dev host config).
+so it inherits the `*.ts.net` host allowance (`config.hosts` in `config/environments/development.rb`).
+
+The **route** is dev-only, but `kb.css` isn't: the application layout links every stylesheet, in production too, so
+everything in it has to stay under `.kb-body` or a `.kb` class.
 
 ## Evidence
 
-- `app/controllers/kb_controller.rb` — `index`/`show`/`comments_index`/`create_comment`/`resolve_comment`;
-  `safe_path`, `render_doc`, `rewrite_links`
+- `app/controllers/kb_controller.rb` — `index`/`show`/`asset`/`comments_index`/`create_comment`/`resolve_comment`;
+  `safe_path`, `render_doc`, `rewrite_refs`
 - `app/views/kb/`, `app/views/layouts/kb.html.erb`, `app/assets/stylesheets/kb.css`
 - `app/javascript/controllers/kb_comments_controller.js` — selection → composer → POST; `highlightQuote`
 - `config/routes.rb` (dev block); `Gemfile` (kramdown, dev group)

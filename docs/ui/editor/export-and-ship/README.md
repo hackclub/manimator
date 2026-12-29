@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/editor/exporter.js, app/javascript/controllers/editor_controller.js, config/proofs.yml -->
+<!-- sources: app/javascript/editor/exporter.js, app/javascript/controllers/editor_controller.js, app/views/editors/show.html.erb, app/views/editors/_proof.html.erb, app/models/scene.rb, app/controllers/ships_controller.rb, config/proofs.yml -->
 # Export and ship
 
 Two things happen to a finished video: you can **export** it to an MP4 on your disk, any time, as many times as you like; or you can **ship** it, which exports every scene, uploads the file for review, and seals the scene so it can never change again. Both run the same in-browser encoder. The difference is what happens after the file exists.
@@ -29,7 +29,7 @@ Both choices are remembered in `localStorage` (`changeResolution`, `changeFps`) 
 
 Pressing **Export MP4** calls `exportVideo`, which lazy-imports `editor/exporter` and renders **every `Scene` class in the file, one after another, into a single MP4**. The encode is a full re-bake in its own Pyodide worker — preview frames are not reused — and the result is muxed with WebCodecs + `mp4-muxer` into an H.264 blob that downloads immediately. See [ADR-0035](/kb/decisions/0035-webcodecs-mp4-export) for why the encode is client-side and why Safari gets a "try Chrome/Edge/Firefox" capability gate.
 
-The dialog is non-blocking: `closeExport` lets you dismiss it while an export runs — *"one already going goes on"* — and the small `Export` button under the preview doubles as the progress readout (`say` writes the same text to both the dialog's `.ship__progress` line and the button). When it finishes the button briefly reads `Exported 12.3s` before snapping back to `Export`. The exported blob is cached as `this.exported` keyed by code + scene id, so an immediately following ship can reuse it instead of re-encoding.
+The dialog is non-blocking: `closeExport` lets you dismiss it while an export runs — *"one already going goes on"* — and the small `Export` button under the preview doubles as the progress readout (`say` writes the same text to both the dialog's `.ship__progress` line and the button). When it finishes the button briefly reads `Exported 12.3s` before snapping back to `Export`. The exported blob is cached as `this.exported` keyed by code + look (style) + scene id, so an immediately following ship can reuse it instead of re-encoding.
 
 ## The ship gate
 
@@ -53,13 +53,13 @@ The `to go` figure is `minShipSeconds - seconds`, where `minShipSeconds` comes f
 `ship()` is deliberately careful:
 
 1. It refuses to run if an export or ship is already in flight, and refuses an empty note (a small negative sound, focus back to the field).
-2. It `save()`s the current code first, then reuses the cached `this.exported` blob **only if** its code and scene id still match; otherwise it re-encodes.
-3. It POSTs the MP4 and note as `FormData` to `/scenes/:id/ship` (`ShipsController#create`).
+2. It `save()`s the current code first, then reuses the cached `this.exported` blob **only if** its code, style and scene id still match; otherwise it re-encodes. If the save didn't take (offline, or the scene changed in another tab) it stops there and says so: a shipped scene is locked, so its saved code has to be the code in the video.
+3. It POSTs the MP4, note, `base` (`edited_at`), and `style_id` as `FormData` to `/scenes/:id/ship` (`ShipsController#create`).
 4. On success the scene's status becomes `in_review`, the dialog closes to a celebratory sound (*"the biggest moment there is"*), and a `shipped` event fires.
 
-Server-side, `Scene#ship!` is the real gate. It runs inside `with_lock`, re-reads the total seconds, and raises `Scene::NotShippable` (mapped to HTTP 422) unless the scene has its 3 hours and a valid `video/mp4` under 500 MB. On success it attaches the MP4, stamps `shipped_at`, and **freezes `shipped_seconds`** so the figure can never drift. A `stays_as_shipped` validation then makes the record permanently immutable — any later change to code, frame, or the shipped stamps is rejected. A shipped scene is a sealed record plus a fixed MP4; mistakes are fixed by starting a new scene, not by editing. The full rationale is [ADR-0052](/kb/decisions/0052-ship-gate-and-seal).
+Server-side, `Scene#ship!` is the real gate. It validates the uploaded file's actual bytes with `Marcel::MimeType.for(video.tempfile) == "video/mp4"` (under 500 MB) and checks `made_from = Scene.version(params[:base], params[:style_id])` so a video encoded from stale code or a stale style is rejected if another tab changed the scene while exporting. After uploading the blob, it re-checks total seconds and `made_from` inside `with_lock`, raising `Scene::NotShippable` (mapped to HTTP 422) on failure and purging the unattached blob (`blob&.purge_later`; a daily `purge_unattached_videos` Solid Queue task in `config/recurring.yml` sweeps any orphans left by a crash after 2 days). On success it attaches the MP4, stamps `shipped_at`, and **freezes `shipped_seconds`** so the figure can never drift. A `stays_as_shipped` validation then makes the record permanently immutable — any later change to code, frame, style, note, or the shipped stamps is rejected. A shipped scene is a sealed record plus a fixed MP4; mistakes are fixed by starting a new scene, not by editing. The full rationale is [ADR-0052](/kb/decisions/0052-ship-gate-and-seal).
 
-The seal reaches back into the editor UI: `showShip` calls `editor.setLocked` for any non-`making` status, flips the saved indicator to a green `locked`, and disables every docs *"Add to my scene"* button with the tooltip *"This video is shipped, so it can't change"* — so the lock is visible everywhere, not just on the `Ship` button.
+The seal reaches back into the editor UI: `showShip` calls `editor.setLocked` (`.app--locked`, `sceneShipped`) for any non-`making` status, rendering timeline/inspector/chain/style controls read-only (hiding mutation actions like `.tl__chain-add` and `.tl__drawer-btn`, disabling choosers/renames and showing `"Preview …"` labels on the Style tab) and disabling every docs *"Add to my scene"* button with the tooltip *"This video is shipped, so it can't change"* — so the lock is visible everywhere, not just on the `Ship` button. Home resume and scene cards render dynamic status badges (`in progress`, `in review`, `approved`).
 
 ## Stubbed approval
 
@@ -78,9 +78,28 @@ With a pledged question, it reads top to bottom as:
 - **What your video shows** (`.proof__ask`), when present;
 - **The proof, step by step** — a numbered `.proof__steps` list (`proof.steps`), each a card with an orange `.proof__n` counter — closed by the note *"Say it your own way. These are the steps to get across, not a script."*
 
-The design intent is that these are *beats to hit, not a script*: the list is explicitly framed as guidance, not copy to recite. When the scene has no pledged question (your own idea, or no pledge yet) the view collapses to a single bubble offering to [pick a question](#) instead, rather than showing an empty outline. The content comes from `config/proofs.yml` via the `@proof` object.
+The design intent is that these are *beats to hit, not a script*: the list is explicitly framed as guidance, not copy to recite. When the scene has no pledged question (your own idea, or no pledge yet) the view collapses to a single bubble offering to [pick a question](/demos) instead, rather than showing an empty outline. The content comes from `config/proofs.yml` via the `@proof` object.
 
 ## Related
 
 - [The timeline](../timeline/README.md) — where a scene's `play()` blocks and total runtime come from, which is what the encoder walks when it exports.
 - [ADR-0035](/kb/decisions/0035-webcodecs-mp4-export) · [ADR-0052](/kb/decisions/0052-ship-gate-and-seal) · [ADR-0053](/kb/decisions/0053-stubbed-video-approval)
+
+## Purpose
+
+Covers the three finishing surfaces in `/editor`: the **Proof** tab (`/editor?view=proof`) explaining what the video needs to prove, the **Export** modal for unlimited local MP4 downloads, and the **Ship** modal + 3-hour server gate for submitting a video for review and sealing it immutably. Visually it separates calm, reversible exporting (small grey button) from irreversible shipping (loud green bar button with clear gate readout).
+
+## Expected User Interactions
+
+- **Export dialog:** choose Size (`720p`–`4K`) and Frame rate (`15`/`30`/`60 fps`, persisted in `localStorage` and mirrored in the preview), then click **Export MP4**. Non-blocking dismissal keeps encoding in the background with live progress echoed on `.tl__export`.
+- **Ship gate & dialog:** button remains hidden until saved, disabled with live countdown (`Ship · 1h 12m to go`) under 3 server-counted hours, enabled at 3 h, and disabled again once `in_review` or `approved`. Submitting requires a 1-line note (≤500 chars), saves code first, reuses `this.exported` only if code/style/scene match, validates MIME (`video/mp4`, <500 MB) and version server-side, and locks the entire editor UI (`app--locked`) on success.
+- **Dev-only approval:** `approve (dev)` button appears solely in development when `in_review` (`POST /dev/approve/:id`).
+- **Proof tab:** displays Δ's greeting, thesis question, optional show-prompt, and numbered proof beats (`config/proofs.yml`), or links to `/demos` when no dealt question is pledged.
+- **Scope boundaries:** human review queue UI is not built yet; production scenes remain `in_review` after shipping.
+
+## Decision Log
+
+- **2026-12-26:** Encode MP4s client-side in WebCodecs + `mp4-muxer` with a full re-bake of every `Scene` class ([ADR-0035](/kb/decisions/0035-webcodecs-mp4-export)).
+- **2026-12-26:** Enforce the 3-hour ship gate from server-side heartbeats, validate MP4 bytes + `made_from` version under lock, and seal shipped scenes immutably ([ADR-0007](/kb/decisions/0007-server-side-heartbeat-time), [ADR-0052](/kb/decisions/0052-ship-gate-and-seal)).
+- **2026-12-26:** Keep video approval stubbed to a dev-only route until the review queue is built ([ADR-0053](/kb/decisions/0053-stubbed-video-approval)).
+- **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.

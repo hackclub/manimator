@@ -16,8 +16,11 @@
 .beat__pic.arrive { animation: arrive .5s ease-out; }
 @keyframes arrive { 35% { scale: 1.025; } }
 @media (max-width: 719.98px) {
+  .section--how, .hc { overflow-x: clip; }
   .beat, .beat--flip { flex-direction: column; align-items: stretch; gap: 32px; padding: 48px 0; }
   .beat__pic { flex-basis: auto; }
+  .deck__card { width: min(260px, 72%); }
+  .deck__card[data-slot="2"] { left: 26%; }
 }
 
 /* Things you can press */
@@ -130,4 +133,8 @@
 .prizes.is-risen .prize:nth-child(7) { animation-delay: 500ms; } .prizes.is-risen .prize:nth-child(8) { animation-delay: 570ms; }
 .prizes.is-risen .prize:nth-child(9) { animation-delay: 640ms; }
 @keyframes rise { from { opacity: 0; translate: 0 28px; scale: .94; } }
-@media (prefers-reduced-motion: reduce) { .prizes.is-waiting .prize { opacity: 1; } .prizes.is-risen .prize { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .prizes.is-waiting .prize { opacity: 1; }
+  .prizes.is-risen .prize, .beat__pic.arrive, .pop, .hero__flash { animation: none; }
+  .deck__card, .prize, .print, .hc__sticker { transition: none; }
+}

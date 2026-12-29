@@ -7,15 +7,26 @@
 # reach the next day's goal (Nudge#window). People held out get theirs logged and scored too, which is the only way
 # to tell whether a cheer does anything: last time 60% came back after one, and 68% came back without.
 module Nudge::Cheer
-  # Their cheer for that day, if it's still due. Under a lock on them, so two cheers queued at once can't both get
-  # past "one a day".
+  # Their cheer for that day, if it's still due. Lock only to claim the day's slot in the DB — never across the
+  # synchronous Slack HTTP call — and remove the pending claim if Slack fails so the job can retry cleanly.
   def self.deliver(context)
-    context.user.with_lock do
-      if context.may_cheer?
-        nudge = context.user.nudges.new(kind: "cheer", arm: "cheer", built_on: context.built_on)
-        nudge.deliver!(context.vars)
-        nudge if nudge.persisted?
-      end
+    nudge = context.user.with_lock do
+      next unless context.may_cheer? && !context.user.nudges.cheers.where(built_on: context.built_on).exists?
+
+      row = context.user.nudges.new(kind: "cheer", arm: "cheer", built_on: context.built_on)
+      next unless row.prepare(context.vars)
+
+      row.sent_at = Time.current if row.holdout
+      row.save!
+      row
     end
+    return unless nudge
+    return nudge if nudge.holdout
+
+    nudge.send_dm!
+    nudge
+  rescue SlackBot::Failed
+    nudge&.destroy!
+    raise
   end
 end

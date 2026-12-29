@@ -7,21 +7,32 @@ import { FrameStore } from "editor/frames"
 // URL, and the tab hanging on "rendering…" forever when Pyodide failed to load.
 //
 // A module worker loaded straight off the asset URL won't instantiate on the editor's
-// cross-origin-isolated page (assets don't carry a COEP header), so it's wrapped in a blob that
-// imports the real worker by absolute URL; the worker needs absolute URLs to fetch manim.py and
-// the TeX bundle too (ADR-0032, ADR-0033).
+// cross-origin-isolated page, so it's wrapped in a blob that imports the real worker by absolute
+// URL; the worker needs absolute URLs to fetch manim.py and the TeX bundle too (ADR-0032,
+// ADR-0033). Safari checks the imported script as well, so the server sends it with a COEP header
+// of its own (lib/middleware/worker_embedder_policy.rb, ADR-0078).
 
 // Build the worker and send its init. `interrupt` is an Int32Array whose SharedArrayBuffer the
 // worker maps for SIGINT (the editor's), or null. Pass `onMessage` to take every reply yourself
-// — the editor and docs keep their own bespoke message loops and only want the spawn; the
-// single-bake consumers (Style, export) use PythonWorkerHost below instead.
+// — the editor, the docs and the Style tab keep their own message loops and only want the
+// spawn; the MP4 export, which bakes once and wants a promise, uses PythonWorkerHost below instead.
 export function spawnPythonWorker({ workerUrl, manimUrl, texUrl, interrupt = null, onMessage } = {}) {
   const src = new URL(workerUrl, location.href).href
   const blob = URL.createObjectURL(new Blob([`import ${JSON.stringify(src)}`], { type: "text/javascript" }))
   const worker = new Worker(blob, { type: "module" })
   // The worker has read the blob by now; revoking here (rather than never) is the leak fix.
   URL.revokeObjectURL(blob)
-  if (onMessage) worker.onmessage = (e) => onMessage(e.data)
+  if (onMessage) {
+    let heard = false
+    worker.onmessage = (e) => { heard = true; onMessage(e.data) }
+    // The script itself never ran (blocked, or not fetched), so nothing in it can say so: said here as Python failing
+    // to load is (id -1), or the page would wait on it for good. Once it's spoken it reports its own errors.
+    worker.onerror = (e) => {
+      if (heard) return
+      heard = true
+      onMessage({ type: "error", id: -1, message: `Failed to load Python: ${e?.message || "its worker didn't start"}`, line: null, traceback: "" })
+    }
+  }
   worker.postMessage({
     type: "init",
     interrupt: interrupt ? interrupt.buffer : null,
@@ -38,7 +49,7 @@ function bakeError({ message, line, traceback }) {
 }
 
 // A host for a consumer that bakes one scene at a time and wants each run as a promise: the
-// Style preview and the MP4 export. It owns the reply switch, so the load-failure reply
+// MP4 export. It owns the reply switch, so the load-failure reply
 // (`{ type: "error", id: -1 }`, which the worker sends once and then answers no run — it resolves
 // `booted` even on failure) rejects whenReady() and any pending run, instead of being dropped
 // into a permanent "rendering…". A newer run supersedes an older one.

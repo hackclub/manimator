@@ -2,6 +2,7 @@
 # video until review is built.
 class DevController < ApplicationController
   before_action { head :not_found unless Rails.env.development? }
+  before_action :require_sign_in, only: :approve
 
   # As user :id, or a local dev user (made the first time)
   def sign_in

@@ -24,12 +24,14 @@ scaffolded but **left commented out**.
 ## Consequences
 
 No automated CI runs on push/PR until the signoff step and a GitHub workflow are enabled;
-the security toolchain only gates when someone runs `bin/ci` locally. Notably, `config/ci.rb`
-does **not run the test suite** (`bin/rails test`), so the tests
-([ADR-0028-adjacent](0028-editor-on-stimulus.md); see testing in the index) are not a gate.
+the toolchain only gates when someone runs `bin/ci` locally. `config/ci.rb` originally did not
+run any tests; it now runs `bin/rails test`, the Node-run `test/js` suite (see [ADR-0073](0073-node-tests-for-pure-modules.md)),
+and the diff-gated `bin/transition-audit check --changed --boot-server --fail-on=high` step
+(see [ADR-0085](0085-transition-integrity-audit.md); skipped when `SKIP_TRANSITION_AUDIT=1` in
+environments without Chromium).
 Status is **evolving** because enabling hosted CI is an obvious next step.
 
 ## Evidence
 
-- `config/ci.rb` (rubocop, bundler-audit, importmap audit, brakeman; commented `gh signoff`; no `bin/rails test`)
+- `config/ci.rb` (`bin/rails test`, `node --test` over `test/js`, `bin/transition-audit` gated by `SKIP_TRANSITION_AUDIT=1`, rubocop, bundler-audit, importmap audit, brakeman; commented `gh signoff`)
 - `bin/ci`; absence of `.github/workflows`; `Gemfile` (brakeman, bundler-audit, rubocop-rails-omakase)

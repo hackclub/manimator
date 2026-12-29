@@ -56,8 +56,8 @@ module Nudge::Fixed
 
     comebacks = issued(context).where(kind: "comeback")
     return if comebacks.where(sent_at: context.now - COMEBACK_EVERY + 1.hour..).exists? # the slot three days on is fine
-    since = context.last_active_on || context.pledge.signed_at.to_date
-    return if comebacks.where(sent_at: since.beginning_of_day..).count >= COMEBACK_LIMIT
+    since = context.last_active_on || Activity.date_for(context.pledge.signed_at, context.timezone)
+    return if comebacks.where(sent_at: Activity.day_start(since, context.timezone)..).count >= COMEBACK_LIMIT
     build(context, "comeback")
   end
 

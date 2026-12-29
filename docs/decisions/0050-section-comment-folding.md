@@ -11,7 +11,7 @@ structure should power timeline/section grouping and the onboarding story's code
 
 ## Decision
 
-Section headings are **ordinary comments** matching `/^\s*# ── (.+)$/` (`editor/parts.js` `PART`
+Section headings are **ordinary comments** matching `/^\s*# ── (.+?)\s*$/` (`editor/parts.js` `PART`
 regex). `partsOf()` turns a list of lines into `{name, heading, start, end, lines}` spans.
 Because they're plain comments they read fine anywhere, but the story's code pane and the editor
 **fold** on them; anyone can write their own.
@@ -24,7 +24,7 @@ Because they're plain comments they read fine anywhere, but the story's code pan
 ## Consequences
 
 Zero new syntax or metadata — structure lives in the code itself and survives copy/paste — at the
-cost of relying on an exact comment format (the em-dash marker). Shared by onboarding and the
+cost of relying on an exact comment format (the `──` box-drawing marker). Shared by onboarding and the
 editor's folding.
 
 ## Evidence

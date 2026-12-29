@@ -5,7 +5,7 @@ The opening three beats have one job: turn an unexplained landing page into some
 
 ## drop
 
-`drop()` is pure animation. π enters above the stage (`enter("pi")`), falls under gravity (`pi.falling`, an eased `y` from the top to its resting spot), hits the field with a squash-and-stretch wobble and a `sfx.fall` → `sfx.land`, and wakes the vector field with a `burst()` ripple. The field behind everything is the live `ArrowVectorField(flow)` scene — `F(x, y)` evaluates `sin(k·y), sin(k·x)` — the same scene whose code { } will show you two beats later.
+`drop()` is pure animation. π enters above the stage (`enter("pi")`), falls under gravity (`pi.falling`, an eased `y` from the top to its resting spot), hits the field with a squash-and-stretch wobble and a `sfx.fall` → `sfx.land`, and wakes the vector field with a `burst()` ripple. The field behind everything is the live `ArrowVectorField(flow)` scene — `F(x, y)` evaluates `sin(k·y), sin(k·x)` — the same scene whose code { } will show you three beats later.
 
 When the story is *racing* to a later step (a dev `⇧←` or a chapter jump), `drop()` skips the fall entirely: π is already down, the field already awake.
 
@@ -33,6 +33,24 @@ Two entry points reuse this phase. If a prior visit is handed in as `@progress`,
 
 That is a Fourier epicycle drawing. `PI_PATH` is a rough outline of the glyph π; `epicycles()` takes its discrete Fourier transform (biggest circles first), and the stage traces the outline with circles riding on circles over `EPI_LOOP` seconds. It is passed to `say()` as an `until` moment, so the line holds while the drawing plays — and a click calls its `rush()` to finish the trace at once and make π cheer (`cheer()`).
 
-This beat is the payoff of the hook: before you have typed anything, you have seen the symbols on the rail *do* the math they stand for. It is the concrete face of ∫'s role — the examples gallery — which you'll find again in the editor's rail.
+This beat is the payoff of the hook: before you have typed anything, you have seen the symbols on the rail *do* the math they stand for. It is the concrete face of ∫'s role, the examples gallery (which the editor's rail hides for now).
 
 ![∫ traces the π glyph with Fourier epicycles while the editor frame appears](images/examples.png)
+
+## Purpose
+
+The opening beats (`drop`, `hello`, `examples`) hook visitors within seconds by proving the canvas is alive and playful before asking for any personal details. The visual framing keeps chrome minimal — just π, the interactive vector field, a single choice prompt, and ∫'s Fourier epicycle drawing — so curiosity leads naturally into coding.
+
+## Expected User Interactions
+
+- **`drop` & `hello`:** watch π fall with squash-and-stretch ripple; move pointer to stir the live vector field; answer *Hi π!* / *Where am I?* via click, `Space`, or `Enter` (no passive continue-only first click).
+- **Email ask (`hello` A/B arm):** validated `type="email"` input when assigned to the `hello` arm and no email is already known.
+- **Resume path:** returning visits replace `drop`/`hello` with a resume prompt offering continue or start over.
+- **`examples`:** watch ∫ trace π via Fourier epicycles while the editor frame appears; clicking rushes the trace to completion and triggers π's cheer without skipping the beat.
+- **Scope boundaries:** code editing, question picking, and pledge signing occur in later beats (`your-idea.md`, `commit-and-sign.md`).
+
+## Decision Log
+
+- **2026-12-26:** Make the first user click a dialogue choice rather than a "Next" button so onboarding immediately feels interactive ([ADR-0042](/kb/decisions/0042-sliding-filmstrip-shell)).
+- **2026-12-26:** Run the `hello` vs `idea` email-ask placement as a deterministic hash-bucketed experiment (`Experiment`) ([ADR-0071](/kb/decisions/0071-experiment-one-bucketing-helper)).
+- **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.

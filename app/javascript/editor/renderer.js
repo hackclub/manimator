@@ -1,4 +1,6 @@
-import { HEADER } from "editor/frames"
+import { HEADER, F, walkItems } from "editor/frames"
+// Header field indices as locals (zero-cost in the per-item draw loops); see F's layout in editor/frames.
+const { STROKE_R, STROKE_G, STROKE_B, STROKE_A, STROKE_W, FILL_R, FILL_G, FILL_B, FILL_A, TEXT, REVEAL, FONT } = F
 
 const FRAME_HEIGHT = 8
 const FRAME_WIDTH = (FRAME_HEIGHT * 16) / 9
@@ -62,12 +64,7 @@ export class Renderer {
   }
 
   *items(frame) {
-    let o = 0
-    while (o < frame.length) {
-      const n = frame[o + 2]
-      yield { kind: frame[o], line: frame[o + 1], offset: o + HEADER, n }
-      o += HEADER + n * 2
-    }
+    yield* walkItems(frame) // the stride lives in editor/frames (walkItems), golden-tested there
   }
 
   // A copy of a frame with everything made on a line moved, turned or scaled (a value being scrubbed, shown before the
@@ -125,19 +122,19 @@ export class Renderer {
         this.toUnits()
         ctx.beginPath()
         this.tracePath(ctx, frame, it.offset, it.n)
-        if (frame[h + 11] > 0) {
-          ctx.fillStyle = rgba(frame[h + 8], frame[h + 9], frame[h + 10], frame[h + 11])
+        if (frame[h + FILL_A] > 0) {
+          ctx.fillStyle = rgba(frame[h + FILL_R], frame[h + FILL_G], frame[h + FILL_B], frame[h + FILL_A])
           ctx.fill("evenodd")
         }
-        if (frame[h + 6] > 0 && frame[h + 7] > 0) {
-          ctx.strokeStyle = rgba(frame[h + 3], frame[h + 4], frame[h + 5], frame[h + 6])
-          ctx.lineWidth = frame[h + 7] * 0.01
+        if (frame[h + STROKE_A] > 0 && frame[h + STROKE_W] > 0) {
+          ctx.strokeStyle = rgba(frame[h + STROKE_R], frame[h + STROKE_G], frame[h + STROKE_B], frame[h + STROKE_A])
+          ctx.lineWidth = frame[h + STROKE_W] * 0.01
           ctx.stroke()
         }
       }
       if (it.line && it.line === hl.hoverLine) overlays.push(it) // only what the pointer is resting on
     }
-    for (const it of overlays) this.drawOverlay(frame, it, true)
+    for (const it of overlays) this.drawOverlay(frame, it)
     if (hl.focus?.line && hl.focus.line === hl.overLine) this.drawFocus(frame, hl.focus) // a menu's thing, while its clip is under the pointer
   }
 
@@ -218,9 +215,9 @@ export class Renderer {
 
   drawText(frame, h, it, strings) {
     const { ctx } = this
-    const text = strings[frame[h + 12]] ?? ""
-    const reveal = frame[h + 13]
-    const font = frame[h + 14] | 0
+    const text = strings[frame[h + TEXT]] ?? ""
+    const reveal = frame[h + REVEAL]
+    const font = frame[h + FONT] | 0
     const m = this.textMetrics(frame, it)
     if (m.w < 0.5 || m.h < 0.5) return
     const lines = text.split("\n")
@@ -239,16 +236,15 @@ export class Renderer {
     ctx.font = `${FONT_STYLE[font]}${em}px ${this.fonts[font]}`
     ctx.textAlign = "center"
     ctx.textBaseline = "middle"
-    ctx.fillStyle = rgba(frame[h + 8], frame[h + 9], frame[h + 10], frame[h + 11])
+    ctx.fillStyle = rgba(frame[h + FILL_R], frame[h + FILL_G], frame[h + FILL_B], frame[h + FILL_A])
     lines.forEach((l, i) => ctx.fillText(l, 0, -m.h / 2 + em / 2 + i * em * 1.25))
     ctx.restore()
   }
 
-  drawOverlay(frame, it, strong) {
+  drawOverlay(frame, it) {
     const { ctx } = this
     ctx.save()
-    ctx.setLineDash(strong ? [] : [6 * this.dpr, 5 * this.dpr])
-    ctx.strokeStyle = strong ? "rgba(244, 211, 69, 0.95)" : "rgba(244, 211, 69, 0.55)"
+    ctx.strokeStyle = "rgba(244, 211, 69, 0.95)"
     if (it.kind === 1) {
       const m = this.textMetrics(frame, it)
       ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -260,8 +256,7 @@ export class Renderer {
       this.toUnits()
       ctx.beginPath()
       this.tracePath(ctx, frame, it.offset, it.n)
-      ctx.lineWidth = ((strong ? 2.5 : 1.5) * this.dpr) / this.scale
-      ctx.setLineDash(strong ? [] : [(6 * this.dpr) / this.scale, (5 * this.dpr) / this.scale])
+      ctx.lineWidth = (2.5 * this.dpr) / this.scale
       ctx.stroke()
     }
     ctx.restore()
@@ -289,9 +284,9 @@ export class Renderer {
       const path = new Path2D()
       this.tracePath(path, frame, it.offset, it.n)
       this.toUnits()
-      if (frame[h + 11] > 0.05 && ctx.isPointInPath(path, x, y, "evenodd")) return it.line
-      ctx.lineWidth = Math.max(frame[h + 7] * 0.01, (10 * this.dpr) / this.scale)
-      if (frame[h + 6] > 0.05 && ctx.isPointInStroke(path, x, y)) return it.line
+      if (frame[h + FILL_A] > 0.05 && ctx.isPointInPath(path, x, y, "evenodd")) return it.line
+      ctx.lineWidth = Math.max(frame[h + STROKE_W] * 0.01, (10 * this.dpr) / this.scale)
+      if (frame[h + STROKE_A] > 0.05 && ctx.isPointInStroke(path, x, y)) return it.line
     }
     return null
   }

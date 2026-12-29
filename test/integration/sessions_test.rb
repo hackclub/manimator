@@ -45,6 +45,31 @@ class SessionsTest < ActionDispatch::IntegrationTest
     assert_redirected_to onboarding_path
   end
 
+  test "after you sign out, whoever's next on this browser doesn't get your email or your onboarding" do
+    get onboarding_path
+    patch visit_path, params: { visit: { email: "ada@example.com", email_source: "asked", step: "idea" } }, as: :json
+    post "/auth/hackclub"
+    follow_redirect!
+    delete logout_path
+
+    get onboarding_path
+    assert_select("input[name=login_hint]") { |input| assert_predicate input.first["value"], :blank? }
+    patch visit_path, params: { visit: { step: "prize" } }, as: :json
+    assert_equal [ "idea", "prize" ], OnboardingVisit.order(:id).pluck(:last_step)
+  end
+
+  test "nor if you only closed the browser, which ends your session but keeps the visitor cookie" do
+    get onboarding_path
+    patch visit_path, params: { visit: { email: "ada@example.com", email_source: "asked" } }, as: :json
+    post "/auth/hackclub"
+    follow_redirect!
+    cookies.delete(Rails.application.config.session_options[:key])
+
+    get onboarding_path
+    assert_select "[data-story-signed-in-value='false']"
+    assert_select("input[name=login_hint]") { |input| assert_predicate input.first["value"], :blank? }
+  end
+
   test "the story's pledge sends you to Hack Club Auth and back to /start" do
     get onboarding_path
     assert_select "form[action='/auth/hackclub'][data-story-target='signIn'] input[name='origin'][value='#{onboarding_path}']"

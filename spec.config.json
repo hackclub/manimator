@@ -1,0 +1,15 @@
+{
+  "slug": "manimator",
+  "name": "Hack Club Manimator",
+  "description": "In-browser Manim animation editor for teenagers.",
+  "docsDir": "docs",
+  "commentsFile": "tmp/kb_comments.jsonl",
+  "ownership": "hackclub",
+  "themePolicy": "project-custom",
+  "tools": [
+    "spec"
+  ],
+  "sync": {
+    "cooldownSec": 21600
+  }
+}

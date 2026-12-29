@@ -1,4 +1,4 @@
-<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/controllers/shell_controller.js, config/proofs.yml -->
+<!-- sources: app/javascript/controllers/editor_controller.js, app/javascript/controllers/shell_controller.js, app/javascript/editor/examples.js, app/javascript/editor/renderer.js, app/helpers/friends_helper.rb, app/views/editors/show.html.erb, app/views/editors/_shroud.html.erb, config/proofs.yml -->
 # The editor
 
 The editor is the whole making surface: a code pane, a live preview, a timeline, and the full-screen panels around them. You reach it at `/editor`; the narrative [onboarding story](/start) hands off into it, and the [public homepage](/) links in. A scene opens with `/editor?view=VIEW&scene=ID` — `view` picks which panel shows first, so the first paint is already the right screen.
@@ -9,15 +9,15 @@ Everything that matters runs in the browser. The Rails server stores the scene J
 
 ## The five views
 
-One rail on the left (`.app__rail`) switches between five full-screen views. Each view is one of π's friends from the story, drawn as a glyph (`friend_glyph`, `FriendsHelper`):
+One rail on the left (`.app__rail`) switches between five full-screen views. Each view is π or one of its friends, drawn as a glyph (`friend_glyph`, `FriendsHelper`). You meet them in the story, all but Φ (style):
 
-- **home** — pick up where you left off: a resume card with a self-playing preview and your other scenes.
+- **home** — pick up where you left off: a resume card with a self-playing preview and your other scenes (recent scenes, with example scenes like `FeatureDemo` always kept available).
 - **code** — the editor proper: resizable code / preview / timeline.
 - **docs** — the recipe and reference pane. See [code & docs](code-and-docs/README.md).
 - **proof** — what your video is about, step by step (`config/proofs.yml`).
 - **style** — pick a font and colours, with a scrubbable preview. See [style](style/README.md).
 
-`shell_controller.js` owns the switch: `show()` is wired to each rail button, `set(view)` writes `data-view` on `.app`, flips `aria-current`, marks the off-screen views `inert` (so the keyboard and screen readers skip them), remembers the view in `localStorage`, and rewrites `?view=` with `history.replaceState` so a reload or a shared link reopens there. `buddy`, `board`, and `examples` panes still exist in the markup but are hidden for now; a `?view=` pointing at one falls back to `home`.
+`shell_controller.js` owns the switch: `show()` is wired to each rail button, `set(view)` writes `data-view` on `.app`, flips `aria-current`, marks the off-screen views `inert` (so the keyboard and screen readers skip them), remembers the view in `localStorage`, and rewrites `?view=` with `history.replaceState` so a reload or a shared link reopens there. `buddy`, `board`, and `examples` panes still exist in the markup but are hidden for now; a `?view=` pointing at one falls back to the view you last had open, or `home`.
 
 The views are laid out side by side and slide horizontally between them — the "filmstrip" shell, documented in [the shell](shell.md) — rather than swapping content in place. [ADR-0042](/kb/decisions/0042-sliding-filmstrip-shell) explains why.
 
@@ -48,8 +48,27 @@ Below 960px the whole frame restacks: the rail becomes a row of browser-style ta
 - [The shell](shell.md) — the sliding filmstrip, node relocation across layouts, the bottom bar.
 - [The timeline](timeline/README.md)
 - [Objects](objects/README.md)
-- [The inspector bar](inspector/README.md)
+- [The inspector](inspector/README.md)
 - [Style](style/README.md)
 - [Code & docs](code-and-docs/README.md)
 - [Export & ship](export-and-ship/README.md)
 - [Sound](sound/README.md)
+
+## Purpose
+
+The `/editor` workspace is the primary making surface where makers write Python, watch baked Manim frames live, edit timing and objects on the timeline, browse recipes, follow proof steps, style their video, and ship an MP4. It pairs a persistent sliding filmstrip shell over a single Stimulus controller with browser-side Pyodide execution so every edit feels immediate and server cost stays minimal.
+
+## Expected User Interactions
+
+- **Rail navigation:** click or tab through the five active views (`home`, `code`, `docs`, `proof`, `style`) to slide horizontally without losing code, baked frames, or playback state; `?view=` and `localStorage` keep the active view across reloads.
+- **First-bake shroud:** `code`, `docs`, and `proof` wait behind an `inert` aurora shroud until the first real frame draws (or a 30s safety fallback); `home` and `style` paint immediately.
+- **Cross-view actions:** **New scene** and **Open the editor →** slide to `code`; recipe inserts pull you to `code`; switching away closes open timeline menus and updates the Proof aura and heartbeat.
+- **Responsive layout:** below `960px`, the rail becomes top tabs, `code` stacks vertically, and top-bar controls relocate into the bottom bar (or `home` header).
+- **Scope boundaries:** public marketing and pre-sign-in narrative live on `/` and `/start`; all heavy rendering, editing, and WebCodecs export stay in the browser on `/editor`.
+
+## Decision Log
+
+- **2026-12-26:** Build the editor on Stimulus and buildless importmap ESM modules over a server-rendered shell instead of a SPA framework ([ADR-0024](/kb/decisions/0024-buildless-importmap), [ADR-0028](/kb/decisions/0028-editor-on-stimulus), [ADR-0026](/kb/decisions/0026-editor-preload-scoping)).
+- **2026-12-26:** Keep all five views mounted side by side in a sliding filmstrip so state survives tab switches ([ADR-0042](/kb/decisions/0042-sliding-filmstrip-shell)).
+- **2026-12-26:** Run Python and MP4 encoding strictly in the browser via Pyodide + `SharedArrayBuffer` + WebCodecs ([ADR-0029](/kb/decisions/0029-pyodide-in-browser-python), [ADR-0032](/kb/decisions/0032-cross-origin-isolation-sab), [ADR-0035](/kb/decisions/0035-webcodecs-mp4-export)).
+- **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.

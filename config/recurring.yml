@@ -13,6 +13,10 @@ production:
   clear_solid_queue_finished_jobs:
     command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
     schedule: every hour at minute 12
+  # Videos stored for a ship that never finished (Scene#ship!), when the server stopped before it could clean up.
+  purge_unattached_videos:
+    command: "ActiveStorage::Blob.unattached.where(created_at: ..2.days.ago).find_each(&:purge_later)"
+    schedule: every day at 4am
   # π's Slack messages (Nudge): who's due one, and whether the earlier ones worked.
   nudge_delivery:
     class: NudgeDeliveryJob

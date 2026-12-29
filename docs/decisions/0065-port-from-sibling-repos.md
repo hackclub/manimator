@@ -37,4 +37,4 @@ partly a response to that: it writes down the *why* that previously lived only i
 
 - `config/initializers/hack_club_auth.rb`, `posthog.rb`, `airtable.rb` (provenance headers)
 - `app/models/user.rb`, `nudge.rb`, `slack_bot.rb`, `onboarding_visit/loops_sync.rb` (ported-and-trimmed comments)
-- Commits `1b2d250` ("as wrong-tool does"), `c06cfcc` ("Deploy as a Docker image, as wrong-tool does"); ~11 provenance references across ~10 files (also cites `hackclub/auth`)
+- Commits `1b2d250` ("as wrong-tool does"), `c06cfcc` ("Deploy as a Docker image, as wrong-tool does"); ~15 provenance references across a dozen or so files (also cites `hackclub/auth`)

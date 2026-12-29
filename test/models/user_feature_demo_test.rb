@@ -15,4 +15,24 @@ class UserFeatureDemoTest < ActiveSupport::TestCase
     mine = user.scenes.create!(code: "class Mine(Scene):\n    pass\n")
     assert_equal mine, user.scenes.recent.first
   end
+
+  test "ensure_feature_demo! is idempotent when open, and restores a deleted or shipped copy" do
+    user = User.create!(hca_id: "ident!grace")
+    demo = user.scenes.sole
+    assert_no_difference -> { user.scenes.count } do
+      user.ensure_feature_demo!
+    end
+
+    demo.destroy!
+    user.ensure_feature_demo!
+    restored = user.scenes.find_by!(example: "feature_demo")
+    assert_equal Scene::FEATURE_DEMO, restored.code
+    assert_equal "making", restored.status
+    assert_operator restored.edited_at, :<, user.created_at
+
+    restored.update_columns(shipped_at: Time.current, shipped_seconds: 1)
+    assert_difference -> { user.scenes.making.where(example: "feature_demo").count }, 1 do
+      user.ensure_feature_demo!
+    end
+  end
 end

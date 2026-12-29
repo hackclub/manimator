@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { sfx } from "sfx"
+import { prefersReducedMotion } from "editor/reduced_motion"
 
 // One manim colour per letter of Manimator, for the ring a strummed letter sends out.
 const RING_COLORS = ["88,196,221", "92,208,179", "131,193,103", "244,211,69", "252,98,85", "154,114,172", "88,196,221", "131,193,103", "244,211,69"]
@@ -37,9 +38,12 @@ export default class extends Controller {
     document.fonts?.ready.then(() => { this.buildTimer = setTimeout(() => this.build(), 300) })
     document.fonts?.load("italic 200px 'Computer Modern Serif'").then(() => this.build(), () => {})
 
+    this.still = prefersReducedMotion()
     // (the next frame asked for first: a throw in one tick doesn't stop it for good)
-    const loop = now => { this.raf = requestAnimationFrame(loop); if (this.visible) this.tick(now / 1000) }
-    this.raf = requestAnimationFrame(loop)
+    if (!this.still) {
+      const loop = now => { this.raf = requestAnimationFrame(loop); if (this.visible) this.tick(now / 1000) }
+      this.raf = requestAnimationFrame(loop)
+    }
   }
 
   disconnect() {
@@ -84,7 +88,7 @@ export default class extends Controller {
     flash.className = "hero__flash"
     this.element.append(flash)
     setTimeout(() => flash.remove(), 1700)
-    this.element.animate([{ translate: "0 0" }, { translate: "-9px 6px" }, { translate: "9px -5px" }, { translate: "-6px 4px" }, { translate: "4px -3px" }, { translate: "0 0" }], { duration: 900, easing: "ease-out" })
+    if (!this.still) this.element.animate([{ translate: "0 0" }, { translate: "-9px 6px" }, { translate: "9px -5px" }, { translate: "-6px 4px" }, { translate: "4px -3px" }, { translate: "0 0" }], { duration: 900, easing: "ease-out" })
     this.dispatch("boom")
   }
 
@@ -160,6 +164,19 @@ export default class extends Controller {
     this.targetsPts = pts
     this.count = Math.max(700, Math.min(W < 720 ? 1300 : 2400, Math.round(pts.length * .9)))
     this.particles.forEach(p => { p.ti = Math.floor(Math.random() * pts.length); p.li = this.letterAt(pts[p.ti][0]) })
+    if (this.still) this.drawStatic()
+  }
+
+  drawStatic() {
+    if (!this.width) return
+    const ctx = this.canvasTarget.getContext("2d"), W = this.width, H = this.height
+    ctx.clearRect(0, 0, W, H)
+    ctx.lineWidth = 1.7; ctx.lineCap = "round"; ctx.strokeStyle = "rgba(236,233,226,.9)"
+    for (let i = 0; i < this.count; i++) {
+      const p = this.particles[i]
+      const [x, y] = this.drift ? [p.x, p.y] : (this.targetsPts[p.ti] || this.targetsPts[0])
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 2.5, y + 0.5); ctx.stroke()
+    }
   }
 
   letterAt(x) {

@@ -1,5 +1,6 @@
-# How long someone worked in the editor on one day, counted from the editor's heartbeats. Theirs by user once they've
-# signed in, by visitor id until then (User#adopt! takes a visitor's days along). A day counts towards the streak at
+# How long someone worked in the editor on one day, counted from the editor's heartbeats. Only a signed-in
+# person beats now (HeartbeatsController); days kept by visitor id are from when the editor opened without signing in,
+# and User#adopt! still takes them along. A day counts towards the streak at
 # its goal: twenty minutes, or fifteen on your very first day. Days run 2am to 2am in their timezone, so working past
 # midnight still counts for the night before. (hackclub/wrong-tool's StreakActivity, counting heartbeats rather than
 # Hackatime.)
@@ -24,8 +25,6 @@ class Activity < ApplicationRecord
 
   validates :activity_date, presence: true
   validates :seconds, numericality: { greater_than_or_equal_to: 0 }
-
-  scope :for_range, ->(range) { where(activity_date: range) }
 
   def first_day?
     !person_days.where(activity_date: ...activity_date, seconds: 1..).exists?

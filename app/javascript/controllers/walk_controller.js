@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { sfx } from "sfx"
+import { prefersReducedMotion } from "editor/reduced_motion"
 
 // How it works: one line drops into the top of each step's picture and leaves from its bottom, curving across to the
 // next. As you scroll, π walks it from the question to the prize, the line drawn up to where π stands. Soft footsteps
@@ -9,11 +10,14 @@ export default class extends Controller {
 
   connect() {
     this.arrived = -1
+    this.reduced = prefersReducedMotion()
     this.resizeObserver = new ResizeObserver(() => this.measure())
     this.resizeObserver.observe(this.element)
     this.measure()
-    const loop = () => { this.walk(); this.raf = requestAnimationFrame(loop) }
-    this.raf = requestAnimationFrame(loop)
+    if (!this.reduced) {
+      const loop = () => { this.walk(); this.raf = requestAnimationFrame(loop) }
+      this.raf = requestAnimationFrame(loop)
+    }
   }
 
   disconnect() {
@@ -37,6 +41,13 @@ export default class extends Controller {
     this.baseTarget.setAttribute("d", d)
     this.inkTarget.setAttribute("d", d)
     this.length = this.inkTarget.getTotalLength()
+    if (this.reduced && this.length) this.renderStatic()
+  }
+
+  renderStatic() {
+    this.inkTarget.style.strokeDashoffset = "0"
+    const pt = this.inkTarget.getPointAtLength(this.length)
+    this.walkerTarget.style.transform = `translate(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px)`
   }
 
   walk() {

@@ -43,8 +43,8 @@ module OnboardingHelper
 ].map { |prize| { image: "prizes/#{prize[:id]}.jpg", featured: false }.merge(prize) }.freeze
 
   # Through the portal to Hack Club at the end of the story (story_controller#throughPortal), laid out the way
-  # hackclub.com's hero is: real photos as tilted prints round the portal, Hack Club's own stickers, then prizes people
-  # posted in #treasure-cove (Nov 2026) as polaroids, then what signing in takes on sticky notes. Places are in the
+  # hackclub.com's hero is: real photos as tilted prints round the portal, Hack Club's own stickers, and prizes people
+  # posted in #treasure-cove (Nov 2026) as polaroids. Places are in the
   # stage's units (x right, y up, from its middle; the stage is 14.2 wide), with a width and a tilt.
   HACK_CLUB_PRINTS = [
     [ -5.4, 2.5, 3.0, -8, "Everyone at Haven NYC" ], [ 5.4, 2.5, 3.0, 8, "Hacking at a hackathon" ],
@@ -68,7 +68,6 @@ module OnboardingHelper
 
   def onboarding_world = { prints: HACK_CLUB_PRINTS, stickers: HACK_CLUB_STICKERS, prizes: TREASURE_COVE }
 
-  def onboarding_classes = Idea::CLASSES
   def onboarding_prizes = PRIZES
   def onboarding_days = Pledge::DAYS
   def onboarding_sessions = Pledge::SESSIONS
