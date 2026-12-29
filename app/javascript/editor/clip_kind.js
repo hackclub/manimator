@@ -1,6 +1,6 @@
 // Semantic lifecycle roles for timeline clips and code-editor gutter pips.
 // Mirrors Animation.clip_kind() in app/assets/python/manim.py:
-//   appear  -> green (brings a mobject onto screen: Create, Write, FadeIn, Grow*, self.add, …)
+//   appear  -> yellow (brings a mobject onto screen: Create, Write, FadeIn, Grow*, self.add, …)
 //   animate -> blue  (acts on or highlights a mobject: Transform, .animate.*, Rotate, Indicate, Flash, …)
 //   depart  -> red   (removes a mobject from screen: FadeOut, Uncreate, Unwrite, ShrinkToCenter, …)
 

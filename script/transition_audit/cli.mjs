@@ -444,10 +444,17 @@ async function main() {
         return list
       }, { maxSlots, priority: "high" })
 
-      const existing = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, "utf8")) : []
+      let existing = []
+      try {
+        existing = JSON.parse(fs.readFileSync(manifestPath, "utf8"))
+      } catch (err) {
+        if (err?.code !== "ENOENT") throw err
+      }
       const merged = new Map(existing.map(x => [x.id, x]))
       for (const r of results) merged.set(r.id, r)
-      fs.writeFileSync(manifestPath, JSON.stringify([...merged.values()], null, 2))
+      const tmpManifest = `${manifestPath}.${process.pid}.tmp`
+      fs.writeFileSync(tmpManifest, JSON.stringify([...merged.values()], null, 2))
+      fs.renameSync(tmpManifest, manifestPath)
       console.log(`\nManifest: ${manifestPath} (${results.filter(r => r.ok).length}/${results.length} OK)`)
       if (results.some(r => !r.ok)) process.exitCode = 1
     })

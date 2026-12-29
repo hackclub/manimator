@@ -88,9 +88,10 @@ Status legend: **accepted** · **evolving** (accepted but actively changing) ·
 - [0081](0081-codemirror-undo-timeline-selection.md) — Mirror timeline selection into CodeMirror undo/redo via invertedEffects · accepted
 - [0082](0082-code-row-folding-disabled.md) — Keep automatic code-row folding disabled (`CODE_FOLDS = false`) · accepted
 - [0083](0083-chained-animate-inspector.md) — Edit chained `.animate` methods inline as paired steps in the inspector · accepted
-- [0084](0084-semantic-timeline-colors.md) — Color timeline clips and gutter pips by semantic lifecycle role · accepted
+- [0084](0084-semantic-timeline-colors.md) — Color timeline clips and gutter pips by semantic lifecycle role · accepted, amended by [0093](0093-yellow-timeline-appear-clips.md)
 - [0086](0086-floating-pill-inspector.md) — Float element and play inspectors as content-sized pills with a top pip and parallax shadow · accepted (amends [0070](0070-inspector-in-the-row.md))
 - [0087](0087-axis-reveal-emerge-then-lift.md) — Emerge above first, then lift in `AxisReveal` · accepted
+- [0093](0093-yellow-timeline-appear-clips.md) — Color timeline appearance clips and gutter pips regular yellow instead of green · accepted (amends [0084](0084-semantic-timeline-colors.md))
 
 ## Product domain lifecycles
 - [0052](0052-ship-gate-and-seal.md) — Ship gate (3h) that seals the scene immutably · accepted

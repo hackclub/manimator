@@ -15,7 +15,7 @@ Long lines **wrap** rather than scroll off a hidden right edge: `wrapIndented` t
 
 ## The gutter pips tie code to the timeline
 
-Every line number keeps room for a small pip to its right (`.cm-tl-line`, driven by the `timelineLinesField` state field). A line that makes or animates something shown in the timeline gets a coloured dot matching the timeline's semantic clip colors (`editor/clip_kind.js`, [ADR-0084](/kb/decisions/0084-semantic-timeline-colors)): green for appearances, blue for animations, red for departures, grey for a `wait` or empty `play()`, and white where a row's object is created. A multi-clip `self.play(...)` takes the kind of its first animation in source order. Pointing at a pip enlarges it and, on click, selects that thing in the timeline. The room is always reserved so the numbers never shift as pips come and go. This is the quiet link between the two halves of the editor: the code is the source of truth, and the timeline is a view onto it.
+Every line number keeps room for a small pip to its right (`.cm-tl-line`, driven by the `timelineLinesField` state field). A line that makes or animates something shown in the timeline gets a coloured dot matching the timeline's semantic clip colors (`editor/clip_kind.js`, [ADR-0084](/kb/decisions/0084-semantic-timeline-colors), amended by [ADR-0093](/kb/decisions/0093-yellow-timeline-appear-clips)): yellow for appearances, blue for animations, red for departures, grey for a `wait` or empty `play()`, and white where a row's object is created. A multi-clip `self.play(...)` takes the kind of its first animation in source order. Pointing at a pip enlarges it and, on click, selects that thing in the timeline. The room is always reserved so the numbers never shift as pips come and go. This is the quiet link between the two halves of the editor: the code is the source of truth, and the timeline is a view onto it.
 
 ## Section comments give a scene its shape
 
@@ -53,7 +53,7 @@ The `code` tab (`/editor?view=code`) is the primary authoring surface pairing a 
 ## Expected User Interactions
 
 - **Editing & syntax:** write Python with 3Blue1Brown syntax colors, hanging wrapped lines (`wrapIndented`), undo/redo (`⌘/Ctrl+Z`, `⌘/Ctrl+⇧+Z`), and `⌘/Ctrl+Enter` to run/play.
-- **Gutter pips:** colored dots next to line numbers match semantic timeline clip colors (green appear, blue animate, red depart, grey wait/empty, white object creation); clicking a pip selects the corresponding item on the timeline.
+- **Gutter pips:** colored dots next to line numbers match semantic timeline clip colors (yellow appear, blue animate, red depart, grey wait/empty, white object creation); clicking a pip selects the corresponding item on the timeline.
 - **Part folding:** toggle `# ── <title>` comment sections from the gutter (`N lines` placeholder) to collapse/expand logical parts; automatic scroll-driven row folding remains off.
 - **Recipe insertion:** clicking **Add to my scene** in Docs inserts under a fresh `# ──` heading (renaming conflicting variables), focuses the editor, re-bakes, and jumps/plays the new part (blocked on shipped scenes).
 - **Scope boundaries:** timeline scrubbing, visual argument editing, and recipe browsing live in [timeline](../timeline/README.md), [inspector](../inspector/README.md), and [Docs](docs.md).
@@ -64,3 +64,4 @@ The `code` tab (`/editor?view=code`) is the primary authoring surface pairing a 
 - **2026-12-26:** Drive manual section folds from plain `# ──` Python comments and keep automatic code-row folding disabled (`CODE_FOLDS = false`) ([ADR-0050](/kb/decisions/0050-section-comment-folding), [ADR-0082](/kb/decisions/0082-code-row-folding-disabled)).
 - **2026-12-26:** Match gutter pip hues to semantic timeline lifecycle colors ([ADR-0084](/kb/decisions/0084-semantic-timeline-colors)).
 - **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.
+- **2026-12-28:** Updated appearance gutter pips (`.cm-tl-line--appear`) from `--green` to `--yellow` (`#F4D345`) to match timeline clips ([ADR-0093](/kb/decisions/0093-yellow-timeline-appear-clips)).

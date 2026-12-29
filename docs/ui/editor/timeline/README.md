@@ -69,7 +69,7 @@ A `ValueTracker` plots its value as a curve along its own lane. This metadata al
 out of the Pyodide engine at bake time ([ADR-0040](/kb/decisions/0040-direct-manipulation-rewrites-source)); the
 timeline is rebuilt from it, never hand-maintained.
 
-Cells where an animation can't be added (waits, plays before an object is created, unnamed rows, or plays the object already animates in) are shaded in the dark inter-row background color (`--bg-footer`) with no hover highlight; clicking one opens a tooltip explaining why. Valid empty cells wear a lighter shade (`rgba(255, 255, 255, .048)`) so they stand out cleanly against blocked cells. Clips are colored by their **lifecycle role**, read from the baked engine metadata (`Animation.clip_kind()` in `manim.py`) through `editor/clip_kind.js` ([ADR-0084](/kb/decisions/0084-semantic-timeline-colors)): **appearances** are green (`clip--appear`: `Create`, `Write`, `FadeIn`, `GrowFromCenter`, `SpinIn`, `self.add()`, …), **animations** are blue (`clip--animate`: `.animate.*`, `Transform`, `Rotate`, `Indicate`, `Wiggle`, `Circumscribe`, `Flash`, …), and **departures** are red (`clip--depart`: `FadeOut`, `Uncreate`, `Unwrite`, `ShrinkToCenter`). Waits, play blocks, group brackets, and `always_redraw` spans remain neutral.
+Cells where an animation can't be added (waits, plays before an object is created, unnamed rows, or plays the object already animates in) are shaded in the dark inter-row background color (`--bg-footer`) with no hover highlight; a first click moves the playhead there quietly, and clicking the same blocked cell a second time opens a tooltip explaining why. Valid empty cells wear a lighter shade (`rgba(255, 255, 255, .048)`) so they stand out cleanly against blocked cells. Clips are colored by their **lifecycle role**, read from the baked engine metadata (`Animation.clip_kind()` in `manim.py`) through `editor/clip_kind.js` ([ADR-0084](/kb/decisions/0084-semantic-timeline-colors), amended by [ADR-0093](/kb/decisions/0093-yellow-timeline-appear-clips)): **appearances** are yellow (`clip--appear`: `Create`, `Write`, `FadeIn`, `GrowFromCenter`, `SpinIn`, `self.add()`, …), **animations** are blue (`clip--animate`: `.animate.*`, `Transform`, `Rotate`, `Indicate`, `Wiggle`, `Circumscribe`, `Flash`, …), and **departures** are red (`clip--depart`: `FadeOut`, `Uncreate`, `Unwrite`, `ShrinkToCenter`). Waits, play blocks, group brackets, and `always_redraw` spans remain neutral.
 
 Clicking a timeline element (a clip, row label, play, wait, or group) scrolls to and highlights its line in the code
 (`.cm-line-picked`) without moving the text cursor or stealing focus, so Space still plays/pauses and clicking a clip loops
@@ -170,6 +170,7 @@ watches; it changes nothing.
 - [ADR-0081 — CodeMirror undo/redo timeline selection](/kb/decisions/0081-codemirror-undo-timeline-selection)
 - [ADR-0083 — chained `.animate` methods inline in the inspector](/kb/decisions/0083-chained-animate-inspector)
 - [ADR-0084 — semantic colors on the timeline](/kb/decisions/0084-semantic-timeline-colors)
+- [ADR-0093 — yellow timeline appearance clips](/kb/decisions/0093-yellow-timeline-appear-clips)
 - [ADR-0051 — frame-clock easing and the recorder](/kb/decisions/0051-frame-clock-easing-and-recorder)
 
 ## Purpose
@@ -179,9 +180,9 @@ The timeline visualizes the baked scene across time — one lane per named mobje
 ## Expected User Interactions
 
 - **Play blocks & clips:** click a play/wait block or clip to select and open its floating inspector pill without stealing focus from Space playback; drag a play block's right grip handle to edit `run_time`; drag a clip sideways onto another play to move it.
-- **Empty & blocked cells:** valid empty cells highlight and open the adder pill; blocked cells (waits, pre-creation, unnamed, occupied) stay dark with explanatory tooltips on click.
+- **Empty & blocked cells:** valid empty cells highlight and open the adder pill; blocked cells (waits, pre-creation, unnamed, occupied) stay dark — the first click moves the playhead there quietly, and a second click in the same blocked cell opens its explanatory tooltip.
 - **Zoom, fold, and scrollbars:** adjust `.tl__zoom` (anchored at `0s` while visible, playhead/center when scrolled past), toggle `.tl__fold` (`Collapsed` / `Expanded`) without dropping selection, and drag custom always-visible `.tl__scroll--y` / `.tl__scroll--x` thumbs.
-- **Semantic colors:** read green (`clip--appear`), blue (`clip--animate`), red (`clip--depart`), and neutral waits/groups/redraws directly from engine metadata.
+- **Semantic colors:** read yellow (`clip--appear`), blue (`clip--animate`), red (`clip--depart`), and neutral waits/groups/redraws directly from engine metadata.
 - **Scope boundaries:** pointer-capture scrubbing mechanics live in [scrubbing.md](scrubbing.md); object column and inspector details live in [objects](../objects/README.md) and [inspector](../inspector/README.md).
 
 ## Decision Log
@@ -190,3 +191,5 @@ The timeline visualizes the baked scene across time — one lane per named mobje
 - **2026-12-26:** Place zoom and fold in the ruler corner before `0s` so they scroll with the timeline, and color clips by lifecycle role ([ADR-0079](/kb/decisions/0079-zoom-and-fold-on-the-timeline), [ADR-0084](/kb/decisions/0084-semantic-timeline-colors)).
 - **2026-12-26:** Float element/play inspectors as pills over rows without shifting lane heights ([ADR-0086](/kb/decisions/0086-floating-pill-inspector)) and advance playhead/springs from one frame clock ([ADR-0051](/kb/decisions/0051-frame-clock-easing-and-recorder)).
 - **2026-12-26:** Added standardized `Purpose`, `Expected User Interactions`, and `Decision Log` sections per the `spec` Standard Base Spec.
+- **2026-12-28:** Switched `clip--appear` from `--green` (`#83C167`) to regular `--yellow` (`#F4D345`) for cleaner appearance clips with passing WCAG AA contrast ([ADR-0093](/kb/decisions/0093-yellow-timeline-appear-clips)).
+- **2026-12-28:** Delay blocked ("dead") cell `.tl__why` tooltips and soft refusal sound until a second click in the same blocked cell, treating the first click as a playhead move.

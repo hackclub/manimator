@@ -102,6 +102,27 @@ export function spotAllowed(spot, state) {
   return true
 }
 
+// Stable identity for a blocked ("dead") timeline cell so a first click can move the playhead
+// quietly and a second click on the same cell shows its explanatory tooltip.
+export function blockedCellKey(block) {
+  if (!block) return null
+  return `${block.row}:${block.from}:${block.to ?? ""}:${block.later ? 1 : 0}:${block.why}`
+}
+
+// State transition when the user clicks a blocked cell:
+// - First click on a dead cell arms it and returns { action: "arm", key, armedKey: key }
+//   (assumed to be a playhead move, so no tooltip or refusal sound yet).
+// - Second click on the same dead cell (or another click while its tooltip is already visible)
+//   returns { action: "show", key, armedKey: null } so the tooltip shows (and once dismissed,
+//   the next click on that cell starts fresh as a playhead move again).
+// - Clicking a different dead cell switches the armed cell to the new key without showing a tooltip.
+export function blockedCellClick(block, { armedKey = null, tipKey = null } = {}) {
+  const key = blockedCellKey(block)
+  if (!key) return { action: "clear", key: null, armedKey: null }
+  if (key === armedKey || key === tipKey) return { action: "show", key, armedKey: null }
+  return { action: "arm", key, armedKey: key }
+}
+
 // Optimistically splice a newly inserted empty self.play() (1.0s) into `store` so the timeline and inspector
 // respond immediately while the background Python bake reconciles the real frames.
 export function spliceOptimisticPlay(store, line, insertAt, addedLines, code) {

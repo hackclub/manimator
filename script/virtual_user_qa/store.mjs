@@ -227,7 +227,7 @@ export function evaluateExitCriteria({ run, activities = [], issues = [], existi
   }
 }
 
-const mdCell = v => String(v ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim()
+const mdCell = v => String(v ?? "").replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim()
 
 export function renderActivityMarkdown(activity) {
   const p = activity?.persona || {}

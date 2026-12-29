@@ -159,11 +159,17 @@ export function installHooks({
   for (const hookName of HOOK_NAMES) {
     const hookPath = path.join(hooksDir, hookName)
     const localPath = `${hookPath}.local`
-    if (fs.existsSync(hookPath)) {
-      const existing = fs.readFileSync(hookPath, "utf8")
-      if (!existing.includes(HOOK_MARKER) && !fs.existsSync(localPath)) {
-        fs.renameSync(hookPath, localPath)
-        try { fs.chmodSync(localPath, 0o755) } catch {}
+    let existing = null
+    try {
+      existing = fs.readFileSync(hookPath, "utf8")
+    } catch (err) {
+      if (err?.code !== "ENOENT") throw err
+    }
+    if (existing !== null && !existing.includes(HOOK_MARKER)) {
+      try {
+        fs.writeFileSync(localPath, existing, { flag: "wx", mode: 0o755 })
+      } catch (err) {
+        if (err?.code !== "EEXIST") throw err
       }
     }
     const script = [
@@ -180,8 +186,13 @@ export function installHooks({
       "exit 0",
       "",
     ].join("\n")
-    fs.writeFileSync(hookPath, script, { mode: 0o755 })
-    fs.chmodSync(hookPath, 0o755)
+    const fd = fs.openSync(hookPath, "w", 0o755)
+    try {
+      fs.writeFileSync(fd, script)
+      fs.fchmodSync(fd, 0o755)
+    } finally {
+      fs.closeSync(fd)
+    }
     installed.push(hookPath)
   }
 
@@ -200,7 +211,7 @@ export function buildHandoffPrompt({
   const t = plan.audits.transition
   const v = plan.audits.virtualUser
   const k = plan.audits.kb
-  const effectivePatch = patchPath || `/tmp/manimator-indy-main-${headSha}.patch`
+  const effectivePatch = patchPath || path.join(ROOT, "tmp", `manimator-indy-main-${headSha}.patch`)
 
   const syncStep = remote
     ? `Run \`git merge ${config.branch}\` directly in the \`${config.auditBranch}\` checkout on \`manimator-codespace\`.`
@@ -279,7 +290,7 @@ export function runTrigger({
   }
 
   const threads = resolveThreadIds({ repoRoot, config, listThreads })
-  const patchPath = remote ? null : `/tmp/manimator-indy-main-${headSha}.patch`
+  const patchPath = remote ? null : path.join(repoRoot, "tmp", `manimator-indy-main-${headSha}.patch`)
   const prompt = buildHandoffPrompt({
     plan,
     config,
@@ -310,7 +321,8 @@ export function runTrigger({
         cwd: repoRoot,
         maxBuffer: 32 * 1024 * 1024,
       })
-      fs.writeFileSync(patchPath, patch)
+      fs.mkdirSync(path.dirname(patchPath), { recursive: true, mode: 0o700 })
+      fs.writeFileSync(patchPath, patch, { mode: 0o600 })
     } catch {}
   }
 

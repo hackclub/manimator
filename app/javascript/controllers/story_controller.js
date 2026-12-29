@@ -709,7 +709,10 @@ export default class extends Controller {
   }
 
   key(event) {
-    if (this.jumpValue && event.shiftKey && (event.key === "ArrowRight" || event.key === "ArrowLeft") && !event.target.closest?.("textarea, select, input:not([type=range])")) {
+    if (this.element.inert || this.element.closest?.("[inert]")) return
+    const raw = event.composedPath?.()[0] ?? event.target
+    const target = (raw?.nodeType === 1 ? raw : raw?.parentElement) ?? event.target
+    if (this.jumpValue && event.shiftKey && (event.key === "ArrowRight" || event.key === "ArrowLeft") && !target?.closest?.("textarea, select, input:not([type=range])")) {
       event.preventDefault()
       if (this.held(event, event.key === "ArrowLeft")) return
       return this.jump(event.key === "ArrowRight" ? 1 : -1)
@@ -717,19 +720,19 @@ export default class extends Controller {
     // Shift+S: answer and move on. In a text box only while it's empty (a capital S there is just a letter), but in
     // the email box always: no address has one, and the browser may have filled yours in.
     if (this.jumpValue && event.shiftKey && event.key === "S" && !event.metaKey && !event.ctrlKey && !event.altKey
-      && !event.target.closest?.("textarea, select") && !(event.target.matches?.("input:not([type=range]):not([type=email])") && event.target.value)) {
+      && !target?.closest?.("textarea, select") && !(target?.matches?.("input:not([type=range]):not([type=email])") && target.value)) {
       event.preventDefault()
       if (this.held(event)) return
       return this.fill()
     }
     if (event.key === "Escape" && this.jumpOpen) { event.preventDefault(); return this.closeJumpMenu() }
     if (event.key === "Escape" && this.goBack) return this.back(event)
-    if (event.target.closest?.(".story__dev, .story__jump")) return // (a chapter or jump button: Enter and Space are its own)
+    if (target?.closest?.(".story__dev, .story__jump")) return // (a chapter or jump button: Enter and Space are its own)
     if (event.key !== " " && event.key !== "Enter") return
-    if (event.target.closest?.("input, textarea, select")) return
+    if (target?.closest?.("input, textarea, select")) return
     // A choice you moved to with the keyboard is yours to press. Anything else that kept focus after a click (the
     // music, a part of the code, skip) doesn't swallow Space: it lets go of focus and the story moves on.
-    const button = event.target.closest?.("button, a")
+    const button = target?.closest?.("button, a")
     if (button && this.choicesTarget.contains(button)) return
     button?.blur()
     event.preventDefault()

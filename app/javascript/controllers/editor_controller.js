@@ -19,7 +19,7 @@ import { prefersReducedMotion } from "editor/reduced_motion"
 import { detent, midiOf, panAt, phrase, play as sound, stepAt, wake as wakeSound } from "editor/sounds"
 import { CALL_ARGS, CALL_POSITIONAL, MAKE_ARGS, MAKE_POSITIONAL, METHOD_ARG, TEXT_ARG, callItem, defaultOf, makeDefaultOf, evaluate, kwargChange, scrubValue, summary, vectorCode } from "editor/args"
 import { chainMethodLabel, formatClipChainLabel, animateRunTimeChange } from "editor/animate_chain"
-import { isWaitSection, BRING_IN, APPEAR, CATALOGUE, transformInto, entryValues, entryCode, spotAllowed as isSpotAllowed, spliceOptimisticPlay as splicePlay } from "editor/timeline_ops"
+import { isWaitSection, BRING_IN, APPEAR, CATALOGUE, transformInto, entryValues, entryCode, spotAllowed as isSpotAllowed, blockedCellKey, blockedCellClick, spliceOptimisticPlay as splicePlay } from "editor/timeline_ops"
 
 // Where the editor kept your code before scenes were saved on the server: read once, to save it as your first scene.
 const STORAGE_KEY = "manimator:code"
@@ -1036,6 +1036,7 @@ export default class extends Controller {
 
   disconnect() {
     this.stopCascade()
+    this.clearBlockedArm()
     this.blockTip?.remove()
     clearInterval(this.auraTimer); clearInterval(this.musing)
     if (this.touchElsewhere) document.removeEventListener("pointerdown", this.touchElsewhere, true)
@@ -1155,7 +1156,7 @@ export default class extends Controller {
   setPlaying(p) {
     const { store } = this
     this.playAfterGlide = false
-    if (p) this.glide = null
+    if (p) { this.glide = null; this.clearBlockedArm(); this.hideBlockedWhy() }
     if (p && store && store.done && this.frame >= store.length - 1) this.setFrame(0)
     this.playing = p
     if (p && this.playMode !== "timeline" && !this.auraDone && !this.shrouded()) { this.auraDone = true; this.clearTimer("auraWait"); this.auraOut() }
@@ -2708,6 +2709,7 @@ export default class extends Controller {
     // what's being added), so the press only cancels it; the scene runs as it is again, ready for the next
     if (this.addMenu && this.store?.preview) {
       sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
+      this.clearBlockedArm()
       this.clearPick()
       return true
     }
@@ -2720,16 +2722,28 @@ export default class extends Controller {
         this.deselect()
         return true
       }
-      // A cell that can't be picked, pressed: show the reason tooltip immediately and play a soft no
+      // A cell that can't be picked, pressed: the first click assumes the user just wants to move the playhead
+      // (quietly arming that dead cell); a second click in the same dead cell explains why and plays a soft no.
       const block = row && !target.closest(".clip") && this.blockedCell([...this.lanesTarget.children].indexOf(row), clientX)
-      if (block) {
-        this.blockTipKey = `${block.row}:${block.from}:${block.why}`
+      const step = blockedCellClick(block, { armedKey: this.blockedArmedKey, tipKey: this.blockTipKey })
+      if (step.action === "show") {
+        this.clearBlockedArm()
+        this.blockTipKey = step.key
         this.showBlockedWhy(block, { x: clientX, y: row.getBoundingClientRect().bottom - 6 })
         sound("soft", s => s.note(-5, panAt(clientX)), { key: "nope", gap: 400 })
-      } else this.hideBlockedWhy()
+      } else if (step.action === "arm") {
+        this.hideBlockedWhy()
+        this.blockedArmedKey = step.armedKey
+        this.blockArmedScroll = { left: this.tlBodyTarget.scrollLeft, top: this.tlBodyTarget.scrollTop }
+        sound("whisper", s => s.tick(this.timeStep(this.frame), panAt(clientX)), { key: "ruler", gap: 80 })
+      } else {
+        this.clearBlockedArm()
+        this.hideBlockedWhy()
+      }
       return this.clearPick()
     }
     if (target?.closest?.(".clip")) {
+      this.clearBlockedArm()
       this.hideBlockedWhy()
       this.clearPick(true)
       return false
@@ -2738,6 +2752,7 @@ export default class extends Controller {
     const raw = this.spotFrom(target, row, clientX)
     const spot = this.spotAllowed(raw) ? raw : null
     if (!spot) return none()
+    this.clearBlockedArm()
     this.hideBlockedWhy()
     spot.at ??= this.frameAtX(clientX) // the moment clicked (spotAt's, less the gap): joining, the playhead stays there
     const same = this.picked && this.addMenu && this.picked.row === spot.row && this.picked.section === spot.section && this.picked.mode === spot.mode
@@ -2834,6 +2849,7 @@ export default class extends Controller {
     const t = e.target
     if (!(t instanceof Element)) return
     if (t.closest(".cm-editor")) {
+      this.clearBlockedArm()
       // (after the code's own handling has put the cursor where the press was)
       if (this.editor?.pipAt?.(e) != null) return // (a pip picks something itself: pipClick)
       if (t.closest(".cm-content, .cm-gutters")) this.after("deselectCode", 0, () => { if (!this.timelineLines?.has(this.cursorLine)) this.deselect() })
@@ -2852,6 +2868,7 @@ export default class extends Controller {
   deselect() {
     this.pendingRestore = null
     this.editNewPlay = null
+    this.clearBlockedArm()
     this.hideBlockedWhy()
     this.closeEditMenu()
     this.closeMakeMenu()
@@ -2904,7 +2921,7 @@ export default class extends Controller {
   // The mouse over a valid lane cell shows the spot a click would pick; blocked cells have no hover highlight
   hoverSpot(e) {
     const off = () => this.drawGhost(null, true)
-    if (this.picking) { this.hideBlockedWhy(); return off() } // no ghost on the provisional row
+    if (this.picking) { this.clearBlockedArm(); this.hideBlockedWhy(); return off() } // no ghost on the provisional row
     if (e.pointerType !== "mouse" || this.scrubbing || this.retiming || e.buttons) return off()
     const row = e.target.closest(".tl__lane")
     if (this.addMenu && this.store?.preview) { this.hideBlockedWhy(); return off() } // (the preview's timeline: pickSpot)
@@ -2916,7 +2933,7 @@ export default class extends Controller {
     this.drawGhost(same ? null : spot, true)
     if (spot) return this.hideBlockedWhy()
     const block = this.blockedCell([...this.lanesTarget.children].indexOf(row), e.clientX)
-    const key = block ? `${block.row}:${block.from}:${block.why}` : null
+    const key = blockedCellKey(block)
     if (key !== this.blockTipKey) this.hideBlockedWhy()
   }
 
@@ -2983,6 +3000,11 @@ export default class extends Controller {
     if (wasHidden && !still()) void tip.offsetWidth
     this.blockTipScroll = { left: this.tlBodyTarget.scrollLeft, top: this.tlBodyTarget.scrollTop }
     tip.classList.add("is-open")
+  }
+
+  clearBlockedArm() {
+    this.blockedArmedKey = null
+    this.blockArmedScroll = null
   }
 
   hideBlockedWhy() {
@@ -4799,6 +4821,7 @@ export default class extends Controller {
   // ---------------------------------------------------------------------------
 
   menuShell(label, extra = "") {
+    this.clearBlockedArm()
     const menu = el("div", `tl__menu ${extra}`.trim())
     menu.setAttribute("role", "menu")
     menu.setAttribute("aria-label", label)
@@ -6962,6 +6985,9 @@ export default class extends Controller {
     if (this.blockTipKey && this.blockTipScroll && (Math.abs(body0.scrollLeft - this.blockTipScroll.left) >= 1 || Math.abs(body0.scrollTop - this.blockTipScroll.top) >= 1)) {
       this.hideBlockedWhy()
     }
+    if (this.blockArmedScroll && (Math.abs(body0.scrollLeft - this.blockArmedScroll.left) >= 1 || Math.abs(body0.scrollTop - this.blockArmedScroll.top) >= 1)) {
+      this.clearBlockedArm()
+    }
     const clamped = body0.scrollTop < (this.foldScrollTop ?? 0) && body0.scrollTop >= body0.scrollHeight - body0.clientHeight - 1
     if (this.foldHold && !clamped && Math.abs(body0.scrollTop - (this.foldScrollTop ?? body0.scrollTop)) > 0.5) {
       this.foldHold = null
@@ -8303,6 +8329,7 @@ export default class extends Controller {
     this.view = view
     // The inspector belongs to the code view's timeline: it goes with it, at once (there's nothing left to slide over)
     this.picker?.dispose()
+    this.clearBlockedArm()
     this.hideBlockedWhy?.()
     this.closeAddMenu(true)
     this.closeEditMenu(true)
@@ -8552,6 +8579,8 @@ export default class extends Controller {
   }
 
   switchTo(scene) {
+    this.clearBlockedArm()
+    this.hideBlockedWhy()
     this.scene = { id: scene.id ?? null, status: scene.status ?? "making", seconds: scene.seconds ?? 0, base: scene.edited_at ?? null, example: !!scene.example }
     // Each scene keeps its own style; the bake that follows (replaceCode) renders it.
     this.styleId = scene.style_id ?? null
@@ -8998,14 +9027,17 @@ export default class extends Controller {
   }
 
   key(e) {
-    if (this.view !== "code" || this.shrouded() || e.target.closest(".cm-editor, select, input, textarea")) return
+    if (this.view !== "code" || this.shrouded() || this.element.inert || this.element.closest?.("[inert]")) return
+    const raw = e.composedPath?.()[0] ?? e.target
+    const target = (raw?.nodeType === 1 ? raw : raw?.parentElement) ?? e.target
+    if (target?.closest?.(".cm-editor, select, input, textarea, [contenteditable]")) return
     // A dialog open (Sound, Export, Ship): its keys are its own, not the timeline's behind it
     if (document.querySelector("dialog[open]:modal")) return
     // A key a control took for itself (a docs number's arrows) isn't also a step of the video
     if (e.defaultPrevented) return
     // Space on a button reached with Tab presses it (Export, Ship, a row's name…), as it does everywhere, not play. One
     // just clicked keeps focus too: there Space still plays (a key press makes it :focus-visible, so that can't tell).
-    const control = e.target.closest?.("button, a[href], summary, [role=button], [role=slider], [role=checkbox]")
+    const control = target?.closest?.("button, a[href], summary, [role=button], [role=slider], [role=checkbox]")
     if (e.code === "Space" && control && !control.contains(this.clickFocused)) return
     if (e.key === "Escape" && (this.menuDrawer || this.drawerOpenTimer != null)) {
       e.preventDefault()
@@ -9035,6 +9067,12 @@ export default class extends Controller {
       sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
       return this.clearPick()
     }
+    if (e.key === "Escape" && (this.blockTipKey || this.blockedArmedKey)) {
+      if (this.blockTipKey) sound("whisper", s => s.press(), { key: "dismiss", gap: 200 })
+      this.clearBlockedArm()
+      this.hideBlockedWhy()
+      return
+    }
     // Undo and redo work wherever you are, not only in the code: what the timeline does is an edit to it.
     const mod = e.metaKey || e.ctrlKey
     if (mod && !e.altKey && (e.key.toLowerCase() === "z" || (e.ctrlKey && e.key.toLowerCase() === "y"))) {
@@ -9059,6 +9097,7 @@ export default class extends Controller {
       if (!e.repeat) this.userToggle(!!this.loopShown)
     } else if (e.code === "ArrowRight" || e.code === "ArrowLeft") {
       e.preventDefault()
+      this.clearBlockedArm()
       this.setPlaying(false)
       const step = (e.shiftKey ? 10 : 1) * (e.code === "ArrowRight" ? 1 : -1)
       this.setFrame(this.frame + step)
@@ -9074,6 +9113,7 @@ export default class extends Controller {
       }
     } else if ((e.key === "Home" || e.key === "End") && this.store) {
       e.preventDefault()
+      this.clearBlockedArm()
       this.setPlaying(false)
       this.glide = null
       this.setFrame(e.key === "Home" ? 0 : this.store.length - 1)
@@ -9163,7 +9203,10 @@ export default class extends Controller {
       const up = ev => {
         track.removeEventListener("pointerup", up)
         track.removeEventListener("pointercancel", up)
-        if (ev.type === "pointerup" && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 10) this.openStrip(strip)
+        if (ev.type === "pointerup" && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 10) {
+          this.clearBlockedArm()
+          this.openStrip(strip)
+        }
       }
       track.addEventListener("pointerup", up)
       track.addEventListener("pointercancel", up)
@@ -9179,7 +9222,10 @@ export default class extends Controller {
         track.removeEventListener("pointermove", move)
         track.removeEventListener("pointerup", tap)
         track.removeEventListener("pointercancel", tap)
-        if (ev.type !== "pointerup" || went || far(ev)) return
+        if (ev.type !== "pointerup" || went || far(ev)) {
+          if (went || far(ev)) this.clearBlockedArm()
+          return
+        }
         this.setPlaying(false)
         this.scrubTo(ev.clientX, true)
         if (this.pickSpot(e.target, ev.clientX)) return
@@ -9201,13 +9247,18 @@ export default class extends Controller {
     this.scrubX = held || pip ? null : e.clientX // (a scroll while held: the playhead stays under it, timelineScrolled)
     if (!held && !pip) this.scrubTo(e.clientX, true)
     // The ruler pressed: a tiny pluck where the playhead went (a lane, a clip or a play says so by what it opens)
+    if (e.target.closest(".tl__strip")) { this.clearBlockedArm(); this.hideBlockedWhy() }
     if (e.target.closest(".tl__strip") && !e.target.closest(".tl__playblock, .tl__pip")) sound("whisper", s => s.tick(this.timeStep(this.frame), panAt(e.clientX)), { key: "ruler", gap: 80 })
     let dragged = false
     let moving = false, dropAt = null, dragStartX = x0, lastDx = 0
     const move = ev => {
       if (ev.pointerId !== e.pointerId) return
       if (!dragged && Math.hypot(ev.clientX - x0, ev.clientY - y0) <= (pip ? 5 : 4)) return // a click's jitter: the glide goes on
-      if (!dragged && pip) this.pipDraggedAt = performance.now()
+      if (!dragged) {
+        this.clearBlockedArm()
+        this.hideBlockedWhy()
+        if (pip) this.pipDraggedAt = performance.now()
+      }
       dragged = true
       if (held && (moving || Math.abs(ev.clientX - x0) > 8)) {
         if (!moving) {

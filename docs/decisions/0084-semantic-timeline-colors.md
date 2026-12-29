@@ -1,6 +1,6 @@
 # ADR-0084: Color timeline clips and gutter pips by semantic lifecycle role
 
-- **Status:** accepted
+- **Status:** accepted, amended by [ADR-0093](0093-yellow-timeline-appear-clips.md)
 - **Date:** 2026-12-24
 - **Deciders:** the maintainer, manimator maintainers
 
@@ -21,6 +21,8 @@ We will color timeline clips, provisional preview clips, and code-editor gutter 
 | Appearance | `appear` | `--green` | `#83C167` | Brings a mobject onto screen (`Create`, `Write`, `FadeIn`, `Grow*`, `SpinInFromNothing`, `self.add()`, or `introducer=True, remover=False`). |
 | Animation | `animate` | `--blue` | `#58C4DD` | Acts on, transforms, moves, updates, or highlights a mobject (`.animate.*`, `Transform*`, `Rotate`, `Indicate`, `Wiggle`, `Circumscribe`, `Flash`, `ShowPassingFlash`, `FocusOn`, `ApplyWave`, `Broadcast`, …). |
 | Departure | `depart` | `--red` | `#FC6255` | Removes a mobject from screen (`FadeOut`, `Uncreate`, `Unwrite`, `ShrinkToCenter`, `self.remove()`, or `remover=True, introducer=False`). |
+
+*Amended by [ADR-0093](0093-yellow-timeline-appear-clips.md): `appear` clips and gutter pips now use `--yellow` (`#F4D345`) instead of `--green` (`#83C167`).*
 
 Structural elements stay neutral: wait blocks and empty plays (`muted` in the gutter), play blocks, group brackets, `always_redraw` spans, and mobject-construction lines (`ink` white pip in the gutter).
 

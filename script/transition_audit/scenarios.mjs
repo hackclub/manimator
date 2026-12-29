@@ -459,6 +459,8 @@ export const SCENARIOS = [
       })
       if (pt) {
         await realClick(page, pt)
+        await page.waitForTimeout(160)
+        await realClick(page, pt)
         await page.waitForTimeout(500)
         await page.mouse.move(700, 300)
         await page.waitForTimeout(120)
@@ -648,6 +650,8 @@ export const SCENARIOS = [
         return null
       })
       if (pt) {
+        await realClick(page, pt)
+        await page.waitForTimeout(140)
         await realClick(page, pt)
         await page.waitForTimeout(250)
         await page.mouse.move(700, 760)

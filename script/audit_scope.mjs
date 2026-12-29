@@ -229,14 +229,18 @@ function gitOk(args, cwd) {
 }
 
 function countFileLines(absPath) {
+  let fd = null
   try {
-    const st = fs.statSync(absPath)
+    fd = fs.openSync(absPath, "r")
+    const st = fs.fstatSync(fd)
     if (!st.isFile() || st.size > 2 * 1024 * 1024) return 0
-    const content = fs.readFileSync(absPath, "utf8")
+    const content = fs.readFileSync(fd, "utf8")
     if (!content) return 0
     return content.split(/\r?\n/).length
   } catch {
     return 0
+  } finally {
+    if (fd !== null) { try { fs.closeSync(fd) } catch {} }
   }
 }
 

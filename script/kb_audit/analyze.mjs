@@ -346,6 +346,23 @@ export function checkKbInbox({ rootDir }) {
   return findings
 }
 
+function stripHtmlComments(text) {
+  let out = ""
+  let i = 0
+  while (i < text.length) {
+    const start = text.indexOf("<!--", i)
+    if (start === -1) {
+      out += text.slice(i)
+      break
+    }
+    out += text.slice(i, start)
+    const end = text.indexOf("-->", start + 4)
+    if (end === -1) break
+    i = end + 3
+  }
+  return out
+}
+
 export function checkHackClubCapitalization({ rootDir, filePaths = null }) {
   const findings = []
   const targets = filePaths
@@ -370,8 +387,7 @@ export function checkHackClubCapitalization({ rootDir, filePaths = null }) {
       }
       if (inFence) return
       // Strip URLs, HTML comments, and inline code spans before checking prose capitalization.
-      const scrubbed = line
-        .replace(/<!--.*?-->/g, "")
+      const scrubbed = stripHtmlComments(line)
         .replace(/`[^`]*`/g, "")
         .replace(/https?:\/\/\S+/g, "")
         .replace(/never\s+"[^"]*"/gi, "")

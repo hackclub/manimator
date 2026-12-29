@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { clipKind, isWaitSection, animCatalog, animMatch, spotAllowed, spliceOptimisticPlay } from "editor/timeline_ops"
+import { clipKind, isWaitSection, animCatalog, animMatch, spotAllowed, blockedCellKey, blockedCellClick, spliceOptimisticPlay } from "editor/timeline_ops"
 
 test("clipKind and isWaitSection classify timeline items", () => {
   assert.equal(clipKind("Create"), "appear")
@@ -58,6 +58,33 @@ test("spotAllowed scopes empty cells to active inspector row or play column", ()
   assert.equal(spotAllowed({ name: "a", mode: "join", section: 0 }, { groupOpen: true }), false)
   assert.equal(spotAllowed({ name: "a", mode: "join", section: 0 }, { subject: "a" }), true)
   assert.equal(spotAllowed({ name: "b", mode: "join", section: 0 }, { subject: "a" }), false)
+})
+
+test("blockedCellKey and blockedCellClick require a second click on the same dead cell", () => {
+  assert.equal(blockedCellKey(null), null)
+  assert.equal(blockedCellKey(undefined), null)
+  const cellA = { row: 1, from: 0, to: 30, later: false, why: "unnamed" }
+  const cellARow = { ...cellA, row: 2 }
+  const cellAFrom = { ...cellA, from: 30 }
+  const cellATo = { ...cellA, to: 60 }
+  const cellALater = { ...cellA, later: true }
+  const cellAWhy = { ...cellA, why: "wait" }
+  const keyA = blockedCellKey(cellA)
+  assert.notEqual(keyA, blockedCellKey(cellARow))
+  assert.notEqual(keyA, blockedCellKey(cellAFrom))
+  assert.notEqual(keyA, blockedCellKey(cellATo))
+  assert.notEqual(keyA, blockedCellKey(cellALater))
+  assert.notEqual(keyA, blockedCellKey(cellAWhy))
+
+  assert.deepEqual(blockedCellClick(null, { armedKey: keyA }), { action: "clear", key: null, armedKey: null })
+  assert.deepEqual(blockedCellClick(cellA), { action: "arm", key: keyA, armedKey: keyA })
+  assert.deepEqual(blockedCellClick(cellA, { armedKey: keyA }), { action: "show", key: keyA, armedKey: null })
+  assert.deepEqual(blockedCellClick(cellA, { tipKey: keyA }), { action: "show", key: keyA, armedKey: null })
+  assert.deepEqual(blockedCellClick(cellA, { armedKey: null, tipKey: null }), { action: "arm", key: keyA, armedKey: keyA })
+
+  const keyB = blockedCellKey(cellAFrom)
+  assert.deepEqual(blockedCellClick(cellAFrom, { armedKey: keyA }), { action: "arm", key: keyB, armedKey: keyB })
+  assert.deepEqual(blockedCellClick(cellAFrom, { tipKey: keyA }), { action: "arm", key: keyB, armedKey: keyB })
 })
 
 test("spliceOptimisticPlay shifts later sections, clips, adds, names, frames, and values", () => {

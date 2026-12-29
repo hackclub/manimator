@@ -48,34 +48,47 @@ function isPidAlive(pid) {
 }
 
 function hasLiveHighWaiters(highWaitersDir, staleMs) {
-  if (!fs.existsSync(highWaitersDir)) return false
+  let entries
+  try {
+    entries = fs.readdirSync(highWaitersDir)
+  } catch (err) {
+    if (err?.code === "ENOENT") return false
+    return false
+  }
   let live = false
-  for (const name of fs.readdirSync(highWaitersDir)) {
+  for (const name of entries) {
     const full = path.join(highWaitersDir, name)
+    let fd = null
     try {
-      const st = fs.statSync(full)
+      fd = fs.openSync(full, "r")
+      const st = fs.fstatSync(fd)
       const m = /^(\d+)/.exec(name)
-      const pid = m ? Number(m[1]) : Number(fs.readFileSync(full, "utf8").trim())
+      const pid = m ? Number(m[1]) : Number(fs.readFileSync(fd, "utf8").trim())
       if (!isPidAlive(pid) || Date.now() - st.mtimeMs > staleMs) {
         fs.rmSync(full, { force: true })
       } else {
         live = true
       }
-    } catch {}
+    } catch {} finally {
+      if (fd !== null) { try { fs.closeSync(fd) } catch {} }
+    }
   }
   return live
 }
 
 function registerHighWaiter(highWaitersDir) {
-  fs.mkdirSync(highWaitersDir, { recursive: true })
-  const basePath = path.join(highWaitersDir, String(process.pid))
-  let target = basePath
-  if (fs.existsSync(target)) {
-    waiterSeq += 1
-    target = path.join(highWaitersDir, `${process.pid}-${waiterSeq}`)
+  fs.mkdirSync(highWaitersDir, { recursive: true, mode: 0o700 })
+  let target = path.join(highWaitersDir, String(process.pid))
+  for (;;) {
+    try {
+      fs.writeFileSync(target, String(process.pid), { flag: "wx", mode: 0o600 })
+      return target
+    } catch (err) {
+      if (err?.code !== "EEXIST") throw err
+      waiterSeq += 1
+      target = path.join(highWaitersDir, `${process.pid}-${waiterSeq}`)
+    }
   }
-  fs.writeFileSync(target, String(process.pid))
-  return target
 }
 
 // Cross-process browser semaphore shared across transition-audit (priority: "high")
@@ -94,26 +107,30 @@ export async function withBrowserSlot(
 ) {
   const dirRoot = resolveSlotsDir(slotsDir)
   const highWaitersDir = path.join(dirRoot, "high-waiters")
-  fs.mkdirSync(dirRoot, { recursive: true })
-  fs.mkdirSync(highWaitersDir, { recursive: true })
+  fs.mkdirSync(dirRoot, { recursive: true, mode: 0o700 })
+  fs.mkdirSync(highWaitersDir, { recursive: true, mode: 0o700 })
 
   const tryAcquire = () => {
     for (let i = 0; i < maxSlots; i++) {
       const dir = path.join(dirRoot, `slot-${i}`)
       const pidFile = path.join(dir, "pid")
       try {
-        fs.mkdirSync(dir)
-        fs.writeFileSync(pidFile, String(process.pid))
+        fs.mkdirSync(dir, { mode: 0o700 })
+        fs.writeFileSync(pidFile, String(process.pid), { flag: "wx", mode: 0o600 })
         return dir
       } catch (err) {
         if (err.code !== "EEXIST") throw err
+        let fd = null
         try {
-          const st = fs.statSync(dir)
-          const pid = Number(fs.readFileSync(pidFile, "utf8").trim())
+          fd = fs.openSync(pidFile, "r")
+          const st = fs.fstatSync(fd)
+          const pid = Number(fs.readFileSync(fd, "utf8").trim())
           if (!isPidAlive(pid) || Date.now() - st.mtimeMs > staleMs) {
             fs.rmSync(dir, { recursive: true, force: true })
           }
-        } catch {}
+        } catch {} finally {
+          if (fd !== null) { try { fs.closeSync(fd) } catch {} }
+        }
       }
     }
     return null

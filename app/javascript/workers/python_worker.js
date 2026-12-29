@@ -3,6 +3,14 @@
 // Runs as a module worker outside the importmap, so it imports nothing by bare name.
 // Served with a COEP header of its own, which Safari needs to run it (ADR-0078).
 const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/"
+const WORKER_ORIGIN = new URL(import.meta.url).origin
+
+function sameOriginAssetUrl(raw) {
+  if (typeof raw !== "string" || !raw) return null
+  const u = new URL(raw, WORKER_ORIGIN)
+  if (u.origin !== WORKER_ORIGIN || !u.pathname.startsWith("/")) return null
+  return `${WORKER_ORIGIN}${u.pathname}${u.search}`
+}
 
 let interrupt = null
 let runScene = null
@@ -23,11 +31,14 @@ async function loadTex(texUrl) {
 }
 
 async function boot(manimUrl, texUrl) {
+  const safeManimUrl = sameOriginAssetUrl(manimUrl)
+  if (!safeManimUrl) throw new Error("Invalid manim.py asset URL")
+  const safeTexUrl = texUrl ? sameOriginAssetUrl(texUrl) : null
   const t0 = performance.now()
   const [{ loadPyodide }, manimSource, tex] = await Promise.all([
     import(`${PYODIDE_URL}pyodide.mjs`),
-    fetch(manimUrl).then((r) => r.text()),
-    loadTex(texUrl),
+    fetch(safeManimUrl).then((r) => r.text()),
+    loadTex(safeTexUrl),
   ])
   pyodide = await loadPyodide({ indexURL: PYODIDE_URL })
   await pyodide.loadPackage("numpy")

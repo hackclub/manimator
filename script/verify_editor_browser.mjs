@@ -229,6 +229,125 @@ try {
     console.log("   (no unoccupied play-column cell found in starter scene; skipping 3b click)")
   }
 
+  // 3b2. Dead-cell click -> 1st click moves playhead quietly; 2nd click in same dead cell opens .tl__why
+  console.log("3b2. Dead-cell two-click tooltip (1st moves playhead, 2nd opens .tl__why)")
+  const deadCells = await page.evaluate(() => {
+    const body = document.querySelector(".tl__body")
+    const names = document.querySelector(".tl__names")
+    if (!body) return []
+    const br = body.getBoundingClientRect()
+    const minX = Math.max(br.left + 8, (names?.getBoundingClientRect().right ?? br.left) + 8)
+    const maxX = br.right - 8
+    const out = []
+    const pushIfClear = (lane, left, right, key) => {
+      if (out.some(c => c.key === key)) return
+      const lr = lane.getBoundingClientRect()
+      if (lr.height < 10 || lr.bottom <= br.top || lr.top >= br.bottom - 10) return
+      const x0 = Math.max(left + 4, minX)
+      const x1 = Math.min(right - 4, maxX)
+      if (x1 - x0 < 12) return
+      const clips = [...lane.querySelectorAll(".clip")].map(c => c.getBoundingClientRect())
+      const x = (x0 + x1) / 2
+      const x2 = x1 - x0 >= 24 ? Math.min(x1 - 2, x + 6) : x
+      const y = lr.top + lr.height / 2
+      if (clips.some(cr => (x >= cr.left - 3 && x <= cr.right + 3) || (x2 >= cr.left - 3 && x2 <= cr.right + 3))) return
+      out.push({ key, x, x2, y })
+    }
+    const lanes = [...document.querySelectorAll(".tl__lane:not(.tl__lane--newrow)")]
+    const plays = [...document.querySelectorAll(".tl__playblock")].map((p, i) => ({ i, r: p.getBoundingClientRect() }))
+    lanes.forEach((lane, r) => {
+      if (lane.classList.contains("tl__lane--blocked")) {
+        for (const p of plays) pushIfClear(lane, p.r.left, p.r.right, `blocked:${r}:${p.i}`)
+      }
+      lane.querySelectorAll(".tl__no").forEach((no, i) => {
+        const nr = no.getBoundingClientRect()
+        pushIfClear(lane, nr.left, nr.right, `no:${r}:${i}`)
+      })
+    })
+    return out.slice(0, 2)
+  })
+  const whyOpen = () => page.evaluate(() => {
+    const tip = document.querySelector(".tl__why")
+    return !!tip && !tip.hidden && tip.classList.contains("is-open") ? tip.textContent?.trim() || "" : null
+  })
+  const headX = () => page.evaluate(() => document.querySelector(".tl__head")?.getBoundingClientRect().left ?? null)
+  if (deadCells.length) {
+    const cellA = deadCells[0]
+    // Park playhead away from cell A on a blank part of the ruler so we can verify 1st click moves it
+    const rulerPark = await page.evaluate(ax => {
+      const strip = document.querySelector(".tl__strip")
+      const names = document.querySelector(".tl__names")
+      if (!strip) return null
+      const sr = strip.getBoundingClientRect()
+      const minX = Math.max(sr.left + 8, (names?.getBoundingClientRect().right ?? sr.left) + 8)
+      const cand = Math.abs(ax - (minX + 16)) > 40 ? minX + 16 : Math.min(sr.right - 16, minX + 200)
+      return { x: cand, y: sr.top + 8 }
+    }, cellA.x)
+    if (rulerPark) {
+      await page.mouse.move(rulerPark.x, rulerPark.y)
+      await page.mouse.down()
+      await page.mouse.up()
+      await page.waitForTimeout(550)
+    }
+    const headBefore = await headX()
+    await page.mouse.move(cellA.x, cellA.y)
+    await page.mouse.down()
+    await page.mouse.up()
+    await page.waitForTimeout(550)
+    assert.equal(await whyOpen(), null, "First click in a dead cell must not open .tl__why")
+    const headAfter = await headX()
+    if (headBefore != null && headAfter != null && Math.abs(cellA.x - headBefore) > 25) {
+      assert.ok(Math.abs(headAfter - headBefore) > 5, `First click in a dead cell should move playhead (${headBefore} → ${headAfter})`)
+    }
+    // Second click in the same dead cell (slightly offset when wide enough) opens .tl__why
+    await page.mouse.move(cellA.x2, cellA.y)
+    await page.mouse.down()
+    await page.mouse.up()
+    await page.waitForTimeout(250)
+    const tipA = await whyOpen()
+    assert.ok(tipA && tipA.length > 0, "Second click in the same dead cell must open .tl__why with text")
+
+    if (deadCells.length > 1) {
+      const cellB = deadCells[1]
+      await page.mouse.move(cellB.x, cellB.y)
+      await page.mouse.down()
+      await page.mouse.up()
+      await page.waitForTimeout(250)
+      assert.equal(await whyOpen(), null, "First click in a different dead cell must dismiss A's tooltip without opening B's")
+      await page.mouse.move(cellB.x2, cellB.y)
+      await page.mouse.down()
+      await page.mouse.up()
+      await page.waitForTimeout(250)
+      const tipB = await whyOpen()
+      assert.ok(tipB && tipB.length > 0, "Second click in dead cell B must open .tl__why")
+    }
+
+    // Escape dismisses tooltip and resets arm; clicking ruler disarms an armed cell
+    await page.keyboard.press("Escape")
+    await page.waitForTimeout(250)
+    assert.equal(await whyOpen(), null, "Escape dismisses .tl__why")
+    await page.mouse.move(cellA.x, cellA.y)
+    await page.mouse.down()
+    await page.mouse.up()
+    await page.waitForTimeout(160)
+    assert.equal(await whyOpen(), null, "First click after dismiss only arms dead cell A again")
+    if (rulerPark) {
+      await page.mouse.move(rulerPark.x, rulerPark.y)
+      await page.mouse.down()
+      await page.mouse.up()
+      await page.waitForTimeout(160)
+    }
+    await page.mouse.move(cellA.x, cellA.y)
+    await page.mouse.down()
+    await page.mouse.up()
+    await page.waitForTimeout(200)
+    assert.equal(await whyOpen(), null, "Clicking the ruler disarms dead cell A so next click is a 1st click")
+    await page.keyboard.press("Escape")
+    await page.waitForTimeout(250)
+  } else {
+    console.log("   (no visible dead cells found in starter scene; skipping 3b2 click)")
+  }
+
   // 3c. Semantic timeline clip & gutter pip colors (ADR-0084)
   console.log("3c. Semantic timeline clip & gutter pip colors")
   const CHAIN_SEL = '.clip[title*="shift + set_color"]'

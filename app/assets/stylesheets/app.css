@@ -843,7 +843,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
   border: 1px solid color-mix(in srgb, var(--blue) 60%, transparent); background: color-mix(in srgb, var(--blue) 12%, transparent);
 }
 .tl__ghost--new { border-style: dashed; }
-/* A cell where nothing can be added: matches the dark inter-row background, with no hover highlight (pressing it shows .tl__why) */
+/* A cell where nothing can be added: matches the dark inter-row background, with no hover highlight (1st click moves the playhead; 2nd click in the same cell shows .tl__why) */
 .tl__no { position: absolute; top: 0; bottom: 0; z-index: 0; pointer-events: none; background: var(--bg-footer); transition: transform .25s cubic-bezier(.2, .7, .3, 1); }
 @keyframes tl-no-in { from { opacity: 0; } }
 .tl__why {
@@ -1141,7 +1141,7 @@ button.app__error-text { font: inherit; color: inherit; background: none; border
    ring and glow) */
 .clip--cursor, .clip--peek, .clip--in-play, .clip--pending { z-index: 2; }
 .clip--cursor { border-color: var(--c); --ring: 0 0 0 1px var(--c), 0 0 12px color-mix(in srgb, var(--c) 35%, transparent); box-shadow: var(--ring); }
-.clip--appear { --c: var(--green); }
+.clip--appear { --c: var(--yellow); }
 .clip--animate { --c: var(--blue); }
 .clip--depart { --c: var(--red); }
 .clip__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* cut short to fit (sizeClip) */

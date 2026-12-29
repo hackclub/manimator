@@ -329,3 +329,20 @@ test("timelineLineKinds colors plays, waits, adds, definitions, and edge cases c
   assert.equal(timelineLineKinds().size, 0)
   assert.equal(timelineLineKinds(null, null).size, 0)
 })
+
+test("timeline clip CSS and code-editor gutter pips map appear to yellow, animate to blue, depart to red", () => {
+  const appCss = readFileSync(resolve(ROOT, "app/assets/stylesheets/app.css"), "utf8")
+  const codeEditorJs = readFileSync(resolve(ROOT, "app/javascript/editor/code_editor.js"), "utf8")
+
+  assert.match(appCss, /\.clip--appear\s*\{\s*--c:\s*var\(--yellow\);\s*\}/)
+  assert.match(appCss, /\.clip--animate\s*\{\s*--c:\s*var\(--blue\);\s*\}/)
+  assert.match(appCss, /\.clip--depart\s*\{\s*--c:\s*var\(--red\);\s*\}/)
+
+  assert.match(codeEditorJs, /\.cm-tl-line--appear::after":\s*\{\s*backgroundColor:\s*"color-mix\(in srgb, var\(--yellow\) 60%, transparent\)"\s*\}/)
+  assert.match(codeEditorJs, /\.cm-tl-line--animate::after":\s*\{\s*backgroundColor:\s*"color-mix\(in srgb, var\(--blue\) 60%, transparent\)"\s*\}/)
+  assert.match(codeEditorJs, /\.cm-tl-line--depart::after":\s*\{\s*backgroundColor:\s*"color-mix\(in srgb, var\(--red\) 60%, transparent\)"\s*\}/)
+
+  assert.match(codeEditorJs, /\.cm-activeLineGutter\.cm-tl-line--appear::after, \.cm-lineNumbers \.cm-gutterElement\.cm-tl-line--appear\.cm-tl-line--hot::after":\s*\{\s*backgroundColor:\s*"var\(--yellow\)"\s*\}/)
+  assert.match(codeEditorJs, /\.cm-activeLineGutter\.cm-tl-line--animate::after, \.cm-lineNumbers \.cm-gutterElement\.cm-tl-line--animate\.cm-tl-line--hot::after":\s*\{\s*backgroundColor:\s*"var\(--blue\)"\s*\}/)
+  assert.match(codeEditorJs, /\.cm-activeLineGutter\.cm-tl-line--depart::after, \.cm-lineNumbers \.cm-gutterElement\.cm-tl-line--depart\.cm-tl-line--hot::after":\s*\{\s*backgroundColor:\s*"var\(--red\)"\s*\}/)
+})
