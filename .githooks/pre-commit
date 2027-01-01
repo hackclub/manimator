@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# spec-no-submodules
+set -euo pipefail
+HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
+if [ -z "${SPEC_ALLOW_SUBMODULES:-}" ]; then
+  if git diff --cached --name-only --diff-filter=AM -- .gitmodules 2>/dev/null | grep -q .; then
+    echo "[spec pre-commit] ERROR: Committing .gitmodules is forbidden (ADR-0013)." >&2
+    echo 'Use spec.tools.lock.json + spec sync instead, or run: spec sync --migrate-submodules' >&2
+    exit 1
+  fi
+  GITLINKS="$(git diff --cached --raw --diff-filter=AM 2>/dev/null | awk '$2 == "160000" {print $6}')"
+  if [ -n "$GITLINKS" ]; then
+    echo "[spec pre-commit] ERROR: Committing git submodule gitlinks (mode 160000) is forbidden (ADR-0013):" >&2
+    echo "$GITLINKS" >&2
+    echo 'Use spec.tools.lock.json + spec sync instead, or run: spec sync --migrate-submodules' >&2
+    exit 1
+  fi
+fi
+if [ -x "$HOOK_DIR/pre-commit.local" ]; then
+  "$HOOK_DIR/pre-commit.local" "$@"
+fi

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "tools": {
+    "spec": {
+      "path": "vendor/spec",
+      "repoUrl": "https://github.com/polytroper/spec.git",
+      "commit": "8748623d30fada3278004353288600d12edb9db0"
+    }
+  }
+}

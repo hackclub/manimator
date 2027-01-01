@@ -10,5 +10,130 @@ fi
 if command -v spec >/dev/null 2>&1; then
   exec spec sync --dir="$ROOT" "$@"
 fi
+if [ -z "${SPEC_NO_HOME_BIN:-}" ] && [ -x "${HOME:-}/.local/bin/spec" ]; then
+  exec "${HOME}/.local/bin/spec" sync --dir="$ROOT" "$@"
+fi
+if [ -f "$ROOT/spec.tools.lock.json" ] && command -v node >/dev/null 2>&1; then
+  node --input-type=module - "$ROOT" "$@" <<'SPEC_BOOTSTRAP_EOF' || true
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { execFileSync } from "node:child_process"
+
+const root = path.resolve(process.argv[2] || process.cwd())
+const quiet = process.argv.slice(3).includes("--quiet")
+const lockPath = path.join(root, "spec.tools.lock.json")
+if (!fs.existsSync(lockPath)) process.exit(0)
+let lock
+try { lock = JSON.parse(fs.readFileSync(lockPath, "utf8")) } catch { process.exit(0) }
+const tools = lock && typeof lock === "object" && lock.tools && typeof lock.tools === "object" ? lock.tools : {}
+const home = os.homedir()
+const cacheDir = process.env.SPEC_CACHE_DIR ? path.resolve(process.env.SPEC_CACHE_DIR) : path.join(home, ".cache/spec")
+const env = { ...process.env, GIT_TERMINAL_PROMPT: "0" }
+let cfgCount = Number.parseInt(env.GIT_CONFIG_COUNT || "0", 10)
+if (!Number.isFinite(cfgCount) || cfgCount < 0) cfgCount = 0
+for (const [k, v] of [["protocol.file.allow", "always"], ["uploadpack.allowAnySHA1InWant", "true"]]) {
+  env["GIT_CONFIG_KEY_" + cfgCount] = k
+  env["GIT_CONFIG_VALUE_" + cfgCount] = v
+  cfgCount += 1
+}
+env.GIT_CONFIG_COUNT = String(cfgCount)
+const runGit = (args, cwd) => {
+  try {
+    execFileSync("git", args, { cwd, env, stdio: ["ignore", "pipe", "pipe"], timeout: 45000 })
+    return true
+  } catch { return false }
+}
+const outGit = (args, cwd) => {
+  try {
+    return execFileSync("git", args, { cwd, env, stdio: ["ignore", "pipe", "ignore"], encoding: "utf8", timeout: 15000 }).trim()
+  } catch { return "" }
+}
+const isLocal = url => url.startsWith("file://") || path.isAbsolute(url) || url.startsWith("./") || url.startsWith("../") || fs.existsSync(url)
+const validUrl = url => Boolean(url) && !url.startsWith("-") && !/[\r\n"]/.test(url) && !/^[a-z0-9+.-]+::/i.test(url)
+const hasCommit = (dir, sha) => runGit(["-C", dir, "cat-file", "-e", sha + "^{commit}"], dir)
+const materialized = (dir, sha) => {
+  try {
+    const dg = path.join(dir, ".git")
+    if (!fs.lstatSync(dg).isDirectory()) return false
+    if (!fs.existsSync(path.join(dg, "objects/info/alternates"))) return false
+    if (fs.readFileSync(path.join(dg, "HEAD"), "utf8").trim().toLowerCase() !== sha) return false
+    return fs.readdirSync(dir).some(n => n !== ".git")
+  } catch { return false }
+}
+for (const id of Object.keys(tools).sort()) {
+  if (!/^[a-z0-9][a-z0-9-]*$/i.test(id)) continue
+  const entry = tools[id]
+  if (!entry || typeof entry !== "object") continue
+  const relPath = String(entry.path || "vendor/" + id).trim()
+  const repoUrl = String(entry.repoUrl || "").trim()
+  const sha = String(entry.commit || "").trim().toLowerCase()
+  if (!/^vendor\/[a-z0-9][a-z0-9-]*$/i.test(relPath) || !validUrl(repoUrl) || !/^[0-9a-f]{40}$/.test(sha)) continue
+  const targetDir = path.join(root, relPath)
+  if (materialized(targetDir, sha)) continue
+  const bareDir = path.join(cacheDir, "repos", id + ".git")
+  if (!fs.existsSync(path.join(bareDir, "HEAD"))) {
+    fs.mkdirSync(path.dirname(bareDir), { recursive: true })
+    if (!runGit(["-c", "init.defaultBranch=main", "init", "--bare", "--quiet", bareDir], cacheDir)) continue
+  }
+  if (!hasCommit(bareDir, sha)) {
+    const seeds = [
+      targetDir,
+      ...(process.env.SPEC_LOCAL_SEED_DIRS ? process.env.SPEC_LOCAL_SEED_DIRS.split(path.delimiter).filter(Boolean).map(d => path.join(d, id)) : []),
+      path.join(home, "projects", id),
+      path.join(home, ".t3/projects", id),
+    ].filter(d => fs.existsSync(d))
+    for (const seed of seeds) {
+      if (!hasCommit(seed, sha)) continue
+      if (!runGit(["-C", bareDir, "fetch", "--quiet", "--no-tags", seed, sha + ":refs/pins/" + sha], bareDir)) {
+        if (outGit(["-C", seed, "rev-parse", "HEAD"], seed).toLowerCase() === sha) {
+          runGit(["-C", bareDir, "fetch", "--quiet", "--no-tags", seed, "HEAD:refs/pins/" + sha], bareDir)
+        } else {
+          runGit(["-C", bareDir, "fetch", "--quiet", "--no-tags", seed, "+refs/heads/*:refs/seeds/local/*"], bareDir)
+        }
+      }
+      if (hasCommit(bareDir, sha)) break
+    }
+  }
+  if (!hasCommit(bareDir, sha)) {
+    const shallow = isLocal(repoUrl) ? [] : ["--depth=1"]
+    if (!runGit(["-C", bareDir, "fetch", "--quiet", ...shallow, "--no-tags", repoUrl, sha + ":refs/pins/" + sha], bareDir)) {
+      runGit(["-C", bareDir, "fetch", "--quiet", "--no-tags", repoUrl, "+refs/heads/*:refs/remotes/origin/*"], bareDir)
+    }
+  }
+  if (!hasCommit(bareDir, sha)) {
+    if (!quiet) process.stderr.write("[spec-sync] warning (" + id + "): commit " + sha.slice(0, 7) + " unavailable\n")
+    continue
+  }
+  runGit(["-C", bareDir, "update-ref", "refs/pins/" + sha, sha], bareDir)
+  const vendorDir = path.dirname(targetDir)
+  fs.mkdirSync(vendorDir, { recursive: true })
+  const nonce = process.pid + "-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7)
+  const tmpDir = path.join(vendorDir, ".tmp-" + id + "-" + nonce)
+  try {
+    if (!runGit(["-c", "init.defaultBranch=main", "init", "--quiet", tmpDir], vendorDir)) throw new Error("init failed")
+    const altPath = path.join(tmpDir, ".git/objects/info/alternates")
+    fs.mkdirSync(path.dirname(altPath), { recursive: true })
+    fs.writeFileSync(altPath, path.join(bareDir, "objects") + "\n", "utf8")
+    fs.appendFileSync(path.join(tmpDir, ".git/config"), "\n[core]\n\thooksPath = /dev/null\n\tlogallrefupdates = false\n[submodule]\n\trecurse = false\n[remote \"origin\"]\n\turl = " + repoUrl + "\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n", "utf8")
+    if (!runGit(["-c", "submodule.recurse=false", "-c", "core.hooksPath=/dev/null", "-C", tmpDir, "checkout", "--quiet", "--force", "--detach", sha], tmpDir)) throw new Error("checkout failed")
+    if (!fs.existsSync(targetDir)) {
+      fs.renameSync(tmpDir, targetDir)
+    } else {
+      const oldDir = path.join(vendorDir, ".old-" + id + "-" + nonce)
+      fs.renameSync(targetDir, oldDir)
+      try { fs.renameSync(tmpDir, targetDir) } catch (e) { try { fs.renameSync(oldDir, targetDir) } catch {} throw e }
+      fs.rmSync(oldDir, { recursive: true, force: true })
+    }
+  } catch (err) {
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }) } catch {}
+    if (!quiet) process.stderr.write("[spec-sync] warning (" + id + "): " + (err?.message || err) + "\n")
+  }
+}
+SPEC_BOOTSTRAP_EOF
+  if [ -f "$ROOT/vendor/spec/src/cli.mjs" ]; then
+    exec node "$ROOT/vendor/spec/src/cli.mjs" sync --dir="$ROOT" "$@"
+  fi
+fi
 # Fail-open when neither vendor/spec nor global spec CLI is installed.
 exit 0
